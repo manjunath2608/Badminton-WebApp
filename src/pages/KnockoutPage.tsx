@@ -84,15 +84,12 @@ export function KnockoutPage() {
     const m = getMatch(scoringId);
     if (!m) return;
 
-    // Use pair IDs from the bracket slot (always up-to-date) rather than the match store
-    // The match store may have empty pair IDs if they weren't synced after advancing
     const currentSlot = bracket.slots.find(s => s.matchId === scoringId);
     const pair1Id = currentSlot?.pair1Id || m.pair1Id;
     const pair2Id = currentSlot?.pair2Id || m.pair2Id;
 
     const score = calculateMatchScore(sets, pair1Id, pair2Id, tournament.settings);
     if (score.isComplete && score.winnerId) {
-      // Update the match with correct pair IDs before completing
       const correctedMatch: Match = { ...m, pair1Id, pair2Id, score, status: 'completed', completedAt: new Date().toISOString() };
       addMatches([correctedMatch]);
 
@@ -102,7 +99,6 @@ export function KnockoutPage() {
           if (!s.matchId) return null;
           const match = getMatch(s.matchId);
           if (!match) return null;
-          // Also apply bracket slot pair IDs to all matches for consistency
           const slot = bracket.slots.find(sl => sl.matchId === s.matchId);
           return {
             ...match,
@@ -115,7 +111,6 @@ export function KnockoutPage() {
       setBracket(updatedBracket);
       localStorage.setItem(`badminton-bracket-${tid}`, JSON.stringify(updatedBracket));
 
-      // Sync ALL updated matches back to the store (including their pair IDs)
       const matchesToSync = updatedMatches.filter(um => um.id !== scoringId);
       if (matchesToSync.length > 0) {
         addMatches(matchesToSync);
@@ -125,7 +120,6 @@ export function KnockoutPage() {
       if (fin?.winnerId) setTournamentStatus(tid, 'completed');
       addToast({ type: 'success', message: 'Match result saved!' });
     } else {
-      // Sync pair IDs from bracket before starting
       if (pair1Id !== m.pair1Id || pair2Id !== m.pair2Id) {
         addMatches([{ ...m, pair1Id, pair2Id }]);
       }
@@ -142,13 +136,13 @@ export function KnockoutPage() {
   if (!bracket) {
     return (
       <div className="space-y-6 animate-fadeIn">
-        <h2 className="text-2xl font-bold text-slate-900">Knockout Stage</h2>
+        <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Knockout Stage</h2>
         <Card className="text-center py-12">
-          <div className="w-16 h-16 bg-purple-100 rounded-2xl flex items-center justify-center mx-auto mb-5">
-            <Trophy size={32} className="text-purple-500" />
+          <div className="w-16 h-16 bg-purple-100 dark:bg-purple-900/40 rounded-2xl flex items-center justify-center mx-auto mb-5">
+            <Trophy size={32} className="text-purple-500 dark:text-purple-400" />
           </div>
-          <h3 className="text-lg font-semibold text-slate-800 mb-2">Ready to Generate Bracket</h3>
-          <p className="text-slate-500 mb-6 max-w-md mx-auto text-sm">
+          <h3 className="text-lg font-semibold text-slate-800 dark:text-slate-200 mb-2">Ready to Generate Bracket</h3>
+          <p className="text-slate-500 dark:text-slate-400 mb-6 max-w-md mx-auto text-sm">
             Generate the knockout bracket from group stage results.
             Top teams from each group will advance.
           </p>
@@ -169,7 +163,7 @@ export function KnockoutPage() {
   return (
     <div className="space-y-6 animate-fadeIn">
       <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold text-slate-900">Knockout Stage</h2>
+        <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Knockout Stage</h2>
         <Button variant="ghost" size="sm" onClick={() => window.print()} data-print-hide>
           <Printer size={16} /> Print
         </Button>
@@ -178,14 +172,14 @@ export function KnockoutPage() {
       {/* Champion Banner */}
       {champion && (
         <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-400 p-[2px]">
-          <div className="bg-gradient-to-r from-amber-50 via-yellow-50 to-amber-50 rounded-[14px] p-5">
+          <div className="bg-gradient-to-r from-amber-50 dark:from-amber-900/40 via-yellow-50 dark:via-yellow-900/30 to-amber-50 dark:to-amber-900/40 rounded-[14px] p-5">
             <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-400 to-yellow-500 flex items-center justify-center shadow-lg shadow-amber-200/50">
+              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-400 to-yellow-500 flex items-center justify-center shadow-lg shadow-amber-200/50 dark:shadow-amber-900/30">
                 <Crown size={28} className="text-white" />
               </div>
               <div>
-                <div className="text-sm font-semibold text-amber-600 uppercase tracking-wider">Champion</div>
-                <div className="text-2xl font-bold text-amber-900">{pairNames.get(champion) || 'Unknown'}</div>
+                <div className="text-sm font-semibold text-amber-600 dark:text-amber-400 uppercase tracking-wider">Champion</div>
+                <div className="text-2xl font-bold text-amber-900 dark:text-amber-200">{pairNames.get(champion) || 'Unknown'}</div>
               </div>
             </div>
           </div>
@@ -200,25 +194,22 @@ export function KnockoutPage() {
               .filter(s => s.stage === stage)
               .sort((a, b) => a.position - b.position);
 
-            // Filter BYEs
             const visibleSlots = stageSlots.filter(slot => {
               const match = slot.matchId ? getMatch(slot.matchId) : null;
               return !(match?.status === 'completed' && (!slot.pair1Id || !slot.pair2Id));
             });
 
-            // Vertical spacing grows per round to center-align
             const spacingFactor = Math.pow(2, stageIdx);
             const cardGap = 12;
             const topPad = (spacingFactor - 1) * (cardGap + 44);
 
             return (
               <div key={stage} className="w-[230px]">
-                <div className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-4 text-center">
+                <div className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-4 text-center">
                   {formatStageName(stage)}
                 </div>
                 <div className="space-y-3" style={{ paddingTop: topPad > 0 ? `${topPad}px` : undefined }}>
                   {visibleSlots.map(slot => {
-                    // Gap between each card also scales
                     const gapStyle = { marginBottom: `${(spacingFactor - 1) * (cardGap + 44)}px` };
                     return (
                       <div key={slot.id} style={visibleSlots.length > 1 ? gapStyle : undefined}>
@@ -240,8 +231,8 @@ export function KnockoutPage() {
 
       {/* Third Place Playoff */}
       {thirdPlaceSlot && (
-        <div className="pt-2 border-t border-slate-100">
-          <div className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-3">
+        <div className="pt-2 border-t border-slate-100 dark:border-slate-700">
+          <div className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-3">
             3rd Place Playoff
           </div>
           <div className="max-w-[230px]">
@@ -260,7 +251,6 @@ export function KnockoutPage() {
         {scoringId && (() => {
           const m = getMatch(scoringId);
           if (!m) return null;
-          // Use bracket slot pair IDs (always up-to-date) for name display
           const slot = bracket?.slots.find(s => s.matchId === scoringId);
           const p1Id = slot?.pair1Id || m.pair1Id;
           const p2Id = slot?.pair2Id || m.pair2Id;
@@ -270,26 +260,26 @@ export function KnockoutPage() {
             <div>
               <div className="flex items-center justify-between mb-6">
                 <div className="flex-1 text-center">
-                  <div className="font-bold text-slate-900 text-lg">{p1Name}</div>
+                  <div className="font-bold text-slate-900 dark:text-slate-100 text-lg">{p1Name}</div>
                 </div>
                 <div className="px-4">
-                  <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider bg-slate-100 px-3 py-1 rounded-full">vs</span>
+                  <span className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider bg-slate-100 dark:bg-slate-700 px-3 py-1 rounded-full">vs</span>
                 </div>
                 <div className="flex-1 text-center">
-                  <div className="font-bold text-slate-900 text-lg">{p2Name}</div>
+                  <div className="font-bold text-slate-900 dark:text-slate-100 text-lg">{p2Name}</div>
                 </div>
               </div>
               <div className="space-y-3">
                 {sets.map((set, i) => (
-                  <div key={i} className="flex items-center gap-4 bg-slate-50 rounded-xl p-3">
-                    <span className="text-sm font-semibold text-slate-400 w-14">Set {i + 1}</span>
+                  <div key={i} className="flex items-center gap-4 bg-slate-50 dark:bg-slate-700/50 rounded-xl p-3">
+                    <span className="text-sm font-semibold text-slate-400 dark:text-slate-500 w-14">Set {i + 1}</span>
                     <input type="number" min="0" max="30" value={set.pair1Points}
                       onChange={(e) => { const n = [...sets]; n[i] = { ...n[i], pair1Points: parseInt(e.target.value) || 0 }; setSets(n); }}
-                      className="w-20 px-3 py-2.5 border border-slate-200 rounded-xl text-center text-lg font-bold focus:border-primary-500 focus:ring-2 focus:ring-primary-100 outline-none bg-white transition-shadow" />
-                    <span className="text-slate-300 font-bold">—</span>
+                      className="w-20 px-3 py-2.5 border border-slate-200 dark:border-slate-600 rounded-xl text-center text-lg font-bold focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40 outline-none bg-white dark:bg-slate-800 dark:text-slate-100 transition-shadow" />
+                    <span className="text-slate-300 dark:text-slate-600 font-bold">—</span>
                     <input type="number" min="0" max="30" value={set.pair2Points}
                       onChange={(e) => { const n = [...sets]; n[i] = { ...n[i], pair2Points: parseInt(e.target.value) || 0 }; setSets(n); }}
-                      className="w-20 px-3 py-2.5 border border-slate-200 rounded-xl text-center text-lg font-bold focus:border-primary-500 focus:ring-2 focus:ring-primary-100 outline-none bg-white transition-shadow" />
+                      className="w-20 px-3 py-2.5 border border-slate-200 dark:border-slate-600 rounded-xl text-center text-lg font-bold focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40 outline-none bg-white dark:bg-slate-800 dark:text-slate-100 transition-shadow" />
                   </div>
                 ))}
               </div>
@@ -328,50 +318,50 @@ function MatchCard({
     <div className={`
       rounded-xl border-2 overflow-hidden transition-all duration-200
       ${done
-        ? 'border-green-200 bg-gradient-to-r from-green-50/60 to-white'
+        ? 'border-green-200 dark:border-green-800/60 bg-gradient-to-r from-green-50/60 dark:from-green-900/20 to-white dark:to-slate-800'
         : isLive
-        ? 'border-blue-300 bg-blue-50/30 shadow-md shadow-blue-100/40'
+        ? 'border-blue-300 dark:border-blue-700/60 bg-blue-50/30 dark:bg-blue-900/20 shadow-md shadow-blue-100/40 dark:shadow-blue-900/20'
         : ready
-        ? 'border-slate-200 bg-white shadow-sm hover:shadow-md hover:border-primary-200'
-        : 'border-dashed border-slate-200 bg-slate-50/50'
+        ? 'border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 shadow-sm hover:shadow-md hover:border-primary-200 dark:hover:border-primary-700'
+        : 'border-dashed border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50'
       }
     `}>
       {/* Team 1 */}
       <div className={`flex items-center justify-between px-3.5 py-2.5 ${
-        match?.score?.winnerId === slot.pair1Id ? 'bg-green-50/60' : ''
+        match?.score?.winnerId === slot.pair1Id ? 'bg-green-50/60 dark:bg-green-900/30' : ''
       }`}>
         <span className={`text-sm truncate max-w-[150px] ${
           match?.score?.winnerId === slot.pair1Id
-            ? 'font-bold text-green-700'
-            : p1 === 'TBD' ? 'text-slate-300 italic' : 'text-slate-700 font-medium'
+            ? 'font-bold text-green-700 dark:text-green-400'
+            : p1 === 'TBD' ? 'text-slate-300 dark:text-slate-600 italic' : 'text-slate-700 dark:text-slate-300 font-medium'
         }`}>
           {p1}
         </span>
         {done && (
           <span className={`text-xs font-bold tabular-nums ${
-            match?.score?.winnerId === slot.pair1Id ? 'text-green-600' : 'text-slate-400'
+            match?.score?.winnerId === slot.pair1Id ? 'text-green-600 dark:text-green-400' : 'text-slate-400 dark:text-slate-500'
           }`}>
             {match?.score?.setsWonByPair1 ?? 0}
           </span>
         )}
       </div>
 
-      <div className="h-px bg-slate-100 mx-3" />
+      <div className="h-px bg-slate-100 dark:bg-slate-700 mx-3" />
 
       {/* Team 2 */}
       <div className={`flex items-center justify-between px-3.5 py-2.5 ${
-        match?.score?.winnerId === slot.pair2Id ? 'bg-green-50/60' : ''
+        match?.score?.winnerId === slot.pair2Id ? 'bg-green-50/60 dark:bg-green-900/30' : ''
       }`}>
         <span className={`text-sm truncate max-w-[150px] ${
           match?.score?.winnerId === slot.pair2Id
-            ? 'font-bold text-green-700'
-            : p2 === 'TBD' ? 'text-slate-300 italic' : 'text-slate-700 font-medium'
+            ? 'font-bold text-green-700 dark:text-green-400'
+            : p2 === 'TBD' ? 'text-slate-300 dark:text-slate-600 italic' : 'text-slate-700 dark:text-slate-300 font-medium'
         }`}>
           {p2}
         </span>
         {done && (
           <span className={`text-xs font-bold tabular-nums ${
-            match?.score?.winnerId === slot.pair2Id ? 'text-green-600' : 'text-slate-400'
+            match?.score?.winnerId === slot.pair2Id ? 'text-green-600 dark:text-green-400' : 'text-slate-400 dark:text-slate-500'
           }`}>
             {match?.score?.setsWonByPair2 ?? 0}
           </span>
@@ -380,13 +370,13 @@ function MatchCard({
 
       {/* Footer: score detail or action button */}
       {done && match?.score?.sets?.length > 0 ? (
-        <div className="px-3.5 py-1.5 bg-slate-50/80 border-t border-slate-100">
-          <span className="text-[11px] font-mono text-slate-400">{formatMatchScoreLine(match.score.sets)}</span>
+        <div className="px-3.5 py-1.5 bg-slate-50/80 dark:bg-slate-700/50 border-t border-slate-100 dark:border-slate-700">
+          <span className="text-[11px] font-mono text-slate-400 dark:text-slate-500">{formatMatchScoreLine(match.score.sets)}</span>
         </div>
       ) : ready && match ? (
         <button
           onClick={() => onScore(match.id)}
-          className="w-full px-3 py-2 bg-primary-50 hover:bg-primary-100 border-t border-primary-100 text-primary-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+          className="w-full px-3 py-2 bg-primary-50 dark:bg-primary-900/30 hover:bg-primary-100 dark:hover:bg-primary-900/50 border-t border-primary-100 dark:border-primary-800/50 text-primary-700 dark:text-primary-400 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
         >
           <Play size={11} /> {isLive ? 'Continue Scoring' : 'Enter Score'}
         </button>

@@ -31,26 +31,26 @@ export function DashboardPage() {
   const pct = allM.length > 0 ? Math.round((done / allM.length) * 100) : 0;
 
   const stats = [
-    { label: 'Teams', value: pairs.length, icon: Users, color: 'text-blue-600 bg-blue-100' },
-    { label: 'Groups', value: groups.length, icon: Grid3X3, color: 'text-amber-600 bg-amber-100' },
-    { label: 'Matches', value: `${done}/${allM.length}`, icon: Trophy, color: 'text-purple-600 bg-purple-100' },
-    { label: 'Courts', value: courts.length, icon: Timer, color: 'text-green-600 bg-green-100' },
+    { label: '👥 Teams', value: pairs.length, icon: Users, color: 'text-blue-600 bg-blue-100 dark:bg-blue-900/40 dark:text-blue-400' },
+    { label: '📊 Groups', value: groups.length, icon: Grid3X3, color: 'text-amber-600 bg-amber-100 dark:bg-amber-900/40 dark:text-amber-400' },
+    { label: '🏸 Matches', value: `${done}/${allM.length}`, icon: Trophy, color: 'text-purple-600 bg-purple-100 dark:bg-purple-900/40 dark:text-purple-400' },
+    { label: '🏟️ Courts', value: courts.length, icon: Timer, color: 'text-green-600 bg-green-100 dark:bg-green-900/40 dark:text-green-400' },
   ];
 
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold text-slate-900">{tournament.name}</h2>
-        <p className="text-slate-500 mt-1">{tournament.venue}{tournament.venue ? ' \u00b7 ' : ''}{formatTournamentStatus(tournament.status)}</p>
+        <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{tournament.name}</h2>
+        <p className="text-slate-500 dark:text-slate-400 mt-1">{tournament.venue}{tournament.venue ? ' \u00b7 ' : ''}{formatTournamentStatus(tournament.status)}</p>
       </div>
 
       {allM.length > 0 && (
         <Card>
           <div className="flex items-center justify-between mb-2">
-            <span className="text-sm font-medium text-slate-700">Tournament Progress</span>
-            <span className="text-sm text-slate-500">{pct}%</span>
+            <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Tournament Progress</span>
+            <span className="text-sm text-slate-500 dark:text-slate-400">{pct}%</span>
           </div>
-          <div className="h-2.5 bg-slate-100 rounded-full overflow-hidden">
+          <div className="h-2.5 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
             <div className="h-full bg-gradient-to-r from-primary-500 to-primary-400 rounded-full transition-all duration-700 ease-out" style={{ width: `${pct}%` }} />
           </div>
         </Card>
@@ -61,7 +61,7 @@ export function DashboardPage() {
           <Card key={s.label}>
             <div className="flex items-center gap-3">
               <div className={`w-11 h-11 rounded-xl flex items-center justify-center ${s.color}`}><s.icon size={20} /></div>
-              <div><div className="text-2xl font-bold text-slate-900">{s.value}</div><div className="text-xs text-slate-500 font-medium">{s.label}</div></div>
+              <div><div className="text-2xl font-bold text-slate-900 dark:text-slate-100">{s.value}</div><div className="text-xs text-slate-500 dark:text-slate-400 font-medium">{s.label}</div></div>
             </div>
           </Card>
         ))}
@@ -69,21 +69,21 @@ export function DashboardPage() {
 
       {/* Live Matches Scoreboard */}
       {liveMatches.length > 0 && (
-        <Card className="border-red-200 bg-red-50/20">
+        <Card className="border-red-200 bg-red-50/20 dark:border-red-800/50 dark:bg-red-900/10">
           <div className="flex items-center gap-2 mb-3">
-            <h3 className="font-semibold text-slate-900">Live Matches</h3>
+            <h3 className="font-semibold text-slate-900 dark:text-slate-100">🔴 Live Matches</h3>
             <Badge variant="live">Live</Badge>
           </div>
           <div className="space-y-2">
             {liveMatches.map(m => (
-              <div key={m.id} className="flex items-center justify-between p-3 rounded-lg bg-white border border-red-100">
+              <div key={m.id} className="flex items-center justify-between p-3 rounded-lg bg-white dark:bg-slate-800 border border-red-100 dark:border-red-800/30">
                 <div className="text-sm min-w-0 flex-1">
-                  <span className="font-semibold text-slate-900">{getPair(m.pair1Id)?.teamName || '?'}</span>
-                  <span className="text-slate-400 mx-2">vs</span>
-                  <span className="font-semibold text-slate-900">{getPair(m.pair2Id)?.teamName || '?'}</span>
+                  <span className="font-semibold text-slate-900 dark:text-slate-100">{getPair(m.pair1Id)?.teamName || '?'}</span>
+                  <span className="text-slate-400 dark:text-slate-500 mx-2">vs</span>
+                  <span className="font-semibold text-slate-900 dark:text-slate-100">{getPair(m.pair2Id)?.teamName || '?'}</span>
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
-                  <span className="font-mono text-sm font-bold text-slate-700">{formatMatchScoreLine(m.score.sets)}</span>
+                  <span className="font-mono text-sm font-bold text-slate-700 dark:text-slate-300">{formatMatchScoreLine(m.score.sets)}</span>
                   <span className="w-2 h-2 bg-red-500 rounded-full animate-pulse-live" />
                 </div>
               </div>
@@ -95,10 +95,10 @@ export function DashboardPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
           <CardHeader title="Upcoming Matches" action={<Button variant="ghost" size="sm" onClick={() => navigate(`/tournament/${tid}/groups`)}>View All <ArrowRight size={14} /></Button>} />
-          {upcoming.length === 0 ? <p className="text-sm text-slate-500 py-4 text-center">No upcoming matches</p> : (
+          {upcoming.length === 0 ? <p className="text-sm text-slate-500 dark:text-slate-400 py-4 text-center">No upcoming matches</p> : (
             <div className="space-y-2">{upcoming.map(m => (
-              <div key={m.id} className="flex items-center justify-between p-2.5 rounded-lg bg-slate-50">
-                <div className="text-sm"><span className="font-medium">{getPair(m.pair1Id)?.teamName || '?'}</span><span className="text-slate-400 mx-2">vs</span><span className="font-medium">{getPair(m.pair2Id)?.teamName || '?'}</span></div>
+              <div key={m.id} className="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 dark:bg-slate-700/30">
+                <div className="text-sm"><span className="font-medium dark:text-slate-200">{getPair(m.pair1Id)?.teamName || '?'}</span><span className="text-slate-400 dark:text-slate-500 mx-2">vs</span><span className="font-medium dark:text-slate-200">{getPair(m.pair2Id)?.teamName || '?'}</span></div>
                 <Badge variant={m.status === 'in_progress' ? 'live' : 'default'}>{m.status === 'in_progress' ? 'Live' : formatStageName(m.stage)}</Badge>
               </div>
             ))}</div>
@@ -106,15 +106,15 @@ export function DashboardPage() {
         </Card>
         <Card>
           <CardHeader title="Recent Results" />
-          {recent.length === 0 ? <p className="text-sm text-slate-500 py-4 text-center">No results yet</p> : (
+          {recent.length === 0 ? <p className="text-sm text-slate-500 dark:text-slate-400 py-4 text-center">No results yet</p> : (
             <div className="space-y-2">{recent.map(m => (
-              <div key={m.id} className="flex items-center justify-between p-2.5 rounded-lg bg-slate-50">
+              <div key={m.id} className="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 dark:bg-slate-700/30">
                 <div className="text-sm min-w-0">
-                  <span className={`font-medium ${m.score.winnerId===m.pair1Id?'text-green-700':'text-slate-600'}`}>{getPair(m.pair1Id)?.teamName||'?'}</span>
-                  <span className="text-slate-400 mx-1">vs</span>
-                  <span className={`font-medium ${m.score.winnerId===m.pair2Id?'text-green-700':'text-slate-600'}`}>{getPair(m.pair2Id)?.teamName||'?'}</span>
+                  <span className={`font-medium ${m.score.winnerId===m.pair1Id?'text-green-700 dark:text-green-400':'text-slate-600 dark:text-slate-400'}`}>{getPair(m.pair1Id)?.teamName||'?'}</span>
+                  <span className="text-slate-400 dark:text-slate-500 mx-1">vs</span>
+                  <span className={`font-medium ${m.score.winnerId===m.pair2Id?'text-green-700 dark:text-green-400':'text-slate-600 dark:text-slate-400'}`}>{getPair(m.pair2Id)?.teamName||'?'}</span>
                 </div>
-                <span className="text-xs font-mono text-slate-500 shrink-0 ml-2">{formatMatchScoreLine(m.score.sets)}</span>
+                <span className="text-xs font-mono text-slate-500 dark:text-slate-400 shrink-0 ml-2">{formatMatchScoreLine(m.score.sets)}</span>
               </div>
             ))}</div>
           )}
@@ -122,13 +122,13 @@ export function DashboardPage() {
       </div>
 
       <Card>
-        <CardHeader title="Quick Actions" />
+        <CardHeader title="⚡ Quick Actions" />
         <div className="flex flex-wrap gap-3">
-          {(tournament.status === 'setup' || tournament.status === 'registration') && <Button onClick={() => navigate(`/tournament/${tid}/registration`)}><Users size={16} /> Register Teams</Button>}
-          {tournament.status === 'group_stage' && <Button onClick={() => navigate(`/tournament/${tid}/groups`)}><Grid3X3 size={16} /> Group Stage</Button>}
-          {tournament.status === 'knockout' && <Button onClick={() => navigate(`/tournament/${tid}/knockout`)}><Trophy size={16} /> Knockout</Button>}
-          <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/courts`)}><Timer size={16} /> Courts</Button>
-          <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/stats`)}>Stats</Button>
+          {(tournament.status === 'setup' || tournament.status === 'registration') && <Button onClick={() => navigate(`/tournament/${tid}/registration`)}><Users size={16} /> 📝 Register Teams</Button>}
+          {tournament.status === 'group_stage' && <Button onClick={() => navigate(`/tournament/${tid}/groups`)}><Grid3X3 size={16} /> ⚔️ Group Stage</Button>}
+          {tournament.status === 'knockout' && <Button onClick={() => navigate(`/tournament/${tid}/knockout`)}><Trophy size={16} /> 🏆 Knockout</Button>}
+          <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/courts`)}><Timer size={16} /> 🏟️ Courts</Button>
+          <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/stats`)}>📊 Stats</Button>
         </div>
       </Card>
     </div>

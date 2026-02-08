@@ -6,3 +6,5 @@ export * from './match';
 export * from './group';
 export * from './knockout';
 export * from './court';
+export * from './scoreHistory';
+export * from './template';

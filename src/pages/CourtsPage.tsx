@@ -19,7 +19,7 @@ export function CourtsPage() {
 
   if (courts.length === 0) return (
     <div className="space-y-6">
-      <h2 className="text-2xl font-bold text-slate-900">Court Management</h2>
+      <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Court Management</h2>
       <EmptyState icon={Timer} title="No courts configured" description="Set up courts in Tournament Settings first." />
     </div>
   );
@@ -27,27 +27,31 @@ export function CourtsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-2xl font-bold text-slate-900">Court Management</h2>
-        <p className="text-slate-500 mt-1">{courts.filter(c=>c.status==='available').length} of {courts.length} courts available</p>
+        <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Court Management</h2>
+        <p className="text-slate-500 dark:text-slate-400 mt-1">{courts.filter(c=>c.status==='available').length} of {courts.length} courts available</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {courts.map(court => {
           const cm = court.currentMatchId ? getMatch(court.currentMatchId) : null;
           const p1 = cm ? getPair(cm.pair1Id) : null;
           const p2 = cm ? getPair(cm.pair2Id) : null;
-          const borderColor = court.status === 'in_use' ? 'border-red-200 bg-red-50/30' : court.status === 'maintenance' ? 'border-amber-200 bg-amber-50/30' : 'border-green-200 bg-green-50/30';
+          const borderColor = court.status === 'in_use'
+            ? 'border-red-200 dark:border-red-800/60 bg-red-50/30 dark:bg-red-900/20'
+            : court.status === 'maintenance'
+            ? 'border-amber-200 dark:border-amber-800/60 bg-amber-50/30 dark:bg-amber-900/20'
+            : 'border-green-200 dark:border-green-800/60 bg-green-50/30 dark:bg-green-900/20';
           return (
             <Card key={court.id} className={borderColor}>
               <div className="flex items-center justify-between mb-3">
-                <h3 className="font-semibold text-slate-900">{court.name}</h3>
+                <h3 className="font-semibold text-slate-900 dark:text-slate-100">{court.name}</h3>
                 <Badge variant={court.status==='available'?'success':court.status==='in_use'?'live':'warning'}>{formatCourtStatus(court.status)}</Badge>
               </div>
               {cm && p1 && p2 ? (
                 <div className="text-sm space-y-1 mb-3">
-                  <div className="font-medium text-slate-900">{p1.teamName} vs {p2.teamName}</div>
-                  {cm.score.sets.length > 0 && <div className="text-slate-500 font-mono">{formatMatchScoreLine(cm.score.sets)}</div>}
+                  <div className="font-medium text-slate-900 dark:text-slate-100">{p1.teamName} vs {p2.teamName}</div>
+                  {cm.score.sets.length > 0 && <div className="text-slate-500 dark:text-slate-400 font-mono">{formatMatchScoreLine(cm.score.sets)}</div>}
                 </div>
-              ) : <p className="text-sm text-slate-500 mb-3">{court.matchesPlayed} matches played</p>}
+              ) : <p className="text-sm text-slate-500 dark:text-slate-400 mb-3">{court.matchesPlayed} matches played</p>}
               <div className="flex gap-2">
                 {court.status === 'in_use' && <Button size="sm" variant="secondary" onClick={() => releaseCourtFromMatch(court.id)}><Pause size={12} /> Release</Button>}
                 {court.status === 'available' && <Button size="sm" variant="ghost" onClick={() => updateCourtStatus(court.id, 'maintenance')}><Wrench size={12} /> Maintenance</Button>}

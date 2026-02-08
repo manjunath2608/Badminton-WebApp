@@ -1,0 +1,89 @@
+import { useNavigate, useLocation, useParams } from 'react-router-dom';
+import { LayoutDashboard, Users, Grid3X3, Trophy, BarChart3, Timer, Settings, MoreHorizontal } from 'lucide-react';
+import { useState } from 'react';
+
+const navItems = [
+  { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, path: '' },
+  { key: 'registration', label: 'Teams', icon: Users, path: '/registration' },
+  { key: 'groups', label: 'Groups', icon: Grid3X3, path: '/groups' },
+  { key: 'knockout', label: 'Knockout', icon: Trophy, path: '/knockout' },
+  { key: 'stats', label: 'Stats', icon: BarChart3, path: '/stats' },
+];
+
+const moreItems = [
+  { key: 'courts', label: '🏟️ Courts', icon: Timer, path: '/courts' },
+  { key: 'setup', label: '⚙️ Settings', icon: Settings, path: '/setup' },
+];
+
+export function BottomNav() {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [showMore, setShowMore] = useState(false);
+
+  if (!id) return null;
+
+  const basePath = `/tournament/${id}`;
+  const currentPath = location.pathname.replace(basePath, '') || '';
+
+  return (
+    <>
+      {/* More menu overlay */}
+      {showMore && (
+        <div className="fixed inset-0 z-40 lg:hidden" onClick={() => setShowMore(false)}>
+          <div className="absolute bottom-16 right-3 bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 py-2 min-w-[160px] animate-fadeIn">
+            {moreItems.map(item => (
+              <button
+                key={item.key}
+                onClick={() => { navigate(`${basePath}${item.path}`); setShowMore(false); }}
+                className={`w-full flex items-center gap-3 px-4 py-2.5 text-sm font-medium transition-colors ${
+                  currentPath === item.path
+                    ? 'text-primary-600 dark:text-primary-400 bg-primary-50 dark:bg-primary-900/20'
+                    : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
+                }`}
+              >
+                <item.icon size={18} />
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Bottom navigation bar */}
+      <nav className="fixed bottom-0 left-0 right-0 z-50 lg:hidden bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700 safe-area-pb">
+        <div className="flex items-center justify-around h-16">
+          {navItems.map(item => {
+            const isActive = currentPath === item.path;
+            return (
+              <button
+                key={item.key}
+                onClick={() => navigate(`${basePath}${item.path}`)}
+                className={`flex flex-col items-center justify-center gap-0.5 flex-1 h-full transition-colors ${
+                  isActive
+                    ? 'text-primary-600 dark:text-primary-400'
+                    : 'text-slate-400 dark:text-slate-500'
+                }`}
+              >
+                <item.icon size={20} strokeWidth={isActive ? 2.5 : 2} />
+                <span className={`text-[10px] ${isActive ? 'font-semibold' : 'font-medium'}`}>{item.label}</span>
+              </button>
+            );
+          })}
+          {/* More button */}
+          <button
+            onClick={() => setShowMore(!showMore)}
+            className={`flex flex-col items-center justify-center gap-0.5 flex-1 h-full transition-colors ${
+              moreItems.some(i => currentPath === i.path) || showMore
+                ? 'text-primary-600 dark:text-primary-400'
+                : 'text-slate-400 dark:text-slate-500'
+            }`}
+          >
+            <MoreHorizontal size={20} />
+            <span className="text-[10px] font-medium">More</span>
+          </button>
+        </div>
+      </nav>
+    </>
+  );
+}

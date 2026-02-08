@@ -9,10 +9,10 @@ const icons = {
 };
 
 const styles = {
-  success: 'bg-green-50 border-green-200 text-green-800',
-  error: 'bg-red-50 border-red-200 text-red-800',
-  warning: 'bg-amber-50 border-amber-200 text-amber-800',
-  info: 'bg-blue-50 border-blue-200 text-blue-800',
+  success: 'bg-green-50 border-green-200 text-green-800 dark:bg-green-900/40 dark:border-green-700 dark:text-green-300',
+  error: 'bg-red-50 border-red-200 text-red-800 dark:bg-red-900/40 dark:border-red-700 dark:text-red-300',
+  warning: 'bg-amber-50 border-amber-200 text-amber-800 dark:bg-amber-900/40 dark:border-amber-700 dark:text-amber-300',
+  info: 'bg-blue-50 border-blue-200 text-blue-800 dark:bg-blue-900/40 dark:border-blue-700 dark:text-blue-300',
 };
 
 const iconColors = {
@@ -40,7 +40,7 @@ export function ToastContainer() {
             <span className="text-sm font-medium flex-1">{toast.message}</span>
             <button
               onClick={() => removeToast(toast.id)}
-              className="p-0.5 rounded-lg hover:bg-black/5 transition-colors"
+              className="p-0.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
             >
               <X size={14} />
             </button>

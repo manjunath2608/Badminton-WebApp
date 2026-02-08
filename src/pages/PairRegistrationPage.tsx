@@ -56,8 +56,8 @@ export function PairRegistrationPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-start justify-between">
-        <div><h2 className="text-2xl font-bold text-slate-900">Team Registration</h2>
-          <p className="text-slate-500 mt-1">{pairs.length} pair{pairs.length !== 1 ? 's' : ''} registered</p></div>
+        <div><h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Team Registration</h2>
+          <p className="text-slate-500 dark:text-slate-400 mt-1">{pairs.length} pair{pairs.length !== 1 ? 's' : ''} registered</p></div>
         <Button onClick={() => setShowForm(true)}><Plus size={16} /> Add Pair</Button>
       </div>
 
@@ -93,17 +93,17 @@ export function PairRegistrationPage() {
             </div>
             <div className="space-y-2">
               {pairs.map((pair, i) => (
-                <div key={pair.id} className="flex items-center gap-3 p-3 rounded-lg border border-slate-100 hover:border-slate-200 transition-colors">
-                  <div className="w-8 h-8 rounded-full bg-primary-100 text-primary-700 flex items-center justify-center text-sm font-bold shrink-0">
+                <div key={pair.id} className="flex items-center gap-3 p-3 rounded-lg border border-slate-100 dark:border-slate-700 hover:border-slate-200 dark:hover:border-slate-600 transition-colors">
+                  <div className="w-8 h-8 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-400 flex items-center justify-center text-sm font-bold shrink-0">
                     {pair.seeding || i + 1}
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="font-medium text-slate-900 truncate">{pair.teamName}</div>
-                    <div className="text-xs text-slate-500">{pair.player1.name} & {pair.player2.name}</div>
+                    <div className="font-medium text-slate-900 dark:text-slate-100 truncate">{pair.teamName}</div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400">{pair.player1.name} & {pair.player2.name}</div>
                   </div>
                   {pair.seeding && pair.seeding <= 4 && <Badge variant="warning">Seed {pair.seeding}</Badge>}
                   <button onClick={() => setDeleteConfirmId(pair.id)}
-                    className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors shrink-0">
+                    className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors shrink-0">
                     <Trash2 size={15} />
                   </button>
                 </div>
@@ -113,7 +113,7 @@ export function PairRegistrationPage() {
           {pairs.length >= 4 && (
             <div className="flex items-center gap-4">
               <Button onClick={handleProceed} size="lg">Proceed to Group Stage →</Button>
-              <span className="text-sm text-slate-500">{pairs.length} pairs ready</span>
+              <span className="text-sm text-slate-500 dark:text-slate-400">{pairs.length} pairs ready</span>
             </div>
           )}
         </>

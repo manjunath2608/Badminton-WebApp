@@ -1,11 +1,14 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { useCourtStore } from '../stores/courtStore';
+import { useTemplateStore } from '../stores/templateStore';
 import { useToastStore } from '../stores/toastStore';
 import { Card, CardHeader } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { Input } from '../components/common/Input';
 import { Select } from '../components/common/Select';
+import { Modal } from '../components/common/Modal';
+import { BookmarkPlus } from 'lucide-react';
 import { useState, useEffect } from 'react';
 
 export function TournamentSetupPage() {
@@ -15,6 +18,7 @@ export function TournamentSetupPage() {
   const updateTournament = useTournamentStore((s) => s.updateTournament);
   const setStatus = useTournamentStore((s) => s.setTournamentStatus);
   const { createCourts, getCourtsByTournament, deleteCourtsByTournament } = useCourtStore();
+  const { addTemplate } = useTemplateStore();
   const addToast = useToastStore((s) => s.addToast);
 
   const [name, setName] = useState('');
@@ -26,6 +30,9 @@ export function TournamentSetupPage() {
   const [deuce, setDeuce] = useState('standard');
   const [thirdPlace, setThirdPlace] = useState(true);
   const [numGroups, setNumGroups] = useState('0');
+  const [showSaveTemplate, setShowSaveTemplate] = useState(false);
+  const [templateName, setTemplateName] = useState('');
+  const [templateDesc, setTemplateDesc] = useState('');
 
   useEffect(() => {
     if (!tournament) return;
@@ -45,13 +52,38 @@ export function TournamentSetupPage() {
     if (ex.length !== parseInt(courts)) { deleteCourtsByTournament(id); createCourts(id, parseInt(courts)); }
     else if (ex.length === 0) createCourts(id, parseInt(courts));
     if (tournament.status === 'setup') setStatus(id, 'registration');
-    addToast({ type: 'success', message: 'Tournament settings saved' });
+    addToast({ type: 'success', message: '✅ Tournament settings saved' });
+  };
+
+  const handleSaveTemplate = () => {
+    if (!templateName.trim()) return;
+    addTemplate({
+      id: `custom-${Date.now()}`,
+      name: templateName.trim(),
+      description: templateDesc.trim() || `${pts}pts, ${numSets === '1' ? '1 set' : `Best of ${numSets}`}, ${courts} courts`,
+      isBuiltIn: false,
+      icon: '📋',
+      settings: {
+        pointsPerSet: parseInt(pts),
+        numberOfSets: parseInt(numSets),
+        deuceRule: deuce as any,
+        pairsAdvancingPerGroup: 2,
+        thirdPlacePlayoff: thirdPlace,
+        numberOfGroups: parseInt(numGroups) || 0,
+      },
+      numberOfCourts: parseInt(courts),
+      createdAt: new Date().toISOString(),
+    });
+    addToast({ type: 'success', message: `📋 Template "${templateName.trim()}" saved` });
+    setShowSaveTemplate(false);
+    setTemplateName('');
+    setTemplateDesc('');
   };
 
   return (
     <div className="space-y-6">
-      <div><h2 className="text-2xl font-bold text-slate-900">Tournament Settings</h2>
-        <p className="text-slate-500 mt-1">Configure your tournament details and rules</p></div>
+      <div><h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">⚙️ Tournament Settings</h2>
+        <p className="text-slate-500 dark:text-slate-400 mt-1">Configure your tournament details and rules</p></div>
       <Card>
         <CardHeader title="General Information" />
         <div className="grid gap-4 sm:grid-cols-2">
@@ -77,7 +109,7 @@ export function TournamentSetupPage() {
         </div>
       </Card>
       <Card>
-        <CardHeader title="Match Rules" subtitle="Standard badminton doubles rules" />
+        <CardHeader title="🏸 Match Rules" subtitle="Standard badminton doubles rules" />
         <div className="grid gap-4 sm:grid-cols-3">
           <Select label="Points per Set" value={pts} onChange={(e) => setPts(e.target.value)}
             options={[{value:'11',label:'11 points'},{value:'15',label:'15 points'},{value:'21',label:'21 points'}]} />
@@ -88,14 +120,31 @@ export function TournamentSetupPage() {
         </div>
         <label className="flex items-center gap-2.5 mt-4 cursor-pointer">
           <input type="checkbox" checked={thirdPlace} onChange={(e) => setThirdPlace(e.target.checked)}
-            className="w-4 h-4 rounded border-slate-300 text-primary-600 focus:ring-primary-500" />
-          <span className="text-sm text-slate-700">Include 3rd place playoff</span>
+            className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-primary-600 focus:ring-primary-500 dark:bg-slate-700" />
+          <span className="text-sm text-slate-700 dark:text-slate-300">Include 3rd place playoff</span>
         </label>
       </Card>
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-4 flex-wrap">
         <Button onClick={handleSave}>Save Settings</Button>
         <Button variant="secondary" onClick={() => navigate(`/tournament/${id}/registration`)}>Go to Registration →</Button>
+        <Button variant="ghost" onClick={() => setShowSaveTemplate(true)}>
+          <BookmarkPlus size={16} /> Save as Template
+        </Button>
       </div>
+
+      <Modal isOpen={showSaveTemplate} onClose={() => setShowSaveTemplate(false)} title="📋 Save as Template" size="sm">
+        <div className="space-y-4">
+          <Input label="Template Name" value={templateName} onChange={(e) => setTemplateName(e.target.value)} placeholder="e.g. My Custom Format" required autoFocus />
+          <Input label="Description (optional)" value={templateDesc} onChange={(e) => setTemplateDesc(e.target.value)} placeholder="Brief description of the format" />
+          <div className="text-xs text-slate-500 dark:text-slate-400 p-3 bg-slate-50 dark:bg-slate-700/50 rounded-lg">
+            Settings: {pts}pts · {numSets === '1' ? '1 set' : `Best of ${numSets}`} · {deuce === 'standard' ? 'Standard deuce' : 'No deuce'} · {courts} courts · {numGroups === '0' ? 'Auto groups' : `${numGroups} groups`}
+          </div>
+          <div className="flex gap-3">
+            <Button onClick={handleSaveTemplate} disabled={!templateName.trim()}>Save Template</Button>
+            <Button variant="ghost" onClick={() => setShowSaveTemplate(false)}>Cancel</Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

@@ -1,10 +1,13 @@
 import { Outlet, NavLink, useParams, useNavigate } from 'react-router-dom';
 import { useTournamentStore } from '../stores/tournamentStore';
-import { LayoutDashboard, Users, Grid3X3, Trophy, Timer, BarChart3, Settings, ChevronLeft, Menu, X } from 'lucide-react';
-import { useState } from 'react';
+import { LayoutDashboard, Users, Grid3X3, Trophy, Timer, BarChart3, Settings, ChevronLeft } from 'lucide-react';
 import { formatTournamentStatus } from '../utils/formatters';
 import { TournamentStepper } from './TournamentStepper';
 import { ToastContainer } from './common/Toast';
+import { ThemeToggle } from './common/ThemeToggle';
+import { BottomNav } from './BottomNav';
+import { SyncStatusIndicator } from './SyncStatusIndicator';
+import { useSyncStatus } from './FirebaseSyncProvider';
 
 const navItems = [
   { to: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -20,13 +23,13 @@ export function Layout() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const tournament = useTournamentStore((s) => (id ? s.tournaments[id] : undefined));
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const syncStatus = useSyncStatus();
 
   if (!tournament) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-900">
         <div className="text-center">
-          <h2 className="text-2xl font-bold text-slate-800 mb-2">Tournament not found</h2>
+          <h2 className="text-2xl font-bold text-slate-800 dark:text-slate-200 mb-2">Tournament not found</h2>
           <button onClick={() => navigate('/')} className="text-primary-600 hover:text-primary-700 font-medium">Go back to home</button>
         </div>
       </div>
@@ -34,51 +37,64 @@ export function Layout() {
   }
 
   const statusColors: Record<string, string> = {
-    setup: 'bg-slate-100 text-slate-700', registration: 'bg-blue-100 text-blue-700',
-    group_stage: 'bg-amber-100 text-amber-700', knockout: 'bg-purple-100 text-purple-700',
-    completed: 'bg-green-100 text-green-700',
+    setup: 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-300', registration: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400',
+    group_stage: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400', knockout: 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-400',
+    completed: 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400',
   };
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <div className="lg:hidden fixed top-0 left-0 right-0 h-16 bg-white border-b border-slate-200 z-40 flex items-center px-4">
-        <button onClick={() => setSidebarOpen(!sidebarOpen)} className="p-2 -ml-2 text-slate-600">
-          {sidebarOpen ? <X size={24} /> : <Menu size={24} />}
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-900">
+      {/* Mobile top bar - simplified, just tournament name */}
+      <div className="lg:hidden fixed top-0 left-0 right-0 h-14 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 z-40 flex items-center px-4">
+        <button onClick={() => navigate('/')} className="p-1.5 -ml-1.5 text-slate-500 dark:text-slate-400">
+          <ChevronLeft size={20} />
         </button>
-        <span className="ml-3 font-semibold text-slate-800 truncate">{tournament.name}</span>
+        <span className="ml-2 font-semibold text-slate-800 dark:text-slate-200 truncate flex-1">{tournament.name}</span>
+        <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${statusColors[tournament.status] || ''}`}>
+          {formatTournamentStatus(tournament.status)}
+        </span>
       </div>
-      {sidebarOpen && <div className="lg:hidden fixed inset-0 bg-black/30 z-40" onClick={() => setSidebarOpen(false)} />}
-      <aside className={`fixed top-0 left-0 h-full w-64 bg-white border-r border-slate-200/80 z-50 transition-transform duration-300 ease-out lg:translate-x-0 shadow-xl lg:shadow-none ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-        <div className="h-full flex flex-col">
-          <div className="p-5 border-b border-slate-100">
-            <button onClick={() => navigate('/')} className="flex items-center gap-2 text-slate-500 hover:text-slate-700 text-sm mb-3">
-              <ChevronLeft size={16} /> All Tournaments
-            </button>
-            <h1 className="font-bold text-slate-900 truncate">{tournament.name}</h1>
-            <span className={`inline-block text-xs px-2 py-0.5 rounded-full font-medium mt-1 ${statusColors[tournament.status] || ''}`}>
-              {formatTournamentStatus(tournament.status)}
-            </span>
-          </div>
 
-          {/* Tournament Progress Stepper */}
-          <div className="border-b border-slate-100">
-            <TournamentStepper status={tournament.status} />
-          </div>
+      {/* Desktop sidebar - hidden on mobile */}
+      <aside className="hidden lg:flex fixed top-0 left-0 h-full w-64 bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-700/80 z-50 shadow-none flex-col">
+        <div className="p-5 border-b border-slate-100 dark:border-slate-700">
+          <button onClick={() => navigate('/')} className="flex items-center gap-2 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 text-sm mb-3">
+            <ChevronLeft size={16} /> All Tournaments
+          </button>
+          <h1 className="font-bold text-slate-900 dark:text-slate-100 truncate">{tournament.name}</h1>
+          <span className={`inline-block text-xs px-2 py-0.5 rounded-full font-medium mt-1 ${statusColors[tournament.status] || ''}`}>
+            {formatTournamentStatus(tournament.status)}
+          </span>
+        </div>
 
-          <nav className="flex-1 p-3 space-y-0.5 overflow-y-auto">
-            {navItems.map((item) => (
-              <NavLink key={item.to} to={`/tournament/${id}/${item.to}`} onClick={() => setSidebarOpen(false)}
-                className={({ isActive }) => `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 ${isActive ? 'bg-primary-50 text-primary-700 shadow-sm shadow-primary-100/50' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'}`}>
-                <item.icon size={18} />{item.label}
-              </NavLink>
-            ))}
-          </nav>
-          <div className="p-4 border-t border-slate-100 text-xs text-slate-400">Badminton Tournament Manager</div>
+        {/* Tournament Progress Stepper */}
+        <div className="border-b border-slate-100 dark:border-slate-700">
+          <TournamentStepper status={tournament.status} />
+        </div>
+
+        <nav className="flex-1 p-3 space-y-0.5 overflow-y-auto">
+          {navItems.map((item) => (
+            <NavLink key={item.to} to={`/tournament/${id}/${item.to}`}
+              className={({ isActive }) => `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 ${isActive ? 'bg-primary-50 text-primary-700 shadow-sm shadow-primary-100/50 dark:bg-primary-900/30 dark:text-primary-400' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200'}`}>
+              <item.icon size={18} />{item.label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="p-4 border-t border-slate-100 dark:border-slate-700 space-y-3">
+          <ThemeToggle />
+          <SyncStatusIndicator status={syncStatus} />
+          <div className="text-xs text-slate-400 dark:text-slate-500">🏸 Badminton Tournament Manager</div>
         </div>
       </aside>
-      <main className="lg:ml-64 pt-16 lg:pt-0 min-h-screen">
+
+      {/* Main content - adjusted for mobile bottom nav and top bar */}
+      <main className="lg:ml-64 pt-14 lg:pt-0 pb-20 lg:pb-0 min-h-screen">
         <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto animate-fadeIn"><Outlet /></div>
       </main>
+
+      {/* Mobile bottom navigation */}
+      <BottomNav />
+
       <ToastContainer />
     </div>
   );

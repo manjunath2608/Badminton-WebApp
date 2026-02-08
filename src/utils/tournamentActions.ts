@@ -3,6 +3,7 @@ import { usePairStore } from '../stores/pairStore';
 import { useMatchStore } from '../stores/matchStore';
 import { useGroupStore } from '../stores/groupStore';
 import { useCourtStore } from '../stores/courtStore';
+import { useScoreHistoryStore } from '../stores/scoreHistoryStore';
 
 export function deleteTournamentCascade(tournamentId: string): void {
   // Delete all related data first, then the tournament
@@ -10,6 +11,7 @@ export function deleteTournamentCascade(tournamentId: string): void {
   useGroupStore.getState().deleteGroupsByTournament(tournamentId);
   useCourtStore.getState().deleteCourtsByTournament(tournamentId);
   usePairStore.getState().deletePairsByTournament(tournamentId);
+  useScoreHistoryStore.getState().deleteEventsByTournament(tournamentId);
 
   // Remove bracket data from localStorage
   try {

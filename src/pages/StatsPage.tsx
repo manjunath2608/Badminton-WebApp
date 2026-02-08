@@ -38,7 +38,7 @@ export function StatsPage() {
   if (!tid) return null;
   const done = allM.filter(m => m.status==='completed'||m.status==='forfeit');
   if (done.length === 0) return (
-    <div className="space-y-6"><h2 className="text-2xl font-bold text-slate-900">Statistics</h2>
+    <div className="space-y-6"><h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Statistics</h2>
       <EmptyState icon={BarChart3} title="No stats yet" description="Statistics will appear once matches have been completed." /></div>
   );
 
@@ -51,8 +51,8 @@ export function StatsPage() {
     <div className="space-y-6">
       <div className="flex items-start justify-between">
         <div>
-          <h2 className="text-2xl font-bold text-slate-900">Statistics</h2>
-          <p className="text-slate-500 mt-1">{done.length} matches completed across {pairs.length} pairs</p>
+          <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Statistics</h2>
+          <p className="text-slate-500 dark:text-slate-400 mt-1">{done.length} matches completed across {pairs.length} pairs</p>
         </div>
         <Button variant="ghost" size="sm" onClick={handleExportCSV}>
           <Download size={16} /> Export CSV
@@ -62,10 +62,10 @@ export function StatsPage() {
       {stats.length > 0 && stats[0].played > 0 && (
         <div className="grid gap-4 sm:grid-cols-3">
           {stats.slice(0, 3).map((s, i) => (
-            <Card key={s.pairId} className={i===0?'border-amber-200 bg-gradient-to-br from-amber-50 to-white':''}>
-              <div className="flex items-center gap-3 mb-2">{i===0&&<Trophy size={20} className="text-amber-500"/>}<Badge variant={i===0?'warning':'default'}>#{i+1}</Badge></div>
-              <div className="font-semibold text-slate-900">{s.teamName}</div>
-              <div className="text-sm text-slate-500 mt-1">{s.won}W - {s.lost}L &middot; {Math.round(s.winRate*100)}% win rate</div>
+            <Card key={s.pairId} className={i===0?'border-amber-200 dark:border-amber-700 bg-gradient-to-br from-amber-50 dark:from-amber-900/30 to-white dark:to-slate-800':''}>
+              <div className="flex items-center gap-3 mb-2">{i===0&&<Trophy size={20} className="text-amber-500"/>}<Badge variant={i===0?'warning':'default'}>{i===0?'🥇':i===1?'🥈':'🥉'} #{i+1}</Badge></div>
+              <div className="font-semibold text-slate-900 dark:text-slate-100">{s.teamName}</div>
+              <div className="text-sm text-slate-500 dark:text-slate-400 mt-1">{s.won}W - {s.lost}L &middot; {Math.round(s.winRate*100)}% win rate</div>
             </Card>
           ))}
         </div>
@@ -76,7 +76,7 @@ export function StatsPage() {
           <CardHeader title="All Teams" action={
             <div className="flex gap-1">
               {(['winRate','won','ptsFor'] as const).map(k => (
-                <button key={k} onClick={() => setSortBy(k)} className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${sortBy===k?'bg-primary-100 text-primary-700':'text-slate-500 hover:bg-slate-100'}`}>
+                <button key={k} onClick={() => setSortBy(k)} className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${sortBy===k?'bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-400':'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'}`}>
                   {k==='winRate'?'Win Rate':k==='won'?'Wins':'Points'}
                 </button>
               ))}
@@ -85,28 +85,28 @@ export function StatsPage() {
         </div>
         <ScrollableTable>
           <table className="w-full text-sm">
-            <thead><tr className="border-y border-slate-100 bg-slate-50/50">
-              <th className="text-left py-3 px-5 font-medium text-slate-500">#</th>
-              <th className="text-left py-3 px-3 font-medium text-slate-500">Team</th>
-              <th className="text-center py-3 px-2 font-medium text-slate-500">P</th>
-              <th className="text-center py-3 px-2 font-medium text-slate-500">W</th>
-              <th className="text-center py-3 px-2 font-medium text-slate-500">L</th>
-              <th className="text-center py-3 px-2 font-medium text-slate-500">Win%</th>
-              <th className="text-center py-3 px-2 font-medium text-slate-500">Sets</th>
-              <th className="text-center py-3 px-2 font-medium text-slate-500">Pts</th>
-              <th className="text-center py-3 px-2 font-medium text-slate-500">Avg/M</th>
+            <thead><tr className="border-y border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50">
+              <th className="text-left py-3 px-5 font-medium text-slate-500 dark:text-slate-400">#</th>
+              <th className="text-left py-3 px-3 font-medium text-slate-500 dark:text-slate-400">Team</th>
+              <th className="text-center py-3 px-2 font-medium text-slate-500 dark:text-slate-400">P</th>
+              <th className="text-center py-3 px-2 font-medium text-slate-500 dark:text-slate-400">W</th>
+              <th className="text-center py-3 px-2 font-medium text-slate-500 dark:text-slate-400">L</th>
+              <th className="text-center py-3 px-2 font-medium text-slate-500 dark:text-slate-400">Win%</th>
+              <th className="text-center py-3 px-2 font-medium text-slate-500 dark:text-slate-400">Sets</th>
+              <th className="text-center py-3 px-2 font-medium text-slate-500 dark:text-slate-400">Pts</th>
+              <th className="text-center py-3 px-2 font-medium text-slate-500 dark:text-slate-400">Avg/M</th>
             </tr></thead>
             <tbody>{stats.map((s, i) => (
-              <tr key={s.pairId} className="border-b border-slate-50 hover:bg-slate-50/50">
-                <td className="py-3 px-5 text-slate-500">{i+1}</td>
-                <td className="py-3 px-3 font-medium text-slate-900">{s.teamName}</td>
-                <td className="py-3 px-2 text-center">{s.played}</td>
-                <td className="py-3 px-2 text-center font-medium text-green-600">{s.won}</td>
-                <td className="py-3 px-2 text-center text-red-500">{s.lost}</td>
-                <td className="py-3 px-2 text-center font-medium">{s.played>0?Math.round(s.winRate*100):0}%</td>
-                <td className="py-3 px-2 text-center">{s.sw}-{s.sl}</td>
-                <td className="py-3 px-2 text-center">{s.ptsFor}</td>
-                <td className="py-3 px-2 text-center">{s.avg}</td>
+              <tr key={s.pairId} className="border-b border-slate-50 dark:border-slate-700/50 hover:bg-slate-50/50 dark:hover:bg-slate-700/30">
+                <td className="py-3 px-5 text-slate-500 dark:text-slate-400">{i+1}</td>
+                <td className="py-3 px-3 font-medium text-slate-900 dark:text-slate-100">{s.teamName}</td>
+                <td className="py-3 px-2 text-center text-slate-700 dark:text-slate-300">{s.played}</td>
+                <td className="py-3 px-2 text-center font-medium text-green-600 dark:text-green-400">{s.won}</td>
+                <td className="py-3 px-2 text-center text-red-500 dark:text-red-400">{s.lost}</td>
+                <td className="py-3 px-2 text-center font-medium text-slate-700 dark:text-slate-300">{s.played>0?Math.round(s.winRate*100):0}%</td>
+                <td className="py-3 px-2 text-center text-slate-700 dark:text-slate-300">{s.sw}-{s.sl}</td>
+                <td className="py-3 px-2 text-center text-slate-700 dark:text-slate-300">{s.ptsFor}</td>
+                <td className="py-3 px-2 text-center text-slate-700 dark:text-slate-300">{s.avg}</td>
               </tr>
             ))}</tbody>
           </table>

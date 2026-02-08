@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --color-primary-50: #eff6ff;
   --color-primary-100: #dbeafe;
@@ -49,6 +51,17 @@ body {
 
 html {
   scroll-behavior: smooth;
+}
+
+/* ─── Dark Mode Base ─── */
+html.dark {
+  background-color: #0f172a;
+  color-scheme: dark;
+}
+
+html.dark body {
+  background-color: #0f172a;
+  color: #e2e8f0;
 }
 
 /* ─── Animations ─── */
@@ -125,8 +138,33 @@ html {
   background: #94a3b8;
 }
 
+/* Dark scrollbar */
+html.dark ::-webkit-scrollbar-thumb {
+  background: #475569;
+}
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+
+/* ─── Mobile Safe Area ─── */
+.safe-area-pb {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Touch target improvements for mobile */
+@media (max-width: 1023px) {
+  input[type="number"] {
+    font-size: 16px; /* Prevents zoom on iOS */
+  }
+  select {
+    font-size: 16px;
+  }
+}
+
 /* ─── Print ─── */
 @media print {
+  /* Force light theme for printing */
+  html.dark body { background-color: white; color: #1e293b; }
   body { background-color: white; }
 
   aside, nav, .toast-container, [data-print-hide] {
