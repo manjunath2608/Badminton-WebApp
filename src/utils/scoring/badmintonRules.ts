@@ -1,0 +1,110 @@
+import { SetScore, MatchScore, TournamentSettings } from '../../types';
+
+export function isSetComplete(set: SetScore, settings: TournamentSettings): boolean {
+  const target = settings.pointsPerSet;
+  const { pair1Points: p1, pair2Points: p2 } = set;
+
+  if (settings.deuceRule === 'no_deuce') {
+    return p1 >= target || p2 >= target;
+  }
+
+  const maxPoints = target + 9;
+  if (p1 >= maxPoints || p2 >= maxPoints) return true;
+  if (p1 >= target && p1 - p2 >= 2) return true;
+  if (p2 >= target && p2 - p1 >= 2) return true;
+
+  return false;
+}
+
+export function getSetWinner(set: SetScore, settings: TournamentSettings): 'pair1' | 'pair2' | undefined {
+  if (!isSetComplete(set, settings)) return undefined;
+  if (set.pair1Points > set.pair2Points) return 'pair1';
+  if (set.pair2Points > set.pair1Points) return 'pair2';
+  return undefined;
+}
+
+export function validateSetScore(
+  p1: number,
+  p2: number,
+  settings: TournamentSettings
+): { valid: boolean; error?: string } {
+  const target = settings.pointsPerSet;
+  const maxPoints = settings.deuceRule === 'standard' ? target + 9 : target;
+
+  if (p1 < 0 || p2 < 0) return { valid: false, error: 'Points cannot be negative' };
+  if (p1 > maxPoints || p2 > maxPoints) return { valid: false, error: 'Points cannot exceed ' + maxPoints };
+
+  const winner = Math.max(p1, p2);
+  const loser = Math.min(p1, p2);
+
+  // Game still in progress (no one reached target yet)
+  if (winner < target) return { valid: true };
+
+  if (winner >= target) {
+    if (settings.deuceRule === 'no_deuce') {
+      if (winner > target) return { valid: false, error: 'Max score is ' + target + ' in no-deuce mode' };
+      return { valid: true };
+    }
+    if (winner === maxPoints) {
+      if (loser !== maxPoints - 1) return { valid: false, error: 'At cap (' + maxPoints + '), loser must have ' + (maxPoints - 1) };
+      return { valid: true };
+    }
+    if (winner - loser !== 2 && winner >= target) {
+      if (loser >= target - 1) {
+        return { valid: false, error: 'In deuce, winning margin must be exactly 2' };
+      }
+      if (winner > target) {
+        return { valid: false, error: 'Score should be ' + target + ' when winning without deuce' };
+      }
+    }
+  }
+
+  return { valid: true };
+}
+
+export function calculateMatchScore(
+  sets: SetScore[],
+  pair1Id: string,
+  pair2Id: string,
+  settings: TournamentSettings
+): MatchScore {
+  let setsWonByPair1 = 0;
+  let setsWonByPair2 = 0;
+  let totalPointsPair1 = 0;
+  let totalPointsPair2 = 0;
+
+  const completeSets = sets.map(set => {
+    const complete = isSetComplete(set, settings);
+    const winner = getSetWinner(set, settings);
+
+    if (winner === 'pair1') setsWonByPair1++;
+    if (winner === 'pair2') setsWonByPair2++;
+
+    totalPointsPair1 += set.pair1Points;
+    totalPointsPair2 += set.pair2Points;
+
+    return {
+      ...set,
+      isComplete: complete,
+      winnerId: winner === 'pair1' ? pair1Id : winner === 'pair2' ? pair2Id : undefined,
+    };
+  });
+
+  const setsToWin = Math.ceil(settings.numberOfSets / 2);
+  const matchComplete = setsWonByPair1 >= setsToWin || setsWonByPair2 >= setsToWin;
+
+  let winnerId: string | undefined;
+  if (matchComplete) {
+    winnerId = setsWonByPair1 > setsWonByPair2 ? pair1Id : pair2Id;
+  }
+
+  return {
+    sets: completeSets,
+    setsWonByPair1,
+    setsWonByPair2,
+    totalPointsPair1,
+    totalPointsPair2,
+    winnerId,
+    isComplete: matchComplete,
+  };
+}

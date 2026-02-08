@@ -1,0 +1,303 @@
+import { v4 as uuidv4 } from 'uuid';
+import { BracketSlot, KnockoutBracket, GroupStanding, Match, MatchStage } from '../../types';
+
+function createEmptyMatch(tournamentId: string, stage: MatchStage): Match {
+  return {
+    id: uuidv4(),
+    tournamentId,
+    pair1Id: '',
+    pair2Id: '',
+    score: {
+      sets: [],
+      setsWonByPair1: 0,
+      setsWonByPair2: 0,
+      totalPointsPair1: 0,
+      totalPointsPair2: 0,
+      isComplete: false,
+    },
+    status: 'scheduled',
+    stage,
+    createdAt: new Date().toISOString(),
+  };
+}
+
+/**
+ * Get the smallest power of 2 that is >= n
+ */
+function nextPowerOf2(n: number): number {
+  let p = 1;
+  while (p < n) p *= 2;
+  return p;
+}
+
+/**
+ * Generate standard tournament seeding positions for a bracket of size n.
+ * E.g., for 8: [1,8,5,4,3,6,7,2] — keeps top seeds apart.
+ */
+function generateSeedPositions(bracketSize: number): number[] {
+  if (bracketSize === 1) return [1];
+  if (bracketSize === 2) return [1, 2];
+
+  let positions: number[] = [1, 2];
+  let currentSize = 2;
+
+  while (currentSize < bracketSize) {
+    const nextSize = currentSize * 2;
+    const expanded: number[] = [];
+    for (let i = 0; i < positions.length; i++) {
+      expanded.push(positions[i]);
+      expanded.push(nextSize + 1 - positions[i]);
+    }
+    positions = expanded;
+    currentSize = nextSize;
+  }
+
+  return positions;
+}
+
+/**
+ * Determine the stage name for a given round depth from the final.
+ * roundsFromFinal: 0 = final, 1 = semifinal, 2 = quarterfinal, 3 = round_of_16
+ */
+function getStageForRound(roundsFromFinal: number): MatchStage {
+  switch (roundsFromFinal) {
+    case 0: return 'final';
+    case 1: return 'semifinal';
+    case 2: return 'quarterfinal';
+    default: return 'round_of_16';
+  }
+}
+
+/**
+ * Collect qualified pairs across all groups using cross-group seeding.
+ * Order: Group A #1, Group B #1, Group C #1, ..., Group A #2, Group B #2, ...
+ * This ensures group winners are seeded highest and face runners-up.
+ */
+function collectQualifiedPairs(
+  standingsByGroup: Map<string, GroupStanding[]>,
+  groupNames: string[],
+  pairsAdvancingPerGroup: number
+): string[] {
+  const qualified: string[] = [];
+
+  for (let rank = 0; rank < pairsAdvancingPerGroup; rank++) {
+    for (const groupName of groupNames) {
+      const standings = standingsByGroup.get(groupName);
+      if (standings && standings.length > rank) {
+        qualified.push(standings[rank].pairId);
+      }
+    }
+  }
+
+  return qualified;
+}
+
+export function generateKnockoutBracket(
+  tournamentId: string,
+  standingsByGroup: Map<string, GroupStanding[]>,
+  groupNames: string[],
+  thirdPlacePlayoff: boolean,
+  pairsAdvancingPerGroup: number = 2
+): { bracket: KnockoutBracket; matches: Match[] } {
+  const slots: BracketSlot[] = [];
+  const matches: Match[] = [];
+
+  // Collect all qualified pairs with proper seeding order
+  const qualifiedPairs = collectQualifiedPairs(standingsByGroup, groupNames, pairsAdvancingPerGroup);
+  const numPairs = qualifiedPairs.length;
+
+  if (numPairs < 2) {
+    return {
+      bracket: { id: uuidv4(), tournamentId, slots, createdAt: new Date().toISOString() },
+      matches,
+    };
+  }
+
+  // Determine bracket size (power of 2)
+  const bracketSize = nextPowerOf2(numPairs);
+
+  // Calculate number of rounds
+  const totalRounds = Math.log2(bracketSize);
+  const seedPositions = generateSeedPositions(bracketSize);
+
+  // Place pairs into bracket positions using seeding
+  const bracketPairs: (string | null)[] = new Array(bracketSize).fill(null);
+  for (let i = 0; i < bracketSize; i++) {
+    const seedIndex = seedPositions[i] - 1;
+    if (seedIndex < numPairs) {
+      bracketPairs[i] = qualifiedPairs[seedIndex];
+    }
+  }
+
+  // Track rounds for building source references
+  interface RoundInfo {
+    matchId: string;
+    pair1Id: string;
+    pair2Id: string;
+    stage: MatchStage;
+    position: number;
+    isBye: boolean;
+  }
+
+  const allRounds: RoundInfo[][] = [];
+
+  // First round
+  const firstRoundMatchCount = bracketSize / 2;
+  const firstRoundStage = getStageForRound(totalRounds - 1);
+  const firstRound: RoundInfo[] = [];
+
+  for (let i = 0; i < firstRoundMatchCount; i++) {
+    const p1 = bracketPairs[i * 2];
+    const p2 = bracketPairs[i * 2 + 1];
+    const isBye = p1 === null || p2 === null;
+
+    const match = createEmptyMatch(tournamentId, firstRoundStage);
+    match.pair1Id = p1 || '';
+    match.pair2Id = p2 || '';
+
+    if (isBye) {
+      const winnerId = p1 || p2 || '';
+      match.status = 'completed';
+      match.score = {
+        sets: [],
+        setsWonByPair1: p1 ? 1 : 0,
+        setsWonByPair2: p2 ? 1 : 0,
+        totalPointsPair1: 0,
+        totalPointsPair2: 0,
+        winnerId,
+        isComplete: true,
+      };
+      match.completedAt = new Date().toISOString();
+    }
+
+    matches.push(match);
+
+    const slot: BracketSlot = {
+      id: uuidv4(),
+      stage: firstRoundStage,
+      position: i,
+      pair1Id: p1 || undefined,
+      pair2Id: p2 || undefined,
+      matchId: match.id,
+    };
+    if (isBye) {
+      slot.winnerId = p1 || p2 || undefined;
+    }
+    slots.push(slot);
+
+    firstRound.push({
+      matchId: match.id,
+      pair1Id: p1 || '',
+      pair2Id: p2 || '',
+      stage: firstRoundStage,
+      position: i,
+      isBye,
+    });
+  }
+  allRounds.push(firstRound);
+
+  // Subsequent rounds
+  for (let round = 1; round < totalRounds; round++) {
+    const prevRound = allRounds[round - 1];
+    const currentMatchCount = prevRound.length / 2;
+    const stage = getStageForRound(totalRounds - 1 - round);
+    const currentRound: RoundInfo[] = [];
+
+    for (let i = 0; i < currentMatchCount; i++) {
+      const prev1 = prevRound[i * 2];
+      const prev2 = prevRound[i * 2 + 1];
+
+      const match = createEmptyMatch(tournamentId, stage);
+
+      // If previous matches were BYEs, auto-advance the winner
+      const p1Winner = prev1.isBye ? (prev1.pair1Id || prev1.pair2Id) : '';
+      const p2Winner = prev2.isBye ? (prev2.pair1Id || prev2.pair2Id) : '';
+
+      if (p1Winner) match.pair1Id = p1Winner;
+      if (p2Winner) match.pair2Id = p2Winner;
+
+      matches.push(match);
+
+      const slot: BracketSlot = {
+        id: uuidv4(),
+        stage,
+        position: i,
+        matchId: match.id,
+        pair1Source: { stage: prev1.stage, position: prev1.position, result: 'winner' },
+        pair2Source: { stage: prev2.stage, position: prev2.position, result: 'winner' },
+      };
+      if (p1Winner) slot.pair1Id = p1Winner;
+      if (p2Winner) slot.pair2Id = p2Winner;
+      slots.push(slot);
+
+      currentRound.push({
+        matchId: match.id,
+        pair1Id: p1Winner,
+        pair2Id: p2Winner,
+        stage,
+        position: i,
+        isBye: false,
+      });
+    }
+    allRounds.push(currentRound);
+  }
+
+  // Third place playoff (between semifinal losers)
+  if (thirdPlacePlayoff && totalRounds >= 2) {
+    // Find the semifinal round
+    const sfRound = allRounds.find(r => r.length > 0 && r[0].stage === 'semifinal');
+    if (sfRound && sfRound.length === 2) {
+      const thirdMatch = createEmptyMatch(tournamentId, 'third_place');
+      matches.push(thirdMatch);
+      slots.push({
+        id: uuidv4(),
+        stage: 'third_place',
+        position: 0,
+        matchId: thirdMatch.id,
+        pair1Source: { stage: 'semifinal', position: sfRound[0].position, result: 'loser' },
+        pair2Source: { stage: 'semifinal', position: sfRound[1].position, result: 'loser' },
+      });
+    }
+  }
+
+  return {
+    bracket: { id: uuidv4(), tournamentId, slots, createdAt: new Date().toISOString() },
+    matches,
+  };
+}
+
+export function advanceWinner(
+  bracket: KnockoutBracket,
+  matchId: string,
+  winnerId: string,
+  loserId: string,
+  allMatches: Match[]
+): { updatedBracket: KnockoutBracket; updatedMatches: Match[] } {
+  const updatedSlots = bracket.slots.map(s => ({ ...s }));
+  const updatedMatches = allMatches.map(m => ({ ...m }));
+
+  const currentSlot = updatedSlots.find(s => s.matchId === matchId);
+  if (!currentSlot) return { updatedBracket: bracket, updatedMatches: allMatches };
+
+  currentSlot.winnerId = winnerId;
+
+  updatedSlots.forEach(slot => {
+    if (slot.pair1Source?.stage === currentSlot.stage && slot.pair1Source?.position === currentSlot.position) {
+      const id = slot.pair1Source.result === 'winner' ? winnerId : loserId;
+      slot.pair1Id = id;
+      const match = updatedMatches.find(m => m.id === slot.matchId);
+      if (match) match.pair1Id = id;
+    }
+    if (slot.pair2Source?.stage === currentSlot.stage && slot.pair2Source?.position === currentSlot.position) {
+      const id = slot.pair2Source.result === 'winner' ? winnerId : loserId;
+      slot.pair2Id = id;
+      const match = updatedMatches.find(m => m.id === slot.matchId);
+      if (match) match.pair2Id = id;
+    }
+  });
+
+  return {
+    updatedBracket: { ...bracket, slots: updatedSlots },
+    updatedMatches,
+  };
+}

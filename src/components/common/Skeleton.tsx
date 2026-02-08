@@ -1,0 +1,55 @@
+interface SkeletonProps {
+  className?: string;
+}
+
+export function Skeleton({ className = '' }: SkeletonProps) {
+  return <div className={`animate-pulse bg-slate-200 rounded-lg ${className}`} />;
+}
+
+export function CardSkeleton() {
+  return (
+    <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+      <Skeleton className="h-5 w-32 mb-3" />
+      <Skeleton className="h-4 w-full mb-2" />
+      <Skeleton className="h-4 w-3/4" />
+    </div>
+  );
+}
+
+export function StatCardSkeleton() {
+  return (
+    <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
+      <div className="flex items-center gap-3">
+        <Skeleton className="w-10 h-10 rounded-xl" />
+        <div className="flex-1">
+          <Skeleton className="h-6 w-12 mb-1" />
+          <Skeleton className="h-3 w-16" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function TableRowSkeleton({ cols = 5 }: { cols?: number }) {
+  return (
+    <tr>
+      {Array.from({ length: cols }).map((_, i) => (
+        <td key={i} className="py-3 px-3">
+          <Skeleton className="h-4 w-full" />
+        </td>
+      ))}
+    </tr>
+  );
+}
+
+export function MatchCardSkeleton() {
+  return (
+    <div className="flex items-center gap-3 p-3 rounded-lg border border-slate-100">
+      <div className="flex-1">
+        <Skeleton className="h-4 w-24 mb-1" />
+        <Skeleton className="h-4 w-20" />
+      </div>
+      <Skeleton className="h-8 w-16 rounded-lg" />
+    </div>
+  );
+}

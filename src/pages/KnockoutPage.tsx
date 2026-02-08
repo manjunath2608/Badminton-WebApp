@@ -1,0 +1,396 @@
+import { useParams } from 'react-router-dom';
+import { useTournamentStore } from '../stores/tournamentStore';
+import { useGroupStore } from '../stores/groupStore';
+import { useMatchStore } from '../stores/matchStore';
+import { usePairStore } from '../stores/pairStore';
+import { Card } from '../components/common/Card';
+import { Button } from '../components/common/Button';
+import { Modal } from '../components/common/Modal';
+import { Trophy, Play, Crown, Printer } from 'lucide-react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
+import { generateKnockoutBracket, advanceWinner } from '../utils/algorithms/bracketGenerator';
+import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
+import { calculateMatchScore } from '../utils/scoring/badmintonRules';
+import { formatMatchScoreLine, formatStageName } from '../utils/formatters';
+import { KnockoutBracket, BracketSlot, SetScore, MatchStage, Match } from '../types';
+import { useToastStore } from '../stores/toastStore';
+
+export function KnockoutPage() {
+  const { id: tid } = useParams<{ id: string }>();
+  const tournament = useTournamentStore((s) => tid ? s.tournaments[tid] : undefined);
+  const setTournamentStatus = useTournamentStore((s) => s.setTournamentStatus);
+  const { getGroupsByTournament } = useGroupStore();
+  const { addMatches, getMatch, completeMatch, updateMatchScore, startMatch, getMatchesByGroup } = useMatchStore();
+  const { getPairsByTournament, getPair } = usePairStore();
+  const groups = getGroupsByTournament(tid || '');
+  const pairs = getPairsByTournament(tid || '');
+  const addToast = useToastStore((s) => s.addToast);
+  const [bracket, setBracket] = useState<KnockoutBracket | null>(null);
+  const [scoringId, setScoringId] = useState<string | null>(null);
+  const [generating, setGenerating] = useState(false);
+  const es = (): SetScore => ({ pair1Points: 0, pair2Points: 0, isComplete: false });
+  const [sets, setSets] = useState<SetScore[]>([es(), es(), es()]);
+
+  const pairNames = useMemo(() => {
+    const m = new Map<string, string>();
+    pairs.forEach(p => m.set(p.id, p.teamName));
+    return m;
+  }, [pairs]);
+
+  useEffect(() => {
+    if (!tid) return;
+    try {
+      const s = localStorage.getItem(`badminton-bracket-${tid}`);
+      if (s) setBracket(JSON.parse(s));
+    } catch { /* ignore */ }
+  }, [tid]);
+
+  const handleGenerate = useCallback(() => {
+    if (!tid || !tournament) return;
+    setGenerating(true);
+    setTimeout(() => {
+      try {
+        const sbg = new Map<string, ReturnType<typeof calculateGroupStandings>>();
+        const gn: string[] = [];
+        groups.forEach(g => {
+          const ms = getMatchesByGroup(g.id);
+          sbg.set(g.name, calculateGroupStandings(g.pairIds, ms, pairNames, tournament.settings.pairsAdvancingPerGroup));
+          gn.push(g.name);
+        });
+        gn.sort();
+        const { bracket: nb, matches } = generateKnockoutBracket(tid, sbg, gn, tournament.settings.thirdPlacePlayoff);
+        addMatches(matches);
+        setBracket(nb);
+        localStorage.setItem(`badminton-bracket-${tid}`, JSON.stringify(nb));
+        addToast({ type: 'success', message: 'Knockout bracket generated!' });
+      } catch (err) {
+        console.error('Bracket generation error:', err);
+        addToast({ type: 'error', message: 'Failed to generate bracket. Check group results.' });
+      } finally {
+        setGenerating(false);
+      }
+    }, 50);
+  }, [tid, tournament, groups, pairNames, getMatchesByGroup, addMatches, addToast]);
+
+  const openScoring = (mid: string) => {
+    const m = getMatch(mid);
+    if (m && m.score.sets.length > 0) setSets(m.score.sets.map(s => ({ ...s })));
+    else setSets([es(), es(), es()]);
+    setScoringId(mid);
+  };
+
+  const saveScore = () => {
+    if (!scoringId || !bracket || !tournament || !tid) return;
+    const m = getMatch(scoringId);
+    if (!m) return;
+
+    // Use pair IDs from the bracket slot (always up-to-date) rather than the match store
+    // The match store may have empty pair IDs if they weren't synced after advancing
+    const currentSlot = bracket.slots.find(s => s.matchId === scoringId);
+    const pair1Id = currentSlot?.pair1Id || m.pair1Id;
+    const pair2Id = currentSlot?.pair2Id || m.pair2Id;
+
+    const score = calculateMatchScore(sets, pair1Id, pair2Id, tournament.settings);
+    if (score.isComplete && score.winnerId) {
+      // Update the match with correct pair IDs before completing
+      const correctedMatch: Match = { ...m, pair1Id, pair2Id, score, status: 'completed', completedAt: new Date().toISOString() };
+      addMatches([correctedMatch]);
+
+      const loserId = score.winnerId === pair1Id ? pair2Id : pair1Id;
+      const allM = bracket.slots
+        .map(s => {
+          if (!s.matchId) return null;
+          const match = getMatch(s.matchId);
+          if (!match) return null;
+          // Also apply bracket slot pair IDs to all matches for consistency
+          const slot = bracket.slots.find(sl => sl.matchId === s.matchId);
+          return {
+            ...match,
+            pair1Id: slot?.pair1Id || match.pair1Id,
+            pair2Id: slot?.pair2Id || match.pair2Id,
+          };
+        })
+        .filter((x): x is Match => !!x);
+      const { updatedBracket, updatedMatches } = advanceWinner(bracket, scoringId, score.winnerId, loserId, allM);
+      setBracket(updatedBracket);
+      localStorage.setItem(`badminton-bracket-${tid}`, JSON.stringify(updatedBracket));
+
+      // Sync ALL updated matches back to the store (including their pair IDs)
+      const matchesToSync = updatedMatches.filter(um => um.id !== scoringId);
+      if (matchesToSync.length > 0) {
+        addMatches(matchesToSync);
+      }
+
+      const fin = updatedBracket.slots.find(s => s.stage === 'final');
+      if (fin?.winnerId) setTournamentStatus(tid, 'completed');
+      addToast({ type: 'success', message: 'Match result saved!' });
+    } else {
+      // Sync pair IDs from bracket before starting
+      if (pair1Id !== m.pair1Id || pair2Id !== m.pair2Id) {
+        addMatches([{ ...m, pair1Id, pair2Id }]);
+      }
+      startMatch(scoringId);
+      updateMatchScore(scoringId, score);
+      addToast({ type: 'info', message: 'Score updated' });
+    }
+    setScoringId(null);
+  };
+
+  if (!tid || !tournament) return null;
+
+  /* ─── Empty State ─── */
+  if (!bracket) {
+    return (
+      <div className="space-y-6 animate-fadeIn">
+        <h2 className="text-2xl font-bold text-slate-900">Knockout Stage</h2>
+        <Card className="text-center py-12">
+          <div className="w-16 h-16 bg-purple-100 rounded-2xl flex items-center justify-center mx-auto mb-5">
+            <Trophy size={32} className="text-purple-500" />
+          </div>
+          <h3 className="text-lg font-semibold text-slate-800 mb-2">Ready to Generate Bracket</h3>
+          <p className="text-slate-500 mb-6 max-w-md mx-auto text-sm">
+            Generate the knockout bracket from group stage results.
+            Top teams from each group will advance.
+          </p>
+          <Button onClick={handleGenerate} size="lg" loading={generating}>
+            <Trophy size={18} /> Generate Bracket
+          </Button>
+        </Card>
+      </div>
+    );
+  }
+
+  /* ─── Organize stages ─── */
+  const stageOrder: MatchStage[] = ['round_of_16', 'quarterfinal', 'semifinal', 'final'];
+  const mainStages = stageOrder.filter(s => bracket.slots.some(sl => sl.stage === s));
+  const thirdPlaceSlot = bracket.slots.find(s => s.stage === 'third_place');
+  const champion = bracket.slots.find(s => s.stage === 'final')?.winnerId;
+
+  return (
+    <div className="space-y-6 animate-fadeIn">
+      <div className="flex items-center justify-between">
+        <h2 className="text-2xl font-bold text-slate-900">Knockout Stage</h2>
+        <Button variant="ghost" size="sm" onClick={() => window.print()} data-print-hide>
+          <Printer size={16} /> Print
+        </Button>
+      </div>
+
+      {/* Champion Banner */}
+      {champion && (
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-400 p-[2px]">
+          <div className="bg-gradient-to-r from-amber-50 via-yellow-50 to-amber-50 rounded-[14px] p-5">
+            <div className="flex items-center gap-4">
+              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-400 to-yellow-500 flex items-center justify-center shadow-lg shadow-amber-200/50">
+                <Crown size={28} className="text-white" />
+              </div>
+              <div>
+                <div className="text-sm font-semibold text-amber-600 uppercase tracking-wider">Champion</div>
+                <div className="text-2xl font-bold text-amber-900">{pairNames.get(champion) || 'Unknown'}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bracket - Simple Column Layout */}
+      <div className="overflow-x-auto pb-4 -mx-4 px-4 sm:mx-0 sm:px-0">
+        <div className="inline-flex gap-6 min-w-max">
+          {mainStages.map((stage, stageIdx) => {
+            const stageSlots = bracket.slots
+              .filter(s => s.stage === stage)
+              .sort((a, b) => a.position - b.position);
+
+            // Filter BYEs
+            const visibleSlots = stageSlots.filter(slot => {
+              const match = slot.matchId ? getMatch(slot.matchId) : null;
+              return !(match?.status === 'completed' && (!slot.pair1Id || !slot.pair2Id));
+            });
+
+            // Vertical spacing grows per round to center-align
+            const spacingFactor = Math.pow(2, stageIdx);
+            const cardGap = 12;
+            const topPad = (spacingFactor - 1) * (cardGap + 44);
+
+            return (
+              <div key={stage} className="w-[230px]">
+                <div className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-4 text-center">
+                  {formatStageName(stage)}
+                </div>
+                <div className="space-y-3" style={{ paddingTop: topPad > 0 ? `${topPad}px` : undefined }}>
+                  {visibleSlots.map(slot => {
+                    // Gap between each card also scales
+                    const gapStyle = { marginBottom: `${(spacingFactor - 1) * (cardGap + 44)}px` };
+                    return (
+                      <div key={slot.id} style={visibleSlots.length > 1 ? gapStyle : undefined}>
+                        <MatchCard
+                          slot={slot}
+                          getMatch={getMatch}
+                          pairNames={pairNames}
+                          onScore={openScoring}
+                        />
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Third Place Playoff */}
+      {thirdPlaceSlot && (
+        <div className="pt-2 border-t border-slate-100">
+          <div className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-3">
+            3rd Place Playoff
+          </div>
+          <div className="max-w-[230px]">
+            <MatchCard
+              slot={thirdPlaceSlot}
+              getMatch={getMatch}
+              pairNames={pairNames}
+              onScore={openScoring}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Scoring Modal */}
+      <Modal isOpen={!!scoringId} onClose={() => setScoringId(null)} title="Enter Match Score" size="lg">
+        {scoringId && (() => {
+          const m = getMatch(scoringId);
+          if (!m) return null;
+          // Use bracket slot pair IDs (always up-to-date) for name display
+          const slot = bracket?.slots.find(s => s.matchId === scoringId);
+          const p1Id = slot?.pair1Id || m.pair1Id;
+          const p2Id = slot?.pair2Id || m.pair2Id;
+          const p1Name = getPair(p1Id)?.teamName || 'Team 1';
+          const p2Name = getPair(p2Id)?.teamName || 'Team 2';
+          return (
+            <div>
+              <div className="flex items-center justify-between mb-6">
+                <div className="flex-1 text-center">
+                  <div className="font-bold text-slate-900 text-lg">{p1Name}</div>
+                </div>
+                <div className="px-4">
+                  <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider bg-slate-100 px-3 py-1 rounded-full">vs</span>
+                </div>
+                <div className="flex-1 text-center">
+                  <div className="font-bold text-slate-900 text-lg">{p2Name}</div>
+                </div>
+              </div>
+              <div className="space-y-3">
+                {sets.map((set, i) => (
+                  <div key={i} className="flex items-center gap-4 bg-slate-50 rounded-xl p-3">
+                    <span className="text-sm font-semibold text-slate-400 w-14">Set {i + 1}</span>
+                    <input type="number" min="0" max="30" value={set.pair1Points}
+                      onChange={(e) => { const n = [...sets]; n[i] = { ...n[i], pair1Points: parseInt(e.target.value) || 0 }; setSets(n); }}
+                      className="w-20 px-3 py-2.5 border border-slate-200 rounded-xl text-center text-lg font-bold focus:border-primary-500 focus:ring-2 focus:ring-primary-100 outline-none bg-white transition-shadow" />
+                    <span className="text-slate-300 font-bold">—</span>
+                    <input type="number" min="0" max="30" value={set.pair2Points}
+                      onChange={(e) => { const n = [...sets]; n[i] = { ...n[i], pair2Points: parseInt(e.target.value) || 0 }; setSets(n); }}
+                      className="w-20 px-3 py-2.5 border border-slate-200 rounded-xl text-center text-lg font-bold focus:border-primary-500 focus:ring-2 focus:ring-primary-100 outline-none bg-white transition-shadow" />
+                  </div>
+                ))}
+              </div>
+              <div className="flex gap-3 mt-6">
+                <Button onClick={saveScore} size="lg" className="flex-1">Save Score</Button>
+                <Button variant="ghost" size="lg" onClick={() => setScoringId(null)}>Cancel</Button>
+              </div>
+            </div>
+          );
+        })()}
+      </Modal>
+    </div>
+  );
+}
+
+/* ───── Match Card for Bracket ───── */
+function MatchCard({
+  slot,
+  getMatch,
+  pairNames,
+  onScore,
+}: {
+  slot: BracketSlot;
+  getMatch: (id: string) => Match | undefined;
+  pairNames: Map<string, string>;
+  onScore: (matchId: string) => void;
+}) {
+  const match = slot.matchId ? getMatch(slot.matchId) : undefined;
+  const p1 = slot.pair1Id ? pairNames.get(slot.pair1Id) || 'TBD' : 'TBD';
+  const p2 = slot.pair2Id ? pairNames.get(slot.pair2Id) || 'TBD' : 'TBD';
+  const ready = !!(slot.pair1Id && slot.pair2Id);
+  const done = match?.status === 'completed';
+  const isLive = match?.status === 'in_progress';
+
+  return (
+    <div className={`
+      rounded-xl border-2 overflow-hidden transition-all duration-200
+      ${done
+        ? 'border-green-200 bg-gradient-to-r from-green-50/60 to-white'
+        : isLive
+        ? 'border-blue-300 bg-blue-50/30 shadow-md shadow-blue-100/40'
+        : ready
+        ? 'border-slate-200 bg-white shadow-sm hover:shadow-md hover:border-primary-200'
+        : 'border-dashed border-slate-200 bg-slate-50/50'
+      }
+    `}>
+      {/* Team 1 */}
+      <div className={`flex items-center justify-between px-3.5 py-2.5 ${
+        match?.score?.winnerId === slot.pair1Id ? 'bg-green-50/60' : ''
+      }`}>
+        <span className={`text-sm truncate max-w-[150px] ${
+          match?.score?.winnerId === slot.pair1Id
+            ? 'font-bold text-green-700'
+            : p1 === 'TBD' ? 'text-slate-300 italic' : 'text-slate-700 font-medium'
+        }`}>
+          {p1}
+        </span>
+        {done && (
+          <span className={`text-xs font-bold tabular-nums ${
+            match?.score?.winnerId === slot.pair1Id ? 'text-green-600' : 'text-slate-400'
+          }`}>
+            {match?.score?.setsWonByPair1 ?? 0}
+          </span>
+        )}
+      </div>
+
+      <div className="h-px bg-slate-100 mx-3" />
+
+      {/* Team 2 */}
+      <div className={`flex items-center justify-between px-3.5 py-2.5 ${
+        match?.score?.winnerId === slot.pair2Id ? 'bg-green-50/60' : ''
+      }`}>
+        <span className={`text-sm truncate max-w-[150px] ${
+          match?.score?.winnerId === slot.pair2Id
+            ? 'font-bold text-green-700'
+            : p2 === 'TBD' ? 'text-slate-300 italic' : 'text-slate-700 font-medium'
+        }`}>
+          {p2}
+        </span>
+        {done && (
+          <span className={`text-xs font-bold tabular-nums ${
+            match?.score?.winnerId === slot.pair2Id ? 'text-green-600' : 'text-slate-400'
+          }`}>
+            {match?.score?.setsWonByPair2 ?? 0}
+          </span>
+        )}
+      </div>
+
+      {/* Footer: score detail or action button */}
+      {done && match?.score?.sets?.length > 0 ? (
+        <div className="px-3.5 py-1.5 bg-slate-50/80 border-t border-slate-100">
+          <span className="text-[11px] font-mono text-slate-400">{formatMatchScoreLine(match.score.sets)}</span>
+        </div>
+      ) : ready && match ? (
+        <button
+          onClick={() => onScore(match.id)}
+          className="w-full px-3 py-2 bg-primary-50 hover:bg-primary-100 border-t border-primary-100 text-primary-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+        >
+          <Play size={11} /> {isLive ? 'Continue Scoring' : 'Enter Score'}
+        </button>
+      ) : null}
+    </div>
+  );
+}

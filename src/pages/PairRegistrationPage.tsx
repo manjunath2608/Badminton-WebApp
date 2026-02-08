@@ -1,0 +1,140 @@
+import { useParams, useNavigate } from 'react-router-dom';
+import { usePairStore } from '../stores/pairStore';
+import { useTournamentStore } from '../stores/tournamentStore';
+import { Card, CardHeader } from '../components/common/Card';
+import { Button } from '../components/common/Button';
+import { Input } from '../components/common/Input';
+import { EmptyState } from '../components/common/EmptyState';
+import { Badge } from '../components/common/Badge';
+import { Users, Plus, Trash2, ArrowUpDown } from 'lucide-react';
+import { useState } from 'react';
+import { ConfirmDialog } from '../components/common/ConfirmDialog';
+import { useToastStore } from '../stores/toastStore';
+
+export function PairRegistrationPage() {
+  const { id: tid } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const { addPair, deletePair, getPairsByTournament, bulkSetSeeding } = usePairStore();
+  const tournament = useTournamentStore((s) => tid ? s.tournaments[tid] : undefined);
+  const setStatus = useTournamentStore((s) => s.setTournamentStatus);
+  const pairs = getPairsByTournament(tid || '');
+  const addToast = useToastStore((s) => s.addToast);
+  const [showForm, setShowForm] = useState(false);
+  const [teamName, setTeamName] = useState('');
+  const [p1, setP1] = useState(''); const [p2, setP2] = useState('');
+  const [ph1, setPh1] = useState(''); const [ph2, setPh2] = useState('');
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+
+  if (!tid || !tournament) return null;
+
+  const handleAdd = () => {
+    if (!teamName.trim() || !p1.trim() || !p2.trim()) return;
+    addPair({ teamName: teamName.trim(), player1: { name: p1.trim(), phone: ph1.trim() || undefined },
+      player2: { name: p2.trim(), phone: ph2.trim() || undefined }, tournamentId: tid });
+    addToast({ type: 'success', message: `"${teamName.trim()}" registered` });
+    setTeamName(''); setP1(''); setP2(''); setPh1(''); setPh2(''); setShowForm(false);
+  };
+
+  const handleShuffle = () => {
+    const s = [...pairs].sort(() => Math.random() - 0.5);
+    const m: Record<string, number> = {};
+    s.forEach((p, i) => { m[p.id] = i + 1; });
+    bulkSetSeeding(m);
+  };
+
+  const handleAutoSeed = () => {
+    const m: Record<string, number> = {};
+    pairs.forEach((p, i) => { m[p.id] = i + 1; });
+    bulkSetSeeding(m);
+  };
+
+  const handleProceed = () => {
+    if (tournament.status === 'registration' || tournament.status === 'setup') setStatus(tid, 'group_stage');
+    navigate(`/tournament/${tid}/groups`);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-start justify-between">
+        <div><h2 className="text-2xl font-bold text-slate-900">Team Registration</h2>
+          <p className="text-slate-500 mt-1">{pairs.length} pair{pairs.length !== 1 ? 's' : ''} registered</p></div>
+        <Button onClick={() => setShowForm(true)}><Plus size={16} /> Add Pair</Button>
+      </div>
+
+      {showForm && (
+        <Card className="animate-fadeIn">
+          <CardHeader title="Register New Pair" />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="sm:col-span-2"><Input label="Team Name" value={teamName} onChange={(e) => setTeamName(e.target.value)} placeholder="e.g. Smash Bros" required autoFocus /></div>
+            <Input label="Player 1 Name" value={p1} onChange={(e) => setP1(e.target.value)} required />
+            <Input label="Player 1 Phone" value={ph1} onChange={(e) => setPh1(e.target.value)} placeholder="Optional" />
+            <Input label="Player 2 Name" value={p2} onChange={(e) => setP2(e.target.value)} required />
+            <Input label="Player 2 Phone" value={ph2} onChange={(e) => setPh2(e.target.value)} placeholder="Optional" />
+          </div>
+          <div className="flex gap-3 mt-5">
+            <Button onClick={handleAdd} disabled={!teamName.trim() || !p1.trim() || !p2.trim()}>Register Pair</Button>
+            <Button variant="ghost" onClick={() => setShowForm(false)}>Cancel</Button>
+          </div>
+        </Card>
+      )}
+
+      {pairs.length === 0 ? (
+        <EmptyState icon={Users} title="No pairs registered" description="Start by adding pairs to your tournament"
+          action={!showForm ? <Button onClick={() => setShowForm(true)}><Plus size={16} /> Add First Pair</Button> : undefined} />
+      ) : (
+        <>
+          <Card>
+            <div className="flex items-center justify-between mb-4">
+              <CardHeader title="Registered Pairs" subtitle="Seeding order determines group placement" />
+              <div className="flex gap-2">
+                <Button variant="ghost" size="sm" onClick={handleAutoSeed}><ArrowUpDown size={14} /> Auto Seed</Button>
+                <Button variant="ghost" size="sm" onClick={handleShuffle}>Shuffle</Button>
+              </div>
+            </div>
+            <div className="space-y-2">
+              {pairs.map((pair, i) => (
+                <div key={pair.id} className="flex items-center gap-3 p-3 rounded-lg border border-slate-100 hover:border-slate-200 transition-colors">
+                  <div className="w-8 h-8 rounded-full bg-primary-100 text-primary-700 flex items-center justify-center text-sm font-bold shrink-0">
+                    {pair.seeding || i + 1}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-medium text-slate-900 truncate">{pair.teamName}</div>
+                    <div className="text-xs text-slate-500">{pair.player1.name} & {pair.player2.name}</div>
+                  </div>
+                  {pair.seeding && pair.seeding <= 4 && <Badge variant="warning">Seed {pair.seeding}</Badge>}
+                  <button onClick={() => setDeleteConfirmId(pair.id)}
+                    className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors shrink-0">
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </Card>
+          {pairs.length >= 4 && (
+            <div className="flex items-center gap-4">
+              <Button onClick={handleProceed} size="lg">Proceed to Group Stage →</Button>
+              <span className="text-sm text-slate-500">{pairs.length} pairs ready</span>
+            </div>
+          )}
+        </>
+      )}
+
+      <ConfirmDialog
+        isOpen={!!deleteConfirmId}
+        title="Remove Pair"
+        message="Are you sure you want to remove this pair from the tournament?"
+        confirmLabel="Remove"
+        variant="danger"
+        onConfirm={() => {
+          if (deleteConfirmId) {
+            const pair = pairs.find(p => p.id === deleteConfirmId);
+            deletePair(deleteConfirmId);
+            addToast({ type: 'success', message: `"${pair?.teamName}" removed` });
+          }
+          setDeleteConfirmId(null);
+        }}
+        onCancel={() => setDeleteConfirmId(null)}
+      />
+    </div>
+  );
+}

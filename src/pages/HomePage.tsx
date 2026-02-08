@@ -1,0 +1,174 @@
+import { useNavigate } from 'react-router-dom';
+import { useTournamentStore } from '../stores/tournamentStore';
+import { Button } from '../components/common/Button';
+import { Card } from '../components/common/Card';
+import { Badge } from '../components/common/Badge';
+import { ConfirmDialog } from '../components/common/ConfirmDialog';
+import { ToastContainer } from '../components/common/Toast';
+import { Plus, Trophy, Trash2, Search } from 'lucide-react';
+import { useState } from 'react';
+import { formatDate, formatTournamentStatus } from '../utils/formatters';
+import { deleteTournamentCascade } from '../utils/tournamentActions';
+import { useToastStore } from '../stores/toastStore';
+import { TournamentStatus } from '../types';
+
+export function HomePage() {
+  const navigate = useNavigate();
+  const { tournaments, createTournament } = useTournamentStore();
+  const addToast = useToastStore((s) => s.addToast);
+  const [showCreate, setShowCreate] = useState(false);
+  const [name, setName] = useState('');
+  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [venue, setVenue] = useState('');
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<TournamentStatus | 'all'>('all');
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+
+  const list = Object.values(tournaments).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const filtered = list
+    .filter(t => statusFilter === 'all' || t.status === statusFilter)
+    .filter(t => {
+      if (!search.trim()) return true;
+      const q = search.toLowerCase();
+      return t.name.toLowerCase().includes(q) || t.venue.toLowerCase().includes(q);
+    });
+
+  const handleCreate = () => {
+    if (!name.trim()) return;
+    const id = createTournament({
+      name: name.trim(), date, venue: venue.trim(), numberOfCourts: 2,
+      settings: { pointsPerSet: 21, numberOfSets: 3, deuceRule: 'standard', pairsAdvancingPerGroup: 2, thirdPlacePlayoff: true },
+    });
+    addToast({ type: 'success', message: `Tournament "${name.trim()}" created` });
+    navigate(`/tournament/${id}/setup`);
+  };
+
+  const handleDelete = () => {
+    if (!deleteId) return;
+    const t = tournaments[deleteId];
+    deleteTournamentCascade(deleteId);
+    addToast({ type: 'success', message: `"${t?.name}" deleted` });
+    setDeleteId(null);
+  };
+
+  const statusFilters: { key: TournamentStatus | 'all'; label: string }[] = [
+    { key: 'all', label: 'All' },
+    { key: 'setup', label: 'Setup' },
+    { key: 'registration', label: 'Registration' },
+    { key: 'group_stage', label: 'Group Stage' },
+    { key: 'knockout', label: 'Knockout' },
+    { key: 'completed', label: 'Completed' },
+  ];
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white">
+      <div className="max-w-4xl mx-auto px-4 py-12">
+        <div className="text-center mb-10 animate-fadeIn">
+          <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-primary-500 to-primary-600 rounded-2xl mb-4 shadow-lg shadow-primary-200/40">
+            <Trophy size={32} className="text-white" />
+          </div>
+          <h1 className="text-3xl font-bold text-slate-900 mb-2">Badminton Tournament Manager</h1>
+          <p className="text-slate-500">Organize and manage your doubles badminton tournaments</p>
+        </div>
+
+        {!showCreate ? (
+          <div className="text-center mb-8">
+            <Button onClick={() => setShowCreate(true)} size="lg"><Plus size={20} /> Create Tournament</Button>
+          </div>
+        ) : (
+          <Card className="mb-8 animate-fadeIn">
+            <h2 className="text-lg font-semibold text-slate-900 mb-4">New Tournament</h2>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="sm:col-span-3">
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">Tournament Name *</label>
+                <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Spring Championship 2026"
+                  className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none" autoFocus />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">Date</label>
+                <input type="date" value={date} onChange={(e) => setDate(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none" />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">Venue</label>
+                <input value={venue} onChange={(e) => setVenue(e.target.value)} placeholder="e.g. City Sports Hall"
+                  className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none" />
+              </div>
+            </div>
+            <div className="flex gap-3 mt-5">
+              <Button onClick={handleCreate} disabled={!name.trim()}>Create & Configure</Button>
+              <Button variant="ghost" onClick={() => setShowCreate(false)}>Cancel</Button>
+            </div>
+          </Card>
+        )}
+
+        {list.length > 0 && (
+          <div>
+            <h2 className="text-lg font-semibold text-slate-800 mb-4">Your Tournaments</h2>
+
+            {/* Search & Filter */}
+            <div className="flex flex-col sm:flex-row gap-3 mb-4">
+              <div className="relative flex-1">
+                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search tournaments..."
+                  className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none"
+                />
+              </div>
+              <div className="flex gap-1.5 overflow-x-auto">
+                {statusFilters.map(f => (
+                  <button
+                    key={f.key}
+                    onClick={() => setStatusFilter(f.key)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
+                      statusFilter === f.key ? 'bg-primary-100 text-primary-700' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-3 animate-stagger">
+              {filtered.length === 0 ? (
+                <div className="text-center py-8 text-slate-500 text-sm">No tournaments match your search</div>
+              ) : filtered.map((t) => (
+                <Card key={t.id} className="hover:border-primary-200 transition-colors cursor-pointer" padding={false}>
+                  <div className="flex items-center justify-between p-4" onClick={() => navigate(`/tournament/${t.id}`)}>
+                    <div className="min-w-0">
+                      <h3 className="font-semibold text-slate-900 truncate">{t.name}</h3>
+                      <p className="text-sm text-slate-500 mt-0.5">{t.venue ? `${t.venue} \u00b7 ` : ''}{formatDate(t.date)}</p>
+                    </div>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <Badge variant={t.status === 'completed' ? 'success' : t.status === 'group_stage' ? 'warning' : t.status === 'knockout' ? 'purple' : 'info'}>
+                        {formatTournamentStatus(t.status)}
+                      </Badge>
+                      <button onClick={(e) => { e.stopPropagation(); setDeleteId(t.id); }}
+                        className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors">
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <ConfirmDialog
+        isOpen={!!deleteId}
+        title="Delete Tournament"
+        message="This will permanently delete the tournament and all its data including teams, matches, and results."
+        confirmLabel="Delete"
+        variant="danger"
+        onConfirm={handleDelete}
+        onCancel={() => setDeleteId(null)}
+      />
+      <ToastContainer />
+    </div>
+  );
+}

@@ -1,0 +1,112 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import { v4 as uuidv4 } from 'uuid';
+import { Court, CourtStatus } from '../types';
+
+interface CourtState {
+  courts: Record<string, Court>;
+  createCourts: (tournamentId: string, count: number) => Court[];
+  updateCourtStatus: (id: string, status: CourtStatus) => void;
+  assignMatchToCourt: (courtId: string, matchId: string) => void;
+  releaseCourtFromMatch: (courtId: string) => void;
+  getCourt: (id: string) => Court | undefined;
+  getCourtsByTournament: (tournamentId: string) => Court[];
+  getAvailableCourts: (tournamentId: string) => Court[];
+  deleteCourtsByTournament: (tournamentId: string) => void;
+}
+
+export const useCourtStore = create<CourtState>()(
+  persist(
+    (set, get) => ({
+      courts: {},
+
+      createCourts: (tournamentId, count) => {
+        const newCourts: Court[] = [];
+        for (let i = 1; i <= count; i++) {
+          newCourts.push({
+            id: uuidv4(),
+            tournamentId,
+            name: `Court ${i}`,
+            status: 'available',
+            matchesPlayed: 0,
+          });
+        }
+        set((state) => {
+          const updated = { ...state.courts };
+          newCourts.forEach((c) => {
+            updated[c.id] = c;
+          });
+          return { courts: updated };
+        });
+        return newCourts;
+      },
+
+      updateCourtStatus: (id, status) => {
+        set((state) => {
+          const existing = state.courts[id];
+          if (!existing) return state;
+          return {
+            courts: {
+              ...state.courts,
+              [id]: { ...existing, status, currentMatchId: status === 'available' ? undefined : existing.currentMatchId },
+            },
+          };
+        });
+      },
+
+      assignMatchToCourt: (courtId, matchId) => {
+        set((state) => {
+          const existing = state.courts[courtId];
+          if (!existing) return state;
+          return {
+            courts: {
+              ...state.courts,
+              [courtId]: { ...existing, status: 'in_use', currentMatchId: matchId },
+            },
+          };
+        });
+      },
+
+      releaseCourtFromMatch: (courtId) => {
+        set((state) => {
+          const existing = state.courts[courtId];
+          if (!existing) return state;
+          return {
+            courts: {
+              ...state.courts,
+              [courtId]: {
+                ...existing,
+                status: 'available',
+                currentMatchId: undefined,
+                matchesPlayed: existing.matchesPlayed + 1,
+              },
+            },
+          };
+        });
+      },
+
+      getCourt: (id) => get().courts[id],
+
+      getCourtsByTournament: (tournamentId) =>
+        Object.values(get().courts)
+          .filter((c) => c.tournamentId === tournamentId)
+          .sort((a, b) => a.name.localeCompare(b.name)),
+
+      getAvailableCourts: (tournamentId) =>
+        Object.values(get().courts).filter(
+          (c) => c.tournamentId === tournamentId && c.status === 'available'
+        ),
+
+      deleteCourtsByTournament: (tournamentId) => {
+        set((state) => {
+          const updated: Record<string, Court> = {};
+          Object.values(state.courts).forEach((c) => {
+            if (c.tournamentId !== tournamentId) updated[c.id] = c;
+          });
+          return { courts: updated };
+        });
+      },
+    }),
+    { name: 'badminton-courts' }
+  )
+);
