@@ -17,6 +17,7 @@ import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator
 import { calculateMatchScore } from '../utils/scoring/badmintonRules';
 import { formatMatchScoreLine } from '../utils/formatters';
 import { SetScore } from '../types';
+import { ensureArray } from '../utils/firebaseSanitize';
 
 export function GroupStagePage() {
   const { id: tid } = useParams<{ id: string }>();
@@ -63,7 +64,8 @@ export function GroupStagePage() {
 
   const openScoring = (mid: string) => {
     const m = getMatch(mid);
-    if (m && m.score.sets.length > 0) setSets(m.score.sets.map(s => ({...s})));
+    const safeSets = m ? ensureArray(m.score.sets) : [];
+    if (m && safeSets.length > 0) setSets(safeSets.map(s => ({...s})));
     else setSets([emptySet(), emptySet(), emptySet()]);
     setScoringId(mid);
   };

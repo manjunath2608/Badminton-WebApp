@@ -14,6 +14,7 @@ import { calculateMatchScore } from '../utils/scoring/badmintonRules';
 import { formatMatchScoreLine, formatStageName } from '../utils/formatters';
 import { KnockoutBracket, BracketSlot, SetScore, MatchStage, Match } from '../types';
 import { useToastStore } from '../stores/toastStore';
+import { ensureArray } from '../utils/firebaseSanitize';
 
 export function KnockoutPage() {
   const { id: tid } = useParams<{ id: string }>();
@@ -41,7 +42,14 @@ export function KnockoutPage() {
     if (!tid) return;
     try {
       const s = localStorage.getItem(`badminton-bracket-${tid}`);
-      if (s) setBracket(JSON.parse(s));
+      if (s) {
+        const parsed = JSON.parse(s);
+        // Safety: ensure slots is always an array
+        if (parsed && parsed.slots && !Array.isArray(parsed.slots)) {
+          parsed.slots = Object.values(parsed.slots);
+        }
+        setBracket(parsed);
+      }
     } catch { /* ignore */ }
   }, [tid]);
 
@@ -74,7 +82,8 @@ export function KnockoutPage() {
 
   const openScoring = (mid: string) => {
     const m = getMatch(mid);
-    if (m && m.score.sets.length > 0) setSets(m.score.sets.map(s => ({ ...s })));
+    const safeSets = m ? ensureArray(m.score.sets) : [];
+    if (m && safeSets.length > 0) setSets(safeSets.map(s => ({ ...s })));
     else setSets([es(), es(), es()]);
     setScoringId(mid);
   };

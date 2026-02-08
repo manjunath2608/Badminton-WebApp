@@ -47,9 +47,12 @@ export function formatSetScore(set: SetScore): string {
   return set.pair1Points + '-' + set.pair2Points;
 }
 
-export function formatMatchScoreLine(sets: SetScore[]): string {
-  if (sets.length === 0) return 'vs';
-  return sets.map(formatSetScore).join(', ');
+export function formatMatchScoreLine(sets: SetScore[] | Record<string, SetScore> | undefined | null): string {
+  if (!sets) return 'vs';
+  // Safety: Firebase may convert arrays to objects with numeric keys
+  const setsArray = Array.isArray(sets) ? sets : Object.values(sets);
+  if (setsArray.length === 0) return 'vs';
+  return setsArray.map(formatSetScore).join(', ');
 }
 
 export function formatStageName(stage: string): string {

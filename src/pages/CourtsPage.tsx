@@ -8,6 +8,7 @@ import { Badge } from '../components/common/Badge';
 import { EmptyState } from '../components/common/EmptyState';
 import { Timer, Play, Pause, Wrench } from 'lucide-react';
 import { formatCourtStatus, formatMatchScoreLine } from '../utils/formatters';
+import { ensureArray } from '../utils/firebaseSanitize';
 
 export function CourtsPage() {
   const { id: tid } = useParams<{ id: string }>();
@@ -49,7 +50,7 @@ export function CourtsPage() {
               {cm && p1 && p2 ? (
                 <div className="text-sm space-y-1 mb-3">
                   <div className="font-medium text-slate-900 dark:text-slate-100">{p1.teamName} vs {p2.teamName}</div>
-                  {cm.score.sets.length > 0 && <div className="text-slate-500 dark:text-slate-400 font-mono">{formatMatchScoreLine(cm.score.sets)}</div>}
+                  {ensureArray(cm.score.sets).length > 0 && <div className="text-slate-500 dark:text-slate-400 font-mono">{formatMatchScoreLine(cm.score.sets)}</div>}
                 </div>
               ) : <p className="text-sm text-slate-500 dark:text-slate-400 mb-3">{court.matchesPlayed} matches played</p>}
               <div className="flex gap-2">

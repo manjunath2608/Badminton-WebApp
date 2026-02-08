@@ -1,14 +1,16 @@
 import { GroupStanding, Match } from '../../types';
+import { ensureArray } from '../firebaseSanitize';
 
 export function calculateGroupStandings(
-  pairIds: string[],
+  pairIds: string[] | Record<string, string>,
   matches: Match[],
   pairNames: Map<string, string>,
   pairsAdvancing: number
 ): GroupStanding[] {
   const standings = new Map<string, GroupStanding>();
+  const safePairIds = ensureArray<string>(pairIds);
 
-  pairIds.forEach(pairId => {
+  safePairIds.forEach(pairId => {
     standings.set(pairId, {
       pairId,
       teamName: pairNames.get(pairId) || 'Unknown',

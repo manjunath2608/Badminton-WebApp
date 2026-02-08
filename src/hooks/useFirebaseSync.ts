@@ -10,6 +10,103 @@ import { useScoreHistoryStore } from '../stores/scoreHistoryStore';
 
 export type SyncStatus = 'disconnected' | 'syncing' | 'synced' | 'offline';
 
+/**
+ * Firebase Realtime Database converts arrays to objects with numeric keys.
+ * e.g. ["a","b"] becomes {"0":"a","1":"b"}
+ * This function converts such objects back to arrays.
+ */
+function firebaseObjToArray(obj: any): any[] {
+  if (Array.isArray(obj)) return obj;
+  if (obj && typeof obj === 'object') {
+    // Check if keys are sequential numeric (0, 1, 2, ...)
+    const keys = Object.keys(obj);
+    const isArrayLike = keys.length > 0 && keys.every((k, i) => String(i) === k);
+    if (isArrayLike) {
+      return keys.map(k => obj[k]);
+    }
+    // Even if keys aren't perfectly sequential, convert object values to array
+    return Object.values(obj);
+  }
+  return [];
+}
+
+/**
+ * Sanitize match data from Firebase.
+ * - Converts score.sets from Firebase object to array
+ * - Ensures all expected fields exist with defaults
+ */
+function sanitizeMatch(match: any): any {
+  if (!match || typeof match !== 'object') return match;
+
+  const sanitized = { ...match };
+
+  // Fix score.sets - Firebase converts arrays to objects
+  if (sanitized.score && typeof sanitized.score === 'object') {
+    sanitized.score = { ...sanitized.score };
+    if (sanitized.score.sets && !Array.isArray(sanitized.score.sets)) {
+      sanitized.score.sets = firebaseObjToArray(sanitized.score.sets);
+    }
+    if (!sanitized.score.sets) {
+      sanitized.score.sets = [];
+    }
+    // Ensure each set has the right shape
+    sanitized.score.sets = sanitized.score.sets.map((s: any) => ({
+      pair1Points: s?.pair1Points ?? 0,
+      pair2Points: s?.pair2Points ?? 0,
+      isComplete: s?.isComplete ?? false,
+      ...(s?.winnerId ? { winnerId: s.winnerId } : {}),
+    }));
+    // Ensure numeric fields
+    sanitized.score.setsWonByPair1 = sanitized.score.setsWonByPair1 ?? 0;
+    sanitized.score.setsWonByPair2 = sanitized.score.setsWonByPair2 ?? 0;
+    sanitized.score.totalPointsPair1 = sanitized.score.totalPointsPair1 ?? 0;
+    sanitized.score.totalPointsPair2 = sanitized.score.totalPointsPair2 ?? 0;
+    sanitized.score.isComplete = sanitized.score.isComplete ?? false;
+  }
+
+  return sanitized;
+}
+
+/**
+ * Sanitize group data from Firebase.
+ * - Converts pairIds and matchIds from Firebase objects to arrays
+ */
+function sanitizeGroup(group: any): any {
+  if (!group || typeof group !== 'object') return group;
+
+  const sanitized = { ...group };
+
+  if (sanitized.pairIds && !Array.isArray(sanitized.pairIds)) {
+    sanitized.pairIds = firebaseObjToArray(sanitized.pairIds);
+  }
+  if (!sanitized.pairIds) {
+    sanitized.pairIds = [];
+  }
+
+  if (sanitized.matchIds && !Array.isArray(sanitized.matchIds)) {
+    sanitized.matchIds = firebaseObjToArray(sanitized.matchIds);
+  }
+  if (!sanitized.matchIds) {
+    sanitized.matchIds = [];
+  }
+
+  return sanitized;
+}
+
+/**
+ * Sanitize a Record<string, T> from Firebase, applying a per-item sanitizer.
+ * Also handles Firebase returning null for empty collections.
+ */
+function sanitizeRecord(data: any, itemSanitizer?: (item: any) => any): Record<string, any> {
+  if (!data || typeof data !== 'object') return {};
+
+  const result: Record<string, any> = {};
+  for (const [key, value] of Object.entries(data)) {
+    result[key] = itemSanitizer ? itemSanitizer(value) : value;
+  }
+  return result;
+}
+
 export function useFirebaseSync() {
   const [status, setStatus] = useState<SyncStatus>('disconnected');
   const debounceTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
@@ -53,31 +150,35 @@ export function useFirebaseSync() {
 
     stores.forEach(({ key, path }) => {
       const dbRef = ref(db, path);
-      const handler = onValue(dbRef, (snap) => {
+      onValue(dbRef, (snap) => {
         const data = snap.val();
         if (!data) return;
 
         isRemoteUpdate.current = true;
 
-        switch (key) {
-          case 'tournaments':
-            useTournamentStore.setState({ tournaments: data });
-            break;
-          case 'pairs':
-            usePairStore.setState({ pairs: data });
-            break;
-          case 'matches':
-            useMatchStore.setState({ matches: data });
-            break;
-          case 'groups':
-            useGroupStore.setState({ groups: data });
-            break;
-          case 'courts':
-            useCourtStore.setState({ courts: data });
-            break;
-          case 'scoreHistory':
-            useScoreHistoryStore.setState({ events: data });
-            break;
+        try {
+          switch (key) {
+            case 'tournaments':
+              useTournamentStore.setState({ tournaments: sanitizeRecord(data) });
+              break;
+            case 'pairs':
+              usePairStore.setState({ pairs: sanitizeRecord(data) });
+              break;
+            case 'matches':
+              useMatchStore.setState({ matches: sanitizeRecord(data, sanitizeMatch) });
+              break;
+            case 'groups':
+              useGroupStore.setState({ groups: sanitizeRecord(data, sanitizeGroup) });
+              break;
+            case 'courts':
+              useCourtStore.setState({ courts: sanitizeRecord(data) });
+              break;
+            case 'scoreHistory':
+              useScoreHistoryStore.setState({ events: sanitizeRecord(data) });
+              break;
+          }
+        } catch (err) {
+          console.error(`Error processing Firebase data for ${key}:`, err);
         }
 
         setTimeout(() => { isRemoteUpdate.current = false; }, 50);
@@ -89,7 +190,7 @@ export function useFirebaseSync() {
     // Zustand → Firebase (outgoing local changes)
     const storeUnsubscribers: (() => void)[] = [];
 
-    stores.forEach(({ key, getState, path }) => {
+    stores.forEach(({ key, path }) => {
       let storeUnsub: (() => void) | null = null;
 
       switch (key) {
