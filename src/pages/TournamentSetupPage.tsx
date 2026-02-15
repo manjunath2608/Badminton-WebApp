@@ -136,7 +136,12 @@ export function TournamentSetupPage() {
           <Select label="Points per Set" value={pts} onChange={(e) => setPts(e.target.value)}
             options={[{value:'11',label:'11 points'},{value:'15',label:'15 points'},{value:'21',label:'21 points'}]} />
           <Select label="Sets per Match" value={numSets} onChange={(e) => setNumSets(e.target.value)}
-            options={[{value:'1',label:'Single set'},{value:'3',label:'Best of 3'},{value:'5',label:'Best of 5'}]} />
+            options={[
+              { value: '1', label: 'Single set' },
+              { value: '2', label: 'Best of 2 games' },
+              { value: '3', label: 'Best of 3' },
+              { value: '5', label: 'Best of 5' },
+            ]} />
           <Select label="Deuce Rule" value={deuce} onChange={(e) => setDeuce(e.target.value)}
             options={[{value:'standard',label:'Standard (2pt lead, cap 30)'},{value:'no_deuce',label:'No deuce'}]} />
         </div>

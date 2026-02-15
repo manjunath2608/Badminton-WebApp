@@ -11,11 +11,19 @@ function getPointTarget(setIndex: number, settings: TournamentSettings): number 
   return settings.pointsPerSet;
 }
 
+function getConfiguredSetCount(settings: TournamentSettings): number {
+  return Math.max(1, settings.numberOfSets || 1);
+}
+
+function usesKillGameFormat(settings: TournamentSettings): boolean {
+  return getConfiguredSetCount(settings) === 3 && !!settings.killGamePoints && settings.killGamePoints > 0;
+}
+
 /**
  * Check if a given set index is a kill game set.
  */
 export function isKillGameSet(setIndex: number, settings: TournamentSettings): boolean {
-  return setIndex === 2 && !!settings.killGamePoints && settings.killGamePoints > 0;
+  return setIndex === 2 && usesKillGameFormat(settings);
 }
 
 export function isSetComplete(set: SetScore, settings: TournamentSettings, setIndex: number = 0): boolean {
@@ -100,12 +108,19 @@ export function calculateMatchScore(
   pair2Id: string,
   settings: TournamentSettings
 ): MatchScore {
+  const configuredSetCount = getConfiguredSetCount(settings);
+  const evaluatedSets = sets.slice(0, configuredSetCount);
+  while (evaluatedSets.length < configuredSetCount) {
+    evaluatedSets.push({ pair1Points: 0, pair2Points: 0, isComplete: false });
+  }
+
   let setsWonByPair1 = 0;
   let setsWonByPair2 = 0;
   let totalPointsPair1 = 0;
   let totalPointsPair2 = 0;
+  let completedSetCount = 0;
 
-  const completeSets = sets.map((set, index) => {
+  const completeSets = evaluatedSets.map((set, index) => {
     const isKillGame = isKillGameSet(index, settings);
 
     // Kill game only counts if sets are tied 1-1 after the first 2 sets
@@ -118,6 +133,7 @@ export function calculateMatchScore(
 
     if (winner === 'pair1') setsWonByPair1++;
     if (winner === 'pair2') setsWonByPair2++;
+    if (complete) completedSetCount++;
 
     totalPointsPair1 += set.pair1Points;
     totalPointsPair2 += set.pair2Points;
@@ -130,12 +146,26 @@ export function calculateMatchScore(
     };
   });
 
-  const setsToWin = Math.ceil(settings.numberOfSets / 2);
-  const matchComplete = setsWonByPair1 >= setsToWin || setsWonByPair2 >= setsToWin;
+  const hasEvenNumberOfSets = configuredSetCount % 2 === 0;
+  const setsToWin = Math.floor(configuredSetCount / 2) + 1;
+  const matchComplete = hasEvenNumberOfSets
+    ? completedSetCount >= configuredSetCount
+    : setsWonByPair1 >= setsToWin || setsWonByPair2 >= setsToWin;
 
   let winnerId: string | undefined;
   if (matchComplete) {
-    winnerId = setsWonByPair1 > setsWonByPair2 ? pair1Id : pair2Id;
+    if (setsWonByPair1 > setsWonByPair2) {
+      winnerId = pair1Id;
+    } else if (setsWonByPair2 > setsWonByPair1) {
+      winnerId = pair2Id;
+    } else if (totalPointsPair1 > totalPointsPair2) {
+      winnerId = pair1Id;
+    } else if (totalPointsPair2 > totalPointsPair1) {
+      winnerId = pair2Id;
+    } else {
+      const lastCompletedSet = [...completeSets].reverse().find((s) => s.isComplete && s.winnerId);
+      winnerId = lastCompletedSet?.winnerId;
+    }
   }
 
   return {

@@ -46,6 +46,25 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   const [generating, setGenerating] = useState(false);
   const es = (): SetScore => ({ pair1Points: 0, pair2Points: 0, isComplete: false });
   const [sets, setSets] = useState<SetScore[]>([es(), es(), es()]);
+  const configuredSetCount = Math.max(1, tournament?.settings.numberOfSets || 1);
+  const killGamePoints = tournament?.settings.killGamePoints;
+  const hasKillGame = configuredSetCount === 3 && !!killGamePoints && killGamePoints > 0;
+
+  const getScoringSlotCount = () => (hasKillGame ? 3 : configuredSetCount);
+  const createEmptySets = () => Array.from({ length: getScoringSlotCount() }, () => es());
+  const normalizeSets = (incomingSets: SetScore[]) =>
+    Array.from({ length: getScoringSlotCount() }, (_, idx) => {
+      const set = incomingSets[idx];
+      return set
+        ? {
+            pair1Points: set.pair1Points ?? 0,
+            pair2Points: set.pair2Points ?? 0,
+            isComplete: set.isComplete ?? false,
+            ...(set.winnerId ? { winnerId: set.winnerId } : {}),
+            ...(set.isKillGame ? { isKillGame: set.isKillGame } : {}),
+          }
+        : es();
+    });
 
   const pairNames = useMemo(() => {
     const m = new Map<string, string>();
@@ -96,8 +115,8 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   const openScoring = (mid: string) => {
     const m = getMatch(mid);
     const safeSets = m ? ensureArray(m.score.sets) : [];
-    if (m && safeSets.length > 0) setSets(safeSets.map(s => ({ ...s })));
-    else setSets([es(), es(), es()]);
+    if (m && safeSets.length > 0) setSets(normalizeSets(safeSets));
+    else setSets(createEmptySets());
     setScoringId(mid);
   };
 
@@ -153,11 +172,6 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   };
 
   if (!tournament) return null;
-
-  // Kill game helpers for scoring modal
-  const numSets = tournament.settings.numberOfSets || 3;
-  const killGamePoints = tournament.settings.killGamePoints;
-  const hasKillGame = numSets === 3 && !!killGamePoints && killGamePoints > 0;
 
   const getShowKillGame = () => {
     if (!hasKillGame || sets.length < 3) return false;
@@ -310,7 +324,8 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
               <div className="space-y-3">
                 {sets.map((set, i) => {
                   const isKillGame = hasKillGame && i === 2;
-                  const shouldShow = i < 2 || (isKillGame && showKillGame) || (!hasKillGame);
+                  const regularSetsToShow = hasKillGame ? 2 : configuredSetCount;
+                  const shouldShow = i < regularSetsToShow || (isKillGame && showKillGame);
                   if (!shouldShow) return null;
 
                   return (

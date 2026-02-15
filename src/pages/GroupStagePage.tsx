@@ -50,6 +50,26 @@ export function GroupStagePage() {
     return targetBySize;
   };
 
+  const configuredSetCount = Math.max(1, tournament.settings.numberOfSets || 1);
+  const killGamePoints = tournament.settings.killGamePoints;
+  const hasKillGame = configuredSetCount === 3 && !!killGamePoints && killGamePoints > 0;
+
+  const getScoringSlotCount = () => (hasKillGame ? 3 : configuredSetCount);
+  const createEmptySets = () => Array.from({ length: getScoringSlotCount() }, () => emptySet());
+  const normalizeSets = (incomingSets: SetScore[]) =>
+    Array.from({ length: getScoringSlotCount() }, (_, idx) => {
+      const set = incomingSets[idx];
+      return set
+        ? {
+            pair1Points: set.pair1Points ?? 0,
+            pair2Points: set.pair2Points ?? 0,
+            isComplete: set.isComplete ?? false,
+            ...(set.winnerId ? { winnerId: set.winnerId } : {}),
+            ...(set.isKillGame ? { isKillGame: set.isKillGame } : {}),
+          }
+        : emptySet();
+    });
+
   const pairNames = useMemo(() => {
     const m = new Map<string, string>();
     pairs.forEach(p => m.set(p.id, p.teamName));
@@ -126,8 +146,8 @@ export function GroupStagePage() {
   const openScoring = (mid: string) => {
     const m = getMatch(mid);
     const safeSets = m ? ensureArray(m.score.sets) : [];
-    if (m && safeSets.length > 0) setSets(safeSets.map(s => ({...s})));
-    else setSets([emptySet(), emptySet(), emptySet()]);
+    if (m && safeSets.length > 0) setSets(normalizeSets(safeSets));
+    else setSets(createEmptySets());
     setScoringId(mid);
   };
 
@@ -152,10 +172,11 @@ export function GroupStagePage() {
     return ms.length > 0 && ms.every(m => m.status === 'completed' || m.status === 'forfeit');
   });
 
-  // Kill game helpers for scoring modal
-  const numSets = tournament.settings.numberOfSets || 3;
-  const killGamePoints = tournament.settings.killGamePoints;
-  const hasKillGame = numSets === 3 && !!killGamePoints && killGamePoints > 0;
+  const totalGroupMatches = groups.reduce((sum, g) => sum + getMatchesByGroup(g.id).length, 0);
+  const completedGroupMatches = groups.reduce(
+    (sum, g) => sum + getMatchesByGroup(g.id).filter(m => m.status === 'completed' || m.status === 'forfeit').length,
+    0
+  );
 
   // Check if kill game should be shown (sets tied 1-1)
   const getShowKillGame = () => {
@@ -242,9 +263,20 @@ export function GroupStagePage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between">
+      <div className="flex items-start justify-between gap-4">
         <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Group Stage</h2>
-        {allDone && <Button variant="success" onClick={() => { setStatus(tid, 'knockout'); }}>Advance to Knockout →</Button>}
+        <div className="text-right">
+          <Button
+            variant="success"
+            onClick={() => { setStatus(tid, 'knockout'); }}
+            disabled={!allDone}
+          >
+            Generate Knockout Rounds →
+          </Button>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+            {completedGroupMatches}/{totalGroupMatches} matches completed
+          </p>
+        </div>
       </div>
 
       <div className="flex gap-2 overflow-x-auto pb-2">
@@ -341,9 +373,14 @@ export function GroupStagePage() {
                               <Badge variant="success" size="sm"><CheckCircle size={10} /> Done</Badge>
                             </div>
                           ) : (
-                            <Button size="sm" variant={match.status === 'in_progress' ? 'success' : 'secondary'} onClick={() => openScoring(match.id)}>
-                              <Play size={12} /> {match.status === 'in_progress' ? 'Continue' : 'Score'}
-                            </Button>
+                            <div className="text-right space-y-1">
+                              {ensureArray(match.score.sets).length > 0 && (
+                                <div className="text-xs font-mono text-slate-500 dark:text-slate-400">{formatMatchScoreLine(match.score.sets)}</div>
+                              )}
+                              <Button size="sm" variant={match.status === 'in_progress' ? 'success' : 'secondary'} onClick={() => openScoring(match.id)}>
+                                <Play size={12} /> {match.status === 'in_progress' ? 'Continue' : 'Score'}
+                              </Button>
+                            </div>
                           )}
                         </div>
                       );
@@ -373,7 +410,8 @@ export function GroupStagePage() {
             <div className="space-y-3">
               {sets.map((set, i) => {
                 const isKillGame = hasKillGame && i === 2;
-                const shouldShow = i < 2 || (isKillGame && showKillGame) || (!hasKillGame);
+                const regularSetsToShow = hasKillGame ? 2 : configuredSetCount;
+                const shouldShow = i < regularSetsToShow || (isKillGame && showKillGame);
 
                 if (!shouldShow) return null;
 
