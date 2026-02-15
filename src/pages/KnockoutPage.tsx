@@ -20,7 +20,8 @@ import { KnockoutRoundRobinView } from './KnockoutRoundRobinView';
 export function KnockoutPage() {
   const { id: tid } = useParams<{ id: string }>();
   const tournament = useTournamentStore((s) => tid ? s.tournaments[tid] : undefined);
-  const groups = useGroupStore((s) => tid ? s.getGroupsByTournament(tid) : []);
+  const getGroupsByTournament = useGroupStore((s) => s.getGroupsByTournament);
+  const groups = getGroupsByTournament(tid || '');
 
   if (!tid || !tournament) return null;
 
