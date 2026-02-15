@@ -1,0 +1,71 @@
+<svg width="1920" height="1080" viewBox="0 0 1920 1080" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1920" y2="1080" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#071A3A"/>
+      <stop offset="55%" stop-color="#0A2D66"/>
+      <stop offset="100%" stop-color="#0E6E6A"/>
+    </linearGradient>
+    <radialGradient id="spot" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(1420 310) rotate(135) scale(920 720)">
+      <stop offset="0%" stop-color="#7FFFD4" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#7FFFD4" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="court" x1="959" y1="140" x2="959" y2="980" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1C9E62"/>
+      <stop offset="100%" stop-color="#0E6942"/>
+    </linearGradient>
+    <linearGradient id="racket" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#9FB6D6"/>
+      <stop offset="100%" stop-color="#587196"/>
+    </linearGradient>
+    <linearGradient id="handle" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7B4A24"/>
+      <stop offset="100%" stop-color="#3E2411"/>
+    </linearGradient>
+    <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="8"/>
+    </filter>
+    <filter id="hardShadow" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="16" stdDeviation="14" flood-color="#00112D" flood-opacity="0.6"/>
+    </filter>
+  </defs>
+
+  <rect width="1920" height="1080" fill="url(#bg)"/>
+  <rect width="1920" height="1080" fill="url(#spot)"/>
+
+  <g opacity="0.34" filter="url(#soft)">
+    <circle cx="300" cy="250" r="150" fill="#6EA9FF"/>
+    <circle cx="1650" cy="840" r="210" fill="#67FFC9"/>
+  </g>
+
+  <g transform="translate(959 560)" filter="url(#hardShadow)">
+    <polygon points="-790,-420 790,-420 620,360 -620,360" fill="url(#court)" opacity="0.94"/>
+    <polygon points="-790,-420 790,-420 620,360 -620,360" fill="none" stroke="#D7FFE0" stroke-width="8"/>
+
+    <line x1="-710" y1="-310" x2="710" y2="-310" stroke="#D7FFE0" stroke-width="6"/>
+    <line x1="-640" y1="-20" x2="640" y2="-20" stroke="#D7FFE0" stroke-width="6"/>
+    <line x1="-580" y1="240" x2="580" y2="240" stroke="#D7FFE0" stroke-width="6"/>
+    <line x1="0" y1="-420" x2="0" y2="360" stroke="#D7FFE0" stroke-width="6"/>
+    <line x1="-350" y1="-350" x2="-250" y2="300" stroke="#D7FFE0" stroke-width="4"/>
+    <line x1="350" y1="-350" x2="250" y2="300" stroke="#D7FFE0" stroke-width="4"/>
+  </g>
+
+  <g transform="translate(1360 320) rotate(-23)">
+    <ellipse cx="0" cy="0" rx="210" ry="250" fill="none" stroke="url(#racket)" stroke-width="26"/>
+    <ellipse cx="0" cy="0" rx="170" ry="210" fill="none" stroke="#D4E4FF" stroke-opacity="0.38" stroke-width="1.4"/>
+    <line x1="-170" y1="0" x2="170" y2="0" stroke="#D4E4FF" stroke-opacity="0.34" stroke-width="1.2"/>
+    <line x1="0" y1="-210" x2="0" y2="210" stroke="#D4E4FF" stroke-opacity="0.34" stroke-width="1.2"/>
+    <line x1="-120" y1="-180" x2="120" y2="180" stroke="#D4E4FF" stroke-opacity="0.28" stroke-width="1"/>
+    <line x1="-120" y1="180" x2="120" y2="-180" stroke="#D4E4FF" stroke-opacity="0.28" stroke-width="1"/>
+    <rect x="-17" y="238" width="34" height="250" rx="16" fill="url(#handle)"/>
+    <rect x="-23" y="470" width="46" height="110" rx="18" fill="#2E1A0E"/>
+  </g>
+
+  <g transform="translate(860 410) rotate(14)" filter="url(#hardShadow)">
+    <polygon points="0,-120 -34,-40 34,-40" fill="#ECEFF1"/>
+    <polygon points="-34,-40 -14,60 0,120 14,60 34,-40" fill="#F9FAFB"/>
+    <polygon points="-14,60 -56,126 -20,140 0,120 20,140 56,126 14,60" fill="#F7F8FA"/>
+    <circle cx="0" cy="-144" r="18" fill="#FFFFFF"/>
+    <path d="M-18 -144 C-88 -190,-122 -258,-84 -304 C-54 -340,20 -334,46 -296 C73 -260,36 -198,-18 -144Z" fill="#FFFFFF" opacity="0.86"/>
+    <path d="M-6 -138 C44 -172,92 -232,74 -278 C56 -326,-10 -332,-50 -304 C-80 -282,-58 -220,-6 -138Z" fill="#FFFFFF" opacity="0.68"/>
+  </g>
+</svg>

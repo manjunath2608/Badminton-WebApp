@@ -7,6 +7,7 @@ import { Badge } from '../components/common/Badge';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { ToastContainer } from '../components/common/Toast';
 import { ShuttlecockIcon } from '../assets/ShuttlecockIcon';
+import badmintonHero from '../assets/badminton-hero.svg';
 import { Plus, Trash2, Search, LayoutTemplate } from 'lucide-react';
 import { useState } from 'react';
 import { formatDate, formatTournamentStatus } from '../utils/formatters';
@@ -87,14 +88,32 @@ export function HomePage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white dark:from-slate-900 dark:to-slate-900">
-      <div className="max-w-4xl mx-auto px-4 py-12">
-        {/* Hero Section */}
-        <div className="text-center mb-10 animate-fadeIn">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-primary-500 to-primary-600 rounded-2xl mb-4 shadow-lg shadow-primary-200/40 dark:shadow-primary-900/30">
-            <ShuttlecockIcon size={32} className="text-white" />
+      <div className="relative min-h-[72vh] overflow-hidden border-b border-slate-200/60 dark:border-slate-700/60">
+        <img
+          src={badmintonHero}
+          alt="Badminton hero artwork"
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+        <div className="absolute inset-0 bg-gradient-to-br from-slate-950/72 via-slate-900/58 to-teal-900/56" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_20%,rgba(255,255,255,0.22),transparent_48%),radial-gradient(circle_at_82%_68%,rgba(52,211,153,0.30),transparent_48%)]" />
+
+        <div className="relative z-10 mx-auto flex min-h-[72vh] max-w-5xl flex-col items-center justify-center px-4 py-16 text-center">
+          <div className="inline-flex items-center justify-center w-20 h-20 bg-gradient-to-br from-primary-500 to-primary-700 rounded-3xl mb-5 shadow-2xl shadow-primary-950/40">
+            <ShuttlecockIcon size={40} className="text-white" />
           </div>
-          <h1 className="text-3xl font-bold text-slate-900 dark:text-slate-100 mb-2">🏸 Shuttle Smashers Tournament 🔥</h1>
-          <p className="text-slate-500 dark:text-slate-400">Smash it. Win it. Own the court! 💪</p>
+          <h1 className="text-4xl sm:text-5xl font-black text-white mb-3 tracking-tight">
+            🏸 Welcome to Shuttle Smashers Tournament 🏸
+          </h1>
+          <p className="text-slate-100/90 text-base sm:text-lg max-w-2xl">
+            Smash it. Win it. Own the court.
+          </p>
+        </div>
+      </div>
+
+      <div className="max-w-4xl mx-auto px-4 py-10">
+        {/* Hero Section */}
+        <div className="text-center mb-8 animate-fadeIn">
+          <p className="text-slate-500 dark:text-slate-400">Create and manage tournaments across setup, groups, and knockout stages.</p>
         </div>
 
         {/* Create / Template Buttons */}
