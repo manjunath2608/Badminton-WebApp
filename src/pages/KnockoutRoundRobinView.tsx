@@ -36,6 +36,7 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
   const [generating, setGenerating] = useState(false);
   const es = (): SetScore => ({ pair1Points: 0, pair2Points: 0, isComplete: false });
   const [sets, setSets] = useState<SetScore[]>([es()]);
+  const knockoutAdvancersPerGroup = 1;
 
   const pairNames = useMemo(() => {
     const m = new Map<string, string>();
@@ -55,7 +56,7 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
         const gn: string[] = [];
         groups.forEach(g => {
           const ms = getMatchesByGroup(g.id);
-          sbg.set(g.name, calculateGroupStandings(g.pairIds, ms, pairNames, tournament.settings.pairsAdvancingPerGroup));
+          sbg.set(g.name, calculateGroupStandings(g.pairIds, ms, pairNames, knockoutAdvancersPerGroup));
           gn.push(g.name);
         });
         gn.sort();
@@ -238,6 +239,11 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
                   <div className="text-right">
                     <div className="text-sm font-mono font-bold text-slate-700 dark:text-slate-300">{formatMatchScoreLine(match.score.sets)}</div>
                     <Badge variant="success" size="sm"><CheckCircle size={10} /> Done</Badge>
+                    <div className="mt-1">
+                      <Button size="sm" variant="ghost" onClick={() => openScoring(match.id)}>
+                        Edit Score
+                      </Button>
+                    </div>
                   </div>
                 ) : (
                   <Button size="sm" variant={match.status === 'in_progress' ? 'success' : 'secondary'} onClick={() => openScoring(match.id)}>

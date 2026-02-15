@@ -43,7 +43,7 @@ export function HomePage() {
     if (!name.trim()) return;
     const settings = selectedTemplate
       ? { ...selectedTemplate.settings }
-      : { pointsPerSet: 21, numberOfSets: 3, deuceRule: 'standard' as const, pairsAdvancingPerGroup: 2, thirdPlacePlayoff: true };
+      : { pointsPerSet: 21, numberOfSets: 3, deuceRule: 'standard' as const, pairsAdvancingPerGroup: 1, thirdPlacePlayoff: true };
     const numberOfCourts = selectedTemplate?.numberOfCourts || 2;
     const id = createTournament({
       name: name.trim(), date, venue: venue.trim(), numberOfCourts,

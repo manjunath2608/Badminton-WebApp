@@ -54,6 +54,15 @@ export function getSetWinner(set: SetScore, settings: TournamentSettings, setInd
   return undefined;
 }
 
+function getEnteredSetWinner(set: SetScore): 'pair1' | 'pair2' | undefined {
+  // Fallback for manual score entry: once both sides have points and are not tied,
+  // treat the higher score as the entered game winner.
+  if (set.pair1Points > 0 && set.pair2Points > 0 && set.pair1Points !== set.pair2Points) {
+    return set.pair1Points > set.pair2Points ? 'pair1' : 'pair2';
+  }
+  return undefined;
+}
+
 export function validateSetScore(
   p1: number,
   p2: number,
@@ -128,8 +137,11 @@ export function calculateMatchScore(
       return { ...set, isComplete: false, isKillGame };
     }
 
-    const complete = isSetComplete(set, settings, index);
-    const winner = getSetWinner(set, settings, index);
+    const strictComplete = isSetComplete(set, settings, index);
+    const strictWinner = getSetWinner(set, settings, index);
+    const manualWinner = !isKillGame ? getEnteredSetWinner(set) : undefined;
+    const winner = strictWinner || manualWinner;
+    const complete = strictComplete || !!winner;
 
     if (winner === 'pair1') setsWonByPair1++;
     if (winner === 'pair2') setsWonByPair2++;

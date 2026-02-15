@@ -61,7 +61,7 @@ export function TournamentSetupPage() {
         pointsPerSet: parseInt(pts),
         numberOfSets: parseInt(numSets),
         deuceRule: deuce as any,
-        pairsAdvancingPerGroup: parseInt(pairsAdvancing) || 1,
+        pairsAdvancingPerGroup: 1,
         thirdPlacePlayoff: thirdPlace,
         numberOfGroups: parseInt(numGroups) || 0,
         killGamePoints,
@@ -87,7 +87,7 @@ export function TournamentSetupPage() {
         pointsPerSet: parseInt(pts),
         numberOfSets: parseInt(numSets),
         deuceRule: deuce as any,
-        pairsAdvancingPerGroup: parseInt(pairsAdvancing) || 1,
+        pairsAdvancingPerGroup: 1,
         thirdPlacePlayoff: thirdPlace,
         numberOfGroups: parseInt(numGroups) || 0,
         killGamePoints,
@@ -174,7 +174,7 @@ export function TournamentSetupPage() {
         <CardHeader title="🏆 Knockout Format" subtitle="How the knockout stage is played" />
         <div className="grid gap-4 sm:grid-cols-2">
           <Select label="Teams Advancing Per Group" value={pairsAdvancing} onChange={(e) => setPairsAdvancing(e.target.value)}
-            options={[{value:'1',label:'1 team (group winner only)'},{value:'2',label:'2 teams (top 2)'}]} />
+            options={[{value:'1',label:'1 team (group winner only)'}]} />
           <Select label="Knockout Format" value={knockoutFormat} onChange={(e) => setKnockoutFormat(e.target.value as KnockoutFormat)}
             options={[
               {value:'bracket',label:'Bracket (Semis + Final)'},

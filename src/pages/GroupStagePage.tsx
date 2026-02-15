@@ -1,4 +1,4 @@
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { useGroupStore } from '../stores/groupStore';
 import { useMatchStore } from '../stores/matchStore';
@@ -22,6 +22,7 @@ import { v4 as uuidv4 } from 'uuid';
 
 export function GroupStagePage() {
   const { id: tid } = useParams<{ id: string }>();
+  const navigate = useNavigate();
   const tournament = useTournamentStore((s) => tid ? s.tournaments[tid] : undefined);
   const setStatus = useTournamentStore((s) => s.setTournamentStatus);
   const { getGroupsByTournament, createGroups } = useGroupStore();
@@ -53,6 +54,7 @@ export function GroupStagePage() {
   const configuredSetCount = Math.max(1, tournament.settings.numberOfSets || 1);
   const killGamePoints = tournament.settings.killGamePoints;
   const hasKillGame = configuredSetCount === 3 && !!killGamePoints && killGamePoints > 0;
+  const knockoutAdvancersPerGroup = 1;
 
   const getScoringSlotCount = () => (hasKillGame ? 3 : configuredSetCount);
   const createEmptySets = () => Array.from({ length: getScoringSlotCount() }, () => emptySet());
@@ -268,7 +270,10 @@ export function GroupStagePage() {
         <div className="text-right">
           <Button
             variant="success"
-            onClick={() => { setStatus(tid, 'knockout'); }}
+            onClick={() => {
+              setStatus(tid, 'knockout');
+              navigate(`/tournament/${tid}/knockout`);
+            }}
             disabled={!allDone}
           >
             Generate Knockout Rounds →
@@ -290,7 +295,7 @@ export function GroupStagePage() {
         <div className="grid gap-6 lg:grid-cols-2">
           {groups.map(group => {
             const ms = getMatchesByGroup(group.id);
-            const st = calculateGroupStandings(group.pairIds, ms, pairNames, tournament.settings.pairsAdvancingPerGroup);
+            const st = calculateGroupStandings(group.pairIds, ms, pairNames, knockoutAdvancersPerGroup);
             return (
               <Card key={group.id}>
                 <CardHeader title={`Group ${group.name}`} subtitle={`${ms.filter(m=>m.status==='completed').length}/${ms.length} matches`} />
@@ -320,7 +325,7 @@ export function GroupStagePage() {
         const group = groups.find(g => g.id === activeTab);
         if (!group) return null;
         const ms = getMatchesByGroup(group.id);
-        const st = calculateGroupStandings(group.pairIds, ms, pairNames, tournament.settings.pairsAdvancingPerGroup);
+        const st = calculateGroupStandings(group.pairIds, ms, pairNames, knockoutAdvancersPerGroup);
         const rounds = [...new Set(ms.map(m => m.round || 1))].sort((a, b) => a - b);
         return (
           <div className="space-y-6">
@@ -371,6 +376,11 @@ export function GroupStagePage() {
                             <div className="text-right">
                               <div className="text-sm font-mono text-slate-700 dark:text-slate-300">{formatMatchScoreLine(match.score.sets)}</div>
                               <Badge variant="success" size="sm"><CheckCircle size={10} /> Done</Badge>
+                              <div className="mt-1">
+                                <Button size="sm" variant="ghost" onClick={() => openScoring(match.id)}>
+                                  Edit Score
+                                </Button>
+                              </div>
                             </div>
                           ) : (
                             <div className="text-right space-y-1">

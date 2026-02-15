@@ -20,11 +20,13 @@ import { KnockoutRoundRobinView } from './KnockoutRoundRobinView';
 export function KnockoutPage() {
   const { id: tid } = useParams<{ id: string }>();
   const tournament = useTournamentStore((s) => tid ? s.tournaments[tid] : undefined);
+  const groups = useGroupStore((s) => tid ? s.getGroupsByTournament(tid) : []);
 
   if (!tid || !tournament) return null;
 
-  // Dispatch to round-robin mode if configured
-  if (tournament.settings.knockoutFormat === 'round_robin_points') {
+  // Use round-robin knockout only when there are exactly 3 group winners (3 groups on 3 courts)
+  const useRoundRobinKnockout = tournament.numberOfCourts === 3 && groups.length === 3;
+  if (useRoundRobinKnockout) {
     return <KnockoutRoundRobinView tournamentId={tid} />;
   }
 
@@ -46,6 +48,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   const [generating, setGenerating] = useState(false);
   const es = (): SetScore => ({ pair1Points: 0, pair2Points: 0, isComplete: false });
   const [sets, setSets] = useState<SetScore[]>([es(), es(), es()]);
+  const knockoutAdvancersPerGroup = 1;
   const configuredSetCount = Math.max(1, tournament?.settings.numberOfSets || 1);
   const killGamePoints = tournament?.settings.killGamePoints;
   const hasKillGame = configuredSetCount === 3 && !!killGamePoints && killGamePoints > 0;
@@ -94,11 +97,11 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
         const gn: string[] = [];
         groups.forEach(g => {
           const ms = getMatchesByGroup(g.id);
-          sbg.set(g.name, calculateGroupStandings(g.pairIds, ms, pairNames, tournament.settings.pairsAdvancingPerGroup));
+          sbg.set(g.name, calculateGroupStandings(g.pairIds, ms, pairNames, knockoutAdvancersPerGroup));
           gn.push(g.name);
         });
         gn.sort();
-        const { bracket: nb, matches } = generateKnockoutBracket(tournamentId, sbg, gn, tournament.settings.thirdPlacePlayoff, tournament.settings.pairsAdvancingPerGroup);
+        const { bracket: nb, matches } = generateKnockoutBracket(tournamentId, sbg, gn, tournament.settings.thirdPlacePlayoff, knockoutAdvancersPerGroup);
         addMatches(matches);
         setBracket(nb);
         localStorage.setItem(`badminton-bracket-${tournamentId}`, JSON.stringify(nb));
@@ -451,8 +454,16 @@ function MatchCard({
 
       {/* Footer: score detail or action button */}
       {done && match?.score?.sets?.length > 0 ? (
-        <div className="px-3.5 py-1.5 bg-slate-50/80 dark:bg-slate-700/50 border-t border-slate-100 dark:border-slate-700">
-          <span className="text-[11px] font-mono text-slate-400 dark:text-slate-500">{formatMatchScoreLine(match.score.sets)}</span>
+        <div className="px-3.5 py-1.5 bg-slate-50/80 dark:bg-slate-700/50 border-t border-slate-100 dark:border-slate-700 space-y-1">
+          <div>
+            <span className="text-[11px] font-mono text-slate-400 dark:text-slate-500">{formatMatchScoreLine(match.score.sets)}</span>
+          </div>
+          <button
+            onClick={() => onScore(match.id)}
+            className="w-full px-2 py-1 rounded-lg bg-slate-200/60 dark:bg-slate-600/40 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 text-[11px] font-semibold transition-colors cursor-pointer"
+          >
+            Edit Score
+          </button>
         </div>
       ) : ready && match ? (
         <button
