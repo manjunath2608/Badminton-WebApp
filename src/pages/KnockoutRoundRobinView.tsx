@@ -140,7 +140,8 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
   // Standings
   const standings = calculateKnockoutRRStandings(rrMatches, pairNames);
   const allDone = rrMatches.every(m => m.status === 'completed' || m.status === 'forfeit');
-  const champion = allDone && standings.length > 0 ? standings[0] : null;
+  const podium = allDone ? standings.slice(0, 3) : [];
+  const champion = podium.length > 0 ? podium[0] : null;
 
   const scoringMatch = scoringId ? getMatch(scoringId) : null;
 
@@ -148,22 +149,42 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
     <div className="space-y-6 animate-fadeIn">
       <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">🎯 Knockout Stage</h2>
 
-      {/* Champion Banner */}
+      {/* Winners Podium */}
       {champion && (
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-400 p-[2px]">
-          <div className="bg-gradient-to-r from-amber-50 dark:from-amber-900/40 via-yellow-50 dark:via-yellow-900/30 to-amber-50 dark:to-amber-900/40 rounded-[14px] p-5">
-            <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-400 to-yellow-500 flex items-center justify-center shadow-lg shadow-amber-200/50 dark:shadow-amber-900/30">
-                <Crown size={28} className="text-white" />
+        <Card className="relative overflow-hidden border-2 border-amber-300 dark:border-amber-600 bg-gradient-to-br from-amber-100/90 via-yellow-100/70 to-orange-100/80 dark:from-amber-900/40 dark:via-yellow-900/30 dark:to-orange-900/40 animate-scaleIn">
+          <div className="absolute inset-0 pointer-events-none">
+            <div className="absolute -top-10 -left-8 h-28 w-28 rounded-full bg-amber-300/40 blur-2xl" />
+            <div className="absolute -bottom-10 right-0 h-32 w-32 rounded-full bg-yellow-300/30 blur-2xl" />
+            <div className="absolute top-1/3 left-1/2 h-20 w-20 -translate-x-1/2 rounded-full bg-orange-300/30 blur-2xl" />
+          </div>
+
+          <div className="relative">
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-yellow-500 flex items-center justify-center shadow-lg shadow-amber-200/50 dark:shadow-amber-900/30">
+                <Crown size={24} className="text-white" />
               </div>
               <div>
-                <div className="text-sm font-semibold text-amber-600 dark:text-amber-400 uppercase tracking-wider">🏆 Champion</div>
-                <div className="text-2xl font-bold text-amber-900 dark:text-amber-200">{champion.teamName}</div>
-                <div className="text-sm text-amber-700 dark:text-amber-300">{champion.pointsFor} total points scored</div>
+                <div className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-700 dark:text-amber-300">Tournament Complete</div>
+                <h3 className="text-2xl font-black text-amber-900 dark:text-amber-200">Winners Podium</h3>
+              </div>
+            </div>
+
+            <div className="grid gap-3 md:grid-cols-3 animate-stagger">
+              <div className="rounded-xl border border-amber-300/70 dark:border-amber-700/70 bg-white/60 dark:bg-slate-900/30 p-4">
+                <div className="text-xs uppercase tracking-wider text-amber-700 dark:text-amber-300 font-semibold">1st Place</div>
+                <div className="mt-1 text-xl font-extrabold text-amber-900 dark:text-amber-100">{podium[0]?.teamName || 'TBD'}</div>
+              </div>
+              <div className="rounded-xl border border-slate-300/70 dark:border-slate-600/70 bg-white/60 dark:bg-slate-900/30 p-4">
+                <div className="text-xs uppercase tracking-wider text-slate-600 dark:text-slate-300 font-semibold">2nd Place</div>
+                <div className="mt-1 text-xl font-extrabold text-slate-900 dark:text-slate-100">{podium[1]?.teamName || 'TBD'}</div>
+              </div>
+              <div className="rounded-xl border border-orange-300/70 dark:border-orange-700/70 bg-white/60 dark:bg-slate-900/30 p-4">
+                <div className="text-xs uppercase tracking-wider text-orange-700 dark:text-orange-300 font-semibold">3rd Place</div>
+                <div className="mt-1 text-xl font-extrabold text-orange-900 dark:text-orange-100">{podium[2]?.teamName || 'TBD'}</div>
               </div>
             </div>
           </div>
-        </div>
+        </Card>
       )}
 
       {/* Standings Table */}
