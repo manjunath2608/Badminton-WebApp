@@ -6,8 +6,8 @@ import { Card } from '../components/common/Card';
 import { Badge } from '../components/common/Badge';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { ToastContainer } from '../components/common/Toast';
-import { ShuttlecockIcon } from '../assets/ShuttlecockIcon';
 import badmintonHero from '../assets/badminton-hero.svg';
+import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
 import { Plus, Trash2, Search, LayoutTemplate } from 'lucide-react';
 import { useState } from 'react';
 import { formatDate, formatTournamentStatus } from '../utils/formatters';
@@ -98,9 +98,11 @@ export function HomePage() {
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_20%,rgba(255,255,255,0.22),transparent_48%),radial-gradient(circle_at_82%_68%,rgba(52,211,153,0.30),transparent_48%)]" />
 
         <div className="relative z-10 mx-auto flex min-h-[72vh] max-w-5xl flex-col items-center justify-center px-4 py-16 text-center">
-          <div className="inline-flex items-center justify-center w-20 h-20 bg-gradient-to-br from-primary-500 to-primary-700 rounded-3xl mb-5 shadow-2xl shadow-primary-950/40">
-            <ShuttlecockIcon size={40} className="text-white" />
-          </div>
+          <img
+            src={shuttleSmashersLogo}
+            alt="Shuttle Smashers logo"
+            className="w-24 h-24 sm:w-28 sm:h-28 rounded-full border-2 border-white/70 mb-5 shadow-2xl shadow-primary-950/45 object-cover bg-white/90"
+          />
           <h1 className="text-4xl sm:text-5xl font-black text-white mb-3 tracking-tight">
             🏸 Welcome to Shuttle Smashers Tournament 🏸
           </h1>

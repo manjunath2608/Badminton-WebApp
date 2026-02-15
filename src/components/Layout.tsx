@@ -8,6 +8,7 @@ import { ThemeToggle } from './common/ThemeToggle';
 import { BottomNav } from './BottomNav';
 import { SyncStatusIndicator } from './SyncStatusIndicator';
 import { useSyncStatus } from './FirebaseSyncProvider';
+import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
 
 const navItems = [
   { to: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -83,7 +84,10 @@ export function Layout() {
         <div className="p-4 border-t border-slate-100 dark:border-slate-700 space-y-3">
           <ThemeToggle />
           <SyncStatusIndicator status={syncStatus} />
-          <div className="text-xs text-slate-400 dark:text-slate-500">🏸 Shuttle Smashers Tournament 🔥</div>
+          <div className="flex items-center gap-2">
+            <img src={shuttleSmashersLogo} alt="Shuttle Smashers logo" className="w-6 h-6 rounded-full object-cover border border-slate-200 dark:border-slate-700" />
+            <div className="text-xs text-slate-400 dark:text-slate-500">🏸 Shuttle Smashers Tournament 🔥</div>
+          </div>
         </div>
       </aside>
 
