@@ -14,7 +14,7 @@ export function DashboardPage() {
   const { id: tid } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const tournament = useTournamentStore((s) => tid ? s.tournaments[tid] : undefined);
-  const { getMatchesByTournament, getUpcomingMatches, getRecentResults } = useMatchStore();
+  const { getMatchesByTournament } = useMatchStore();
   const { getPairsByTournament, getPair } = usePairStore();
   const { getGroupsByTournament } = useGroupStore();
   const { getCourtsByTournament } = useCourtStore();
@@ -23,17 +23,71 @@ export function DashboardPage() {
   const groups = getGroupsByTournament(tid);
   const courts = getCourtsByTournament(tid);
   const pairs = getPairsByTournament(tid);
-  const allM = getMatchesByTournament(tid);
-  const upcoming = getUpcomingMatches(tid, 5);
-  const recent = getRecentResults(tid, 5);
-  const liveMatches = allM.filter(m => m.status === 'in_progress');
-  const done = allM.filter(m => m.status === 'completed' || m.status === 'forfeit').length;
-  const pct = allM.length > 0 ? Math.round((done / allM.length) * 100) : 0;
+  const allTournamentMatches = getMatchesByTournament(tid);
+
+  const groupIdSet = new Set(groups.map((g) => g.id));
+  const groupMatchIdSet = new Set<string>();
+  groups.forEach((g) => {
+    g.matchIds.forEach((mid) => groupMatchIdSet.add(mid));
+  });
+  allTournamentMatches.forEach((m) => {
+    if (m.groupId && groupIdSet.has(m.groupId)) groupMatchIdSet.add(m.id);
+  });
+
+  const bracketMatchIdSet = new Set(
+    (tournament.knockoutBracket?.slots || [])
+      .map((slot) => slot.matchId)
+      .filter((mid): mid is string => !!mid)
+  );
+  const knockoutRoundRobinMatchIdSet = new Set(
+    allTournamentMatches
+      .filter((m) => m.stage === 'knockout_round_robin')
+      .map((m) => m.id)
+  );
+  const knockoutFallbackMatchIdSet = new Set(
+    allTournamentMatches
+      .filter((m) => m.stage !== 'group')
+      .map((m) => m.id)
+  );
+
+  const activeKnockoutMatchIdSet =
+    bracketMatchIdSet.size > 0
+      ? bracketMatchIdSet
+      : knockoutRoundRobinMatchIdSet.size > 0
+      ? knockoutRoundRobinMatchIdSet
+      : knockoutFallbackMatchIdSet;
+
+  const activeMatchIdSet = new Set<string>([
+    ...Array.from(groupMatchIdSet),
+    ...Array.from(activeKnockoutMatchIdSet),
+  ]);
+
+  const allM = allTournamentMatches.filter((m) => activeMatchIdSet.has(m.id));
+  const totalMatches = allM.length;
+  const completedMatches = allM.filter((m) => m.status === 'completed' || m.status === 'forfeit').length;
+  const shownCompletedMatches = tournament.status === 'completed' ? totalMatches : completedMatches;
+  const pct = tournament.status === 'completed'
+    ? 100
+    : totalMatches > 0 ? Math.round((completedMatches / totalMatches) * 100) : 0;
+
+  const liveMatches = tournament.status === 'completed'
+    ? []
+    : allM.filter((m) => m.status === 'in_progress');
+  const upcoming = tournament.status === 'completed'
+    ? []
+    : allM
+        .filter((m) => m.status === 'scheduled' || m.status === 'in_progress')
+        .sort((a, b) => (a.round || 0) - (b.round || 0))
+        .slice(0, 5);
+  const recent = allM
+    .filter((m) => m.status === 'completed' || m.status === 'forfeit')
+    .sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''))
+    .slice(0, 5);
 
   const stats = [
     { label: '👥 Teams', value: pairs.length, icon: Users, color: 'text-blue-600 bg-blue-100 dark:bg-blue-900/40 dark:text-blue-400' },
     { label: '📊 Groups', value: groups.length, icon: Grid3X3, color: 'text-amber-600 bg-amber-100 dark:bg-amber-900/40 dark:text-amber-400' },
-    { label: '🏸 Matches', value: `${done}/${allM.length}`, icon: Trophy, color: 'text-purple-600 bg-purple-100 dark:bg-purple-900/40 dark:text-purple-400' },
+    { label: '🏸 Matches', value: `${shownCompletedMatches}/${totalMatches}`, icon: Trophy, color: 'text-purple-600 bg-purple-100 dark:bg-purple-900/40 dark:text-purple-400' },
     { label: '🏟️ Courts', value: courts.length, icon: Timer, color: 'text-green-600 bg-green-100 dark:bg-green-900/40 dark:text-green-400' },
   ];
 
