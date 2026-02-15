@@ -1,6 +1,93 @@
 import { GroupStanding, Match } from '../../types';
 import { ensureArray } from '../firebaseSanitize';
 
+/**
+ * Knockout round-robin standing for the 3-court format.
+ */
+export interface KnockoutRRStanding {
+  pairId: string;
+  teamName: string;
+  played: number;
+  wins: number;
+  losses: number;
+  pointsFor: number;
+  pointsAgainst: number;
+  pointDifference: number;
+  rank: number;
+}
+
+/**
+ * Calculate standings for the knockout round-robin format (3-court).
+ * Ranked by total points scored (descending), tiebreaker: point difference → head-to-head.
+ */
+export function calculateKnockoutRRStandings(
+  matches: Match[],
+  pairNames: Map<string, string>
+): KnockoutRRStanding[] {
+  const standings = new Map<string, KnockoutRRStanding>();
+
+  // Collect all pair IDs from matches
+  matches.forEach(m => {
+    if (m.pair1Id && !standings.has(m.pair1Id)) {
+      standings.set(m.pair1Id, {
+        pairId: m.pair1Id,
+        teamName: pairNames.get(m.pair1Id) || 'Unknown',
+        played: 0, wins: 0, losses: 0,
+        pointsFor: 0, pointsAgainst: 0, pointDifference: 0, rank: 0,
+      });
+    }
+    if (m.pair2Id && !standings.has(m.pair2Id)) {
+      standings.set(m.pair2Id, {
+        pairId: m.pair2Id,
+        teamName: pairNames.get(m.pair2Id) || 'Unknown',
+        played: 0, wins: 0, losses: 0,
+        pointsFor: 0, pointsAgainst: 0, pointDifference: 0, rank: 0,
+      });
+    }
+  });
+
+  // Aggregate stats from completed matches
+  matches
+    .filter(m => m.status === 'completed' || m.status === 'forfeit')
+    .forEach(m => {
+      const s1 = standings.get(m.pair1Id);
+      const s2 = standings.get(m.pair2Id);
+      if (!s1 || !s2) return;
+
+      s1.played++;
+      s2.played++;
+
+      s1.pointsFor += m.score.totalPointsPair1;
+      s1.pointsAgainst += m.score.totalPointsPair2;
+      s2.pointsFor += m.score.totalPointsPair2;
+      s2.pointsAgainst += m.score.totalPointsPair1;
+
+      if (m.score.winnerId === m.pair1Id) {
+        s1.wins++;
+        s2.losses++;
+      } else if (m.score.winnerId === m.pair2Id) {
+        s2.wins++;
+        s1.losses++;
+      }
+    });
+
+  standings.forEach(s => {
+    s.pointDifference = s.pointsFor - s.pointsAgainst;
+  });
+
+  // Sort by total points scored (descending), then point difference, then wins
+  const sorted = Array.from(standings.values()).sort((a, b) => {
+    if (b.pointsFor !== a.pointsFor) return b.pointsFor - a.pointsFor;
+    if (b.pointDifference !== a.pointDifference) return b.pointDifference - a.pointDifference;
+    if (b.wins !== a.wins) return b.wins - a.wins;
+    return a.teamName.localeCompare(b.teamName);
+  });
+
+  sorted.forEach((s, i) => { s.rank = i + 1; });
+
+  return sorted;
+}
+
 export function calculateGroupStandings(
   pairIds: string[] | Record<string, string>,
   matches: Match[],

@@ -3,6 +3,7 @@ export interface SetScore {
   pair2Points: number;
   isComplete: boolean;
   winnerId?: string;
+  isKillGame?: boolean; // Marks this set as the kill game (3rd set tiebreaker) for UI distinction
 }
 
 export interface MatchScore {

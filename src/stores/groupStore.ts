@@ -11,6 +11,8 @@ interface GroupState {
   getGroupsByTournament: (tournamentId: string) => Group[];
   deleteGroupsByTournament: (tournamentId: string) => void;
   createGroups: (tournamentId: string, groupDistribution: string[][], groupNames?: string[]) => Group[];
+  createEmptyGroups: (tournamentId: string, count: number) => Group[];
+  updateGroupPairs: (groupId: string, pairIds: string[]) => void;
 }
 
 export const useGroupStore = create<GroupState>()(
@@ -71,6 +73,40 @@ export const useGroupStore = create<GroupState>()(
         });
 
         return newGroups;
+      },
+
+      createEmptyGroups: (tournamentId, count) => {
+        const newGroups: Group[] = Array.from({ length: count }, (_, i) => ({
+          id: uuidv4(),
+          tournamentId,
+          name: String.fromCharCode(65 + i),
+          pairIds: [],
+          matchIds: [],
+          createdAt: new Date().toISOString(),
+        }));
+
+        set((state) => {
+          const updated = { ...state.groups };
+          newGroups.forEach((g) => {
+            updated[g.id] = g;
+          });
+          return { groups: updated };
+        });
+
+        return newGroups;
+      },
+
+      updateGroupPairs: (groupId, pairIds) => {
+        set((state) => {
+          const existing = state.groups[groupId];
+          if (!existing) return state;
+          return {
+            groups: {
+              ...state.groups,
+              [groupId]: { ...existing, pairIds },
+            },
+          };
+        });
       },
     }),
     { name: 'badminton-groups' }

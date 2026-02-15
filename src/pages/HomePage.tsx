@@ -93,8 +93,8 @@ export function HomePage() {
           <div className="inline-flex items-center justify-center w-16 h-16 bg-gradient-to-br from-primary-500 to-primary-600 rounded-2xl mb-4 shadow-lg shadow-primary-200/40 dark:shadow-primary-900/30">
             <ShuttlecockIcon size={32} className="text-white" />
           </div>
-          <h1 className="text-3xl font-bold text-slate-900 dark:text-slate-100 mb-2">🏸 Badminton Tournament Manager</h1>
-          <p className="text-slate-500 dark:text-slate-400">Organize and manage your doubles badminton tournaments</p>
+          <h1 className="text-3xl font-bold text-slate-900 dark:text-slate-100 mb-2">🏸 Shuttle Smashers Tournament 🔥</h1>
+          <p className="text-slate-500 dark:text-slate-400">Smash it. Win it. Own the court! 💪</p>
         </div>
 
         {/* Create / Template Buttons */}

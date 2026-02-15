@@ -83,7 +83,7 @@ export function Layout() {
         <div className="p-4 border-t border-slate-100 dark:border-slate-700 space-y-3">
           <ThemeToggle />
           <SyncStatusIndicator status={syncStatus} />
-          <div className="text-xs text-slate-400 dark:text-slate-500">🏸 Badminton Tournament Manager</div>
+          <div className="text-xs text-slate-400 dark:text-slate-500">🏸 Shuttle Smashers Tournament 🔥</div>
         </div>
       </aside>
 

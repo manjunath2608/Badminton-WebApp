@@ -1,7 +1,7 @@
 import { MatchScore } from './scoring';
 
 export type MatchStatus = 'scheduled' | 'in_progress' | 'completed' | 'cancelled' | 'forfeit';
-export type MatchStage = 'group' | 'round_of_16' | 'quarterfinal' | 'semifinal' | 'final' | 'third_place';
+export type MatchStage = 'group' | 'round_of_16' | 'quarterfinal' | 'semifinal' | 'final' | 'third_place' | 'knockout_round_robin';
 
 export interface Match {
   id: string;

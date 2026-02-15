@@ -63,6 +63,14 @@ export function formatStageName(stage: string): string {
     semifinal: 'Semi-Final',
     final: 'Final',
     third_place: '3rd Place',
+    knockout_round_robin: 'Knockout',
   };
   return labels[stage] || stage;
+}
+
+export function formatSetLabel(index: number, killGamePoints?: number): string {
+  if (index === 2 && killGamePoints && killGamePoints > 0) {
+    return '🔥 KILL GAME';
+  }
+  return `Set ${index + 1}`;
 }

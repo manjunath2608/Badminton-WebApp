@@ -72,6 +72,11 @@ function getStageForRound(roundsFromFinal: number): MatchStage {
  * Collect qualified pairs across all groups using cross-group seeding.
  * Order: Group A #1, Group B #1, Group C #1, ..., Group A #2, Group B #2, ...
  * This ensures group winners are seeded highest and face runners-up.
+ *
+ * Special case: 4 groups + 1 advancing each = Shuttle Smashers format.
+ * Cross-pairing: Court 1 (A) vs Court 3 (C), Court 2 (B) vs Court 4 (D).
+ * Achieved by reordering to [A, D, B, C] so bracket seeding produces:
+ *   Semi 1: A vs C,  Semi 2: B vs D
  */
 function collectQualifiedPairs(
   standingsByGroup: Map<string, GroupStanding[]>,
@@ -87,6 +92,14 @@ function collectQualifiedPairs(
         qualified.push(standings[rank].pairId);
       }
     }
+  }
+
+  // Shuttle Smashers 4-court cross-pairing: A vs C, B vs D
+  if (groupNames.length === 4 && pairsAdvancingPerGroup === 1 && qualified.length === 4) {
+    // Reorder: [A, D, B, C] so bracket seed positions [1,4,3,2] produce:
+    // Semi 1: A vs C, Semi 2: B vs D
+    const [a, b, c, d] = qualified;
+    return [a, d, b, c];
   }
 
   return qualified;

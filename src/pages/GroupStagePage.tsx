@@ -9,13 +9,13 @@ import { Badge } from '../components/common/Badge';
 import { Modal } from '../components/common/Modal';
 import { EmptyState } from '../components/common/EmptyState';
 import { ScrollableTable } from '../components/common/ScrollableTable';
-import { Grid3X3, Play, CheckCircle } from 'lucide-react';
+import { Grid3X3, Play, CheckCircle, Users } from 'lucide-react';
 import { useState, useMemo } from 'react';
 import { useToastStore } from '../stores/toastStore';
 import { distributeIntoGroups, generateRoundRobinMatches } from '../utils/algorithms/roundRobinGenerator';
 import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
 import { calculateMatchScore } from '../utils/scoring/badmintonRules';
-import { formatMatchScoreLine } from '../utils/formatters';
+import { formatMatchScoreLine, formatSetLabel } from '../utils/formatters';
 import { SetScore } from '../types';
 import { ensureArray } from '../utils/firebaseSanitize';
 
@@ -23,7 +23,7 @@ export function GroupStagePage() {
   const { id: tid } = useParams<{ id: string }>();
   const tournament = useTournamentStore((s) => tid ? s.tournaments[tid] : undefined);
   const setStatus = useTournamentStore((s) => s.setTournamentStatus);
-  const { getGroupsByTournament, createGroups } = useGroupStore();
+  const { getGroupsByTournament, createGroups, createEmptyGroups, updateGroupPairs } = useGroupStore();
   const addGroups = useGroupStore((s) => s.addGroups);
   const { addMatches, getMatchesByGroup, completeMatch, updateMatchScore, getMatch, startMatch } = useMatchStore();
   const { getPairsByTournament, getPair } = usePairStore();
@@ -35,6 +35,11 @@ export function GroupStagePage() {
   const emptySet = (): SetScore => ({ pair1Points: 0, pair2Points: 0, isComplete: false });
   const [sets, setSets] = useState<SetScore[]>([emptySet(), emptySet(), emptySet()]);
 
+  // Manual assignment state
+  const [assignMode, setAssignMode] = useState<'auto' | 'manual'>('auto');
+  const [manualGroups, setManualGroups] = useState<{ id: string; name: string; pairIds: string[] }[]>([]);
+  const [assignments, setAssignments] = useState<Record<string, string>>({}); // pairId -> groupId
+
   if (!tid || !tournament) return null;
 
   const pairNames = useMemo(() => {
@@ -43,7 +48,7 @@ export function GroupStagePage() {
     return m;
   }, [pairs]);
 
-  const handleGenerate = () => {
+  const handleAutoGenerate = () => {
     const ids = pairs.map(p => p.id);
     const configuredGroups = tournament.settings.numberOfGroups || 0;
     const maxGroups = Math.floor(ids.length / 2);
@@ -61,6 +66,67 @@ export function GroupStagePage() {
     addGroups(updated);
     addToast({ type: 'success', message: `${ng} groups generated with ${allM.length} matches` });
   };
+
+  const handleStartManual = () => {
+    const configuredGroups = tournament.settings.numberOfGroups || 0;
+    const count = configuredGroups > 0 ? configuredGroups : (tournament.numberOfCourts || 4);
+    const newGroups = createEmptyGroups(tid, count);
+    setManualGroups(newGroups.map(g => ({ id: g.id, name: g.name, pairIds: [] })));
+    setAssignments({});
+    setAssignMode('manual');
+  };
+
+  const handleAssign = (pairId: string, groupId: string) => {
+    setAssignments(prev => {
+      if (groupId === '') {
+        const copy = { ...prev };
+        delete copy[pairId];
+        return copy;
+      }
+      return { ...prev, [pairId]: groupId };
+    });
+  };
+
+  const handleConfirmManual = () => {
+    // Build group distributions from assignments
+    const groupPairMap = new Map<string, string[]>();
+    manualGroups.forEach(g => groupPairMap.set(g.id, []));
+    Object.entries(assignments).forEach(([pairId, groupId]) => {
+      groupPairMap.get(groupId)?.push(pairId);
+    });
+
+    // Update each group with its pairs
+    manualGroups.forEach(g => {
+      const pairIds = groupPairMap.get(g.id) || [];
+      updateGroupPairs(g.id, pairIds);
+    });
+
+    // Generate matches for groups with >= 2 pairs
+    const allM: ReturnType<typeof generateRoundRobinMatches> = [];
+    const updatedGroups = manualGroups.map(g => {
+      const pairIds = groupPairMap.get(g.id) || [];
+      if (pairIds.length >= 2) {
+        const matches = generateRoundRobinMatches(tid, g.id, pairIds);
+        allM.push(...matches);
+        return { ...g, pairIds, matchIds: matches.map(m => m.id) };
+      }
+      return { ...g, pairIds, matchIds: [] };
+    });
+    addMatches(allM);
+    addGroups(updatedGroups.map(g => ({
+      id: g.id,
+      tournamentId: tid,
+      name: g.name,
+      pairIds: g.pairIds,
+      matchIds: g.matchIds,
+      createdAt: new Date().toISOString(),
+    })));
+    setAssignMode('auto');
+    setManualGroups([]);
+    addToast({ type: 'success', message: `Groups assigned with ${allM.length} matches generated` });
+  };
+
+  const allAssigned = pairs.every(p => assignments[p.id]);
 
   const openScoring = (mid: string) => {
     const m = getMatch(mid);
@@ -91,7 +157,73 @@ export function GroupStagePage() {
     return ms.length > 0 && ms.every(m => m.status === 'completed' || m.status === 'forfeit');
   });
 
+  // Kill game helpers for scoring modal
+  const numSets = tournament.settings.numberOfSets || 3;
+  const killGamePoints = tournament.settings.killGamePoints;
+  const hasKillGame = numSets === 3 && !!killGamePoints && killGamePoints > 0;
+
+  // Check if kill game should be shown (sets tied 1-1)
+  const getShowKillGame = () => {
+    if (!hasKillGame || sets.length < 3) return false;
+    let s1Won = 0, s2Won = 0;
+    for (let i = 0; i < 2; i++) {
+      if (sets[i].pair1Points > sets[i].pair2Points) s1Won++;
+      else if (sets[i].pair2Points > sets[i].pair1Points) s2Won++;
+    }
+    return s1Won === 1 && s2Won === 1;
+  };
+  const showKillGame = getShowKillGame();
+
   if (groups.length === 0) {
+    // Check if we're in manual assignment mode
+    if (assignMode === 'manual' && manualGroups.length > 0) {
+      return (
+        <div className="space-y-6">
+          <div>
+            <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">📋 Manual Group Assignment</h2>
+            <p className="text-slate-500 dark:text-slate-400 mt-1">Assign each team to a group</p>
+          </div>
+
+          <Card>
+            <CardHeader title="Assign Teams to Groups" subtitle={`${Object.keys(assignments).length}/${pairs.length} teams assigned`} />
+            <div className="space-y-2">
+              {pairs.map(pair => (
+                <div key={pair.id} className="flex items-center gap-3 p-3 rounded-lg border border-slate-100 dark:border-slate-700">
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm font-medium text-slate-900 dark:text-slate-100">{pair.teamName}</div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400">
+                      {pair.player1.name} & {pair.player2.name}
+                    </div>
+                  </div>
+                  <select
+                    value={assignments[pair.id] || ''}
+                    onChange={(e) => handleAssign(pair.id, e.target.value)}
+                    className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40 outline-none"
+                  >
+                    <option value="">Select group...</option>
+                    {manualGroups.map(g => (
+                      <option key={g.id} value={g.id}>Group {g.name}</option>
+                    ))}
+                  </select>
+                </div>
+              ))}
+            </div>
+            <div className="flex gap-3 mt-6">
+              <Button onClick={handleConfirmManual} disabled={!allAssigned} size="lg">
+                <CheckCircle size={16} /> Confirm & Generate Matches
+              </Button>
+              <Button variant="ghost" onClick={() => { setAssignMode('auto'); setManualGroups([]); }}>Cancel</Button>
+            </div>
+            {!allAssigned && (
+              <p className="text-xs text-amber-600 dark:text-amber-400 mt-2">
+                Assign all teams before generating matches
+              </p>
+            )}
+          </Card>
+        </div>
+      );
+    }
+
     return (
       <div className="space-y-6">
         <div><h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Group Stage</h2></div>
@@ -100,7 +232,10 @@ export function GroupStagePage() {
         ) : (
           <Card className="text-center py-10">
             <p className="text-slate-600 dark:text-slate-400 mb-4">{pairs.length} pairs ready to be divided into groups</p>
-            <Button onClick={handleGenerate} size="lg"><Grid3X3 size={18} /> Generate Groups</Button>
+            <div className="flex flex-col sm:flex-row gap-3 justify-center">
+              <Button onClick={handleAutoGenerate} size="lg"><Grid3X3 size={18} /> Auto Generate Groups</Button>
+              <Button onClick={handleStartManual} size="lg" variant="secondary"><Users size={18} /> Manual Assignment</Button>
+            </div>
           </Card>
         )}
       </div>
@@ -240,18 +375,47 @@ export function GroupStagePage() {
               </div>
             </div>
             <div className="space-y-3">
-              {sets.map((set, i) => (
-                <div key={i} className="flex items-center gap-4 bg-slate-50 dark:bg-slate-700/50 rounded-xl p-3">
-                  <span className="text-sm font-semibold text-slate-400 dark:text-slate-500 w-14">Set {i + 1}</span>
-                  <input type="number" min="0" max="30" value={set.pair1Points}
-                    onChange={(e) => { const n = [...sets]; n[i] = {...n[i], pair1Points: parseInt(e.target.value) || 0}; setSets(n); }}
-                    className="w-20 px-3 py-2.5 border border-slate-200 dark:border-slate-600 rounded-xl text-center text-lg font-bold focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40 outline-none bg-white dark:bg-slate-800 dark:text-slate-100 transition-shadow" />
-                  <span className="text-slate-300 dark:text-slate-600 font-bold">—</span>
-                  <input type="number" min="0" max="30" value={set.pair2Points}
-                    onChange={(e) => { const n = [...sets]; n[i] = {...n[i], pair2Points: parseInt(e.target.value) || 0}; setSets(n); }}
-                    className="w-20 px-3 py-2.5 border border-slate-200 dark:border-slate-600 rounded-xl text-center text-lg font-bold focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40 outline-none bg-white dark:bg-slate-800 dark:text-slate-100 transition-shadow" />
+              {sets.map((set, i) => {
+                const isKillGame = hasKillGame && i === 2;
+                const shouldShow = i < 2 || (isKillGame && showKillGame) || (!hasKillGame);
+
+                if (!shouldShow) return null;
+
+                return (
+                  <div key={i} className={`flex items-center gap-4 rounded-xl p-3 ${
+                    isKillGame
+                      ? 'bg-gradient-to-r from-red-50 dark:from-red-900/30 to-orange-50 dark:to-orange-900/20 border-2 border-orange-300 dark:border-orange-700/60'
+                      : 'bg-slate-50 dark:bg-slate-700/50'
+                  }`}>
+                    <span className={`text-sm font-semibold w-24 ${
+                      isKillGame ? 'text-orange-600 dark:text-orange-400' : 'text-slate-400 dark:text-slate-500'
+                    }`}>
+                      {formatSetLabel(i, killGamePoints)}
+                    </span>
+                    <input type="number" min="0" max={isKillGame ? killGamePoints : 30} value={set.pair1Points}
+                      onChange={(e) => { const n = [...sets]; n[i] = {...n[i], pair1Points: parseInt(e.target.value) || 0}; setSets(n); }}
+                      className={`w-20 px-3 py-2.5 border rounded-xl text-center text-lg font-bold outline-none transition-shadow ${
+                        isKillGame
+                          ? 'border-orange-300 dark:border-orange-600 focus:border-orange-500 focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/40 bg-white dark:bg-slate-800 dark:text-slate-100'
+                          : 'border-slate-200 dark:border-slate-600 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40 bg-white dark:bg-slate-800 dark:text-slate-100'
+                      }`} />
+                    <span className={`font-bold ${isKillGame ? 'text-orange-300 dark:text-orange-600' : 'text-slate-300 dark:text-slate-600'}`}>—</span>
+                    <input type="number" min="0" max={isKillGame ? killGamePoints : 30} value={set.pair2Points}
+                      onChange={(e) => { const n = [...sets]; n[i] = {...n[i], pair2Points: parseInt(e.target.value) || 0}; setSets(n); }}
+                      className={`w-20 px-3 py-2.5 border rounded-xl text-center text-lg font-bold outline-none transition-shadow ${
+                        isKillGame
+                          ? 'border-orange-300 dark:border-orange-600 focus:border-orange-500 focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/40 bg-white dark:bg-slate-800 dark:text-slate-100'
+                          : 'border-slate-200 dark:border-slate-600 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40 bg-white dark:bg-slate-800 dark:text-slate-100'
+                      }`} />
+                    {isKillGame && <span className="text-xs text-orange-500 dark:text-orange-400 font-medium">First to {killGamePoints}</span>}
+                  </div>
+                );
+              })}
+              {hasKillGame && !showKillGame && sets.length >= 2 && (
+                <div className="text-center text-xs text-slate-400 dark:text-slate-500 py-2">
+                  🔥 Kill game appears when sets are tied 1-1
                 </div>
-              ))}
+              )}
             </div>
             <div className="flex gap-3 mt-6">
               <Button onClick={saveScore} size="lg" className="flex-1">Save Score</Button>

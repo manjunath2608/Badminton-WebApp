@@ -1,0 +1,295 @@
+import { useMemo, useState } from 'react';
+import { useTournamentStore } from '../stores/tournamentStore';
+import { useGroupStore } from '../stores/groupStore';
+import { useMatchStore } from '../stores/matchStore';
+import { usePairStore } from '../stores/pairStore';
+import { Card, CardHeader } from '../components/common/Card';
+import { Button } from '../components/common/Button';
+import { Badge } from '../components/common/Badge';
+import { Modal } from '../components/common/Modal';
+import { ScrollableTable } from '../components/common/ScrollableTable';
+import { Trophy, Play, CheckCircle, Crown } from 'lucide-react';
+import { useToastStore } from '../stores/toastStore';
+import { generateKnockoutRoundRobin } from '../utils/algorithms/knockoutRoundRobinGenerator';
+import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
+import { calculateKnockoutRRStandings } from '../utils/algorithms/standingsCalculator';
+import { calculateMatchScore } from '../utils/scoring/badmintonRules';
+import { formatMatchScoreLine } from '../utils/formatters';
+import { SetScore, Match } from '../types';
+import { ensureArray } from '../utils/firebaseSanitize';
+
+interface Props {
+  tournamentId: string;
+}
+
+export function KnockoutRoundRobinView({ tournamentId }: Props) {
+  const tournament = useTournamentStore((s) => s.tournaments[tournamentId]);
+  const setTournamentStatus = useTournamentStore((s) => s.setTournamentStatus);
+  const { getGroupsByTournament } = useGroupStore();
+  const { addMatches, getMatch, completeMatch, updateMatchScore, startMatch, getMatchesByGroup, getMatchesByStage } = useMatchStore();
+  const { getPairsByTournament, getPair } = usePairStore();
+  const groups = getGroupsByTournament(tournamentId);
+  const pairs = getPairsByTournament(tournamentId);
+  const addToast = useToastStore((s) => s.addToast);
+
+  const [scoringId, setScoringId] = useState<string | null>(null);
+  const [generating, setGenerating] = useState(false);
+  const es = (): SetScore => ({ pair1Points: 0, pair2Points: 0, isComplete: false });
+  const [sets, setSets] = useState<SetScore[]>([es()]);
+
+  const pairNames = useMemo(() => {
+    const m = new Map<string, string>();
+    pairs.forEach(p => m.set(p.id, p.teamName));
+    return m;
+  }, [pairs]);
+
+  // Get knockout round-robin matches
+  const rrMatches = getMatchesByStage(tournamentId, 'knockout_round_robin');
+
+  const handleGenerate = () => {
+    if (!tournament) return;
+    setGenerating(true);
+    setTimeout(() => {
+      try {
+        const sbg = new Map<string, ReturnType<typeof calculateGroupStandings>>();
+        const gn: string[] = [];
+        groups.forEach(g => {
+          const ms = getMatchesByGroup(g.id);
+          sbg.set(g.name, calculateGroupStandings(g.pairIds, ms, pairNames, tournament.settings.pairsAdvancingPerGroup));
+          gn.push(g.name);
+        });
+        gn.sort();
+        const matches = generateKnockoutRoundRobin(tournamentId, sbg, gn);
+        addMatches(matches);
+        addToast({ type: 'success', message: `🎯 Knockout round-robin generated! ${matches.length} matches` });
+      } catch (err) {
+        console.error('Knockout RR generation error:', err);
+        addToast({ type: 'error', message: 'Failed to generate knockout matches.' });
+      } finally {
+        setGenerating(false);
+      }
+    }, 50);
+  };
+
+  const openScoring = (mid: string) => {
+    const m = getMatch(mid);
+    const safeSets = m ? ensureArray(m.score.sets) : [];
+    if (m && safeSets.length > 0) setSets(safeSets.map(s => ({ ...s })));
+    else setSets([es()]);
+    setScoringId(mid);
+  };
+
+  const saveScore = () => {
+    if (!scoringId || !tournament) return;
+    const m = getMatch(scoringId);
+    if (!m) return;
+
+    // For knockout RR, use single-set scoring (no kill game)
+    const rrSettings = {
+      ...tournament.settings,
+      numberOfSets: 1,
+      killGamePoints: undefined,
+    };
+    const score = calculateMatchScore(sets, m.pair1Id, m.pair2Id, rrSettings);
+    if (score.isComplete) {
+      completeMatch(scoringId, score);
+      addToast({ type: 'success', message: 'Match result saved!' });
+
+      // Check if all matches are done
+      const updatedMatches = getMatchesByStage(tournamentId, 'knockout_round_robin');
+      const allDone = updatedMatches.every(m2 =>
+        m2.id === scoringId || m2.status === 'completed' || m2.status === 'forfeit'
+      );
+      if (allDone) {
+        setTournamentStatus(tournamentId, 'completed');
+        addToast({ type: 'success', message: '🏆 Tournament complete!' });
+      }
+    } else {
+      startMatch(scoringId);
+      updateMatchScore(scoringId, score);
+      addToast({ type: 'info', message: 'Score updated' });
+    }
+    setScoringId(null);
+  };
+
+  if (!tournament) return null;
+
+  // Empty state: generate button
+  if (rrMatches.length === 0) {
+    return (
+      <div className="space-y-6 animate-fadeIn">
+        <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">🎯 Knockout Stage</h2>
+        <Card className="text-center py-12">
+          <div className="w-16 h-16 bg-purple-100 dark:bg-purple-900/40 rounded-2xl flex items-center justify-center mx-auto mb-5">
+            <Trophy size={32} className="text-purple-500 dark:text-purple-400" />
+          </div>
+          <h3 className="text-lg font-semibold text-slate-800 dark:text-slate-200 mb-2">Round-Robin Knockout</h3>
+          <p className="text-slate-500 dark:text-slate-400 mb-6 max-w-md mx-auto text-sm">
+            Group winners will play each other in a round-robin. Each match is a single game to {tournament.settings.pointsPerSet} points.
+            The team with the highest total points scored wins! 🏆
+          </p>
+          <Button onClick={handleGenerate} size="lg" loading={generating}>
+            <Trophy size={18} /> Generate Knockout Matches
+          </Button>
+        </Card>
+      </div>
+    );
+  }
+
+  // Standings
+  const standings = calculateKnockoutRRStandings(rrMatches, pairNames);
+  const allDone = rrMatches.every(m => m.status === 'completed' || m.status === 'forfeit');
+  const champion = allDone && standings.length > 0 ? standings[0] : null;
+
+  const scoringMatch = scoringId ? getMatch(scoringId) : null;
+
+  return (
+    <div className="space-y-6 animate-fadeIn">
+      <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">🎯 Knockout Stage</h2>
+
+      {/* Champion Banner */}
+      {champion && (
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-400 p-[2px]">
+          <div className="bg-gradient-to-r from-amber-50 dark:from-amber-900/40 via-yellow-50 dark:via-yellow-900/30 to-amber-50 dark:to-amber-900/40 rounded-[14px] p-5">
+            <div className="flex items-center gap-4">
+              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-400 to-yellow-500 flex items-center justify-center shadow-lg shadow-amber-200/50 dark:shadow-amber-900/30">
+                <Crown size={28} className="text-white" />
+              </div>
+              <div>
+                <div className="text-sm font-semibold text-amber-600 dark:text-amber-400 uppercase tracking-wider">🏆 Champion</div>
+                <div className="text-2xl font-bold text-amber-900 dark:text-amber-200">{champion.teamName}</div>
+                <div className="text-sm text-amber-700 dark:text-amber-300">{champion.pointsFor} total points scored</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Standings Table */}
+      <Card padding={false}>
+        <div className="p-5 pb-3">
+          <CardHeader title="🏸 Knockout Standings" subtitle="Ranked by total points scored" />
+        </div>
+        <ScrollableTable>
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-y border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50">
+                <th className="text-left py-2.5 px-3 font-medium text-slate-500 dark:text-slate-400">#</th>
+                <th className="text-left py-2.5 px-3 font-medium text-slate-500 dark:text-slate-400">Team</th>
+                <th className="text-center py-2.5 px-2 font-medium text-slate-500 dark:text-slate-400">P</th>
+                <th className="text-center py-2.5 px-2 font-medium text-slate-500 dark:text-slate-400">W</th>
+                <th className="text-center py-2.5 px-2 font-medium text-slate-500 dark:text-slate-400">L</th>
+                <th className="text-center py-2.5 px-2 font-medium text-slate-500 dark:text-slate-400">PF</th>
+                <th className="text-center py-2.5 px-2 font-medium text-slate-500 dark:text-slate-400">PA</th>
+                <th className="text-center py-2.5 px-2 font-medium text-slate-500 dark:text-slate-400">PD</th>
+              </tr>
+            </thead>
+            <tbody>
+              {standings.map(s => (
+                <tr key={s.pairId} className={`border-b border-slate-50 dark:border-slate-700/50 ${
+                  s.rank === 1 && allDone ? 'bg-amber-50/50 dark:bg-amber-900/20' : ''
+                }`}>
+                  <td className="py-2.5 px-3">
+                    <span className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold ${
+                      s.rank === 1 ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-400' :
+                      s.rank === 2 ? 'bg-slate-200 dark:bg-slate-600 text-slate-700 dark:text-slate-300' :
+                      'bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-400'
+                    }`}>{s.rank}</span>
+                  </td>
+                  <td className="py-2.5 px-3 font-medium text-slate-900 dark:text-slate-100">{s.teamName}</td>
+                  <td className="py-2.5 px-2 text-center text-slate-700 dark:text-slate-300">{s.played}</td>
+                  <td className="py-2.5 px-2 text-center font-medium text-green-600 dark:text-green-400">{s.wins}</td>
+                  <td className="py-2.5 px-2 text-center text-red-500 dark:text-red-400">{s.losses}</td>
+                  <td className="py-2.5 px-2 text-center font-bold text-slate-900 dark:text-slate-100">{s.pointsFor}</td>
+                  <td className="py-2.5 px-2 text-center text-slate-500 dark:text-slate-400">{s.pointsAgainst}</td>
+                  <td className="py-2.5 px-2 text-center text-slate-700 dark:text-slate-300">
+                    {s.pointDifference > 0 ? '+' : ''}{s.pointDifference}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </ScrollableTable>
+      </Card>
+
+      {/* Match Cards */}
+      <Card>
+        <CardHeader title="⚔️ Knockout Matches" subtitle={`Single game to ${tournament.settings.pointsPerSet} points`} />
+        <div className="space-y-3">
+          {rrMatches.map(match => {
+            const p1 = getPair(match.pair1Id);
+            const p2 = getPair(match.pair2Id);
+            const done = match.status === 'completed';
+            return (
+              <div key={match.id} className={`flex items-center gap-3 p-4 rounded-xl border-2 transition-all ${
+                done
+                  ? 'border-green-200 dark:border-green-800/60 bg-green-50/30 dark:bg-green-900/10'
+                  : 'border-slate-200 dark:border-slate-700 hover:border-primary-200 dark:hover:border-primary-600'
+              }`}>
+                <div className="flex-1 min-w-0">
+                  <div className={`text-sm font-medium ${match.score.winnerId === match.pair1Id ? 'text-green-700 dark:text-green-400 font-bold' : 'text-slate-900 dark:text-slate-100'}`}>
+                    {p1?.teamName || '?'}
+                  </div>
+                  <div className={`text-sm font-medium ${match.score.winnerId === match.pair2Id ? 'text-green-700 dark:text-green-400 font-bold' : 'text-slate-900 dark:text-slate-100'}`}>
+                    {p2?.teamName || '?'}
+                  </div>
+                </div>
+                {done ? (
+                  <div className="text-right">
+                    <div className="text-sm font-mono font-bold text-slate-700 dark:text-slate-300">{formatMatchScoreLine(match.score.sets)}</div>
+                    <Badge variant="success" size="sm"><CheckCircle size={10} /> Done</Badge>
+                  </div>
+                ) : (
+                  <Button size="sm" variant={match.status === 'in_progress' ? 'success' : 'secondary'} onClick={() => openScoring(match.id)}>
+                    <Play size={12} /> {match.status === 'in_progress' ? 'Continue' : 'Score'}
+                  </Button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+
+      {/* Scoring Modal — single set */}
+      <Modal isOpen={!!scoringId} onClose={() => setScoringId(null)} title="Enter Score" size="lg">
+        {scoringMatch && (() => {
+          const p1Name = getPair(scoringMatch.pair1Id)?.teamName || 'Team 1';
+          const p2Name = getPair(scoringMatch.pair2Id)?.teamName || 'Team 2';
+          return (
+            <div>
+              <div className="flex items-center justify-between mb-6">
+                <div className="flex-1 text-center">
+                  <div className="font-bold text-slate-900 dark:text-slate-100 text-lg">{p1Name}</div>
+                </div>
+                <div className="px-4">
+                  <span className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider bg-slate-100 dark:bg-slate-700 px-3 py-1 rounded-full">vs</span>
+                </div>
+                <div className="flex-1 text-center">
+                  <div className="font-bold text-slate-900 dark:text-slate-100 text-lg">{p2Name}</div>
+                </div>
+              </div>
+              <div className="space-y-3">
+                <div className="flex items-center gap-4 bg-slate-50 dark:bg-slate-700/50 rounded-xl p-3">
+                  <span className="text-sm font-semibold text-slate-400 dark:text-slate-500 w-24">
+                    Game (to {tournament.settings.pointsPerSet})
+                  </span>
+                  <input type="number" min="0" max="30" value={sets[0]?.pair1Points || 0}
+                    onChange={(e) => { const n = [...sets]; n[0] = { ...n[0], pair1Points: parseInt(e.target.value) || 0 }; setSets(n); }}
+                    className="w-20 px-3 py-2.5 border border-slate-200 dark:border-slate-600 rounded-xl text-center text-lg font-bold focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40 outline-none bg-white dark:bg-slate-800 dark:text-slate-100 transition-shadow" />
+                  <span className="text-slate-300 dark:text-slate-600 font-bold">—</span>
+                  <input type="number" min="0" max="30" value={sets[0]?.pair2Points || 0}
+                    onChange={(e) => { const n = [...sets]; n[0] = { ...n[0], pair2Points: parseInt(e.target.value) || 0 }; setSets(n); }}
+                    className="w-20 px-3 py-2.5 border border-slate-200 dark:border-slate-600 rounded-xl text-center text-lg font-bold focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40 outline-none bg-white dark:bg-slate-800 dark:text-slate-100 transition-shadow" />
+                </div>
+              </div>
+              <div className="flex gap-3 mt-6">
+                <Button onClick={saveScore} size="lg" className="flex-1">Save Score</Button>
+                <Button variant="ghost" size="lg" onClick={() => setScoringId(null)}>Cancel</Button>
+              </div>
+            </div>
+          );
+        })()}
+      </Modal>
+    </div>
+  );
+}

@@ -10,6 +10,7 @@ import { Select } from '../components/common/Select';
 import { Modal } from '../components/common/Modal';
 import { BookmarkPlus } from 'lucide-react';
 import { useState, useEffect } from 'react';
+import { KnockoutFormat } from '../types';
 
 export function TournamentSetupPage() {
   const { id } = useParams<{ id: string }>();
@@ -30,6 +31,9 @@ export function TournamentSetupPage() {
   const [deuce, setDeuce] = useState('standard');
   const [thirdPlace, setThirdPlace] = useState(true);
   const [numGroups, setNumGroups] = useState('0');
+  const [pairsAdvancing, setPairsAdvancing] = useState('1');
+  const [killGamePts, setKillGamePts] = useState('3');
+  const [knockoutFormat, setKnockoutFormat] = useState<KnockoutFormat>('bracket');
   const [showSaveTemplate, setShowSaveTemplate] = useState(false);
   const [templateName, setTemplateName] = useState('');
   const [templateDesc, setTemplateDesc] = useState('');
@@ -41,13 +45,28 @@ export function TournamentSetupPage() {
     setNumSets(String(tournament.settings.numberOfSets)); setDeuce(tournament.settings.deuceRule);
     setThirdPlace(tournament.settings.thirdPlacePlayoff);
     setNumGroups(String(tournament.settings.numberOfGroups || 0));
+    setPairsAdvancing(String(tournament.settings.pairsAdvancingPerGroup || 1));
+    setKillGamePts(String(tournament.settings.killGamePoints || 3));
+    setKnockoutFormat(tournament.settings.knockoutFormat || 'bracket');
   }, [tournament]);
 
   if (!tournament || !id) return null;
 
+  const showKillGame = numSets === '3';
+
   const handleSave = () => {
+    const killGamePoints = showKillGame ? parseInt(killGamePts) || 3 : undefined;
     updateTournament(id, { name, date, venue, numberOfCourts: parseInt(courts),
-      settings: { pointsPerSet: parseInt(pts), numberOfSets: parseInt(numSets), deuceRule: deuce as any, pairsAdvancingPerGroup: 2, thirdPlacePlayoff: thirdPlace, numberOfGroups: parseInt(numGroups) || 0 } });
+      settings: {
+        pointsPerSet: parseInt(pts),
+        numberOfSets: parseInt(numSets),
+        deuceRule: deuce as any,
+        pairsAdvancingPerGroup: parseInt(pairsAdvancing) || 1,
+        thirdPlacePlayoff: thirdPlace,
+        numberOfGroups: parseInt(numGroups) || 0,
+        killGamePoints,
+        knockoutFormat,
+      } });
     const ex = getCourtsByTournament(id);
     if (ex.length !== parseInt(courts)) { deleteCourtsByTournament(id); createCourts(id, parseInt(courts)); }
     else if (ex.length === 0) createCourts(id, parseInt(courts));
@@ -57,6 +76,7 @@ export function TournamentSetupPage() {
 
   const handleSaveTemplate = () => {
     if (!templateName.trim()) return;
+    const killGamePoints = showKillGame ? parseInt(killGamePts) || 3 : undefined;
     addTemplate({
       id: `custom-${Date.now()}`,
       name: templateName.trim(),
@@ -67,9 +87,11 @@ export function TournamentSetupPage() {
         pointsPerSet: parseInt(pts),
         numberOfSets: parseInt(numSets),
         deuceRule: deuce as any,
-        pairsAdvancingPerGroup: 2,
+        pairsAdvancingPerGroup: parseInt(pairsAdvancing) || 1,
         thirdPlacePlayoff: thirdPlace,
         numberOfGroups: parseInt(numGroups) || 0,
+        killGamePoints,
+        knockoutFormat,
       },
       numberOfCourts: parseInt(courts),
       createdAt: new Date().toISOString(),
@@ -109,7 +131,7 @@ export function TournamentSetupPage() {
         </div>
       </Card>
       <Card>
-        <CardHeader title="🏸 Match Rules" subtitle="Standard badminton doubles rules" />
+        <CardHeader title="🏸 Match Rules" subtitle="Configure scoring and game format" />
         <div className="grid gap-4 sm:grid-cols-3">
           <Select label="Points per Set" value={pts} onChange={(e) => setPts(e.target.value)}
             options={[{value:'11',label:'11 points'},{value:'15',label:'15 points'},{value:'21',label:'21 points'}]} />
@@ -118,12 +140,51 @@ export function TournamentSetupPage() {
           <Select label="Deuce Rule" value={deuce} onChange={(e) => setDeuce(e.target.value)}
             options={[{value:'standard',label:'Standard (2pt lead, cap 30)'},{value:'no_deuce',label:'No deuce'}]} />
         </div>
+
+        {/* Kill Game Settings */}
+        {showKillGame && (
+          <div className="mt-4 p-4 rounded-xl border-2 border-orange-200 dark:border-orange-800/50 bg-gradient-to-r from-orange-50 dark:from-orange-900/20 to-red-50 dark:to-red-900/10">
+            <div className="flex items-center gap-2 mb-3">
+              <span className="text-lg">🔥</span>
+              <h4 className="font-semibold text-slate-800 dark:text-slate-200">Kill Game (3rd Set Tiebreaker)</h4>
+            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
+              When sets are tied 1-1, a kill game decides the winner. First team to reach the kill game points wins!
+            </p>
+            <div className="w-40">
+              <Select label="Kill Game Points" value={killGamePts} onChange={(e) => setKillGamePts(e.target.value)}
+                options={[{value:'3',label:'3 points'},{value:'5',label:'5 points'},{value:'7',label:'7 points'},{value:'11',label:'11 points'}]} />
+            </div>
+          </div>
+        )}
+
         <label className="flex items-center gap-2.5 mt-4 cursor-pointer">
           <input type="checkbox" checked={thirdPlace} onChange={(e) => setThirdPlace(e.target.checked)}
             className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-primary-600 focus:ring-primary-500 dark:bg-slate-700" />
           <span className="text-sm text-slate-700 dark:text-slate-300">Include 3rd place playoff</span>
         </label>
       </Card>
+
+      <Card>
+        <CardHeader title="🏆 Knockout Format" subtitle="How the knockout stage is played" />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Select label="Teams Advancing Per Group" value={pairsAdvancing} onChange={(e) => setPairsAdvancing(e.target.value)}
+            options={[{value:'1',label:'1 team (group winner only)'},{value:'2',label:'2 teams (top 2)'}]} />
+          <Select label="Knockout Format" value={knockoutFormat} onChange={(e) => setKnockoutFormat(e.target.value as KnockoutFormat)}
+            options={[
+              {value:'bracket',label:'Bracket (Semis + Final)'},
+              {value:'round_robin_points',label:'Round-Robin (Total Points)'},
+            ]} />
+        </div>
+        <div className="mt-3 p-3 rounded-lg bg-slate-50 dark:bg-slate-700/50 text-xs text-slate-500 dark:text-slate-400">
+          {knockoutFormat === 'bracket' ? (
+            <span>⚔️ <strong>Bracket mode:</strong> Group winners play in a bracket (semis → final). With 4 groups: Court A vs Court C, Court B vs Court D.</span>
+          ) : (
+            <span>🎯 <strong>Round-Robin mode:</strong> All group winners play each other once. Team with the highest total points scored wins the tournament!</span>
+          )}
+        </div>
+      </Card>
+
       <div className="flex items-center gap-4 flex-wrap">
         <Button onClick={handleSave}>Save Settings</Button>
         <Button variant="secondary" onClick={() => navigate(`/tournament/${id}/registration`)}>Go to Registration →</Button>
@@ -138,6 +199,7 @@ export function TournamentSetupPage() {
           <Input label="Description (optional)" value={templateDesc} onChange={(e) => setTemplateDesc(e.target.value)} placeholder="Brief description of the format" />
           <div className="text-xs text-slate-500 dark:text-slate-400 p-3 bg-slate-50 dark:bg-slate-700/50 rounded-lg">
             Settings: {pts}pts · {numSets === '1' ? '1 set' : `Best of ${numSets}`} · {deuce === 'standard' ? 'Standard deuce' : 'No deuce'} · {courts} courts · {numGroups === '0' ? 'Auto groups' : `${numGroups} groups`}
+            {showKillGame && ` · Kill game ${killGamePts}pts`}
           </div>
           <div className="flex gap-3">
             <Button onClick={handleSaveTemplate} disabled={!templateName.trim()}>Save Template</Button>

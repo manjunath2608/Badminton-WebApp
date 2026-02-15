@@ -1,8 +1,31 @@
 import { SetScore, MatchScore, TournamentSettings } from '../../types';
 
-export function isSetComplete(set: SetScore, settings: TournamentSettings): boolean {
-  const target = settings.pointsPerSet;
+/**
+ * Get the effective point target for a given set index.
+ * Set index 2 (the 3rd set / kill game) uses killGamePoints if configured.
+ */
+function getPointTarget(setIndex: number, settings: TournamentSettings): number {
+  if (setIndex === 2 && settings.killGamePoints && settings.killGamePoints > 0) {
+    return settings.killGamePoints;
+  }
+  return settings.pointsPerSet;
+}
+
+/**
+ * Check if a given set index is a kill game set.
+ */
+export function isKillGameSet(setIndex: number, settings: TournamentSettings): boolean {
+  return setIndex === 2 && !!settings.killGamePoints && settings.killGamePoints > 0;
+}
+
+export function isSetComplete(set: SetScore, settings: TournamentSettings, setIndex: number = 0): boolean {
+  const target = getPointTarget(setIndex, settings);
   const { pair1Points: p1, pair2Points: p2 } = set;
+
+  // Kill game: always no-deuce, first to target wins
+  if (isKillGameSet(setIndex, settings)) {
+    return p1 >= target || p2 >= target;
+  }
 
   if (settings.deuceRule === 'no_deuce') {
     return p1 >= target || p2 >= target;
@@ -16,8 +39,8 @@ export function isSetComplete(set: SetScore, settings: TournamentSettings): bool
   return false;
 }
 
-export function getSetWinner(set: SetScore, settings: TournamentSettings): 'pair1' | 'pair2' | undefined {
-  if (!isSetComplete(set, settings)) return undefined;
+export function getSetWinner(set: SetScore, settings: TournamentSettings, setIndex: number = 0): 'pair1' | 'pair2' | undefined {
+  if (!isSetComplete(set, settings, setIndex)) return undefined;
   if (set.pair1Points > set.pair2Points) return 'pair1';
   if (set.pair2Points > set.pair1Points) return 'pair2';
   return undefined;
@@ -26,9 +49,18 @@ export function getSetWinner(set: SetScore, settings: TournamentSettings): 'pair
 export function validateSetScore(
   p1: number,
   p2: number,
-  settings: TournamentSettings
+  settings: TournamentSettings,
+  setIndex: number = 0
 ): { valid: boolean; error?: string } {
-  const target = settings.pointsPerSet;
+  const target = getPointTarget(setIndex, settings);
+
+  // Kill game: simple validation — no-deuce, max is target
+  if (isKillGameSet(setIndex, settings)) {
+    if (p1 < 0 || p2 < 0) return { valid: false, error: 'Points cannot be negative' };
+    if (p1 > target || p2 > target) return { valid: false, error: 'Max score is ' + target + ' in kill game' };
+    return { valid: true };
+  }
+
   const maxPoints = settings.deuceRule === 'standard' ? target + 9 : target;
 
   if (p1 < 0 || p2 < 0) return { valid: false, error: 'Points cannot be negative' };
@@ -73,9 +105,16 @@ export function calculateMatchScore(
   let totalPointsPair1 = 0;
   let totalPointsPair2 = 0;
 
-  const completeSets = sets.map(set => {
-    const complete = isSetComplete(set, settings);
-    const winner = getSetWinner(set, settings);
+  const completeSets = sets.map((set, index) => {
+    const isKillGame = isKillGameSet(index, settings);
+
+    // Kill game only counts if sets are tied 1-1 after the first 2 sets
+    if (isKillGame && !(setsWonByPair1 === 1 && setsWonByPair2 === 1)) {
+      return { ...set, isComplete: false, isKillGame };
+    }
+
+    const complete = isSetComplete(set, settings, index);
+    const winner = getSetWinner(set, settings, index);
 
     if (winner === 'pair1') setsWonByPair1++;
     if (winner === 'pair2') setsWonByPair2++;
@@ -87,6 +126,7 @@ export function calculateMatchScore(
       ...set,
       isComplete: complete,
       winnerId: winner === 'pair1' ? pair1Id : winner === 'pair2' ? pair2Id : undefined,
+      isKillGame,
     };
   });
 
