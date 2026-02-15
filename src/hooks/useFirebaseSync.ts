@@ -11,6 +11,25 @@ import { useScoreHistoryStore } from '../stores/scoreHistoryStore';
 export type SyncStatus = 'disconnected' | 'syncing' | 'synced' | 'offline';
 
 /**
+ * Firebase Realtime Database rejects writes containing `undefined` values,
+ * causing the entire set() call to fail silently (error caught but data lost).
+ * This recursively strips undefined values, replacing them with null.
+ */
+function stripUndefined(obj: any): any {
+  if (obj === undefined) return null;
+  if (obj === null || typeof obj !== 'object') return obj;
+  if (Array.isArray(obj)) return obj.map(stripUndefined);
+
+  const cleaned: Record<string, any> = {};
+  for (const [key, value] of Object.entries(obj)) {
+    if (value !== undefined) {
+      cleaned[key] = stripUndefined(value);
+    }
+  }
+  return cleaned;
+}
+
+/**
  * Firebase Realtime Database converts arrays to objects with numeric keys.
  * e.g. ["a","b"] becomes {"0":"a","1":"b"}
  * This function converts such objects back to arrays.
@@ -244,7 +263,7 @@ export function useFirebaseSync() {
           const dbRef = ref(db, path);
           onValue(dbRef, (snap) => {
             if (!snap.exists()) {
-              set(dbRef, localData).catch(console.error);
+              set(dbRef, stripUndefined(localData)).catch(console.error);
             }
           }, { onlyOnce: true });
         }
@@ -258,7 +277,8 @@ export function useFirebaseSync() {
       setStatus('syncing');
       debounceTimers.current[key] = setTimeout(() => {
         const dbRef = ref(database, path);
-        set(dbRef, data)
+        const cleanData = stripUndefined(data);
+        set(dbRef, cleanData)
           .then(() => setStatus('synced'))
           .catch((err) => {
             console.error(`Firebase sync error for ${key}:`, err);
