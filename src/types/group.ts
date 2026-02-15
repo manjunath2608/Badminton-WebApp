@@ -3,6 +3,7 @@ export interface Group {
   tournamentId: string;
   name: string;
   pairIds: string[];
+  courtId?: string;
   matchIds: string[];
   createdAt: string;
 }

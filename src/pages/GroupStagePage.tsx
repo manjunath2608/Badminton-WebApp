@@ -3,6 +3,7 @@ import { useTournamentStore } from '../stores/tournamentStore';
 import { useGroupStore } from '../stores/groupStore';
 import { useMatchStore } from '../stores/matchStore';
 import { usePairStore } from '../stores/pairStore';
+import { useCourtStore } from '../stores/courtStore';
 import { Card, CardHeader } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
@@ -25,12 +26,14 @@ export function GroupStagePage() {
   const navigate = useNavigate();
   const tournament = useTournamentStore((s) => tid ? s.tournaments[tid] : undefined);
   const setStatus = useTournamentStore((s) => s.setTournamentStatus);
-  const { getGroupsByTournament, createGroups } = useGroupStore();
+  const { getGroupsByTournament, createGroups, updateGroupCourt } = useGroupStore();
   const addGroups = useGroupStore((s) => s.addGroups);
-  const { addMatches, getMatchesByGroup, completeMatch, updateMatchScore, getMatch, startMatch } = useMatchStore();
+  const { addMatches, getMatchesByGroup, completeMatch, updateMatchScore, getMatch, startMatch, assignCourt } = useMatchStore();
   const { getPairsByTournament, getPair } = usePairStore();
+  const getCourtsByTournament = useCourtStore((s) => s.getCourtsByTournament);
   const groups = getGroupsByTournament(tid || '');
   const pairs = getPairsByTournament(tid || '');
+  const courts = getCourtsByTournament(tid || '');
   const [activeTab, setActiveTab] = useState<string>('overview');
   const addToast = useToastStore((s) => s.addToast);
   const [scoringId, setScoringId] = useState<string | null>(null);
@@ -39,7 +42,7 @@ export function GroupStagePage() {
 
   // Manual assignment state
   const [assignMode, setAssignMode] = useState<'auto' | 'manual'>('auto');
-  const [manualGroups, setManualGroups] = useState<{ id: string; name: string; pairIds: string[] }[]>([]);
+  const [manualGroups, setManualGroups] = useState<{ id: string; name: string; pairIds: string[]; courtId?: string }[]>([]);
   const [assignments, setAssignments] = useState<Record<string, string>>({}); // pairId -> groupId
 
   if (!tid || !tournament) return null;
@@ -49,6 +52,11 @@ export function GroupStagePage() {
     const targetBySize = Math.max(2, Math.ceil(pairCount / 3)); // target ~3 pairs per group
     if (configuredGroups > 0) return Math.min(configuredGroups, targetBySize);
     return targetBySize;
+  };
+
+  const getDefaultCourtId = (groupIndex: number) => {
+    if (courts.length === 0) return undefined;
+    return courts[groupIndex % courts.length].id;
   };
 
   const configuredSetCount = Math.max(1, tournament.settings.numberOfSets || 1);
@@ -83,9 +91,22 @@ export function GroupStagePage() {
     const ng = getDesiredGroupCount(ids.length);
     const dist = distributeIntoGroups(ids, ng);
     const newGroups = createGroups(tid, dist);
-    const allM = newGroups.flatMap(g => generateRoundRobinMatches(tid, g.id, g.pairIds));
+    const groupCourtMap = new Map<string, string | undefined>();
+    newGroups.forEach((g, idx) => {
+      groupCourtMap.set(g.id, getDefaultCourtId(idx));
+    });
+    const allM = newGroups.flatMap(g =>
+      generateRoundRobinMatches(tid, g.id, g.pairIds).map(m => ({
+        ...m,
+        courtId: groupCourtMap.get(g.id),
+      }))
+    );
     addMatches(allM);
-    const updated = newGroups.map(g => ({...g, matchIds: allM.filter(m => m.groupId === g.id).map(m => m.id)}));
+    const updated = newGroups.map(g => ({
+      ...g,
+      courtId: groupCourtMap.get(g.id),
+      matchIds: allM.filter(m => m.groupId === g.id).map(m => m.id),
+    }));
     addGroups(updated);
     addToast({ type: 'success', message: `${ng} groups generated with ${allM.length} matches` });
   };
@@ -96,6 +117,7 @@ export function GroupStagePage() {
       id: uuidv4(),
       name: String.fromCharCode(65 + i),
       pairIds: [] as string[],
+      courtId: getDefaultCourtId(i),
     }));
     setManualGroups(newGroups);
     setAssignments({});
@@ -127,20 +149,48 @@ export function GroupStagePage() {
 
     // Generate matches for groups with >= 2 pairs
     const allM: ReturnType<typeof generateRoundRobinMatches> = [];
-    const updatedGroups = createdGroups.map(g => {
+    const updatedGroups = createdGroups.map((g, idx) => {
       const pairIds = g.pairIds;
+      const courtId = manualGroups[idx]?.courtId;
       if (pairIds.length >= 2) {
-        const matches = generateRoundRobinMatches(tid, g.id, pairIds);
+        const matches = generateRoundRobinMatches(tid, g.id, pairIds).map(m => ({ ...m, courtId }));
         allM.push(...matches);
-        return { ...g, pairIds, matchIds: matches.map(m => m.id) };
+        return { ...g, pairIds, courtId, matchIds: matches.map(m => m.id) };
       }
-      return { ...g, pairIds, matchIds: [] };
+      return { ...g, pairIds, courtId, matchIds: [] };
     });
     addMatches(allM);
     addGroups(updatedGroups);
     setAssignMode('auto');
     setManualGroups([]);
     addToast({ type: 'success', message: `Groups assigned with ${allM.length} matches generated` });
+  };
+
+  const handleManualGroupCourtChange = (groupId: string, courtId: string) => {
+    setManualGroups((prev) => prev.map((g) => (g.id === groupId ? { ...g, courtId } : g)));
+  };
+
+  const handleGroupCourtChange = (groupId: string, courtId: string) => {
+    updateGroupCourt(groupId, courtId);
+    const ms = getMatchesByGroup(groupId);
+    ms.forEach((m) => assignCourt(m.id, courtId));
+    addToast({ type: 'info', message: 'Group court updated' });
+  };
+
+  const renderCourtSelector = (groupId: string, selectedCourtId?: string) => {
+    if (courts.length === 0) return null;
+    return (
+      <select
+        value={selectedCourtId || ''}
+        onChange={(e) => handleGroupCourtChange(groupId, e.target.value)}
+        className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 text-xs bg-white dark:bg-slate-800 dark:text-slate-100 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40 outline-none"
+      >
+        <option value="" disabled>Select court</option>
+        {courts.map((court) => (
+          <option key={court.id} value={court.id}>{court.name}</option>
+        ))}
+      </select>
+    );
   };
 
   const allAssigned = pairs.every(p => assignments[p.id]);
@@ -204,6 +254,25 @@ export function GroupStagePage() {
 
           <Card>
             <CardHeader title="Assign Teams to Groups" subtitle={`${Object.keys(assignments).length}/${pairs.length} teams assigned`} />
+            {courts.length > 0 && (
+              <div className="grid gap-2 sm:grid-cols-2 mb-4">
+                {manualGroups.map((g) => (
+                  <div key={g.id} className="flex items-center gap-2 p-2 rounded-lg border border-slate-100 dark:border-slate-700">
+                    <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 min-w-[56px]">Group {g.name}</span>
+                    <select
+                      value={g.courtId || ''}
+                      onChange={(e) => handleManualGroupCourtChange(g.id, e.target.value)}
+                      className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 text-xs bg-white dark:bg-slate-800 dark:text-slate-100 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40 outline-none"
+                    >
+                      <option value="" disabled>Select court</option>
+                      {courts.map((court) => (
+                        <option key={court.id} value={court.id}>{court.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="space-y-2">
               {pairs.map(pair => (
                 <div key={pair.id} className="flex items-center gap-3 p-3 rounded-lg border border-slate-100 dark:border-slate-700">
@@ -298,7 +367,11 @@ export function GroupStagePage() {
             const st = calculateGroupStandings(group.pairIds, ms, pairNames, knockoutAdvancersPerGroup);
             return (
               <Card key={group.id}>
-                <CardHeader title={`Group ${group.name}`} subtitle={`${ms.filter(m=>m.status==='completed').length}/${ms.length} matches`} />
+                <CardHeader
+                  title={`Group ${group.name}`}
+                  subtitle={`${ms.filter(m=>m.status==='completed').length}/${ms.length} matches`}
+                  action={renderCourtSelector(group.id, group.courtId)}
+                />
                 <table className="w-full text-sm">
                   <thead><tr className="border-b border-slate-100 dark:border-slate-700">
                     <th className="text-left py-2 px-2 font-medium text-slate-500 dark:text-slate-400">#</th>
@@ -331,7 +404,7 @@ export function GroupStagePage() {
           <div className="space-y-6">
             <Card padding={false}>
               <div className="p-5 pb-3">
-                <CardHeader title={`Group ${group.name} Standings`} />
+                <CardHeader title={`Group ${group.name} Standings`} action={renderCourtSelector(group.id, group.courtId)} />
               </div>
               <ScrollableTable>
                 <table className="w-full text-sm">

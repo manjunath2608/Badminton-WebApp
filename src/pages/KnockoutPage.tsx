@@ -50,8 +50,28 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   const es = (): SetScore => ({ pair1Points: 0, pair2Points: 0, isComplete: false });
   const [sets, setSets] = useState<SetScore[]>([es(), es(), es()]);
   const knockoutAdvancersPerGroup = 1;
-  const configuredSetCount = Math.max(1, tournament?.settings.numberOfSets || 1);
-  const killGamePoints = tournament?.settings.killGamePoints;
+  const knockoutScoringSettings = useMemo(() => {
+    if (!tournament) {
+      return {
+        pointsPerSet: 21,
+        numberOfSets: 1,
+        deuceRule: 'standard' as const,
+        pairsAdvancingPerGroup: 1,
+        thirdPlacePlayoff: false,
+      };
+    }
+    // Knockout tie-breaker rule: if base format is best-of-2, use a 3-point kill game as set 3.
+    if (tournament.settings.numberOfSets === 2) {
+      return {
+        ...tournament.settings,
+        numberOfSets: 3,
+        killGamePoints: tournament.settings.killGamePoints || 3,
+      };
+    }
+    return tournament.settings;
+  }, [tournament]);
+  const configuredSetCount = Math.max(1, knockoutScoringSettings.numberOfSets || 1);
+  const killGamePoints = knockoutScoringSettings.killGamePoints;
   const hasKillGame = configuredSetCount === 3 && !!killGamePoints && killGamePoints > 0;
 
   const getScoringSlotCount = () => (hasKillGame ? 3 : configuredSetCount);
@@ -133,7 +153,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     const pair1Id = currentSlot?.pair1Id || m.pair1Id;
     const pair2Id = currentSlot?.pair2Id || m.pair2Id;
 
-    const score = calculateMatchScore(sets, pair1Id, pair2Id, tournament.settings);
+    const score = calculateMatchScore(sets, pair1Id, pair2Id, knockoutScoringSettings);
     if (score.isComplete && score.winnerId) {
       const correctedMatch: Match = { ...m, pair1Id, pair2Id, score, status: 'completed', completedAt: new Date().toISOString() };
       addMatches([correctedMatch]);

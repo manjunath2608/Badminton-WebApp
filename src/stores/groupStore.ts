@@ -13,6 +13,7 @@ interface GroupState {
   createGroups: (tournamentId: string, groupDistribution: string[][], groupNames?: string[]) => Group[];
   createEmptyGroups: (tournamentId: string, count: number) => Group[];
   updateGroupPairs: (groupId: string, pairIds: string[]) => void;
+  updateGroupCourt: (groupId: string, courtId: string) => void;
 }
 
 export const useGroupStore = create<GroupState>()(
@@ -60,6 +61,7 @@ export const useGroupStore = create<GroupState>()(
           tournamentId,
           name: names[i],
           pairIds,
+          courtId: undefined,
           matchIds: [],
           createdAt: new Date().toISOString(),
         }));
@@ -81,6 +83,7 @@ export const useGroupStore = create<GroupState>()(
           tournamentId,
           name: String.fromCharCode(65 + i),
           pairIds: [],
+          courtId: undefined,
           matchIds: [],
           createdAt: new Date().toISOString(),
         }));
@@ -104,6 +107,19 @@ export const useGroupStore = create<GroupState>()(
             groups: {
               ...state.groups,
               [groupId]: { ...existing, pairIds },
+            },
+          };
+        });
+      },
+
+      updateGroupCourt: (groupId, courtId) => {
+        set((state) => {
+          const existing = state.groups[groupId];
+          if (!existing) return state;
+          return {
+            groups: {
+              ...state.groups,
+              [groupId]: { ...existing, courtId },
             },
           };
         });

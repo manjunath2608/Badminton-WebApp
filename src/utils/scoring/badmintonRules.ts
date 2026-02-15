@@ -160,12 +160,12 @@ export function calculateMatchScore(
 
   const hasEvenNumberOfSets = configuredSetCount % 2 === 0;
   const setsToWin = Math.floor(configuredSetCount / 2) + 1;
-  const matchComplete = hasEvenNumberOfSets
+  const baseMatchComplete = hasEvenNumberOfSets
     ? completedSetCount >= configuredSetCount
     : setsWonByPair1 >= setsToWin || setsWonByPair2 >= setsToWin;
 
   let winnerId: string | undefined;
-  if (matchComplete) {
+  if (baseMatchComplete) {
     if (setsWonByPair1 > setsWonByPair2) {
       winnerId = pair1Id;
     } else if (setsWonByPair2 > setsWonByPair1) {
@@ -174,11 +174,9 @@ export function calculateMatchScore(
       winnerId = pair1Id;
     } else if (totalPointsPair2 > totalPointsPair1) {
       winnerId = pair2Id;
-    } else {
-      const lastCompletedSet = [...completeSets].reverse().find((s) => s.isComplete && s.winnerId);
-      winnerId = lastCompletedSet?.winnerId;
     }
   }
+  const matchComplete = baseMatchComplete && !!winnerId;
 
   return {
     sets: completeSets,
