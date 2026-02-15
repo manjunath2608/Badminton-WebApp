@@ -12,7 +12,7 @@ import { generateKnockoutBracket, advanceWinner } from '../utils/algorithms/brac
 import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
 import { calculateMatchScore } from '../utils/scoring/badmintonRules';
 import { formatMatchScoreLine, formatStageName, formatSetLabel } from '../utils/formatters';
-import { KnockoutBracket, BracketSlot, SetScore, MatchStage, Match } from '../types';
+import { KnockoutBracket, BracketSlot, SetScore, MatchStage, Match, MatchScore, TournamentSettings } from '../types';
 import { useToastStore } from '../stores/toastStore';
 import { ensureArray } from '../utils/firebaseSanitize';
 import { KnockoutRoundRobinView } from './KnockoutRoundRobinView';
@@ -35,9 +35,83 @@ export function KnockoutPage() {
   return <BracketKnockoutView tournamentId={tid} />;
 }
 
+function normalizeBracket(raw: any, tournamentId: string): KnockoutBracket | null {
+  if (!raw || typeof raw !== 'object') return null;
+
+  const slots = Array.isArray(raw.slots)
+    ? raw.slots
+    : raw.slots && typeof raw.slots === 'object'
+      ? Object.values(raw.slots)
+      : [];
+
+  return {
+    id: raw.id || `knockout-${tournamentId}`,
+    tournamentId: raw.tournamentId || tournamentId,
+    slots: slots as BracketSlot[],
+    createdAt: raw.createdAt || new Date().toISOString(),
+  };
+}
+
+function getPointWinner(set: SetScore | undefined): 'pair1' | 'pair2' | undefined {
+  if (!set) return undefined;
+  if (set.pair1Points > set.pair2Points) return 'pair1';
+  if (set.pair2Points > set.pair1Points) return 'pair2';
+  return undefined;
+}
+
+function isThirdPlaceResultReady(score: MatchScore, settings: TournamentSettings): boolean {
+  if (score.isComplete) return true;
+
+  const configuredSetCount = Math.max(1, settings.numberOfSets || 1);
+  const usesKillGame = configuredSetCount === 3 && !!settings.killGamePoints && settings.killGamePoints > 0;
+
+  if (usesKillGame) {
+    const set1 = score.sets[0];
+    const set2 = score.sets[1];
+    if (!set1?.isComplete || !set2?.isComplete) return false;
+
+    const set1Winner = getPointWinner(set1);
+    const set2Winner = getPointWinner(set2);
+    const splitFirstTwoSets = !!set1Winner && !!set2Winner && set1Winner !== set2Winner;
+
+    if (splitFirstTwoSets) {
+      return !!score.sets[2]?.isComplete;
+    }
+    return true;
+  }
+
+  if (configuredSetCount % 2 === 0) {
+    return score.sets.slice(0, configuredSetCount).every(set => !!set?.isComplete);
+  }
+
+  const setsToWin = Math.floor(configuredSetCount / 2) + 1;
+  return score.setsWonByPair1 >= setsToWin || score.setsWonByPair2 >= setsToWin;
+}
+
+function getThirdPlaceWinnerId(score: MatchScore, pair1Id: string, pair2Id: string): string | undefined {
+  if (score.winnerId) return score.winnerId;
+
+  if (score.setsWonByPair1 !== score.setsWonByPair2) {
+    return score.setsWonByPair1 > score.setsWonByPair2 ? pair1Id : pair2Id;
+  }
+
+  if (score.totalPointsPair1 !== score.totalPointsPair2) {
+    return score.totalPointsPair1 > score.totalPointsPair2 ? pair1Id : pair2Id;
+  }
+
+  for (let i = score.sets.length - 1; i >= 0; i--) {
+    const winner = getPointWinner(score.sets[i]);
+    if (winner === 'pair1') return pair1Id;
+    if (winner === 'pair2') return pair2Id;
+  }
+
+  return undefined;
+}
+
 function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   const tournament = useTournamentStore((s) => s.tournaments[tournamentId]);
   const setTournamentStatus = useTournamentStore((s) => s.setTournamentStatus);
+  const updateTournament = useTournamentStore((s) => s.updateTournament);
   const { getGroupsByTournament } = useGroupStore();
   const { addMatches, getMatch, completeMatch, updateMatchScore, startMatch, getMatchesByGroup } = useMatchStore();
   const { getPairsByTournament, getPair } = usePairStore();
@@ -47,6 +121,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   const [bracket, setBracket] = useState<KnockoutBracket | null>(null);
   const [scoringId, setScoringId] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
+  const [showCelebration, setShowCelebration] = useState(false);
   const es = (): SetScore => ({ pair1Points: 0, pair2Points: 0, isComplete: false });
   const [sets, setSets] = useState<SetScore[]>([es(), es(), es()]);
   const knockoutAdvancersPerGroup = 1;
@@ -95,19 +170,38 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     pairs.forEach(p => m.set(p.id, p.teamName));
     return m;
   }, [pairs]);
+  const finalWinnerId = bracket?.slots.find((slot) => slot.stage === 'final')?.winnerId;
 
   useEffect(() => {
+    if (finalWinnerId) {
+      setShowCelebration(true);
+    }
+  }, [finalWinnerId]);
+
+  useEffect(() => {
+    const syncedBracket = normalizeBracket(tournament?.knockoutBracket, tournamentId);
+    if (syncedBracket) {
+      setBracket(syncedBracket);
+      return;
+    }
+
     try {
-      const s = localStorage.getItem(`badminton-bracket-${tournamentId}`);
-      if (s) {
-        const parsed = JSON.parse(s);
-        if (parsed && parsed.slots && !Array.isArray(parsed.slots)) {
-          parsed.slots = Object.values(parsed.slots);
-        }
-        setBracket(parsed);
+      const saved = localStorage.getItem(`badminton-bracket-${tournamentId}`);
+      if (!saved) {
+        setBracket(null);
+        return;
       }
-    } catch { /* ignore */ }
-  }, [tournamentId]);
+      const localBracket = normalizeBracket(JSON.parse(saved), tournamentId);
+      if (!localBracket) {
+        setBracket(null);
+        return;
+      }
+      setBracket(localBracket);
+      updateTournament(tournamentId, { knockoutBracket: localBracket });
+    } catch {
+      setBracket(null);
+    }
+  }, [tournament?.knockoutBracket, tournamentId, updateTournament]);
 
   const handleGenerate = useCallback(() => {
     if (!tournament) return;
@@ -125,6 +219,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
         const { bracket: nb, matches } = generateKnockoutBracket(tournamentId, sbg, gn, tournament.settings.thirdPlacePlayoff, knockoutAdvancersPerGroup);
         addMatches(matches);
         setBracket(nb);
+        updateTournament(tournamentId, { knockoutBracket: nb });
         localStorage.setItem(`badminton-bracket-${tournamentId}`, JSON.stringify(nb));
         addToast({ type: 'success', message: 'Knockout bracket generated!' });
       } catch (err) {
@@ -134,7 +229,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
         setGenerating(false);
       }
     }, 50);
-  }, [tournamentId, tournament, groups, pairNames, getMatchesByGroup, addMatches, addToast]);
+  }, [tournamentId, tournament, groups, pairNames, getMatchesByGroup, addMatches, addToast, updateTournament]);
 
   const openScoring = (mid: string) => {
     const m = getMatch(mid);
@@ -155,15 +250,30 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     const isThirdPlaceMatch = currentSlot?.stage === 'third_place';
 
     const score = calculateMatchScore(sets, pair1Id, pair2Id, knockoutScoringSettings);
-    const canFinalizeMatch = score.isComplete && (!!score.winnerId || isThirdPlaceMatch);
+    const thirdPlaceReady = isThirdPlaceMatch
+      ? isThirdPlaceResultReady(score, knockoutScoringSettings)
+      : false;
+    const resolvedThirdPlaceWinner = isThirdPlaceMatch
+      ? getThirdPlaceWinnerId(score, pair1Id, pair2Id)
+      : undefined;
+    const finalScore: MatchScore =
+      isThirdPlaceMatch && thirdPlaceReady
+        ? {
+            ...score,
+            isComplete: true,
+            ...(resolvedThirdPlaceWinner ? { winnerId: resolvedThirdPlaceWinner } : {}),
+          }
+        : score;
+    const canFinalizeMatch = isThirdPlaceMatch ? thirdPlaceReady : score.isComplete;
+
     if (canFinalizeMatch) {
       if (pair1Id !== m.pair1Id || pair2Id !== m.pair2Id) {
         addMatches([{ ...m, pair1Id, pair2Id }]);
       }
-      completeMatch(scoringId, score);
+      completeMatch(scoringId, finalScore);
 
-      if (score.winnerId) {
-        const loserId = score.winnerId === pair1Id ? pair2Id : pair1Id;
+      if (finalScore.winnerId) {
+        const loserId = finalScore.winnerId === pair1Id ? pair2Id : pair1Id;
         const allM = bracket.slots
           .map(s => {
             if (!s.matchId) return null;
@@ -177,8 +287,9 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
             };
           })
           .filter((x): x is Match => !!x);
-        const { updatedBracket, updatedMatches } = advanceWinner(bracket, scoringId, score.winnerId, loserId, allM);
+        const { updatedBracket, updatedMatches } = advanceWinner(bracket, scoringId, finalScore.winnerId, loserId, allM);
         setBracket(updatedBracket);
+        updateTournament(tournamentId, { knockoutBracket: updatedBracket });
         localStorage.setItem(`badminton-bracket-${tournamentId}`, JSON.stringify(updatedBracket));
 
         const matchesToSync = updatedMatches.filter(um => um.id !== scoringId);
@@ -195,7 +306,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
         addMatches([{ ...m, pair1Id, pair2Id }]);
       }
       startMatch(scoringId);
-      updateMatchScore(scoringId, score);
+      updateMatchScore(scoringId, finalScore);
       addToast({ type: 'info', message: 'Score updated' });
     }
     setScoringId(null);
@@ -240,7 +351,12 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   const stageOrder: MatchStage[] = ['round_of_16', 'quarterfinal', 'semifinal', 'final'];
   const mainStages = stageOrder.filter(s => bracket.slots.some(sl => sl.stage === s));
   const thirdPlaceSlot = bracket.slots.find(s => s.stage === 'third_place');
-  const champion = bracket.slots.find(s => s.stage === 'final')?.winnerId;
+  const finalSlot = bracket.slots.find(s => s.stage === 'final');
+  const champion = finalSlot?.winnerId;
+  const runnerUp = finalSlot
+    ? [finalSlot.pair1Id, finalSlot.pair2Id].find(id => !!id && id !== champion)
+    : undefined;
+  const thirdPlaceWinner = thirdPlaceSlot?.winnerId;
 
   return (
     <div className="space-y-6 animate-fadeIn">
@@ -251,8 +367,45 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
         </Button>
       </div>
 
+      {champion && showCelebration && (
+        <Card className="relative overflow-hidden border-2 border-amber-300 dark:border-amber-600 bg-gradient-to-br from-amber-100/90 via-yellow-100/70 to-orange-100/80 dark:from-amber-900/40 dark:via-yellow-900/30 dark:to-orange-900/40 animate-scaleIn">
+          <div className="absolute inset-0 pointer-events-none">
+            <div className="absolute -top-10 -left-8 h-28 w-28 rounded-full bg-amber-300/40 blur-2xl" />
+            <div className="absolute -bottom-10 right-0 h-32 w-32 rounded-full bg-yellow-300/30 blur-2xl" />
+            <div className="absolute top-1/3 left-1/2 h-20 w-20 -translate-x-1/2 rounded-full bg-orange-300/30 blur-2xl" />
+          </div>
+
+          <div className="relative">
+            <div className="flex items-center justify-between gap-3 mb-4">
+              <div>
+                <div className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-700 dark:text-amber-300">Tournament Complete</div>
+                <h3 className="text-2xl font-black text-amber-900 dark:text-amber-200">Winners Podium</h3>
+              </div>
+              <Button variant="ghost" size="sm" onClick={() => setShowCelebration(false)} data-print-hide>
+                Hide
+              </Button>
+            </div>
+
+            <div className="grid gap-3 md:grid-cols-3 animate-stagger">
+              <div className="rounded-xl border border-amber-300/70 dark:border-amber-700/70 bg-white/60 dark:bg-slate-900/30 p-4">
+                <div className="text-xs uppercase tracking-wider text-amber-700 dark:text-amber-300 font-semibold">1st Place</div>
+                <div className="mt-1 text-xl font-extrabold text-amber-900 dark:text-amber-100">{pairNames.get(champion) || 'TBD'}</div>
+              </div>
+              <div className="rounded-xl border border-slate-300/70 dark:border-slate-600/70 bg-white/60 dark:bg-slate-900/30 p-4">
+                <div className="text-xs uppercase tracking-wider text-slate-600 dark:text-slate-300 font-semibold">2nd Place</div>
+                <div className="mt-1 text-xl font-extrabold text-slate-900 dark:text-slate-100">{runnerUp ? pairNames.get(runnerUp) || 'TBD' : 'TBD'}</div>
+              </div>
+              <div className="rounded-xl border border-orange-300/70 dark:border-orange-700/70 bg-white/60 dark:bg-slate-900/30 p-4">
+                <div className="text-xs uppercase tracking-wider text-orange-700 dark:text-orange-300 font-semibold">3rd Place</div>
+                <div className="mt-1 text-xl font-extrabold text-orange-900 dark:text-orange-100">{thirdPlaceWinner ? pairNames.get(thirdPlaceWinner) || 'TBD' : 'TBD'}</div>
+              </div>
+            </div>
+          </div>
+        </Card>
+      )}
+
       {/* Champion Banner */}
-      {champion && (
+      {champion && !showCelebration && (
         <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-400 p-[2px]">
           <div className="bg-gradient-to-r from-amber-50 dark:from-amber-900/40 via-yellow-50 dark:via-yellow-900/30 to-amber-50 dark:to-amber-900/40 rounded-[14px] p-5">
             <div className="flex items-center gap-4">

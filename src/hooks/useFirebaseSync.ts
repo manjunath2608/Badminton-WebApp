@@ -113,6 +113,28 @@ function sanitizeGroup(group: any): any {
 }
 
 /**
+ * Sanitize tournament data from Firebase.
+ * - Converts knockoutBracket.slots from Firebase object to array
+ */
+function sanitizeTournament(tournament: any): any {
+  if (!tournament || typeof tournament !== 'object') return tournament;
+
+  const sanitized = { ...tournament };
+
+  if (sanitized.knockoutBracket && typeof sanitized.knockoutBracket === 'object') {
+    sanitized.knockoutBracket = { ...sanitized.knockoutBracket };
+    if (sanitized.knockoutBracket.slots && !Array.isArray(sanitized.knockoutBracket.slots)) {
+      sanitized.knockoutBracket.slots = firebaseObjToArray(sanitized.knockoutBracket.slots);
+    }
+    if (!sanitized.knockoutBracket.slots) {
+      sanitized.knockoutBracket.slots = [];
+    }
+  }
+
+  return sanitized;
+}
+
+/**
  * Sanitize a Record<string, T> from Firebase, applying a per-item sanitizer.
  * Also handles Firebase returning null for empty collections.
  */
@@ -178,7 +200,7 @@ export function useFirebaseSync() {
         try {
           switch (key) {
             case 'tournaments':
-              useTournamentStore.setState({ tournaments: sanitizeRecord(data) });
+              useTournamentStore.setState({ tournaments: sanitizeRecord(data, sanitizeTournament) });
               break;
             case 'pairs':
               usePairStore.setState({ pairs: sanitizeRecord(data) });

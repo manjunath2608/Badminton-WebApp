@@ -1,3 +1,5 @@
+import { KnockoutBracket } from './knockout';
+
 export type TournamentStatus = 'setup' | 'registration' | 'group_stage' | 'knockout' | 'completed';
 export type DeuceRule = 'standard' | 'no_deuce';
 export type KnockoutFormat = 'bracket' | 'round_robin_points';
@@ -21,6 +23,7 @@ export interface Tournament {
   numberOfCourts: number;
   status: TournamentStatus;
   settings: TournamentSettings;
+  knockoutBracket?: KnockoutBracket;
   createdAt: string;
   updatedAt: string;
 }
