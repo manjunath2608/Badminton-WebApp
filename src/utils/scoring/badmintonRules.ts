@@ -118,6 +118,7 @@ export function calculateMatchScore(
   settings: TournamentSettings
 ): MatchScore {
   const configuredSetCount = getConfiguredSetCount(settings);
+  const killGameFormat = usesKillGameFormat(settings);
   const evaluatedSets = sets.slice(0, configuredSetCount);
   while (evaluatedSets.length < configuredSetCount) {
     evaluatedSets.push({ pair1Points: 0, pair2Points: 0, isComplete: false });
@@ -132,8 +133,9 @@ export function calculateMatchScore(
   const completeSets = evaluatedSets.map((set, index) => {
     const isKillGame = isKillGameSet(index, settings);
 
-    // Kill game only counts if sets are tied 1-1 after the first 2 sets
-    if (isKillGame && !(setsWonByPair1 === 1 && setsWonByPair2 === 1)) {
+    // Kill game only counts if first two sets are split AND total points are tied.
+    const shouldUseKillGame = setsWonByPair1 === 1 && setsWonByPair2 === 1 && totalPointsPair1 === totalPointsPair2;
+    if (isKillGame && !shouldUseKillGame) {
       return { ...set, isComplete: false, isKillGame };
     }
 
@@ -160,9 +162,20 @@ export function calculateMatchScore(
 
   const hasEvenNumberOfSets = configuredSetCount % 2 === 0;
   const setsToWin = Math.floor(configuredSetCount / 2) + 1;
-  const baseMatchComplete = hasEvenNumberOfSets
+  let baseMatchComplete = hasEvenNumberOfSets
     ? completedSetCount >= configuredSetCount
     : setsWonByPair1 >= setsToWin || setsWonByPair2 >= setsToWin;
+
+  if (killGameFormat) {
+    const splitFirstTwoSets = setsWonByPair1 === 1 && setsWonByPair2 === 1;
+    const totalsTied = totalPointsPair1 === totalPointsPair2;
+    const killGameCompleted = !!completeSets[2]?.isComplete;
+
+    baseMatchComplete =
+      setsWonByPair1 >= 2 ||
+      setsWonByPair2 >= 2 ||
+      (splitFirstTwoSets && (!totalsTied || killGameCompleted));
+  }
 
   let winnerId: string | undefined;
   if (baseMatchComplete) {
