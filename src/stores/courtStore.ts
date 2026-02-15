@@ -5,7 +5,8 @@ import { Court, CourtStatus } from '../types';
 
 interface CourtState {
   courts: Record<string, Court>;
-  createCourts: (tournamentId: string, count: number) => Court[];
+  createCourts: (tournamentId: string, count: number, names?: string[]) => Court[];
+  updateCourtName: (id: string, name: string) => void;
   updateCourtStatus: (id: string, status: CourtStatus) => void;
   assignMatchToCourt: (courtId: string, matchId: string) => void;
   releaseCourtFromMatch: (courtId: string) => void;
@@ -20,13 +21,14 @@ export const useCourtStore = create<CourtState>()(
     (set, get) => ({
       courts: {},
 
-      createCourts: (tournamentId, count) => {
+      createCourts: (tournamentId, count, names) => {
         const newCourts: Court[] = [];
         for (let i = 1; i <= count; i++) {
+          const customName = names && names[i - 1] ? names[i - 1] : undefined;
           newCourts.push({
             id: uuidv4(),
             tournamentId,
-            name: `Court ${i}`,
+            name: customName || `Court ${i}`,
             status: 'available',
             matchesPlayed: 0,
           });
@@ -39,6 +41,19 @@ export const useCourtStore = create<CourtState>()(
           return { courts: updated };
         });
         return newCourts;
+      },
+
+      updateCourtName: (id, name) => {
+        set((state) => {
+          const existing = state.courts[id];
+          if (!existing) return state;
+          return {
+            courts: {
+              ...state.courts,
+              [id]: { ...existing, name },
+            },
+          };
+        });
       },
 
       updateCourtStatus: (id, status) => {

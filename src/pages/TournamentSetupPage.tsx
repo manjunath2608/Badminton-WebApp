@@ -18,7 +18,7 @@ export function TournamentSetupPage() {
   const tournament = useTournamentStore((s) => id ? s.tournaments[id] : undefined);
   const updateTournament = useTournamentStore((s) => s.updateTournament);
   const setStatus = useTournamentStore((s) => s.setTournamentStatus);
-  const { createCourts, getCourtsByTournament, deleteCourtsByTournament } = useCourtStore();
+  const { createCourts, getCourtsByTournament, deleteCourtsByTournament, updateCourtName } = useCourtStore();
   const { addTemplate } = useTemplateStore();
   const addToast = useToastStore((s) => s.addToast);
 
@@ -31,6 +31,7 @@ export function TournamentSetupPage() {
   const [deuce, setDeuce] = useState('standard');
   const [thirdPlace, setThirdPlace] = useState(true);
   const [numGroups, setNumGroups] = useState('0');
+  const [courtNamesInput, setCourtNamesInput] = useState('');
   const [pairsAdvancing, setPairsAdvancing] = useState('1');
   const [killGamePts, setKillGamePts] = useState('3');
   const [knockoutFormat, setKnockoutFormat] = useState<KnockoutFormat>('bracket');
@@ -48,15 +49,33 @@ export function TournamentSetupPage() {
     setPairsAdvancing(String(tournament.settings.pairsAdvancingPerGroup || 1));
     setKillGamePts(String(tournament.settings.killGamePoints || 3));
     setKnockoutFormat(tournament.settings.knockoutFormat || 'bracket');
-  }, [tournament]);
+    const existingCourts = getCourtsByTournament(tournament.id);
+    if (existingCourts.length > 0) {
+      setCourtNamesInput(existingCourts.map((c) => c.name).join(', '));
+    } else {
+      setCourtNamesInput(
+        Array.from({ length: tournament.numberOfCourts }, (_, i) => `Court ${i + 1}`).join(', ')
+      );
+    }
+  }, [tournament, getCourtsByTournament]);
 
   if (!tournament || !id) return null;
 
   const showKillGame = numSets === '3';
 
+  const buildCourtNames = (count: number) => {
+    const parsed = courtNamesInput
+      .split(/[\n,]/)
+      .map((x) => x.trim())
+      .filter(Boolean);
+    return Array.from({ length: count }, (_, i) => parsed[i] || `Court ${i + 1}`);
+  };
+
   const handleSave = () => {
     const killGamePoints = showKillGame ? parseInt(killGamePts) || 3 : undefined;
-    updateTournament(id, { name, date, venue, numberOfCourts: parseInt(courts),
+    const courtCount = Math.max(1, parseInt(courts) || 1);
+    const targetCourtNames = buildCourtNames(courtCount);
+    updateTournament(id, { name, date, venue, numberOfCourts: courtCount,
       settings: {
         pointsPerSet: parseInt(pts),
         numberOfSets: parseInt(numSets),
@@ -68,8 +87,19 @@ export function TournamentSetupPage() {
         knockoutFormat,
       } });
     const ex = getCourtsByTournament(id);
-    if (ex.length !== parseInt(courts)) { deleteCourtsByTournament(id); createCourts(id, parseInt(courts)); }
-    else if (ex.length === 0) createCourts(id, parseInt(courts));
+    if (ex.length !== courtCount) {
+      deleteCourtsByTournament(id);
+      createCourts(id, courtCount, targetCourtNames);
+    } else if (ex.length === 0) {
+      createCourts(id, courtCount, targetCourtNames);
+    } else {
+      ex.forEach((court, idx) => {
+        const nextName = targetCourtNames[idx];
+        if (nextName && court.name !== nextName) {
+          updateCourtName(court.id, nextName);
+        }
+      });
+    }
     if (tournament.status === 'setup') setStatus(id, 'registration');
     addToast({ type: 'success', message: '✅ Tournament settings saved' });
   };
@@ -113,6 +143,14 @@ export function TournamentSetupPage() {
           <Input label="Date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           <Input label="Venue" value={venue} onChange={(e) => setVenue(e.target.value)} placeholder="e.g. City Sports Hall" />
           <Input label="Number of Courts" type="number" min="1" max="10" value={courts} onChange={(e) => setCourts(e.target.value)} />
+          <div className="sm:col-span-2">
+            <Input
+              label="Court Names (comma separated)"
+              value={courtNamesInput}
+              onChange={(e) => setCourtNamesInput(e.target.value)}
+              placeholder="e.g. Court 7, Court 8, Center Court"
+            />
+          </div>
           <Select label="Number of Groups" value={numGroups} onChange={(e) => setNumGroups(e.target.value)}
             options={[
               {value:'0',label:'Auto (recommended)'},

@@ -152,37 +152,43 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     const currentSlot = bracket.slots.find(s => s.matchId === scoringId);
     const pair1Id = currentSlot?.pair1Id || m.pair1Id;
     const pair2Id = currentSlot?.pair2Id || m.pair2Id;
+    const isThirdPlaceMatch = currentSlot?.stage === 'third_place';
 
     const score = calculateMatchScore(sets, pair1Id, pair2Id, knockoutScoringSettings);
-    if (score.isComplete && score.winnerId) {
-      const correctedMatch: Match = { ...m, pair1Id, pair2Id, score, status: 'completed', completedAt: new Date().toISOString() };
-      addMatches([correctedMatch]);
-
-      const loserId = score.winnerId === pair1Id ? pair2Id : pair1Id;
-      const allM = bracket.slots
-        .map(s => {
-          if (!s.matchId) return null;
-          const match = getMatch(s.matchId);
-          if (!match) return null;
-          const slot = bracket.slots.find(sl => sl.matchId === s.matchId);
-          return {
-            ...match,
-            pair1Id: slot?.pair1Id || match.pair1Id,
-            pair2Id: slot?.pair2Id || match.pair2Id,
-          };
-        })
-        .filter((x): x is Match => !!x);
-      const { updatedBracket, updatedMatches } = advanceWinner(bracket, scoringId, score.winnerId, loserId, allM);
-      setBracket(updatedBracket);
-      localStorage.setItem(`badminton-bracket-${tournamentId}`, JSON.stringify(updatedBracket));
-
-      const matchesToSync = updatedMatches.filter(um => um.id !== scoringId);
-      if (matchesToSync.length > 0) {
-        addMatches(matchesToSync);
+    const canFinalizeMatch = score.isComplete && (!!score.winnerId || isThirdPlaceMatch);
+    if (canFinalizeMatch) {
+      if (pair1Id !== m.pair1Id || pair2Id !== m.pair2Id) {
+        addMatches([{ ...m, pair1Id, pair2Id }]);
       }
+      completeMatch(scoringId, score);
 
-      const fin = updatedBracket.slots.find(s => s.stage === 'final');
-      if (fin?.winnerId) setTournamentStatus(tournamentId, 'completed');
+      if (score.winnerId) {
+        const loserId = score.winnerId === pair1Id ? pair2Id : pair1Id;
+        const allM = bracket.slots
+          .map(s => {
+            if (!s.matchId) return null;
+            const match = getMatch(s.matchId);
+            if (!match) return null;
+            const slot = bracket.slots.find(sl => sl.matchId === s.matchId);
+            return {
+              ...match,
+              pair1Id: slot?.pair1Id || match.pair1Id,
+              pair2Id: slot?.pair2Id || match.pair2Id,
+            };
+          })
+          .filter((x): x is Match => !!x);
+        const { updatedBracket, updatedMatches } = advanceWinner(bracket, scoringId, score.winnerId, loserId, allM);
+        setBracket(updatedBracket);
+        localStorage.setItem(`badminton-bracket-${tournamentId}`, JSON.stringify(updatedBracket));
+
+        const matchesToSync = updatedMatches.filter(um => um.id !== scoringId);
+        if (matchesToSync.length > 0) {
+          addMatches(matchesToSync);
+        }
+
+        const fin = updatedBracket.slots.find(s => s.stage === 'final');
+        if (fin?.winnerId) setTournamentStatus(tournamentId, 'completed');
+      }
       addToast({ type: 'success', message: 'Match result saved!' });
     } else {
       if (pair1Id !== m.pair1Id || pair2Id !== m.pair2Id) {
