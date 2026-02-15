@@ -18,12 +18,13 @@ import { calculateMatchScore } from '../utils/scoring/badmintonRules';
 import { formatMatchScoreLine, formatSetLabel } from '../utils/formatters';
 import { SetScore } from '../types';
 import { ensureArray } from '../utils/firebaseSanitize';
+import { v4 as uuidv4 } from 'uuid';
 
 export function GroupStagePage() {
   const { id: tid } = useParams<{ id: string }>();
   const tournament = useTournamentStore((s) => tid ? s.tournaments[tid] : undefined);
   const setStatus = useTournamentStore((s) => s.setTournamentStatus);
-  const { getGroupsByTournament, createGroups, createEmptyGroups, updateGroupPairs } = useGroupStore();
+  const { getGroupsByTournament, createGroups } = useGroupStore();
   const addGroups = useGroupStore((s) => s.addGroups);
   const { addMatches, getMatchesByGroup, completeMatch, updateMatchScore, getMatch, startMatch } = useMatchStore();
   const { getPairsByTournament, getPair } = usePairStore();
@@ -42,6 +43,13 @@ export function GroupStagePage() {
 
   if (!tid || !tournament) return null;
 
+  const getDesiredGroupCount = (pairCount: number) => {
+    const configuredGroups = tournament.settings.numberOfGroups || 0;
+    const targetBySize = Math.max(2, Math.ceil(pairCount / 3)); // target ~3 pairs per group
+    if (configuredGroups > 0) return Math.min(configuredGroups, targetBySize);
+    return targetBySize;
+  };
+
   const pairNames = useMemo(() => {
     const m = new Map<string, string>();
     pairs.forEach(p => m.set(p.id, p.teamName));
@@ -50,14 +58,7 @@ export function GroupStagePage() {
 
   const handleAutoGenerate = () => {
     const ids = pairs.map(p => p.id);
-    const configuredGroups = tournament.settings.numberOfGroups || 0;
-    const maxGroups = Math.floor(ids.length / 2);
-    let ng: number;
-    if (configuredGroups > 0 && configuredGroups <= maxGroups) {
-      ng = configuredGroups;
-    } else {
-      ng = ids.length >= 12 ? 4 : ids.length >= 8 ? 4 : ids.length >= 6 ? 3 : 2;
-    }
+    const ng = getDesiredGroupCount(ids.length);
     const dist = distributeIntoGroups(ids, ng);
     const newGroups = createGroups(tid, dist);
     const allM = newGroups.flatMap(g => generateRoundRobinMatches(tid, g.id, g.pairIds));
@@ -68,10 +69,13 @@ export function GroupStagePage() {
   };
 
   const handleStartManual = () => {
-    const configuredGroups = tournament.settings.numberOfGroups || 0;
-    const count = configuredGroups > 0 ? configuredGroups : (tournament.numberOfCourts || 4);
-    const newGroups = createEmptyGroups(tid, count);
-    setManualGroups(newGroups.map(g => ({ id: g.id, name: g.name, pairIds: [] })));
+    const count = getDesiredGroupCount(pairs.length);
+    const newGroups = Array.from({ length: count }, (_, i) => ({
+      id: uuidv4(),
+      name: String.fromCharCode(65 + i),
+      pairIds: [] as string[],
+    }));
+    setManualGroups(newGroups);
     setAssignments({});
     setAssignMode('manual');
   };
@@ -95,16 +99,14 @@ export function GroupStagePage() {
       groupPairMap.get(groupId)?.push(pairId);
     });
 
-    // Update each group with its pairs
-    manualGroups.forEach(g => {
-      const pairIds = groupPairMap.get(g.id) || [];
-      updateGroupPairs(g.id, pairIds);
-    });
+    const groupDistribution = manualGroups.map(g => groupPairMap.get(g.id) || []);
+    const groupNames = manualGroups.map(g => g.name);
+    const createdGroups = createGroups(tid, groupDistribution, groupNames);
 
     // Generate matches for groups with >= 2 pairs
     const allM: ReturnType<typeof generateRoundRobinMatches> = [];
-    const updatedGroups = manualGroups.map(g => {
-      const pairIds = groupPairMap.get(g.id) || [];
+    const updatedGroups = createdGroups.map(g => {
+      const pairIds = g.pairIds;
       if (pairIds.length >= 2) {
         const matches = generateRoundRobinMatches(tid, g.id, pairIds);
         allM.push(...matches);
@@ -113,14 +115,7 @@ export function GroupStagePage() {
       return { ...g, pairIds, matchIds: [] };
     });
     addMatches(allM);
-    addGroups(updatedGroups.map(g => ({
-      id: g.id,
-      tournamentId: tid,
-      name: g.name,
-      pairIds: g.pairIds,
-      matchIds: g.matchIds,
-      createdAt: new Date().toISOString(),
-    })));
+    addGroups(updatedGroups);
     setAssignMode('auto');
     setManualGroups([]);
     addToast({ type: 'success', message: `Groups assigned with ${allM.length} matches generated` });
@@ -231,7 +226,8 @@ export function GroupStagePage() {
           <EmptyState icon={Grid3X3} title="Not enough pairs" description="You need at least 4 pairs to generate groups." />
         ) : (
           <Card className="text-center py-10">
-            <p className="text-slate-600 dark:text-slate-400 mb-4">{pairs.length} pairs ready to be divided into groups</p>
+            <p className="text-slate-600 dark:text-slate-400 mb-2">{pairs.length} pairs ready to be divided into groups</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">Using {getDesiredGroupCount(pairs.length)} groups (about 3 pairs per group)</p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <Button onClick={handleAutoGenerate} size="lg"><Grid3X3 size={18} /> Auto Generate Groups</Button>
               <Button onClick={handleStartManual} size="lg" variant="secondary"><Users size={18} /> Manual Assignment</Button>
