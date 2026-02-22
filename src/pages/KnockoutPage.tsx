@@ -364,6 +364,17 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
             <Trophy size={18} /> Generate Bracket
           </Button>
         </Card>
+
+        {/* ConfirmDialog must render here — otherwise it's unreachable due to early return */}
+        <ConfirmDialog
+          isOpen={!!confirmAction}
+          title={confirmAction?.title || ''}
+          message={confirmAction?.message || ''}
+          confirmLabel="Continue"
+          variant="warning"
+          onConfirm={() => { confirmAction?.action(); setConfirmAction(null); }}
+          onCancel={() => setConfirmAction(null)}
+        />
       </div>
     );
   }

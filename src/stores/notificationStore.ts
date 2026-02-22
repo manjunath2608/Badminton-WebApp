@@ -1,26 +1,46 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+export type NotificationType = 'match_complete' | 'match_starting' | 'stage_change' | 'score_conflict' | 'team_update';
+
 export interface AppNotification {
   id: string;
   tournamentId: string;
-  type: 'match_complete' | 'match_starting' | 'stage_change' | 'score_conflict';
+  type: NotificationType;
   title: string;
   message: string;
   timestamp: string;
   read: boolean;
 }
 
+export interface NotificationPreferences {
+  match_complete: boolean;
+  match_starting: boolean;
+  stage_change: boolean;
+  score_conflict: boolean;
+  team_update: boolean;
+}
+
 interface NotificationState {
   notifications: AppNotification[];
   enabled: boolean;
   soundEnabled: boolean;
+  vibrationEnabled: boolean;
+  preferences: NotificationPreferences;
+  // Follow teams: Record<tournamentId, Set<pairId>>
+  followedTeams: Record<string, string[]>;
   addNotification: (n: Omit<AppNotification, 'id' | 'timestamp' | 'read'>) => void;
   markRead: (id: string) => void;
   markAllRead: (tournamentId: string) => void;
   clearAll: (tournamentId: string) => void;
   toggleEnabled: () => void;
   toggleSound: () => void;
+  toggleVibration: () => void;
+  setPreference: (type: keyof NotificationPreferences, value: boolean) => void;
+  followTeam: (tournamentId: string, pairId: string) => void;
+  unfollowTeam: (tournamentId: string, pairId: string) => void;
+  isFollowing: (tournamentId: string, pairId: string) => boolean;
+  getFollowedTeams: (tournamentId: string) => string[];
   getUnreadCount: (tournamentId: string) => number;
 }
 
@@ -32,8 +52,21 @@ export const useNotificationStore = create<NotificationState>()(
       notifications: [],
       enabled: true,
       soundEnabled: true,
+      vibrationEnabled: true,
+      preferences: {
+        match_complete: true,
+        match_starting: true,
+        stage_change: true,
+        score_conflict: true,
+        team_update: true,
+      },
+      followedTeams: {},
 
       addNotification: (n) => {
+        // Check preferences — skip if this type is disabled
+        const prefs = get().preferences;
+        if (!prefs[n.type]) return;
+
         const id = `notif_${Date.now()}_${++notifCounter}`;
         const notification: AppNotification = {
           ...n,
@@ -60,6 +93,15 @@ export const useNotificationStore = create<NotificationState>()(
             setTimeout(() => ctx.close(), 200);
           } catch {
             // Audio not available
+          }
+        }
+
+        // Vibration for mobile
+        if (get().vibrationEnabled && 'vibrate' in navigator) {
+          try {
+            navigator.vibrate(n.type === 'match_complete' ? [100, 50, 100] : [80]);
+          } catch {
+            // Vibration not available
           }
         }
 
@@ -101,6 +143,43 @@ export const useNotificationStore = create<NotificationState>()(
       },
 
       toggleSound: () => set({ soundEnabled: !get().soundEnabled }),
+
+      toggleVibration: () => set({ vibrationEnabled: !get().vibrationEnabled }),
+
+      setPreference: (type, value) =>
+        set((state) => ({
+          preferences: { ...state.preferences, [type]: value },
+        })),
+
+      followTeam: (tournamentId, pairId) =>
+        set((state) => {
+          const current = state.followedTeams[tournamentId] || [];
+          if (current.includes(pairId)) return state;
+          return {
+            followedTeams: {
+              ...state.followedTeams,
+              [tournamentId]: [...current, pairId],
+            },
+          };
+        }),
+
+      unfollowTeam: (tournamentId, pairId) =>
+        set((state) => {
+          const current = state.followedTeams[tournamentId] || [];
+          return {
+            followedTeams: {
+              ...state.followedTeams,
+              [tournamentId]: current.filter((id) => id !== pairId),
+            },
+          };
+        }),
+
+      isFollowing: (tournamentId, pairId) => {
+        const teams = get().followedTeams[tournamentId] || [];
+        return teams.includes(pairId);
+      },
+
+      getFollowedTeams: (tournamentId) => get().followedTeams[tournamentId] || [],
 
       getUnreadCount: (tournamentId) =>
         get().notifications.filter((n) => n.tournamentId === tournamentId && !n.read).length,

@@ -1,11 +1,11 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { v4 as uuidv4 } from 'uuid';
-import { Pair, Player } from '../types';
+import { Pair, Player, SkillLevel } from '../types';
 
 interface PairState {
   pairs: Record<string, Pair>;
-  addPair: (data: { teamName: string; player1: Omit<Player, 'id'>; player2: Omit<Player, 'id'>; tournamentId: string }) => string;
+  addPair: (data: { teamName: string; player1: Omit<Player, 'id'>; player2: Omit<Player, 'id'>; tournamentId: string; skillLevel?: SkillLevel }) => string;
   updatePair: (id: string, data: Partial<Pair>) => void;
   deletePair: (id: string) => void;
   setSeeding: (id: string, seeding: number) => void;
@@ -28,6 +28,7 @@ export const usePairStore = create<PairState>()(
           teamName: data.teamName,
           player1: { id: uuidv4(), ...data.player1 },
           player2: { id: uuidv4(), ...data.player2 },
+          ...(data.skillLevel ? { skillLevel: data.skillLevel } : {}),
           tournamentId: data.tournamentId,
           isActive: true,
           createdAt: new Date().toISOString(),

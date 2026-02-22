@@ -13,6 +13,7 @@ import { useAuth } from './AuthProvider';
 import { APP_VERSION } from '../version';
 import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
 import { ROLE_PERMISSIONS } from '../types/auth';
+import { useMatchNotifications } from '../hooks/useMatchNotifications';
 
 const navItems = [
   { to: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -33,6 +34,9 @@ export function Layout() {
   const tournament = useTournamentStore((s) => (id ? s.tournaments[id] : undefined));
   const syncStatus = useSyncStatus();
   const { appUser, signOut, isConfigured } = useAuth();
+
+  // Auto-trigger match notifications for admin/editor users
+  useMatchNotifications(id || '');
 
   if (!tournament) {
     return (
@@ -106,7 +110,7 @@ export function Layout() {
             rel="noopener noreferrer"
             className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-all duration-150"
           >
-            <Monitor size={18} /> Live Scoreboard
+            <Monitor size={18} /> Spectator View
           </a>
 
         </nav>

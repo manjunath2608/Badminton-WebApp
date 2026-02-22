@@ -1,4 +1,4 @@
-import { SetScore, MatchStatus, CourtStatus, TournamentStatus } from '../types';
+import { SetScore, MatchStatus, CourtStatus, TournamentStatus, SkillLevel } from '../types';
 
 export function formatDate(dateStr: string): string {
   try {
@@ -73,4 +73,22 @@ export function formatSetLabel(index: number, killGamePoints?: number): string {
     return '🔥 KILL GAME';
   }
   return `Set ${index + 1}`;
+}
+
+export function formatSkillLevel(level: SkillLevel): string {
+  const labels: Record<SkillLevel, string> = {
+    beginner: 'Beginner',
+    intermediate: 'Intermediate',
+    advanced: 'Advanced',
+  };
+  return labels[level] || level;
+}
+
+export function skillLevelEmoji(level: SkillLevel): string {
+  const emojis: Record<SkillLevel, string> = {
+    beginner: '🟢',
+    intermediate: '🟡',
+    advanced: '🔴',
+  };
+  return emojis[level] || '';
 }

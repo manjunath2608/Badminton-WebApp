@@ -1,6 +1,19 @@
-export const APP_VERSION = '4.0.0';
+export const APP_VERSION = '5.0.0';
 export const BUILD_DATE = '2026-02-22';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '5.0.0',
+    date: '2026-02-22',
+    changes: [
+      'Player skill categories — Beginner/Intermediate/Advanced badges on teams',
+      'Spectator mobile view — replaces TV scoreboard with mobile-first live experience',
+      'Live match tabs — Live, Standings, Schedule, Results views for spectators',
+      'Follow-a-team — spectators can follow specific teams for personalized notifications',
+      'Enhanced push notifications — per-type preferences, vibration, browser push support',
+      'Auto match notifications — alerts when matches start or finish',
+      'Fixed: Generate Bracket and Auto Generate Groups buttons now work correctly',
+    ],
+  },
   {
     version: '4.0.0',
     date: '2026-02-22',
