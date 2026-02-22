@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
 import { useNotificationStore } from '../stores/notificationStore';
 import { Bell, BellOff, Volume2, VolumeX, Check } from 'lucide-react';
@@ -8,19 +8,55 @@ export function NotificationBell() {
   const { notifications, enabled, soundEnabled, markRead, markAllRead, toggleEnabled, toggleSound, getUnreadCount } = useNotificationStore();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
 
   const unreadCount = getUnreadCount(tid || '');
   const tournamentNotifs = notifications.filter((n) => n.tournamentId === tid).slice(0, 20);
 
+  // Calculate fixed position for dropdown based on bell button location
+  const updatePosition = useCallback(() => {
+    if (!ref.current) return;
+    const rect = ref.current.getBoundingClientRect();
+    const dropdownWidth = 320;
+    const viewportWidth = window.innerWidth;
+
+    let left = rect.right - dropdownWidth; // align right edge with bell
+    // If that pushes off the left edge, align left edge with bell instead
+    if (left < 8) {
+      left = rect.left;
+    }
+    // If still overflows right, center in viewport
+    if (left + dropdownWidth > viewportWidth - 8) {
+      left = Math.max(8, (viewportWidth - dropdownWidth) / 2);
+    }
+
+    setPos({ top: rect.bottom + 6, left });
+  }, []);
+
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) {
+        // Also check if click is inside the dropdown (which is a portal-like fixed element)
+        const dropdown = document.getElementById('notification-dropdown');
+        if (dropdown && dropdown.contains(e.target as Node)) return;
         setOpen(false);
       }
     };
     document.addEventListener('mousedown', handleClick);
     return () => document.removeEventListener('mousedown', handleClick);
   }, []);
+
+  useEffect(() => {
+    if (open) {
+      updatePosition();
+      window.addEventListener('resize', updatePosition);
+      window.addEventListener('scroll', updatePosition, true);
+      return () => {
+        window.removeEventListener('resize', updatePosition);
+        window.removeEventListener('scroll', updatePosition, true);
+      };
+    }
+  }, [open, updatePosition]);
 
   return (
     <div ref={ref} className="relative">
@@ -37,7 +73,11 @@ export function NotificationBell() {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-10 w-80 max-h-96 bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 z-50 overflow-hidden animate-fadeIn">
+        <div
+          id="notification-dropdown"
+          className="fixed w-80 max-h-96 bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden animate-fadeIn"
+          style={{ zIndex: 9999, top: pos.top, left: pos.left }}
+        >
           {/* Header */}
           <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-700">
             <h3 className="font-semibold text-sm text-slate-900 dark:text-slate-100">Notifications</h3>
