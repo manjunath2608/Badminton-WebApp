@@ -6,10 +6,12 @@ import { Card } from '../components/common/Card';
 import { Badge } from '../components/common/Badge';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { ToastContainer } from '../components/common/Toast';
+import { FloatingThemeToggle } from '../components/common/FloatingThemeToggle';
+import { TournamentCardSkeleton } from '../components/common/Skeleton';
 import badmintonHero from '../assets/badminton-hero.svg';
 import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
-import { Plus, Trash2, Search, LayoutTemplate, Archive, LogOut, UserCircle, ShieldCheck } from 'lucide-react';
-import { useState } from 'react';
+import { Plus, Trash2, Search, LayoutTemplate, Archive, LogOut, UserCircle, ShieldCheck, Trophy, Copy } from 'lucide-react';
+import { useState, useRef } from 'react';
 import { formatDate, formatTournamentStatus } from '../utils/formatters';
 import { deleteTournamentCascade } from '../utils/tournamentActions';
 import { useToastStore } from '../stores/toastStore';
@@ -18,15 +20,17 @@ import { usePermissions } from '../hooks/usePermissions';
 import { ROLE_PERMISSIONS } from '../types/auth';
 import { APP_VERSION } from '../version';
 import { TournamentStatus, TournamentTemplate } from '../types';
+import { useSyncStatus } from '../components/FirebaseSyncProvider';
 
 export function HomePage() {
   const navigate = useNavigate();
-  const { tournaments, createTournament } = useTournamentStore();
+  const { tournaments, createTournament, duplicateTournament } = useTournamentStore();
   const addToast = useToastStore((s) => s.addToast);
   const { getTemplates } = useTemplateStore();
   const templates = getTemplates();
   const { appUser, signOut, isConfigured } = useAuth();
   const { canCreateTournament, canDeleteTournament, canManageUsers } = usePermissions();
+  const syncStatus = useSyncStatus();
 
   const [showCreate, setShowCreate] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
@@ -37,6 +41,11 @@ export function HomePage() {
   const [statusFilter, setStatusFilter] = useState<TournamentStatus | 'all'>('all');
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [selectedTemplate, setSelectedTemplate] = useState<TournamentTemplate | null>(null);
+
+  // Track if we've ever had data (for skeleton display)
+  const hasLoadedData = useRef(Object.keys(tournaments).length > 0);
+  if (Object.keys(tournaments).length > 0) hasLoadedData.current = true;
+  const showSkeletons = !hasLoadedData.current && syncStatus === 'syncing';
 
   const list = Object.values(tournaments).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const filtered = list
@@ -67,6 +76,17 @@ export function HomePage() {
     deleteTournamentCascade(deleteId);
     addToast({ type: 'success', message: `✅ "${t?.name}" deleted` });
     setDeleteId(null);
+  };
+
+  const handleDuplicate = (e: React.MouseEvent, tournamentId: string) => {
+    e.stopPropagation();
+    const source = tournaments[tournamentId];
+    if (!source) return;
+    const newId = duplicateTournament(tournamentId, `Copy of ${source.name}`);
+    if (newId) {
+      addToast({ type: 'success', message: `✅ Tournament duplicated! Redirecting to setup...` });
+      navigate(`/tournament/${newId}/setup`);
+    }
   };
 
   const handleUseTemplate = (template: TournamentTemplate) => {
@@ -172,7 +192,7 @@ export function HomePage() {
           )}
         </div>
 
-        {/* Create / Template / Archives Buttons */}
+        {/* Create / Template / Archives / Leaderboard Buttons */}
         {!showCreate && !showTemplates ? (
           <div className="flex flex-wrap justify-center gap-3 mb-8">
             {canCreateTournament && (
@@ -181,6 +201,7 @@ export function HomePage() {
                 <Button variant="secondary" onClick={() => setShowTemplates(true)} size="lg"><LayoutTemplate size={18} /> Use Template</Button>
               </>
             )}
+            <Button variant="ghost" onClick={() => navigate('/leaderboard')} size="lg"><Trophy size={18} /> Leaderboard</Button>
             <Button variant="ghost" onClick={() => navigate('/archives')} size="lg"><Archive size={18} /> History</Button>
           </div>
         ) : showTemplates ? (
@@ -258,6 +279,15 @@ export function HomePage() {
           </Card>
         )}
 
+        {/* Loading skeletons */}
+        {showSkeletons && (
+          <div className="space-y-3 mb-8">
+            <TournamentCardSkeleton />
+            <TournamentCardSkeleton />
+            <TournamentCardSkeleton />
+          </div>
+        )}
+
         {list.length > 0 && (
           <div>
             <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-200 mb-4">Your Tournaments</h2>
@@ -298,10 +328,17 @@ export function HomePage() {
                       <h3 className="font-semibold text-slate-900 dark:text-slate-100 truncate">{t.name}</h3>
                       <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">{t.venue ? `${t.venue} \u00b7 ` : ''}{formatDate(t.date)}</p>
                     </div>
-                    <div className="flex items-center gap-3 shrink-0">
+                    <div className="flex items-center gap-2 shrink-0">
                       <Badge variant={t.status === 'completed' ? 'success' : t.status === 'group_stage' ? 'warning' : t.status === 'knockout' ? 'purple' : 'info'}>
                         {statusEmoji[t.status] || ''} {formatTournamentStatus(t.status)}
                       </Badge>
+                      {canCreateTournament && (
+                        <button onClick={(e) => handleDuplicate(e, t.id)}
+                          className="p-1.5 text-slate-400 hover:text-primary-500 hover:bg-primary-50 dark:text-slate-500 dark:hover:text-primary-400 dark:hover:bg-primary-900/20 rounded-lg transition-colors"
+                          title="Duplicate tournament">
+                          <Copy size={16} />
+                        </button>
+                      )}
                       {canDeleteTournament && (
                         <button onClick={(e) => { e.stopPropagation(); setDeleteId(t.id); }}
                           className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:text-slate-500 dark:hover:text-red-400 dark:hover:bg-red-900/20 rounded-lg transition-colors">
@@ -317,7 +354,7 @@ export function HomePage() {
         )}
 
         {/* No tournaments + viewer message */}
-        {list.length === 0 && !canCreateTournament && (
+        {list.length === 0 && !canCreateTournament && !showSkeletons && (
           <Card className="text-center py-12">
             <p className="text-lg text-slate-500 dark:text-slate-400 mb-2">🏸 No tournaments yet</p>
             <p className="text-sm text-slate-400 dark:text-slate-500">
@@ -343,6 +380,7 @@ export function HomePage() {
         onConfirm={handleDelete}
         onCancel={() => setDeleteId(null)}
       />
+      <FloatingThemeToggle />
       <ToastContainer />
     </div>
   );

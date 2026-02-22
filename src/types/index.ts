@@ -9,3 +9,4 @@ export * from './court';
 export * from './scoreHistory';
 export * from './template';
 export * from './auth';
+export * from './announcement';

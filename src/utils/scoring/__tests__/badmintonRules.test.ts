@@ -1,0 +1,132 @@
+import { describe, it, expect } from 'vitest';
+import { validateSetScore, isSetComplete, calculateMatchScore, isKillGameSet } from '../badmintonRules';
+import { TournamentSettings } from '../../../types';
+
+const defaultSettings: TournamentSettings = {
+  pointsPerSet: 21,
+  numberOfSets: 3,
+  deuceRule: 'standard',
+  pairsAdvancingPerGroup: 1,
+  thirdPlacePlayoff: true,
+};
+
+const noDeuce: TournamentSettings = { ...defaultSettings, deuceRule: 'no_deuce' };
+
+const killGameSettings: TournamentSettings = {
+  ...defaultSettings,
+  numberOfSets: 3,
+  killGamePoints: 3,
+};
+
+describe('validateSetScore', () => {
+  it('rejects negative points', () => {
+    expect(validateSetScore(-1, 10, defaultSettings).valid).toBe(false);
+    expect(validateSetScore(10, -5, defaultSettings).valid).toBe(false);
+  });
+
+  it('accepts valid standard scores', () => {
+    expect(validateSetScore(21, 18, defaultSettings).valid).toBe(true);
+    expect(validateSetScore(15, 21, defaultSettings).valid).toBe(true);
+  });
+
+  it('accepts valid deuce scores', () => {
+    expect(validateSetScore(23, 21, defaultSettings).valid).toBe(true);
+    expect(validateSetScore(25, 23, defaultSettings).valid).toBe(true);
+  });
+
+  it('accepts cap score 30-29', () => {
+    expect(validateSetScore(30, 29, defaultSettings).valid).toBe(true);
+  });
+
+  it('rejects scores above cap', () => {
+    expect(validateSetScore(31, 29, defaultSettings).valid).toBe(false);
+  });
+
+  it('no-deuce mode: rejects scores above target', () => {
+    expect(validateSetScore(22, 20, noDeuce).valid).toBe(false);
+  });
+
+  it('no-deuce mode: accepts target as max', () => {
+    expect(validateSetScore(21, 19, noDeuce).valid).toBe(true);
+  });
+
+  it('kill game: validates within kill game points', () => {
+    expect(validateSetScore(3, 1, killGameSettings, 2).valid).toBe(true);
+    expect(validateSetScore(4, 1, killGameSettings, 2).valid).toBe(false);
+  });
+});
+
+describe('isSetComplete', () => {
+  it('returns true when target reached', () => {
+    expect(isSetComplete({ pair1Points: 21, pair2Points: 18, isComplete: false }, defaultSettings)).toBe(true);
+  });
+
+  it('returns false when in progress', () => {
+    expect(isSetComplete({ pair1Points: 15, pair2Points: 12, isComplete: false }, defaultSettings)).toBe(false);
+  });
+
+  it('deuce: requires 2-point lead', () => {
+    expect(isSetComplete({ pair1Points: 21, pair2Points: 20, isComplete: false }, defaultSettings)).toBe(false);
+    expect(isSetComplete({ pair1Points: 22, pair2Points: 20, isComplete: false }, defaultSettings)).toBe(true);
+  });
+
+  it('kill game: first to target wins', () => {
+    expect(isSetComplete({ pair1Points: 3, pair2Points: 1, isComplete: false }, killGameSettings, 2)).toBe(true);
+    expect(isSetComplete({ pair1Points: 2, pair2Points: 1, isComplete: false }, killGameSettings, 2)).toBe(false);
+  });
+});
+
+describe('isKillGameSet', () => {
+  it('only index 2 with kill game format', () => {
+    expect(isKillGameSet(0, killGameSettings)).toBe(false);
+    expect(isKillGameSet(1, killGameSettings)).toBe(false);
+    expect(isKillGameSet(2, killGameSettings)).toBe(true);
+    expect(isKillGameSet(2, defaultSettings)).toBe(false);
+  });
+});
+
+describe('calculateMatchScore', () => {
+  it('calculates complete match (2-0 in best of 3)', () => {
+    const sets = [
+      { pair1Points: 21, pair2Points: 15, isComplete: false },
+      { pair1Points: 21, pair2Points: 18, isComplete: false },
+      { pair1Points: 0, pair2Points: 0, isComplete: false },
+    ];
+    const result = calculateMatchScore(sets, 'p1', 'p2', defaultSettings);
+    expect(result.isComplete).toBe(true);
+    expect(result.winnerId).toBe('p1');
+    expect(result.setsWonByPair1).toBe(2);
+    expect(result.setsWonByPair2).toBe(0);
+  });
+
+  it('calculates match with split sets', () => {
+    const sets = [
+      { pair1Points: 21, pair2Points: 15, isComplete: false },
+      { pair1Points: 15, pair2Points: 21, isComplete: false },
+      { pair1Points: 21, pair2Points: 18, isComplete: false },
+    ];
+    const result = calculateMatchScore(sets, 'p1', 'p2', defaultSettings);
+    expect(result.isComplete).toBe(true);
+    expect(result.winnerId).toBe('p1');
+    expect(result.setsWonByPair1).toBe(2);
+  });
+
+  it('calculates total points correctly', () => {
+    const sets = [
+      { pair1Points: 21, pair2Points: 15, isComplete: false },
+      { pair1Points: 18, pair2Points: 21, isComplete: false },
+      { pair1Points: 0, pair2Points: 0, isComplete: false },
+    ];
+    const result = calculateMatchScore(sets, 'p1', 'p2', defaultSettings);
+    expect(result.totalPointsPair1).toBe(39);
+    expect(result.totalPointsPair2).toBe(36);
+  });
+
+  it('single set format completes after one set', () => {
+    const singleSetSettings: TournamentSettings = { ...defaultSettings, numberOfSets: 1 };
+    const sets = [{ pair1Points: 21, pair2Points: 15, isComplete: false }];
+    const result = calculateMatchScore(sets, 'p1', 'p2', singleSetSettings);
+    expect(result.isComplete).toBe(true);
+    expect(result.winnerId).toBe('p1');
+  });
+});

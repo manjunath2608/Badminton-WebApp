@@ -6,10 +6,11 @@ import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
 import { EmptyState } from '../components/common/EmptyState';
 import { ScrollableTable } from '../components/common/ScrollableTable';
-import { BarChart3, Trophy, Download } from 'lucide-react';
+import { BarChart3, Trophy, Download, Share2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { exportSimpleStatsCSV } from '../utils/printExport';
+import { exportSimpleStatsCSV, exportTournamentSummaryText, shareText } from '../utils/printExport';
 import { useToastStore } from '../stores/toastStore';
+import { useTournamentStore } from '../stores/tournamentStore';
 
 interface PS { pairId: string; teamName: string; played: number; won: number; lost: number; winRate: number; ptsFor: number; ptsAgn: number; avg: number; sw: number; sl: number; }
 
@@ -17,6 +18,7 @@ export function StatsPage() {
   const { id: tid } = useParams<{ id: string }>();
   const { getMatchesByTournament } = useMatchStore();
   const { getPairsByTournament } = usePairStore();
+  const tournament = useTournamentStore((s) => tid ? s.tournaments[tid] : undefined);
   const allM = getMatchesByTournament(tid || '');
   const pairs = getPairsByTournament(tid || '');
   const [sortBy, setSortBy] = useState<'winRate'|'won'|'ptsFor'>('winRate');
@@ -47,6 +49,19 @@ export function StatsPage() {
     addToast({ type: 'success', message: 'Stats exported to CSV' });
   };
 
+  const handleShareResults = async () => {
+    const text = exportTournamentSummaryText(
+      tournament?.name || 'Tournament',
+      stats,
+      allM.length,
+      done.length
+    );
+    const result = await shareText(text, tournament?.name || 'Tournament Results');
+    if (result === 'shared') addToast({ type: 'success', message: 'Results shared!' });
+    else if (result === 'copied') addToast({ type: 'success', message: 'Results copied to clipboard!' });
+    else addToast({ type: 'error', message: 'Failed to share results' });
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex items-start justify-between">
@@ -54,9 +69,14 @@ export function StatsPage() {
           <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Statistics</h2>
           <p className="text-slate-500 dark:text-slate-400 mt-1">{done.length} matches completed across {pairs.length} pairs</p>
         </div>
-        <Button variant="ghost" size="sm" onClick={handleExportCSV}>
-          <Download size={16} /> Export CSV
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="ghost" size="sm" onClick={handleShareResults}>
+            <Share2 size={16} /> Share
+          </Button>
+          <Button variant="ghost" size="sm" onClick={handleExportCSV}>
+            <Download size={16} /> CSV
+          </Button>
+        </div>
       </div>
 
       {stats.length > 0 && stats[0].played > 0 && (

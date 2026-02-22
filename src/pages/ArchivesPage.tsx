@@ -5,16 +5,30 @@ import { usePairStore } from '../stores/pairStore';
 import { Card, CardHeader } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
+import { FloatingThemeToggle } from '../components/common/FloatingThemeToggle';
 import { formatDate, formatMatchScoreLine } from '../utils/formatters';
 import { useMemo, useState } from 'react';
-import { Trophy, Users, BarChart3, ArrowRight, ChevronDown, ChevronUp } from 'lucide-react';
+import { Trophy, Users, BarChart3, ArrowRight, ChevronDown, ChevronUp, Copy } from 'lucide-react';
+import { useToastStore } from '../stores/toastStore';
+import { ToastContainer } from '../components/common/Toast';
 
 export function ArchivesPage() {
   const navigate = useNavigate();
-  const { tournaments } = useTournamentStore();
+  const { tournaments, duplicateTournament } = useTournamentStore();
   const { getMatchesByTournament } = useMatchStore();
   const { getPairsByTournament, getPair } = usePairStore();
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const addToast = useToastStore((s) => s.addToast);
+
+  const handleRunAgain = (tournamentId: string) => {
+    const source = tournaments[tournamentId];
+    if (!source) return;
+    const newId = duplicateTournament(tournamentId, `${source.name} (Rematch)`);
+    if (newId) {
+      addToast({ type: 'success', message: `Tournament duplicated! Redirecting to setup...` });
+      navigate(`/tournament/${newId}/setup`);
+    }
+  };
 
   const completedTournaments = useMemo(() => {
     return Object.values(tournaments)
@@ -158,7 +172,7 @@ export function ArchivesPage() {
 
                     {isExpanded && (
                       <div className="border-t border-slate-100 dark:border-slate-700 p-4 animate-fadeIn">
-                        <div className="flex gap-3 mb-4">
+                        <div className="flex flex-wrap gap-3 mb-4">
                           <Button size="sm" onClick={() => navigate(`/tournament/${t.id}`)}>
                             View Tournament
                           </Button>
@@ -167,6 +181,9 @@ export function ArchivesPage() {
                           </Button>
                           <Button size="sm" variant="secondary" onClick={() => navigate(`/tournament/${t.id}/print`)}>
                             Print Results
+                          </Button>
+                          <Button size="sm" variant="secondary" onClick={() => handleRunAgain(t.id)}>
+                            <Copy size={14} /> Run Again
                           </Button>
                         </div>
 
@@ -202,6 +219,8 @@ export function ArchivesPage() {
           )}
         </div>
       </div>
+      <FloatingThemeToggle />
+      <ToastContainer />
     </div>
   );
 }

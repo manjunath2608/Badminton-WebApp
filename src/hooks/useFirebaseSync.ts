@@ -7,6 +7,7 @@ import { useMatchStore } from '../stores/matchStore';
 import { useGroupStore } from '../stores/groupStore';
 import { useCourtStore } from '../stores/courtStore';
 import { useScoreHistoryStore } from '../stores/scoreHistoryStore';
+import { useAnnouncementStore } from '../stores/announcementStore';
 
 export type SyncStatus = 'disconnected' | 'syncing' | 'synced' | 'offline';
 
@@ -184,6 +185,7 @@ export function useFirebaseSync() {
       { key: 'groups', getState: () => useGroupStore.getState().groups, path: 'groups' },
       { key: 'courts', getState: () => useCourtStore.getState().courts, path: 'courts' },
       { key: 'scoreHistory', getState: () => useScoreHistoryStore.getState().events, path: 'scoreHistory' },
+      { key: 'announcements', getState: () => useAnnouncementStore.getState().announcements, path: 'announcements' },
     ];
 
     // Firebase → Zustand (incoming remote changes)
@@ -216,6 +218,9 @@ export function useFirebaseSync() {
               break;
             case 'scoreHistory':
               useScoreHistoryStore.setState({ events: sanitizeRecord(data) });
+              break;
+            case 'announcements':
+              useAnnouncementStore.setState({ announcements: sanitizeRecord(data) });
               break;
           }
         } catch (err) {
@@ -269,6 +274,12 @@ export function useFirebaseSync() {
           storeUnsub = useScoreHistoryStore.subscribe((state) => {
             if (isRemoteUpdate.current) return;
             debouncedSync(key, path, state.events, db);
+          });
+          break;
+        case 'announcements':
+          storeUnsub = useAnnouncementStore.subscribe((state) => {
+            if (isRemoteUpdate.current) return;
+            debouncedSync(key, path, state.announcements, db);
           });
           break;
       }

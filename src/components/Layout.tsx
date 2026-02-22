@@ -1,6 +1,6 @@
 import { Outlet, NavLink, useParams, useNavigate } from 'react-router-dom';
 import { useTournamentStore } from '../stores/tournamentStore';
-import { LayoutDashboard, Users, Grid3X3, Trophy, Timer, BarChart3, Settings, ChevronLeft, Share2, History, Monitor, LogOut } from 'lucide-react';
+import { LayoutDashboard, Users, Grid3X3, Trophy, Timer, BarChart3, Settings, ChevronLeft, Share2, History, Monitor, LogOut, Megaphone } from 'lucide-react';
 import { formatTournamentStatus } from '../utils/formatters';
 import { TournamentStepper } from './TournamentStepper';
 import { ToastContainer } from './common/Toast';
@@ -21,6 +21,7 @@ const navItems = [
   { to: 'knockout', label: 'Knockout', icon: Trophy },
   { to: 'courts', label: 'Courts', icon: Timer },
   { to: 'stats', label: 'Stats', icon: BarChart3 },
+  { to: 'announcements', label: 'Announcements', icon: Megaphone },
   { to: 'share', label: 'Share', icon: Share2 },
   { to: 'history', label: 'History', icon: History },
   { to: 'setup', label: 'Settings', icon: Settings },

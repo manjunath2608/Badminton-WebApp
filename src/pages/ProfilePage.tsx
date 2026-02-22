@@ -8,6 +8,7 @@ import { ROLE_PERMISSIONS } from '../types/auth';
 import { useNavigate } from 'react-router-dom';
 import { LogOut, Shield, Mail, Clock, User, ChevronLeft, Phone, Save } from 'lucide-react';
 import { formatDate } from '../utils/formatters';
+import { FloatingThemeToggle } from '../components/common/FloatingThemeToggle';
 import { updateUserPhone } from '../stores/authStore';
 import { useToastStore } from '../stores/toastStore';
 
@@ -163,6 +164,7 @@ export function ProfilePage() {
           </div>
         </div>
       </div>
+      <FloatingThemeToggle />
       <ToastContainer />
     </div>
   );

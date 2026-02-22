@@ -9,6 +9,7 @@ import { AppUser, UserRole, ROLE_PERMISSIONS } from '../types/auth';
 import { getAllUsers, updateUserRole } from '../stores/authStore';
 import { useToastStore } from '../stores/toastStore';
 import { Shield, Users, Crown, ChevronLeft, Mail, Phone, Copy, RefreshCw } from 'lucide-react';
+import { FloatingThemeToggle } from '../components/common/FloatingThemeToggle';
 
 export function UserManagementPage() {
   const { appUser } = useAuth();
@@ -305,6 +306,7 @@ export function UserManagementPage() {
         <div className="p-4 sm:p-6 lg:p-8">
           {content}
         </div>
+        <FloatingThemeToggle />
         <ToastContainer />
       </div>
     );

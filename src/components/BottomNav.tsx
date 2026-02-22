@@ -1,5 +1,5 @@
 import { useNavigate, useLocation, useParams } from 'react-router-dom';
-import { LayoutDashboard, Users, Grid3X3, Trophy, BarChart3, Timer, Settings, MoreHorizontal, Share2, History } from 'lucide-react';
+import { LayoutDashboard, Users, Grid3X3, Trophy, BarChart3, Timer, Settings, MoreHorizontal, Share2, History, Megaphone } from 'lucide-react';
 import { useState } from 'react';
 
 const navItems = [
@@ -12,6 +12,7 @@ const navItems = [
 
 const moreItems = [
   { key: 'courts', label: '🏟️ Courts', icon: Timer, path: '/courts' },
+  { key: 'announcements', label: '📢 Announcements', icon: Megaphone, path: '/announcements' },
   { key: 'share', label: '🔗 Share', icon: Share2, path: '/share' },
   { key: 'history', label: '📜 History', icon: History, path: '/history' },
   { key: 'setup', label: '⚙️ Settings', icon: Settings, path: '/setup' },

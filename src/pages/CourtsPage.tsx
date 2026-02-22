@@ -1,4 +1,5 @@
 import { useParams } from 'react-router-dom';
+import { useState } from 'react';
 import { useCourtStore } from '../stores/courtStore';
 import { useMatchStore } from '../stores/matchStore';
 import { usePairStore } from '../stores/pairStore';
@@ -6,6 +7,7 @@ import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
 import { EmptyState } from '../components/common/EmptyState';
+import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { Timer, Play, Pause, Wrench } from 'lucide-react';
 import { formatCourtStatus, formatMatchScoreLine } from '../utils/formatters';
 import { ensureArray } from '../utils/firebaseSanitize';
@@ -15,6 +17,8 @@ export function CourtsPage() {
   const { getCourtsByTournament, updateCourtStatus, releaseCourtFromMatch } = useCourtStore();
   const { getMatch } = useMatchStore();
   const { getPair } = usePairStore();
+  const [confirmAction, setConfirmAction] = useState<{ action: () => void; title: string; message: string; variant?: 'danger' | 'warning' } | null>(null);
+
   if (!tid) return null;
   const courts = getCourtsByTournament(tid);
 
@@ -54,14 +58,40 @@ export function CourtsPage() {
                 </div>
               ) : <p className="text-sm text-slate-500 dark:text-slate-400 mb-3">{court.matchesPlayed} matches played</p>}
               <div className="flex gap-2">
-                {court.status === 'in_use' && <Button size="sm" variant="secondary" onClick={() => releaseCourtFromMatch(court.id)}><Pause size={12} /> Release</Button>}
-                {court.status === 'available' && <Button size="sm" variant="ghost" onClick={() => updateCourtStatus(court.id, 'maintenance')}><Wrench size={12} /> Maintenance</Button>}
-                {court.status === 'maintenance' && <Button size="sm" variant="success" onClick={() => updateCourtStatus(court.id, 'available')}><Play size={12} /> Activate</Button>}
+                {court.status === 'in_use' && (
+                  <Button size="sm" variant="secondary" onClick={() => setConfirmAction({
+                    action: () => releaseCourtFromMatch(court.id),
+                    title: `Release ${court.name}`,
+                    message: 'This will release the court from its current match. The match will continue but no longer be assigned to this court.',
+                    variant: 'warning',
+                  })}><Pause size={12} /> Release</Button>
+                )}
+                {court.status === 'available' && (
+                  <Button size="sm" variant="ghost" onClick={() => setConfirmAction({
+                    action: () => updateCourtStatus(court.id, 'maintenance'),
+                    title: `${court.name} — Maintenance`,
+                    message: 'Mark this court as under maintenance? It will not be available for matches until reactivated.',
+                    variant: 'warning',
+                  })}><Wrench size={12} /> Maintenance</Button>
+                )}
+                {court.status === 'maintenance' && (
+                  <Button size="sm" variant="success" onClick={() => updateCourtStatus(court.id, 'available')}><Play size={12} /> Activate</Button>
+                )}
               </div>
             </Card>
           );
         })}
       </div>
+
+      <ConfirmDialog
+        isOpen={!!confirmAction}
+        title={confirmAction?.title || ''}
+        message={confirmAction?.message || ''}
+        confirmLabel="Confirm"
+        variant={confirmAction?.variant || 'warning'}
+        onConfirm={() => { confirmAction?.action(); setConfirmAction(null); }}
+        onCancel={() => setConfirmAction(null)}
+      />
     </div>
   );
 }

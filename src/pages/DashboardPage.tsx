@@ -7,10 +7,13 @@ import { useCourtStore } from '../stores/courtStore';
 import { Card, CardHeader } from '../components/common/Card';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
-import { Users, Trophy, Grid3X3, Timer, ArrowRight, Monitor, Printer, Share2, History } from 'lucide-react';
+import { Users, Trophy, Grid3X3, Timer, ArrowRight, Monitor, Printer, Share2, History, Download } from 'lucide-react';
 import { formatMatchScoreLine, formatTournamentStatus, formatStageName } from '../utils/formatters';
 import { useConflictDetection } from '../hooks/useConflictDetection';
 import { ConflictBanner } from '../components/ConflictBanner';
+import { AnnouncementBanner } from '../components/AnnouncementBanner';
+import { exportTournamentSummaryText, exportResultsCSV, shareText } from '../utils/printExport';
+import { useToastStore } from '../stores/toastStore';
 
 export function DashboardPage() {
   const { id: tid } = useParams<{ id: string }>();
@@ -22,6 +25,7 @@ export function DashboardPage() {
   const { getCourtsByTournament } = useCourtStore();
 
   const { conflicts, resolveConflict, dismissConflict } = useConflictDetection(tid || '');
+  const addToast = useToastStore((s) => s.addToast);
 
   if (!tid || !tournament) return null;
   const groups = getGroupsByTournament(tid);
@@ -95,10 +99,44 @@ export function DashboardPage() {
     { label: '🏟️ Courts', value: courts.length, icon: Timer, color: 'text-green-600 bg-green-100 dark:bg-green-900/40 dark:text-green-400' },
   ];
 
+  const handleShareSummary = async () => {
+    const statsMap = new Map<string, { teamName: string; won: number; lost: number; winRate: number; ptsFor: number }>();
+    pairs.forEach(p => statsMap.set(p.id, { teamName: p.teamName, won: 0, lost: 0, winRate: 0, ptsFor: 0 }));
+    allM.filter(m => m.status === 'completed' || m.status === 'forfeit').forEach(m => {
+      const a = statsMap.get(m.pair1Id), b = statsMap.get(m.pair2Id);
+      if (a) { a.ptsFor += m.score.totalPointsPair1; if (m.score.winnerId === m.pair1Id) a.won++; else a.lost++; }
+      if (b) { b.ptsFor += m.score.totalPointsPair2; if (m.score.winnerId === m.pair2Id) b.won++; else b.lost++; }
+    });
+    const sorted = Array.from(statsMap.values());
+    sorted.forEach(s => { const t = s.won + s.lost; s.winRate = t > 0 ? s.won / t : 0; });
+    sorted.sort((a, b) => b.winRate - a.winRate || b.won - a.won);
+    const text = exportTournamentSummaryText(tournament.name, sorted, totalMatches, completedMatches);
+    const result = await shareText(text, tournament.name);
+    if (result === 'shared') addToast({ type: 'success', message: 'Results shared!' });
+    else if (result === 'copied') addToast({ type: 'success', message: 'Results copied to clipboard!' });
+    else addToast({ type: 'error', message: 'Failed to share' });
+  };
+
+  const handleExportCSV = () => {
+    const completed = allM.filter(m => m.status === 'completed' || m.status === 'forfeit');
+    const rows = completed.map(m => ({
+      pair1Name: getPair(m.pair1Id)?.teamName || '?',
+      pair2Name: getPair(m.pair2Id)?.teamName || '?',
+      winnerName: m.score.winnerId ? (getPair(m.score.winnerId)?.teamName || '?') : 'Draw',
+      stage: formatStageName(m.stage),
+      scoreLine: formatMatchScoreLine(m.score.sets),
+    }));
+    exportResultsCSV(rows, `${tournament.name.replace(/\s+/g, '-')}-results.csv`);
+    addToast({ type: 'success', message: 'Match results exported to CSV' });
+  };
+
   return (
     <div className="space-y-6">
       {/* Conflict Banner */}
       <ConflictBanner conflicts={conflicts} onResolve={resolveConflict} onDismiss={dismissConflict} />
+
+      {/* Announcement Banner */}
+      <AnnouncementBanner tournamentId={tid} />
 
       <div>
         <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{tournament.name}</h2>
@@ -192,6 +230,8 @@ export function DashboardPage() {
           <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/stats`)}>📊 Stats</Button>
           <a href={`#/tournament/${tid}/scoreboard`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 transition-colors"><Monitor size={16} /> 📺 Scoreboard</a>
           <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/print`)}><Printer size={16} /> 🖨️ Print</Button>
+          <Button variant="secondary" onClick={handleShareSummary}><Share2 size={16} /> 📤 Share Results</Button>
+          <Button variant="secondary" onClick={handleExportCSV}><Download size={16} /> 📥 Export CSV</Button>
           <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/share`)}><Share2 size={16} /> 🔗 Share</Button>
           <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/history`)}><History size={16} /> 📜 History</Button>
         </div>

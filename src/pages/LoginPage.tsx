@@ -6,6 +6,7 @@ import { Card } from '../components/common/Card';
 import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
 import badmintonHero from '../assets/badminton-hero.svg';
 import { APP_VERSION } from '../version';
+import { FloatingThemeToggle } from '../components/common/FloatingThemeToggle';
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -203,6 +204,7 @@ export function LoginPage() {
           </p>
         </div>
       </div>
+      <FloatingThemeToggle />
     </div>
   );
 }

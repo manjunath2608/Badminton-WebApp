@@ -24,11 +24,24 @@ export function PairRegistrationPage() {
   const [p1, setP1] = useState(''); const [p2, setP2] = useState('');
   const [ph1, setPh1] = useState(''); const [ph2, setPh2] = useState('');
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
   if (!tid || !tournament) return null;
 
   const handleAdd = () => {
-    if (!teamName.trim() || !p1.trim() || !p2.trim()) return;
+    const errors: Record<string, string> = {};
+    if (!teamName.trim()) errors.teamName = 'Team name is required';
+    if (!p1.trim()) errors.p1 = 'Player 1 name is required';
+    if (!p2.trim()) errors.p2 = 'Player 2 name is required';
+    // Check for duplicate team names
+    if (teamName.trim() && pairs.some(p => p.teamName.toLowerCase() === teamName.trim().toLowerCase())) {
+      errors.teamName = 'A team with this name already exists';
+    }
+    if (Object.keys(errors).length > 0) {
+      setFormErrors(errors);
+      return;
+    }
+    setFormErrors({});
     addPair({ teamName: teamName.trim(), player1: { name: p1.trim(), phone: ph1.trim() || undefined },
       player2: { name: p2.trim(), phone: ph2.trim() || undefined }, tournamentId: tid });
     addToast({ type: 'success', message: `"${teamName.trim()}" registered` });
@@ -65,10 +78,10 @@ export function PairRegistrationPage() {
         <Card className="animate-fadeIn">
           <CardHeader title="Register New Pair" />
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="sm:col-span-2"><Input label="Team Name" value={teamName} onChange={(e) => setTeamName(e.target.value)} placeholder="e.g. Smash Bros" required autoFocus /></div>
-            <Input label="Player 1 Name" value={p1} onChange={(e) => setP1(e.target.value)} required />
+            <div className="sm:col-span-2"><Input label="Team Name" value={teamName} onChange={(e) => { setTeamName(e.target.value); setFormErrors(prev => { const { teamName: _, ...rest } = prev; return rest; }); }} placeholder="e.g. Smash Bros" required autoFocus error={formErrors.teamName} /></div>
+            <Input label="Player 1 Name" value={p1} onChange={(e) => { setP1(e.target.value); setFormErrors(prev => { const { p1: _, ...rest } = prev; return rest; }); }} required error={formErrors.p1} />
             <Input label="Player 1 Phone" value={ph1} onChange={(e) => setPh1(e.target.value)} placeholder="Optional" />
-            <Input label="Player 2 Name" value={p2} onChange={(e) => setP2(e.target.value)} required />
+            <Input label="Player 2 Name" value={p2} onChange={(e) => { setP2(e.target.value); setFormErrors(prev => { const { p2: _, ...rest } = prev; return rest; }); }} required error={formErrors.p2} />
             <Input label="Player 2 Phone" value={ph2} onChange={(e) => setPh2(e.target.value)} placeholder="Optional" />
           </div>
           <div className="flex gap-3 mt-5">

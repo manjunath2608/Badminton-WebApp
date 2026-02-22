@@ -54,7 +54,7 @@ export function exportSimpleStatsCSV(
 /**
  * Trigger a file download in the browser
  */
-function downloadFile(content: string, filename: string, mimeType: string): void {
+export function downloadFile(content: string, filename: string, mimeType: string): void {
   const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -71,4 +71,108 @@ function downloadFile(content: string, filename: string, mimeType: string): void
  */
 export function printPage(): void {
   window.print();
+}
+
+/**
+ * Generate a plain-text tournament summary for WhatsApp/messaging
+ */
+export function exportTournamentSummaryText(
+  name: string,
+  stats: Array<{ teamName: string; won: number; lost: number; winRate: number; ptsFor: number }>,
+  totalMatches: number,
+  completedMatches: number
+): string {
+  const lines: string[] = [
+    `🏸 ${name}`,
+    `📊 ${completedMatches}/${totalMatches} matches completed`,
+    '',
+    '🏆 Standings:',
+  ];
+
+  stats.slice(0, 10).forEach((s, i) => {
+    const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `${i + 1}.`;
+    lines.push(`${medal} ${s.teamName} — ${s.won}W/${s.lost}L (${Math.round(s.winRate * 100)}%)`);
+  });
+
+  if (stats.length > 10) {
+    lines.push(`... and ${stats.length - 10} more teams`);
+  }
+
+  lines.push('', '🏸 Shuttle Smashers Tournament');
+  return lines.join('\n');
+}
+
+/**
+ * Export full match results as CSV
+ */
+export function exportResultsCSV(
+  matches: Array<{
+    pair1Name: string;
+    pair2Name: string;
+    winnerName: string;
+    stage: string;
+    scoreLine: string;
+  }>,
+  filename: string = 'match-results.csv'
+): void {
+  const header = '#,Team 1,Team 2,Winner,Stage,Score';
+  const rows = matches.map((m, i) =>
+    `${i + 1},"${m.pair1Name}","${m.pair2Name}","${m.winnerName}","${m.stage}","${m.scoreLine}"`
+  );
+
+  const csv = [header, ...rows].join('\n');
+  downloadFile(csv, filename, 'text/csv');
+}
+
+/**
+ * Share text using Web Share API with clipboard fallback
+ */
+export async function shareText(text: string, title: string): Promise<'shared' | 'copied' | 'failed'> {
+  // Try native share API first
+  if (navigator.share) {
+    try {
+      await navigator.share({ title, text });
+      return 'shared';
+    } catch (err) {
+      // User cancelled or share failed, fall through to clipboard
+      if ((err as DOMException)?.name === 'AbortError') return 'failed';
+    }
+  }
+
+  // Fallback: copy to clipboard
+  try {
+    await navigator.clipboard.writeText(text);
+    return 'copied';
+  } catch {
+    return 'failed';
+  }
+}
+
+/**
+ * Export global leaderboard stats as CSV
+ */
+export function exportGlobalStatsCSV(
+  stats: Array<{
+    teamName: string;
+    tournamentsPlayed: number;
+    totalMatches: number;
+    wins: number;
+    losses: number;
+    winRate: number;
+    totalPointsFor: number;
+    totalPointsAgainst: number;
+    setsWon: number;
+    setsLost: number;
+    avgPointsPerMatch: number;
+    bestFinish: string;
+  }>,
+  filename: string = 'global-leaderboard.csv'
+): void {
+  const header = 'Rank,Team,Tournaments,Matches,Won,Lost,Win%,Points For,Points Against,Sets Won,Sets Lost,Avg/Match,Best Finish';
+  const rows = stats.map((s, i) =>
+    `${i + 1},"${s.teamName}",${s.tournamentsPlayed},${s.totalMatches},${s.wins},${s.losses},${Math.round(s.winRate * 100)}%,${s.totalPointsFor},${s.totalPointsAgainst},${s.setsWon},${s.setsLost},${s.avgPointsPerMatch},"${s.bestFinish}"`
+  );
+
+  const csv = [header, ...rows].join('\n');
+  downloadFile(csv, filename, 'text/csv');
 }

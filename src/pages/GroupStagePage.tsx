@@ -10,6 +10,7 @@ import { Badge } from '../components/common/Badge';
 import { Modal } from '../components/common/Modal';
 import { EmptyState } from '../components/common/EmptyState';
 import { ScrollableTable } from '../components/common/ScrollableTable';
+import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { Grid3X3, Play, CheckCircle, Users, Plus, Minus } from 'lucide-react';
 import { useState, useMemo, useCallback } from 'react';
 import { useSwipeGesture } from '../hooks/useSwipeGesture';
@@ -20,6 +21,7 @@ import { useToastStore } from '../stores/toastStore';
 import { distributeIntoGroups, generateRoundRobinMatches } from '../utils/algorithms/roundRobinGenerator';
 import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
 import { calculateMatchScore } from '../utils/scoring/badmintonRules';
+import { validateMatchSets } from '../utils/scoring/matchValidation';
 import { formatMatchScoreLine, formatSetLabel } from '../utils/formatters';
 import { SetScore } from '../types';
 import { ensureArray } from '../utils/firebaseSanitize';
@@ -43,6 +45,10 @@ export function GroupStagePage() {
   const [scoringId, setScoringId] = useState<string | null>(null);
   const emptySet = (): SetScore => ({ pair1Points: 0, pair2Points: 0, isComplete: false });
   const [sets, setSets] = useState<SetScore[]>([emptySet(), emptySet(), emptySet()]);
+
+  // Validation & confirm dialog state
+  const [scoreErrors, setScoreErrors] = useState<string[]>([]);
+  const [confirmAction, setConfirmAction] = useState<{ action: () => void; title: string; message: string } | null>(null);
 
   // Manual assignment state
   const [assignMode, setAssignMode] = useState<'auto' | 'manual'>('auto');
@@ -227,6 +233,7 @@ export function GroupStagePage() {
     else setSets(createEmptySets());
     markEditing(mid);
     setActiveSetIndex(0);
+    setScoreErrors([]);
     setScoringId(mid);
   };
 
@@ -234,6 +241,15 @@ export function GroupStagePage() {
     if (!scoringId || !tournament) return;
     const m = getMatch(scoringId);
     if (!m) return;
+
+    // Validate before saving
+    const validation = validateMatchSets(sets, tournament.settings);
+    if (!validation.valid) {
+      setScoreErrors(validation.errors);
+      return;
+    }
+    setScoreErrors([]);
+
     const score = calculateMatchScore(sets, m.pair1Id, m.pair2Id, tournament.settings);
     if (score.isComplete) {
       completeMatch(scoringId, score);
@@ -358,7 +374,11 @@ export function GroupStagePage() {
             <p className="text-slate-600 dark:text-slate-400 mb-2">{pairs.length} pairs ready to be divided into groups</p>
             <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">Using {getDesiredGroupCount(pairs.length)} groups (about 3 pairs per group)</p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
-              <Button onClick={handleAutoGenerate} size="lg"><Grid3X3 size={18} /> Auto Generate Groups</Button>
+              <Button onClick={() => setConfirmAction({
+                action: handleAutoGenerate,
+                title: 'Auto Generate Groups',
+                message: `This will randomly distribute ${pairs.length} pairs into ${getDesiredGroupCount(pairs.length)} groups and generate all round-robin matches. Continue?`,
+              })} size="lg"><Grid3X3 size={18} /> Auto Generate Groups</Button>
               <Button onClick={handleStartManual} size="lg" variant="secondary"><Users size={18} /> Manual Assignment</Button>
             </div>
           </Card>
@@ -379,10 +399,14 @@ export function GroupStagePage() {
         <div className="text-right">
           <Button
             variant="success"
-            onClick={() => {
-              setStatus(tid, 'knockout');
-              navigate(`/tournament/${tid}/knockout`);
-            }}
+            onClick={() => setConfirmAction({
+              action: () => {
+                setStatus(tid, 'knockout');
+                navigate(`/tournament/${tid}/knockout`);
+              },
+              title: 'Advance to Knockout Stage',
+              message: 'This will move the tournament to the knockout stage. Group stage results will be locked. Continue?',
+            })}
             disabled={!allDone}
           >
             Generate Knockout Rounds →
@@ -583,13 +607,32 @@ export function GroupStagePage() {
             <p className="text-[10px] text-slate-400 dark:text-slate-500 text-center mt-3 lg:hidden">
               Swipe right = +1 left team &middot; Swipe left = +1 right team
             </p>
+            {/* Validation errors */}
+            {scoreErrors.length > 0 && (
+              <div className="mt-3 p-3 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
+                {scoreErrors.map((err, i) => (
+                  <p key={i} className="text-sm text-red-700 dark:text-red-400">⚠️ {err}</p>
+                ))}
+              </div>
+            )}
             <div className="flex gap-3 mt-4">
               <Button onClick={saveScore} size="lg" className="flex-1">Save Score</Button>
-              <Button variant="ghost" size="lg" onClick={() => { clearEditing(scoringId || ''); setScoringId(null); }}>Cancel</Button>
+              <Button variant="ghost" size="lg" onClick={() => { clearEditing(scoringId || ''); setScoreErrors([]); setScoringId(null); }}>Cancel</Button>
             </div>
           </div>
         )}
       </Modal>
+
+      {/* Confirm Dialog */}
+      <ConfirmDialog
+        isOpen={!!confirmAction}
+        title={confirmAction?.title || ''}
+        message={confirmAction?.message || ''}
+        confirmLabel="Continue"
+        variant="warning"
+        onConfirm={() => { confirmAction?.action(); setConfirmAction(null); }}
+        onCancel={() => setConfirmAction(null)}
+      />
     </div>
   );
 }

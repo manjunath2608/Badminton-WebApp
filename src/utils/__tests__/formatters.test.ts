@@ -1,0 +1,97 @@
+import { describe, it, expect } from 'vitest';
+import { formatDate, formatTournamentStatus, formatMatchScoreLine, formatStageName, formatSetLabel, formatMatchStatus, formatCourtStatus } from '../formatters';
+
+describe('formatDate', () => {
+  it('formats ISO date string', () => {
+    const result = formatDate('2026-03-15');
+    expect(result).toContain('Mar');
+    expect(result).toContain('15');
+    expect(result).toContain('2026');
+  });
+
+  it('returns "Invalid Date" on invalid input', () => {
+    expect(formatDate('not-a-date')).toBe('Invalid Date');
+  });
+});
+
+describe('formatTournamentStatus', () => {
+  it('formats all status types', () => {
+    expect(formatTournamentStatus('setup')).toBe('Setup');
+    expect(formatTournamentStatus('registration')).toBe('Registration');
+    expect(formatTournamentStatus('group_stage')).toBe('Group Stage');
+    expect(formatTournamentStatus('knockout')).toBe('Knockout');
+    expect(formatTournamentStatus('completed')).toBe('Completed');
+  });
+});
+
+describe('formatMatchStatus', () => {
+  it('formats match statuses', () => {
+    expect(formatMatchStatus('scheduled')).toBe('Scheduled');
+    expect(formatMatchStatus('in_progress')).toBe('Live');
+    expect(formatMatchStatus('completed')).toBe('Completed');
+  });
+});
+
+describe('formatCourtStatus', () => {
+  it('formats court statuses', () => {
+    expect(formatCourtStatus('available')).toBe('Available');
+    expect(formatCourtStatus('in_use')).toBe('In Use');
+    expect(formatCourtStatus('maintenance')).toBe('Maintenance');
+  });
+});
+
+describe('formatMatchScoreLine', () => {
+  it('formats set scores', () => {
+    const sets = [
+      { pair1Points: 21, pair2Points: 15, isComplete: true },
+      { pair1Points: 18, pair2Points: 21, isComplete: true },
+    ];
+    expect(formatMatchScoreLine(sets)).toBe('21-15, 18-21');
+  });
+
+  it('returns "vs" for undefined/null', () => {
+    expect(formatMatchScoreLine(undefined)).toBe('vs');
+    expect(formatMatchScoreLine(null)).toBe('vs');
+  });
+
+  it('returns "vs" for empty array', () => {
+    expect(formatMatchScoreLine([])).toBe('vs');
+  });
+
+  it('handles Firebase-style object', () => {
+    const sets = {
+      '0': { pair1Points: 21, pair2Points: 10, isComplete: true },
+      '1': { pair1Points: 21, pair2Points: 15, isComplete: true },
+    };
+    expect(formatMatchScoreLine(sets as any)).toBe('21-10, 21-15');
+  });
+});
+
+describe('formatStageName', () => {
+  it('formats known stages', () => {
+    expect(formatStageName('group')).toBe('Group Stage');
+    expect(formatStageName('semifinal')).toBe('Semi-Final');
+    expect(formatStageName('final')).toBe('Final');
+    expect(formatStageName('third_place')).toBe('3rd Place');
+  });
+
+  it('returns raw string for unknown stage', () => {
+    expect(formatStageName('custom_stage')).toBe('custom_stage');
+  });
+});
+
+describe('formatSetLabel', () => {
+  it('returns set number for normal sets', () => {
+    expect(formatSetLabel(0)).toBe('Set 1');
+    expect(formatSetLabel(1)).toBe('Set 2');
+  });
+
+  it('returns kill game label for index 2 with kill game points', () => {
+    expect(formatSetLabel(2, 3)).toContain('KILL GAME');
+  });
+
+  it('returns normal label when no kill game points', () => {
+    expect(formatSetLabel(2)).toBe('Set 3');
+    expect(formatSetLabel(2, 0)).toBe('Set 3');
+  });
+});

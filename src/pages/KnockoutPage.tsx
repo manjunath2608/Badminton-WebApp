@@ -6,11 +6,13 @@ import { usePairStore } from '../stores/pairStore';
 import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { Modal } from '../components/common/Modal';
+import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { Trophy, Play, Crown, Printer } from 'lucide-react';
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { generateKnockoutBracket, advanceWinner } from '../utils/algorithms/bracketGenerator';
 import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
 import { calculateMatchScore } from '../utils/scoring/badmintonRules';
+import { validateMatchSets } from '../utils/scoring/matchValidation';
 import { formatMatchScoreLine, formatStageName, formatSetLabel } from '../utils/formatters';
 import { KnockoutBracket, BracketSlot, SetScore, MatchStage, Match, MatchScore, TournamentSettings } from '../types';
 import { useToastStore } from '../stores/toastStore';
@@ -123,6 +125,8 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   const [scoringId, setScoringId] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
   const [showCelebration, setShowCelebration] = useState(false);
+  const [scoreErrors, setScoreErrors] = useState<string[]>([]);
+  const [confirmAction, setConfirmAction] = useState<{ action: () => void; title: string; message: string } | null>(null);
   const es = (): SetScore => ({ pair1Points: 0, pair2Points: 0, isComplete: false });
   const [sets, setSets] = useState<SetScore[]>([es(), es(), es()]);
   const knockoutAdvancersPerGroup = 1;
@@ -237,6 +241,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     const safeSets = m ? ensureArray(m.score.sets) : [];
     if (m && safeSets.length > 0) setSets(normalizeSets(safeSets));
     else setSets(createEmptySets());
+    setScoreErrors([]);
     setScoringId(mid);
   };
 
@@ -244,6 +249,14 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     if (!scoringId || !bracket || !tournament) return;
     const m = getMatch(scoringId);
     if (!m) return;
+
+    // Validate before saving
+    const validation = validateMatchSets(sets, knockoutScoringSettings);
+    if (!validation.valid) {
+      setScoreErrors(validation.errors);
+      return;
+    }
+    setScoreErrors([]);
 
     const currentSlot = bracket.slots.find(s => s.matchId === scoringId);
     const pair1Id = currentSlot?.pair1Id || m.pair1Id;
@@ -343,7 +356,11 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
             Generate the knockout bracket from group stage results.
             Top teams from each group will advance.
           </p>
-          <Button onClick={handleGenerate} size="lg" loading={generating}>
+          <Button onClick={() => setConfirmAction({
+            action: handleGenerate,
+            title: 'Generate Knockout Bracket',
+            message: 'This will create the knockout bracket from group stage results. Top teams from each group will advance to the elimination rounds.',
+          })} size="lg" loading={generating}>
             <Trophy size={18} /> Generate Bracket
           </Button>
         </Card>
@@ -551,14 +568,33 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
                   </div>
                 )}
               </div>
+              {/* Validation errors */}
+              {scoreErrors.length > 0 && (
+                <div className="mt-3 p-3 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
+                  {scoreErrors.map((err, i) => (
+                    <p key={i} className="text-sm text-red-700 dark:text-red-400">⚠️ {err}</p>
+                  ))}
+                </div>
+              )}
               <div className="flex gap-3 mt-6">
                 <Button onClick={saveScore} size="lg" className="flex-1">Save Score</Button>
-                <Button variant="ghost" size="lg" onClick={() => setScoringId(null)}>Cancel</Button>
+                <Button variant="ghost" size="lg" onClick={() => { setScoreErrors([]); setScoringId(null); }}>Cancel</Button>
               </div>
             </div>
           );
         })()}
       </Modal>
+
+      {/* Confirm Dialog */}
+      <ConfirmDialog
+        isOpen={!!confirmAction}
+        title={confirmAction?.title || ''}
+        message={confirmAction?.message || ''}
+        confirmLabel="Continue"
+        variant="warning"
+        onConfirm={() => { confirmAction?.action(); setConfirmAction(null); }}
+        onCancel={() => setConfirmAction(null)}
+      />
     </div>
   );
 }

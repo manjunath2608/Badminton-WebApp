@@ -1,6 +1,22 @@
-export const APP_VERSION = '3.0.0';
+export const APP_VERSION = '4.0.0';
 export const BUILD_DATE = '2026-02-22';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '4.0.0',
+    date: '2026-02-22',
+    changes: [
+      'Global player leaderboard across all tournaments',
+      'Tournament announcements system with pinning',
+      'Input validation & error prevention on all forms',
+      'Confirm dialogs on destructive actions',
+      'Export & share results via email/WhatsApp/CSV',
+      'Dark mode toggle on all standalone pages',
+      'Tournament duplication from past events',
+      'Loading skeletons for smoother experience',
+      'Code splitting & lazy loading for faster loads',
+      'Automated test suite with 63 unit tests',
+    ],
+  },
   {
     version: '3.0.0',
     date: '2026-02-22',

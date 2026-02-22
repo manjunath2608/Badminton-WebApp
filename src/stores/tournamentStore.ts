@@ -13,6 +13,7 @@ interface TournamentState {
   setTournamentStatus: (id: string, status: TournamentStatus) => void;
   getTournament: (id: string) => Tournament | undefined;
   getActiveTournament: () => Tournament | undefined;
+  duplicateTournament: (sourceId: string, newName: string) => string | null;
 }
 
 export const useTournamentStore = create<TournamentState>()(
@@ -74,6 +75,29 @@ export const useTournamentStore = create<TournamentState>()(
             },
           };
         });
+      },
+
+      duplicateTournament: (sourceId, newName) => {
+        const source = get().tournaments[sourceId];
+        if (!source) return null;
+        const id = uuidv4();
+        const now = new Date().toISOString();
+        const tournament: Tournament = {
+          id,
+          name: newName,
+          date: new Date().toISOString().split('T')[0],
+          venue: source.venue,
+          numberOfCourts: source.numberOfCourts,
+          settings: { ...source.settings },
+          status: 'setup',
+          createdAt: now,
+          updatedAt: now,
+        };
+        set((state) => ({
+          tournaments: { ...state.tournaments, [id]: tournament },
+          activeTournamentId: id,
+        }));
+        return id;
       },
 
       getTournament: (id) => get().tournaments[id],
