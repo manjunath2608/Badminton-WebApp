@@ -1,6 +1,18 @@
-export const APP_VERSION = '5.0.0';
+export const APP_VERSION = '5.1.0';
 export const BUILD_DATE = '2026-02-22';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '5.1.0',
+    date: '2026-02-22',
+    changes: [
+      'Super 8 knockout format — Top 2 teams per group advance to quarter-finals',
+      'Smart cross-pairing — group winners face runners-up from different groups',
+      'Same-group teams placed on opposite bracket halves, can only meet in final',
+      'Dynamic knockout format — auto-selects bracket mode for Super 8',
+      'Fixed: Teams advancing setting was not being saved (always defaulted to 1)',
+      'Fixed: Notification dropdown clipping in sidebar',
+    ],
+  },
   {
     version: '5.0.0',
     date: '2026-02-22',

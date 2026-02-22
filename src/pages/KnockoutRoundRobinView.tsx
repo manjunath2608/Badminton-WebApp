@@ -36,7 +36,7 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
   const [generating, setGenerating] = useState(false);
   const es = (): SetScore => ({ pair1Points: 0, pair2Points: 0, isComplete: false });
   const [sets, setSets] = useState<SetScore[]>([es()]);
-  const knockoutAdvancersPerGroup = 1;
+  const knockoutAdvancersPerGroup = tournament.settings.pairsAdvancingPerGroup || 1;
 
   const pairNames = useMemo(() => {
     const m = new Map<string, string>();

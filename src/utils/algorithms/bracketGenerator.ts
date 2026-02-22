@@ -102,6 +102,19 @@ function collectQualifiedPairs(
     return [a, d, b, c];
   }
 
+  // Super 8 cross-pairing: 4 groups × 2 advancing = 8 teams
+  // Default collection: [A1, B1, C1, D1, A2, B2, C2, D2]
+  // Desired QF matchups: A1 vs D2, B1 vs C2, C1 vs B2, D1 vs A2
+  // Same-group teams on opposite bracket halves → can only meet in final
+  // With generateSeedPositions(8) = [1,8,5,4,3,6,7,2], bracket pairs:
+  //   Match 1: q[0] vs q[7], Match 2: q[4] vs q[3], Match 3: q[2] vs q[5], Match 4: q[6] vs q[1]
+  // Reorder to [A1, A2, C1, C2, B1, B2, D1, D2] produces desired matchups
+  if (groupNames.length === 4 && pairsAdvancingPerGroup === 2 && qualified.length === 8) {
+    const A1 = qualified[0], B1 = qualified[1], C1 = qualified[2], D1 = qualified[3];
+    const A2 = qualified[4], B2 = qualified[5], C2 = qualified[6], D2 = qualified[7];
+    return [A1, A2, C1, C2, B1, B2, D1, D2];
+  }
+
   return qualified;
 }
 

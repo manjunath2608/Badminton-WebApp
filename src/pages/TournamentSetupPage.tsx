@@ -80,7 +80,7 @@ export function TournamentSetupPage() {
         pointsPerSet: parseInt(pts),
         numberOfSets: parseInt(numSets),
         deuceRule: deuce as any,
-        pairsAdvancingPerGroup: 1,
+        pairsAdvancingPerGroup: parseInt(pairsAdvancing) || 1,
         thirdPlacePlayoff: thirdPlace,
         numberOfGroups: parseInt(numGroups) || 0,
         killGamePoints,
@@ -117,7 +117,7 @@ export function TournamentSetupPage() {
         pointsPerSet: parseInt(pts),
         numberOfSets: parseInt(numSets),
         deuceRule: deuce as any,
-        pairsAdvancingPerGroup: 1,
+        pairsAdvancingPerGroup: parseInt(pairsAdvancing) || 1,
         thirdPlacePlayoff: thirdPlace,
         numberOfGroups: parseInt(numGroups) || 0,
         killGamePoints,
@@ -211,16 +211,26 @@ export function TournamentSetupPage() {
       <Card>
         <CardHeader title="🏆 Knockout Format" subtitle="How the knockout stage is played" />
         <div className="grid gap-4 sm:grid-cols-2">
-          <Select label="Teams Advancing Per Group" value={pairsAdvancing} onChange={(e) => setPairsAdvancing(e.target.value)}
-            options={[{value:'1',label:'1 team (group winner only)'}]} />
-          <Select label="Knockout Format" value={knockoutFormat} onChange={(e) => setKnockoutFormat(e.target.value as KnockoutFormat)}
+          <Select label="Teams Advancing Per Group" value={pairsAdvancing} onChange={(e) => {
+            const val = e.target.value;
+            setPairsAdvancing(val);
+            if (val === '2') setKnockoutFormat('bracket');
+          }}
             options={[
-              {value:'bracket',label:'Bracket (Semis + Final)'},
+              {value:'1',label:'1 team (group winner only)'},
+              {value:'2',label:'2 teams (Top 2 per group)'},
+            ]} />
+          <Select label="Knockout Format" value={knockoutFormat} onChange={(e) => setKnockoutFormat(e.target.value as KnockoutFormat)}
+            disabled={pairsAdvancing === '2'}
+            options={[
+              {value:'bracket',label: pairsAdvancing === '2' ? 'Super 8 Bracket (QF → SF → Final)' : 'Bracket (Semis + Final)'},
               {value:'round_robin_points',label:'Round-Robin (Total Points)'},
             ]} />
         </div>
         <div className="mt-3 p-3 rounded-lg bg-slate-50 dark:bg-slate-700/50 text-xs text-slate-500 dark:text-slate-400">
-          {knockoutFormat === 'bracket' ? (
+          {pairsAdvancing === '2' ? (
+            <span>🏆 <strong>Super 8 format:</strong> Top 2 from each group advance. Quarter-finals → Semi-finals → Final. Group winners face runners-up from different groups.</span>
+          ) : knockoutFormat === 'bracket' ? (
             <span>⚔️ <strong>Bracket mode:</strong> Group winners play in a bracket (semis → final). With 4 groups: Court A vs Court C, Court B vs Court D.</span>
           ) : (
             <span>🎯 <strong>Round-Robin mode:</strong> All group winners play each other once. Team with the highest total points scored wins the tournament!</span>

@@ -80,7 +80,7 @@ export function PrintBracketPage() {
             <div className="grid gap-4 grid-cols-2">
               {groups.map((group) => {
                 const ms = getMatchesByGroup(group.id);
-                const st = calculateGroupStandings(group.pairIds, ms, pairNames, 1);
+                const st = calculateGroupStandings(group.pairIds, ms, pairNames, tournament.settings.pairsAdvancingPerGroup || 1);
                 return (
                   <div key={group.id} className="border rounded-lg p-3 no-page-break">
                     <h3 className="font-bold mb-2">Group {group.name}</h3>
@@ -165,7 +165,7 @@ export function PrintBracketPage() {
             <div className="space-y-3">
               {knockoutMatches
                 .sort((a, b) => {
-                  const stageOrder = ['semifinal', 'final', 'third_place'];
+                  const stageOrder = ['round_of_16', 'quarterfinal', 'semifinal', 'final', 'third_place'];
                   return stageOrder.indexOf(a.stage) - stageOrder.indexOf(b.stage);
                 })
                 .map((m) => (

@@ -93,7 +93,7 @@ export function GroupStagePage() {
   const configuredSetCount = Math.max(1, tournament.settings.numberOfSets || 1);
   const killGamePoints = tournament.settings.killGamePoints;
   const hasKillGame = configuredSetCount === 3 && !!killGamePoints && killGamePoints > 0;
-  const knockoutAdvancersPerGroup = 1;
+  const knockoutAdvancersPerGroup = tournament.settings.pairsAdvancingPerGroup || 1;
 
   const getScoringSlotCount = () => (hasKillGame ? 3 : configuredSetCount);
   const createEmptySets = () => Array.from({ length: getScoringSlotCount() }, () => emptySet());

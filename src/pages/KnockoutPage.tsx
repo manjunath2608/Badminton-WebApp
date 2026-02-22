@@ -27,8 +27,10 @@ export function KnockoutPage() {
 
   if (!tid || !tournament) return null;
 
-  // Use round-robin knockout only when there are exactly 3 group winners (3 groups on 3 courts)
-  const useRoundRobinKnockout = tournament.numberOfCourts === 3 && groups.length === 3;
+  // Use round-robin knockout only when there are exactly 3 group winners (3 groups on 3 courts) and 1 team advances
+  const pairsAdvancingPerGroup = tournament.settings.pairsAdvancingPerGroup || 1;
+  const useRoundRobinKnockout = tournament.numberOfCourts === 3 && groups.length === 3
+    && pairsAdvancingPerGroup === 1;
   if (useRoundRobinKnockout) {
     return <KnockoutRoundRobinView tournamentId={tid} />;
   }
@@ -129,7 +131,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   const [confirmAction, setConfirmAction] = useState<{ action: () => void; title: string; message: string } | null>(null);
   const es = (): SetScore => ({ pair1Points: 0, pair2Points: 0, isComplete: false });
   const [sets, setSets] = useState<SetScore[]>([es(), es(), es()]);
-  const knockoutAdvancersPerGroup = 1;
+  const knockoutAdvancersPerGroup = tournament.settings.pairsAdvancingPerGroup || 1;
   const knockoutScoringSettings = useMemo(() => {
     if (!tournament) {
       return {
@@ -354,12 +356,16 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
           <h3 className="text-lg font-semibold text-slate-800 dark:text-slate-200 mb-2">Ready to Generate Bracket</h3>
           <p className="text-slate-500 dark:text-slate-400 mb-6 max-w-md mx-auto text-sm">
             Generate the knockout bracket from group stage results.
-            Top teams from each group will advance.
+            {knockoutAdvancersPerGroup >= 2
+              ? ` Top ${knockoutAdvancersPerGroup} teams from each group will advance to the quarter-finals.`
+              : ' Top team from each group will advance.'}
           </p>
           <Button onClick={() => setConfirmAction({
             action: handleGenerate,
             title: 'Generate Knockout Bracket',
-            message: 'This will create the knockout bracket from group stage results. Top teams from each group will advance to the elimination rounds.',
+            message: knockoutAdvancersPerGroup >= 2
+              ? `This will create a Super 8 knockout bracket. Top ${knockoutAdvancersPerGroup} teams from each group advance to quarter-finals → semi-finals → final.`
+              : 'This will create the knockout bracket from group stage results. Top teams from each group will advance to the elimination rounds.',
           })} size="lg" loading={generating}>
             <Trophy size={18} /> Generate Bracket
           </Button>
