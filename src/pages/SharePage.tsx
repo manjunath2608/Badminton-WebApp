@@ -1,0 +1,173 @@
+import { useParams } from 'react-router-dom';
+import { useTournamentStore } from '../stores/tournamentStore';
+import { useMatchStore } from '../stores/matchStore';
+import { usePairStore } from '../stores/pairStore';
+import { Card } from '../components/common/Card';
+import { Button } from '../components/common/Button';
+import { generateQRCodeDataURL } from '../utils/qrCode';
+import { useMemo, useState } from 'react';
+import { formatTournamentStatus, formatDate } from '../utils/formatters';
+import { useToastStore } from '../stores/toastStore';
+
+export function SharePage() {
+  const { id: tid } = useParams<{ id: string }>();
+  const tournament = useTournamentStore((s) => (tid ? s.tournaments[tid] : undefined));
+  const { getMatchesByTournament } = useMatchStore();
+  const { getPairsByTournament } = usePairStore();
+  const addToast = useToastStore((s) => s.addToast);
+  const [copied, setCopied] = useState<string | null>(null);
+
+  const baseUrl = typeof window !== 'undefined'
+    ? window.location.origin + window.location.pathname
+    : '';
+
+  const links = useMemo(() => {
+    if (!tid) return [];
+    return [
+      {
+        label: 'Dashboard',
+        desc: 'Full tournament view with management controls',
+        url: `${baseUrl}#/tournament/${tid}/dashboard`,
+        icon: '📊',
+      },
+      {
+        label: 'Live Scoreboard',
+        desc: 'Read-only big screen view for spectators',
+        url: `${baseUrl}#/tournament/${tid}/scoreboard`,
+        icon: '📺',
+      },
+      {
+        label: 'Print Bracket',
+        desc: 'Print-ready bracket, schedule & standings',
+        url: `${baseUrl}#/tournament/${tid}/print`,
+        icon: '🖨️',
+      },
+      {
+        label: 'Statistics',
+        desc: 'Team stats and match history',
+        url: `${baseUrl}#/tournament/${tid}/stats`,
+        icon: '📈',
+      },
+    ];
+  }, [tid, baseUrl]);
+
+  if (!tid || !tournament) return null;
+
+  const allMatches = getMatchesByTournament(tid);
+  const pairs = getPairsByTournament(tid);
+  const completedMatches = allMatches.filter((m) => m.status === 'completed' || m.status === 'forfeit');
+
+  const handleCopy = async (url: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(label);
+      addToast({ type: 'success', message: `Link copied!` });
+      setTimeout(() => setCopied(null), 2000);
+    } catch {
+      addToast({ type: 'error', message: 'Failed to copy' });
+    }
+  };
+
+  const handleNativeShare = async () => {
+    if (!('share' in navigator)) return;
+    try {
+      await navigator.share({
+        title: tournament.name,
+        text: `Follow ${tournament.name} live!`,
+        url: `${baseUrl}#/tournament/${tid}/scoreboard`,
+      });
+    } catch {
+      // User cancelled
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Share Tournament</h2>
+        <p className="text-slate-500 dark:text-slate-400 mt-1">
+          Share links and QR codes for spectators and participants
+        </p>
+      </div>
+
+      {/* Tournament Info */}
+      <Card>
+        <div className="text-center mb-4">
+          <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100">{tournament.name}</h3>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            {tournament.venue} &middot; {formatDate(tournament.date)} &middot;{' '}
+            {formatTournamentStatus(tournament.status)}
+          </p>
+          <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
+            {pairs.length} teams &middot; {completedMatches.length}/{allMatches.length} matches played
+          </p>
+        </div>
+
+        {'share' in navigator && (
+          <div className="flex justify-center mb-4">
+            <Button onClick={handleNativeShare} size="lg">
+              Share Tournament
+            </Button>
+          </div>
+        )}
+      </Card>
+
+      {/* Shareable Links */}
+      <div className="grid gap-4 sm:grid-cols-2">
+        {links.map((link) => {
+          const qr = generateQRCodeDataURL(link.url, 3);
+          return (
+            <Card key={link.label}>
+              <div className="flex items-start gap-4">
+                <img src={qr} alt={`QR for ${link.label}`} className="w-20 h-20 shrink-0 rounded-lg border border-slate-200 dark:border-slate-700" />
+                <div className="flex-1 min-w-0">
+                  <h3 className="font-semibold text-slate-900 dark:text-slate-100">
+                    {link.icon} {link.label}
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{link.desc}</p>
+                  <div className="mt-2 flex gap-2">
+                    <Button
+                      size="sm"
+                      variant={copied === link.label ? 'success' : 'secondary'}
+                      onClick={() => handleCopy(link.url, link.label)}
+                    >
+                      {copied === link.label ? 'Copied!' : 'Copy Link'}
+                    </Button>
+                    <a
+                      href={link.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600 transition-colors inline-flex items-center"
+                    >
+                      Open
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </Card>
+          );
+        })}
+      </div>
+
+      {/* Full-size QR for printing */}
+      <Card>
+        <div className="text-center">
+          <h3 className="font-semibold text-slate-900 dark:text-slate-100 mb-3">
+            Full-Size QR Code for Printing
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
+            Print and pin this at the venue so spectators can follow along on their phones
+          </p>
+          <img
+            src={generateQRCodeDataURL(`${baseUrl}#/tournament/${tid}/scoreboard`, 8)}
+            alt="Large QR code"
+            className="w-56 h-56 mx-auto rounded-lg border-2 border-slate-200 dark:border-slate-700"
+          />
+          <p className="text-xs text-slate-400 dark:text-slate-500 mt-3 max-w-xs mx-auto break-all">
+            {baseUrl}#/tournament/{tid}/scoreboard
+          </p>
+        </div>
+      </Card>
+    </div>
+  );
+}

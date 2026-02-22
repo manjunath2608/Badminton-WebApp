@@ -1,0 +1,33 @@
+export const APP_VERSION = '2.0.0';
+export const BUILD_DATE = '2026-02-22';
+export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '2.0.0',
+    date: '2026-02-22',
+    changes: [
+      'PWA support - install as app, works offline',
+      'Live Scoreboard - spectator view for big screens',
+      'Print-ready bracket & schedule with QR codes',
+      'Undo/revert score changes with full history',
+      'Browser notifications & audio alerts',
+      'Multi-device conflict resolution',
+      'Tournament history & archives',
+      'Swipe gestures for mobile scoring',
+      'Tournament sharing via link & QR code',
+      'Version tracking system',
+    ],
+  },
+  {
+    version: '1.0.0',
+    date: '2026-02-20',
+    changes: [
+      'Initial release - Shuttle Smashers Tournament',
+      'Group stage with round-robin matches',
+      'Knockout bracket and round-robin formats',
+      'Kill game scoring system',
+      'Dark mode support',
+      'Firebase real-time sync',
+      'Manual and auto group assignment',
+    ],
+  },
+];

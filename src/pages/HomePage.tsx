@@ -7,12 +7,12 @@ import { Badge } from '../components/common/Badge';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { ToastContainer } from '../components/common/Toast';
 import badmintonHero from '../assets/badminton-hero.svg';
-import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
-import { Plus, Trash2, Search, LayoutTemplate } from 'lucide-react';
+import { Plus, Trash2, Search, LayoutTemplate, Archive } from 'lucide-react';
 import { useState } from 'react';
 import { formatDate, formatTournamentStatus } from '../utils/formatters';
 import { deleteTournamentCascade } from '../utils/tournamentActions';
 import { useToastStore } from '../stores/toastStore';
+import { APP_VERSION } from '../version';
 import { TournamentStatus, TournamentTemplate } from '../types';
 
 export function HomePage() {
@@ -98,11 +98,9 @@ export function HomePage() {
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_20%,rgba(255,255,255,0.22),transparent_48%),radial-gradient(circle_at_82%_68%,rgba(52,211,153,0.30),transparent_48%)]" />
 
         <div className="relative z-10 mx-auto flex min-h-[72vh] max-w-5xl flex-col items-center justify-center px-4 py-16 text-center">
-          <img
-            src={shuttleSmashersLogo}
-            alt="Shuttle Smashers logo"
-            className="w-24 h-24 sm:w-28 sm:h-28 rounded-full border-2 border-white/70 mb-5 shadow-2xl shadow-primary-950/45 object-cover bg-white/90"
-          />
+          <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full border-2 border-white/70 mb-5 shadow-2xl shadow-primary-950/45 bg-white/90 flex items-center justify-center text-5xl sm:text-6xl">
+            🏸
+          </div>
           <h1 className="text-4xl sm:text-5xl font-black text-white mb-3 tracking-tight">
             🏸 Welcome to Shuttle Smashers Tournament 🏸
           </h1>
@@ -118,11 +116,12 @@ export function HomePage() {
           <p className="text-slate-500 dark:text-slate-400">Create and manage tournaments across setup, groups, and knockout stages.</p>
         </div>
 
-        {/* Create / Template Buttons */}
+        {/* Create / Template / Archives Buttons */}
         {!showCreate && !showTemplates ? (
-          <div className="flex justify-center gap-3 mb-8">
+          <div className="flex flex-wrap justify-center gap-3 mb-8">
             <Button onClick={() => setShowCreate(true)} size="lg"><Plus size={20} /> Create Tournament</Button>
             <Button variant="secondary" onClick={() => setShowTemplates(true)} size="lg"><LayoutTemplate size={18} /> Use Template</Button>
+            <Button variant="ghost" onClick={() => navigate('/archives')} size="lg"><Archive size={18} /> History</Button>
           </div>
         ) : showTemplates ? (
           <Card className="mb-8 animate-fadeIn">
@@ -254,6 +253,13 @@ export function HomePage() {
             </div>
           </div>
         )}
+      </div>
+
+      {/* Version info */}
+      <div className="max-w-4xl mx-auto px-4 pb-8 text-center">
+        <p className="text-xs text-slate-400 dark:text-slate-500">
+          🏸 Shuttle Smashers Tournament v{APP_VERSION}
+        </p>
       </div>
 
       <ConfirmDialog

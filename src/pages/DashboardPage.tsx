@@ -7,8 +7,10 @@ import { useCourtStore } from '../stores/courtStore';
 import { Card, CardHeader } from '../components/common/Card';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
-import { Users, Trophy, Grid3X3, Timer, ArrowRight } from 'lucide-react';
+import { Users, Trophy, Grid3X3, Timer, ArrowRight, Monitor, Printer, Share2, History } from 'lucide-react';
 import { formatMatchScoreLine, formatTournamentStatus, formatStageName } from '../utils/formatters';
+import { useConflictDetection } from '../hooks/useConflictDetection';
+import { ConflictBanner } from '../components/ConflictBanner';
 
 export function DashboardPage() {
   const { id: tid } = useParams<{ id: string }>();
@@ -18,6 +20,8 @@ export function DashboardPage() {
   const { getPairsByTournament, getPair } = usePairStore();
   const { getGroupsByTournament } = useGroupStore();
   const { getCourtsByTournament } = useCourtStore();
+
+  const { conflicts, resolveConflict, dismissConflict } = useConflictDetection(tid || '');
 
   if (!tid || !tournament) return null;
   const groups = getGroupsByTournament(tid);
@@ -93,6 +97,9 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
+      {/* Conflict Banner */}
+      <ConflictBanner conflicts={conflicts} onResolve={resolveConflict} onDismiss={dismissConflict} />
+
       <div>
         <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{tournament.name}</h2>
         <p className="text-slate-500 dark:text-slate-400 mt-1">{tournament.venue}{tournament.venue ? ' \u00b7 ' : ''}{formatTournamentStatus(tournament.status)}</p>
@@ -183,6 +190,10 @@ export function DashboardPage() {
           {tournament.status === 'knockout' && <Button onClick={() => navigate(`/tournament/${tid}/knockout`)}><Trophy size={16} /> 🏆 Knockout</Button>}
           <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/courts`)}><Timer size={16} /> 🏟️ Courts</Button>
           <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/stats`)}>📊 Stats</Button>
+          <a href={`#/tournament/${tid}/scoreboard`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 transition-colors"><Monitor size={16} /> 📺 Scoreboard</a>
+          <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/print`)}><Printer size={16} /> 🖨️ Print</Button>
+          <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/share`)}><Share2 size={16} /> 🔗 Share</Button>
+          <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/history`)}><History size={16} /> 📜 History</Button>
         </div>
       </Card>
     </div>

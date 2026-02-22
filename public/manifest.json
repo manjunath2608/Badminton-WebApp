@@ -1,0 +1,19 @@
+{
+  "name": "Shuttle Smashers Tournament",
+  "short_name": "Shuttle Smashers",
+  "description": "Smash it. Win it. Own the court! Badminton tournament manager.",
+  "theme_color": "#0f172a",
+  "background_color": "#0f172a",
+  "display": "standalone",
+  "orientation": "portrait",
+  "scope": "./",
+  "start_url": "./",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

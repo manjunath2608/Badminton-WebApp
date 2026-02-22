@@ -10,8 +10,12 @@ import { Badge } from '../components/common/Badge';
 import { Modal } from '../components/common/Modal';
 import { EmptyState } from '../components/common/EmptyState';
 import { ScrollableTable } from '../components/common/ScrollableTable';
-import { Grid3X3, Play, CheckCircle, Users } from 'lucide-react';
-import { useState, useMemo } from 'react';
+import { Grid3X3, Play, CheckCircle, Users, Plus, Minus } from 'lucide-react';
+import { useState, useMemo, useCallback } from 'react';
+import { useSwipeGesture } from '../hooks/useSwipeGesture';
+import { useNotificationStore } from '../stores/notificationStore';
+import { useConflictDetection } from '../hooks/useConflictDetection';
+import { ConflictBanner } from '../components/ConflictBanner';
 import { useToastStore } from '../stores/toastStore';
 import { distributeIntoGroups, generateRoundRobinMatches } from '../utils/algorithms/roundRobinGenerator';
 import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
@@ -44,6 +48,27 @@ export function GroupStagePage() {
   const [assignMode, setAssignMode] = useState<'auto' | 'manual'>('auto');
   const [manualGroups, setManualGroups] = useState<{ id: string; name: string; pairIds: string[]; courtId?: string }[]>([]);
   const [assignments, setAssignments] = useState<Record<string, string>>({}); // pairId -> groupId
+
+  const addNotification = useNotificationStore((s) => s.addNotification);
+  const { conflicts, resolveConflict, dismissConflict, markEditing, clearEditing } = useConflictDetection(tid || '');
+
+  // Active set index for swipe scoring (0-based)
+  const [activeSetIndex, setActiveSetIndex] = useState(0);
+
+  const incrementScore = useCallback((setIdx: number, pairSide: 'pair1' | 'pair2', delta: number) => {
+    setSets((prev) => {
+      const n = [...prev];
+      const key = pairSide === 'pair1' ? 'pair1Points' : 'pair2Points';
+      n[setIdx] = { ...n[setIdx], [key]: Math.max(0, (n[setIdx][key] || 0) + delta) };
+      return n;
+    });
+  }, []);
+
+  // Swipe left = +1 for pair2, swipe right = +1 for pair1 on active set
+  const swipeHandlers = useSwipeGesture({
+    onSwipeLeft: () => incrementScore(activeSetIndex, 'pair2', 1),
+    onSwipeRight: () => incrementScore(activeSetIndex, 'pair1', 1),
+  });
 
   if (!tid || !tournament) return null;
 
@@ -200,6 +225,8 @@ export function GroupStagePage() {
     const safeSets = m ? ensureArray(m.score.sets) : [];
     if (m && safeSets.length > 0) setSets(normalizeSets(safeSets));
     else setSets(createEmptySets());
+    markEditing(mid);
+    setActiveSetIndex(0);
     setScoringId(mid);
   };
 
@@ -211,11 +238,21 @@ export function GroupStagePage() {
     if (score.isComplete) {
       completeMatch(scoringId, score);
       addToast({ type: 'success', message: 'Match completed' });
+      const p1Name = getPair(m.pair1Id)?.teamName || '?';
+      const p2Name = getPair(m.pair2Id)?.teamName || '?';
+      const winnerName = score.winnerId === m.pair1Id ? p1Name : p2Name;
+      addNotification({
+        tournamentId: tid!,
+        type: 'match_complete',
+        title: 'Match Completed',
+        message: `${winnerName} won! ${p1Name} vs ${p2Name}`,
+      });
     } else {
       startMatch(scoringId);
       updateMatchScore(scoringId, score);
       addToast({ type: 'info', message: 'Score saved' });
     }
+    clearEditing(scoringId);
     setScoringId(null);
   };
 
@@ -334,6 +371,9 @@ export function GroupStagePage() {
 
   return (
     <div className="space-y-6">
+      {/* Conflict Banner */}
+      <ConflictBanner conflicts={conflicts} onResolve={resolveConflict} onDismiss={dismissConflict} />
+
       <div className="flex items-start justify-between gap-4">
         <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Group Stage</h2>
         <div className="text-right">
@@ -476,9 +516,9 @@ export function GroupStagePage() {
         );
       })()}
 
-      <Modal isOpen={!!scoringId} onClose={() => setScoringId(null)} title="Enter Match Score" size="lg">
+      <Modal isOpen={!!scoringId} onClose={() => { clearEditing(scoringId || ''); setScoringId(null); }} title="Enter Match Score" size="lg">
         {scoringMatch && (
-          <div>
+          <div {...swipeHandlers}>
             <div className="flex items-center justify-between mb-6">
               <div className="flex-1 text-center">
                 <div className="font-bold text-slate-900 dark:text-slate-100 text-lg">{getPair(scoringMatch.pair1Id)?.teamName}</div>
@@ -509,21 +549,27 @@ export function GroupStagePage() {
                     }`}>
                       {formatSetLabel(i, killGamePoints)}
                     </span>
+                    <button type="button" onClick={() => incrementScore(i, 'pair1', -1)} className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-600 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-slate-300 dark:hover:bg-slate-500 transition-colors shrink-0"><Minus size={14} /></button>
                     <input type="number" min="0" max={isKillGame ? killGamePoints : 30} value={set.pair1Points}
+                      onFocus={() => setActiveSetIndex(i)}
                       onChange={(e) => { const n = [...sets]; n[i] = {...n[i], pair1Points: parseInt(e.target.value) || 0}; setSets(n); }}
-                      className={`w-20 px-3 py-2.5 border rounded-xl text-center text-lg font-bold outline-none transition-shadow ${
+                      className={`w-16 px-2 py-2.5 border rounded-xl text-center text-lg font-bold outline-none transition-shadow ${
                         isKillGame
                           ? 'border-orange-300 dark:border-orange-600 focus:border-orange-500 focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/40 bg-white dark:bg-slate-800 dark:text-slate-100'
                           : 'border-slate-200 dark:border-slate-600 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40 bg-white dark:bg-slate-800 dark:text-slate-100'
                       }`} />
+                    <button type="button" onClick={() => incrementScore(i, 'pair1', 1)} className="w-8 h-8 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-400 flex items-center justify-center hover:bg-primary-200 dark:hover:bg-primary-800/40 transition-colors shrink-0"><Plus size={14} /></button>
                     <span className={`font-bold ${isKillGame ? 'text-orange-300 dark:text-orange-600' : 'text-slate-300 dark:text-slate-600'}`}>—</span>
+                    <button type="button" onClick={() => incrementScore(i, 'pair2', -1)} className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-600 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-slate-300 dark:hover:bg-slate-500 transition-colors shrink-0"><Minus size={14} /></button>
                     <input type="number" min="0" max={isKillGame ? killGamePoints : 30} value={set.pair2Points}
+                      onFocus={() => setActiveSetIndex(i)}
                       onChange={(e) => { const n = [...sets]; n[i] = {...n[i], pair2Points: parseInt(e.target.value) || 0}; setSets(n); }}
-                      className={`w-20 px-3 py-2.5 border rounded-xl text-center text-lg font-bold outline-none transition-shadow ${
+                      className={`w-16 px-2 py-2.5 border rounded-xl text-center text-lg font-bold outline-none transition-shadow ${
                         isKillGame
                           ? 'border-orange-300 dark:border-orange-600 focus:border-orange-500 focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/40 bg-white dark:bg-slate-800 dark:text-slate-100'
                           : 'border-slate-200 dark:border-slate-600 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40 bg-white dark:bg-slate-800 dark:text-slate-100'
                       }`} />
+                    <button type="button" onClick={() => incrementScore(i, 'pair2', 1)} className="w-8 h-8 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-400 flex items-center justify-center hover:bg-primary-200 dark:hover:bg-primary-800/40 transition-colors shrink-0"><Plus size={14} /></button>
                     {isKillGame && <span className="text-xs text-orange-500 dark:text-orange-400 font-medium">First to {killGamePoints}</span>}
                   </div>
                 );
@@ -534,9 +580,12 @@ export function GroupStagePage() {
                 </div>
               )}
             </div>
-            <div className="flex gap-3 mt-6">
+            <p className="text-[10px] text-slate-400 dark:text-slate-500 text-center mt-3 lg:hidden">
+              Swipe right = +1 left team &middot; Swipe left = +1 right team
+            </p>
+            <div className="flex gap-3 mt-4">
               <Button onClick={saveScore} size="lg" className="flex-1">Save Score</Button>
-              <Button variant="ghost" size="lg" onClick={() => setScoringId(null)}>Cancel</Button>
+              <Button variant="ghost" size="lg" onClick={() => { clearEditing(scoringId || ''); setScoringId(null); }}>Cancel</Button>
             </div>
           </div>
         )}

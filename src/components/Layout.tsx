@@ -1,14 +1,15 @@
 import { Outlet, NavLink, useParams, useNavigate } from 'react-router-dom';
 import { useTournamentStore } from '../stores/tournamentStore';
-import { LayoutDashboard, Users, Grid3X3, Trophy, Timer, BarChart3, Settings, ChevronLeft } from 'lucide-react';
+import { LayoutDashboard, Users, Grid3X3, Trophy, Timer, BarChart3, Settings, ChevronLeft, Share2, History, Monitor } from 'lucide-react';
 import { formatTournamentStatus } from '../utils/formatters';
 import { TournamentStepper } from './TournamentStepper';
 import { ToastContainer } from './common/Toast';
 import { ThemeToggle } from './common/ThemeToggle';
 import { BottomNav } from './BottomNav';
 import { SyncStatusIndicator } from './SyncStatusIndicator';
+import { NotificationBell } from './NotificationBell';
 import { useSyncStatus } from './FirebaseSyncProvider';
-import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
+import { APP_VERSION } from '../version';
 
 const navItems = [
   { to: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -17,6 +18,8 @@ const navItems = [
   { to: 'knockout', label: 'Knockout', icon: Trophy },
   { to: 'courts', label: 'Courts', icon: Timer },
   { to: 'stats', label: 'Stats', icon: BarChart3 },
+  { to: 'share', label: 'Share', icon: Share2 },
+  { to: 'history', label: 'History', icon: History },
   { to: 'setup', label: 'Settings', icon: Settings },
 ];
 
@@ -45,24 +48,28 @@ export function Layout() {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900">
-      {/* Mobile top bar - simplified, just tournament name */}
+      {/* Mobile top bar */}
       <div className="lg:hidden fixed top-0 left-0 right-0 h-14 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 z-40 flex items-center px-4">
         <button onClick={() => navigate('/')} className="p-1.5 -ml-1.5 text-slate-500 dark:text-slate-400">
           <ChevronLeft size={20} />
         </button>
         <span className="ml-2 font-semibold text-slate-800 dark:text-slate-200 truncate flex-1">{tournament.name}</span>
-        <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${statusColors[tournament.status] || ''}`}>
+        <NotificationBell />
+        <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ml-2 ${statusColors[tournament.status] || ''}`}>
           {formatTournamentStatus(tournament.status)}
         </span>
       </div>
 
-      {/* Desktop sidebar - hidden on mobile */}
+      {/* Desktop sidebar */}
       <aside className="hidden lg:flex fixed top-0 left-0 h-full w-64 bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-700/80 z-50 shadow-none flex-col">
         <div className="p-5 border-b border-slate-100 dark:border-slate-700">
           <button onClick={() => navigate('/')} className="flex items-center gap-2 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 text-sm mb-3">
             <ChevronLeft size={16} /> All Tournaments
           </button>
-          <h1 className="font-bold text-slate-900 dark:text-slate-100 truncate">{tournament.name}</h1>
+          <div className="flex items-center justify-between">
+            <h1 className="font-bold text-slate-900 dark:text-slate-100 truncate">{tournament.name}</h1>
+            <NotificationBell />
+          </div>
           <span className={`inline-block text-xs px-2 py-0.5 rounded-full font-medium mt-1 ${statusColors[tournament.status] || ''}`}>
             {formatTournamentStatus(tournament.status)}
           </span>
@@ -80,18 +87,27 @@ export function Layout() {
               <item.icon size={18} />{item.label}
             </NavLink>
           ))}
+          {/* Scoreboard link (opens in new context) */}
+          <a
+            href={`#/tournament/${id}/scoreboard`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-all duration-150"
+          >
+            <Monitor size={18} /> Live Scoreboard
+          </a>
         </nav>
         <div className="p-4 border-t border-slate-100 dark:border-slate-700 space-y-3">
           <ThemeToggle />
           <SyncStatusIndicator status={syncStatus} />
           <div className="flex items-center gap-2">
-            <img src={shuttleSmashersLogo} alt="Shuttle Smashers logo" className="w-6 h-6 rounded-full object-cover border border-slate-200 dark:border-slate-700" />
-            <div className="text-xs text-slate-400 dark:text-slate-500">🏸 Shuttle Smashers Tournament 🔥</div>
+            <span className="text-lg">🏸</span>
+            <div className="text-xs text-slate-400 dark:text-slate-500">Shuttle Smashers v{APP_VERSION}</div>
           </div>
         </div>
       </aside>
 
-      {/* Main content - adjusted for mobile bottom nav and top bar */}
+      {/* Main content */}
       <main className="lg:ml-64 pt-14 lg:pt-0 pb-20 lg:pb-0 min-h-screen">
         <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto animate-fadeIn"><Outlet /></div>
       </main>
