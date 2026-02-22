@@ -1,6 +1,6 @@
 import { Outlet, NavLink, useParams, useNavigate } from 'react-router-dom';
 import { useTournamentStore } from '../stores/tournamentStore';
-import { LayoutDashboard, Users, Grid3X3, Trophy, Timer, BarChart3, Settings, ChevronLeft, Share2, History, Monitor } from 'lucide-react';
+import { LayoutDashboard, Users, Grid3X3, Trophy, Timer, BarChart3, Settings, ChevronLeft, Share2, History, Monitor, UserCircle, ShieldCheck, LogOut } from 'lucide-react';
 import { formatTournamentStatus } from '../utils/formatters';
 import { TournamentStepper } from './TournamentStepper';
 import { ToastContainer } from './common/Toast';
@@ -9,8 +9,11 @@ import { BottomNav } from './BottomNav';
 import { SyncStatusIndicator } from './SyncStatusIndicator';
 import { NotificationBell } from './NotificationBell';
 import { useSyncStatus } from './FirebaseSyncProvider';
+import { useAuth } from './AuthProvider';
+import { usePermissions } from '../hooks/usePermissions';
 import { APP_VERSION } from '../version';
 import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
+import { ROLE_PERMISSIONS } from '../types/auth';
 
 const navItems = [
   { to: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -29,6 +32,8 @@ export function Layout() {
   const navigate = useNavigate();
   const tournament = useTournamentStore((s) => (id ? s.tournaments[id] : undefined));
   const syncStatus = useSyncStatus();
+  const { appUser, signOut, isConfigured } = useAuth();
+  const { canManageUsers } = usePermissions();
 
   if (!tournament) {
     return (
@@ -46,6 +51,13 @@ export function Layout() {
     group_stage: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400', knockout: 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-400',
     completed: 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400',
   };
+
+  const handleSignOut = async () => {
+    await signOut();
+    navigate('/');
+  };
+
+  const roleInfo = appUser ? ROLE_PERMISSIONS[appUser.role] : null;
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900">
@@ -97,8 +109,46 @@ export function Layout() {
           >
             <Monitor size={18} /> Live Scoreboard
           </a>
+
+          {/* Divider */}
+          <div className="border-t border-slate-100 dark:border-slate-700 my-2" />
+
+          {/* Profile */}
+          <NavLink to={`/tournament/${id}/profile`}
+            className={({ isActive }) => `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 ${isActive ? 'bg-primary-50 text-primary-700 shadow-sm shadow-primary-100/50 dark:bg-primary-900/30 dark:text-primary-400' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200'}`}>
+            <UserCircle size={18} /> Profile
+          </NavLink>
+
+          {/* User Management (admin only) */}
+          {canManageUsers && (
+            <NavLink to={`/tournament/${id}/users`}
+              className={({ isActive }) => `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 ${isActive ? 'bg-primary-50 text-primary-700 shadow-sm shadow-primary-100/50 dark:bg-primary-900/30 dark:text-primary-400' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200'}`}>
+              <ShieldCheck size={18} /> Manage Users
+            </NavLink>
+          )}
         </nav>
+
         <div className="p-4 border-t border-slate-100 dark:border-slate-700 space-y-3">
+          {/* User info */}
+          {isConfigured && appUser && (
+            <div className="flex items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-800">
+              {appUser.photoURL ? (
+                <img src={appUser.photoURL} alt="" className="w-7 h-7 rounded-full object-cover border border-slate-200 dark:border-slate-700" referrerPolicy="no-referrer" />
+              ) : (
+                <div className="w-7 h-7 rounded-full bg-primary-100 dark:bg-primary-900/40 flex items-center justify-center text-xs font-bold text-primary-600 dark:text-primary-400">
+                  {(appUser.displayName || appUser.email || '?')[0].toUpperCase()}
+                </div>
+              )}
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-medium text-slate-700 dark:text-slate-200 truncate">{appUser.displayName || 'User'}</p>
+                <p className="text-[10px] text-slate-400 dark:text-slate-500">{roleInfo?.emoji} {roleInfo?.label}</p>
+              </div>
+              <button onClick={handleSignOut} className="p-1 text-slate-400 hover:text-red-500 dark:text-slate-500 dark:hover:text-red-400 rounded-lg transition-colors" title="Sign out">
+                <LogOut size={14} />
+              </button>
+            </div>
+          )}
+
           <ThemeToggle />
           <SyncStatusIndicator status={syncStatus} />
           <div className="flex items-center gap-2">

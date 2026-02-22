@@ -1,0 +1,113 @@
+import { useAuth } from '../components/AuthProvider';
+import { Card, CardHeader } from '../components/common/Card';
+import { Button } from '../components/common/Button';
+import { Badge } from '../components/common/Badge';
+import { ROLE_PERMISSIONS } from '../types/auth';
+import { useNavigate } from 'react-router-dom';
+import { LogOut, Shield, Mail, Clock, User } from 'lucide-react';
+import { formatDate } from '../utils/formatters';
+
+export function ProfilePage() {
+  const { user, appUser, signOut } = useAuth();
+  const navigate = useNavigate();
+
+  if (!user || !appUser) return null;
+
+  const roleInfo = ROLE_PERMISSIONS[appUser.role];
+
+  const handleSignOut = async () => {
+    await signOut();
+    navigate('/');
+  };
+
+  return (
+    <div className="max-w-2xl mx-auto space-y-6">
+      {/* Profile Card */}
+      <Card>
+        <div className="flex items-center gap-4 mb-6">
+          {appUser.photoURL ? (
+            <img
+              src={appUser.photoURL}
+              alt={appUser.displayName || 'User'}
+              className="w-16 h-16 rounded-full border-2 border-slate-200 dark:border-slate-700 object-cover"
+              referrerPolicy="no-referrer"
+            />
+          ) : (
+            <div className="w-16 h-16 rounded-full bg-primary-100 dark:bg-primary-900/40 flex items-center justify-center text-2xl font-bold text-primary-600 dark:text-primary-400">
+              {(appUser.displayName || appUser.email || '?')[0].toUpperCase()}
+            </div>
+          )}
+          <div className="flex-1 min-w-0">
+            <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100 truncate">
+              {appUser.displayName || 'User'}
+            </h2>
+            <p className="text-sm text-slate-500 dark:text-slate-400 truncate">
+              {appUser.email}
+            </p>
+            <div className="mt-1">
+              <Badge variant={appUser.role === 'admin' ? 'purple' : appUser.role === 'editor' ? 'warning' : 'info'}>
+                {roleInfo.emoji} {roleInfo.label}
+              </Badge>
+            </div>
+          </div>
+        </div>
+
+        {/* Role Info */}
+        <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-700/40 space-y-3">
+          <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+            <Shield size={16} className="text-primary-500" />
+            <span className="font-medium">Role:</span>
+            <span>{roleInfo.emoji} {roleInfo.label} — {roleInfo.description}</span>
+          </div>
+          <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+            <Mail size={16} className="text-primary-500" />
+            <span className="font-medium">Email:</span>
+            <span>{appUser.email || 'Not set'}</span>
+          </div>
+          <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+            <User size={16} className="text-primary-500" />
+            <span className="font-medium">Provider:</span>
+            <span>{user.providerData?.[0]?.providerId === 'google.com' ? '🔵 Google' : '📧 Email/Password'}</span>
+          </div>
+          <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+            <Clock size={16} className="text-primary-500" />
+            <span className="font-medium">Member since:</span>
+            <span>{formatDate(appUser.createdAt)}</span>
+          </div>
+        </div>
+      </Card>
+
+      {/* Permissions Card */}
+      <Card>
+        <CardHeader title="🔑 Your Permissions" subtitle={`What you can do as ${roleInfo.emoji} ${roleInfo.label}`} />
+        <div className="grid grid-cols-2 gap-2">
+          {[
+            { label: 'Create tournaments', value: roleInfo.canCreateTournament },
+            { label: 'Delete tournaments', value: roleInfo.canDeleteTournament },
+            { label: 'Edit settings', value: roleInfo.canEditSettings },
+            { label: 'Manage teams', value: roleInfo.canManageTeams },
+            { label: 'Enter scores', value: roleInfo.canEditScores },
+            { label: 'Manage groups', value: roleInfo.canManageGroups },
+            { label: 'Manage knockout', value: roleInfo.canManageKnockout },
+            { label: 'Manage courts', value: roleInfo.canManageCourts },
+            { label: 'Manage users', value: roleInfo.canManageUsers },
+            { label: 'View tournaments', value: roleInfo.canViewTournament },
+            { label: 'Share tournaments', value: roleInfo.canShareTournament },
+          ].map(({ label, value }) => (
+            <div key={label} className={`flex items-center gap-2 text-xs px-3 py-2 rounded-lg ${value ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400' : 'bg-slate-50 dark:bg-slate-700/40 text-slate-400 dark:text-slate-500'}`}>
+              <span>{value ? '✅' : '🔒'}</span>
+              <span>{label}</span>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      {/* Sign Out */}
+      <div className="text-center">
+        <Button variant="danger" onClick={handleSignOut}>
+          <LogOut size={16} /> Sign Out
+        </Button>
+      </div>
+    </div>
+  );
+}

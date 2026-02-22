@@ -1,6 +1,10 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { Layout } from './components/Layout';
+import { ProtectedRoute } from './components/ProtectedRoute';
 import { HomePage } from './pages/HomePage';
+import { LoginPage } from './pages/LoginPage';
+import { ProfilePage } from './pages/ProfilePage';
+import { UserManagementPage } from './pages/UserManagementPage';
 import { TournamentSetupPage } from './pages/TournamentSetupPage';
 import { PairRegistrationPage } from './pages/PairRegistrationPage';
 import { GroupStagePage } from './pages/GroupStagePage';
@@ -17,9 +21,16 @@ import { ArchivesPage } from './pages/ArchivesPage';
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<HomePage />} />
-      <Route path="/archives" element={<ArchivesPage />} />
-      <Route path="/tournament/:id" element={<Layout />}>
+      {/* Public routes */}
+      <Route path="/login" element={<LoginPage />} />
+      {/* Standalone pages — no sidebar, no auth required (spectator views) */}
+      <Route path="/tournament/:id/scoreboard" element={<ScoreboardPage />} />
+      <Route path="/tournament/:id/print" element={<PrintBracketPage />} />
+
+      {/* Protected routes — require authentication */}
+      <Route path="/" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
+      <Route path="/archives" element={<ProtectedRoute><ArchivesPage /></ProtectedRoute>} />
+      <Route path="/tournament/:id" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
         <Route index element={<Navigate to="dashboard" replace />} />
         <Route path="setup" element={<TournamentSetupPage />} />
         <Route path="registration" element={<PairRegistrationPage />} />
@@ -30,10 +41,9 @@ export default function App() {
         <Route path="stats" element={<StatsPage />} />
         <Route path="history" element={<ScoreHistoryPage />} />
         <Route path="share" element={<SharePage />} />
+        <Route path="profile" element={<ProfilePage />} />
+        <Route path="users" element={<UserManagementPage />} />
       </Route>
-      {/* Standalone pages (no sidebar layout) */}
-      <Route path="/tournament/:id/scoreboard" element={<ScoreboardPage />} />
-      <Route path="/tournament/:id/print" element={<PrintBracketPage />} />
     </Routes>
   );
 }

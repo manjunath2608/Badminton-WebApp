@@ -1,6 +1,19 @@
-export const APP_VERSION = '2.0.0';
+export const APP_VERSION = '3.0.0';
 export const BUILD_DATE = '2026-02-22';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '3.0.0',
+    date: '2026-02-22',
+    changes: [
+      'User authentication - Google sign-in & email/password',
+      'Role-based permissions - Admin, Editor, Viewer',
+      'User management dashboard for admins',
+      'Profile page with role info & permissions',
+      'Route protection - login required for management',
+      'Spectator views remain public (scoreboard, print)',
+      'First user auto-promoted to Admin',
+    ],
+  },
   {
     version: '2.0.0',
     date: '2026-02-22',

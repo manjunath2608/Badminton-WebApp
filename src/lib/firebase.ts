@@ -1,8 +1,10 @@
 import { initializeApp, FirebaseApp } from 'firebase/app';
 import { getDatabase, Database } from 'firebase/database';
+import { getAuth, Auth } from 'firebase/auth';
 
 let app: FirebaseApp | null = null;
 let database: Database | null = null;
+let auth: Auth | null = null;
 
 function getFirebaseConfig() {
   return {
@@ -42,6 +44,19 @@ export function getFirebaseDatabase(): Database | null {
     return database;
   } catch (err) {
     console.error('Firebase database initialization failed:', err);
+    return null;
+  }
+}
+
+export function getFirebaseAuth(): Auth | null {
+  if (auth) return auth;
+  const firebaseApp = getFirebaseApp();
+  if (!firebaseApp) return null;
+  try {
+    auth = getAuth(firebaseApp);
+    return auth;
+  } catch (err) {
+    console.error('Firebase auth initialization failed:', err);
     return null;
   }
 }

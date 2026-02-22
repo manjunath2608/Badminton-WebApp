@@ -8,11 +8,14 @@ import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { ToastContainer } from '../components/common/Toast';
 import badmintonHero from '../assets/badminton-hero.svg';
 import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
-import { Plus, Trash2, Search, LayoutTemplate, Archive } from 'lucide-react';
+import { Plus, Trash2, Search, LayoutTemplate, Archive, LogOut, UserCircle } from 'lucide-react';
 import { useState } from 'react';
 import { formatDate, formatTournamentStatus } from '../utils/formatters';
 import { deleteTournamentCascade } from '../utils/tournamentActions';
 import { useToastStore } from '../stores/toastStore';
+import { useAuth } from '../components/AuthProvider';
+import { usePermissions } from '../hooks/usePermissions';
+import { ROLE_PERMISSIONS } from '../types/auth';
 import { APP_VERSION } from '../version';
 import { TournamentStatus, TournamentTemplate } from '../types';
 
@@ -22,6 +25,9 @@ export function HomePage() {
   const addToast = useToastStore((s) => s.addToast);
   const { getTemplates } = useTemplateStore();
   const templates = getTemplates();
+  const { appUser, signOut, isConfigured } = useAuth();
+  const { canCreateTournament, canDeleteTournament } = usePermissions();
+
   const [showCreate, setShowCreate] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
   const [name, setName] = useState('');
@@ -69,6 +75,13 @@ export function HomePage() {
     setShowCreate(true);
   };
 
+  const handleSignOut = async () => {
+    await signOut();
+    navigate('/login');
+  };
+
+  const roleInfo = appUser ? ROLE_PERMISSIONS[appUser.role] : null;
+
   const statusEmoji: Record<string, string> = {
     all: '',
     setup: '🔧',
@@ -98,6 +111,28 @@ export function HomePage() {
         <div className="absolute inset-0 bg-gradient-to-br from-slate-950/72 via-slate-900/58 to-teal-900/56" />
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_20%,rgba(255,255,255,0.22),transparent_48%),radial-gradient(circle_at_82%_68%,rgba(52,211,153,0.30),transparent_48%)]" />
 
+        {/* User badge - top right */}
+        {isConfigured && appUser && (
+          <div className="absolute top-4 right-4 z-20 flex items-center gap-2">
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/15 backdrop-blur-sm border border-white/20">
+              {appUser.photoURL ? (
+                <img src={appUser.photoURL} alt="" className="w-6 h-6 rounded-full object-cover border border-white/40" referrerPolicy="no-referrer" />
+              ) : (
+                <UserCircle size={18} className="text-white/80" />
+              )}
+              <span className="text-xs font-medium text-white/90">{appUser.displayName || 'User'}</span>
+              <span className="text-[10px] text-white/60">{roleInfo?.emoji}</span>
+            </div>
+            <button
+              onClick={handleSignOut}
+              className="p-2 rounded-full bg-white/15 backdrop-blur-sm border border-white/20 text-white/70 hover:text-white hover:bg-white/25 transition-colors"
+              title="Sign out"
+            >
+              <LogOut size={14} />
+            </button>
+          </div>
+        )}
+
         <div className="relative z-10 mx-auto flex min-h-[72vh] max-w-5xl flex-col items-center justify-center px-4 py-16 text-center">
           <img
             src={shuttleSmashersLogo}
@@ -117,13 +152,22 @@ export function HomePage() {
         {/* Hero Section */}
         <div className="text-center mb-8 animate-fadeIn">
           <p className="text-slate-500 dark:text-slate-400">Create and manage tournaments across setup, groups, and knockout stages.</p>
+          {isConfigured && appUser && (
+            <p className="text-xs text-slate-400 dark:text-slate-500 mt-2">
+              Signed in as <span className="font-medium">{appUser.displayName || appUser.email}</span> {roleInfo?.emoji} {roleInfo?.label}
+            </p>
+          )}
         </div>
 
         {/* Create / Template / Archives Buttons */}
         {!showCreate && !showTemplates ? (
           <div className="flex flex-wrap justify-center gap-3 mb-8">
-            <Button onClick={() => setShowCreate(true)} size="lg"><Plus size={20} /> Create Tournament</Button>
-            <Button variant="secondary" onClick={() => setShowTemplates(true)} size="lg"><LayoutTemplate size={18} /> Use Template</Button>
+            {canCreateTournament && (
+              <>
+                <Button onClick={() => setShowCreate(true)} size="lg"><Plus size={20} /> Create Tournament</Button>
+                <Button variant="secondary" onClick={() => setShowTemplates(true)} size="lg"><LayoutTemplate size={18} /> Use Template</Button>
+              </>
+            )}
             <Button variant="ghost" onClick={() => navigate('/archives')} size="lg"><Archive size={18} /> History</Button>
           </div>
         ) : showTemplates ? (
@@ -245,16 +289,28 @@ export function HomePage() {
                       <Badge variant={t.status === 'completed' ? 'success' : t.status === 'group_stage' ? 'warning' : t.status === 'knockout' ? 'purple' : 'info'}>
                         {statusEmoji[t.status] || ''} {formatTournamentStatus(t.status)}
                       </Badge>
-                      <button onClick={(e) => { e.stopPropagation(); setDeleteId(t.id); }}
-                        className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:text-slate-500 dark:hover:text-red-400 dark:hover:bg-red-900/20 rounded-lg transition-colors">
-                        <Trash2 size={16} />
-                      </button>
+                      {canDeleteTournament && (
+                        <button onClick={(e) => { e.stopPropagation(); setDeleteId(t.id); }}
+                          className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:text-slate-500 dark:hover:text-red-400 dark:hover:bg-red-900/20 rounded-lg transition-colors">
+                          <Trash2 size={16} />
+                        </button>
+                      )}
                     </div>
                   </div>
                 </Card>
               ))}
             </div>
           </div>
+        )}
+
+        {/* No tournaments + viewer message */}
+        {list.length === 0 && !canCreateTournament && (
+          <Card className="text-center py-12">
+            <p className="text-lg text-slate-500 dark:text-slate-400 mb-2">🏸 No tournaments yet</p>
+            <p className="text-sm text-slate-400 dark:text-slate-500">
+              You have <span className="font-medium">Viewer</span> access. Ask an Admin to create a tournament.
+            </p>
+          </Card>
         )}
       </div>
 
