@@ -2,14 +2,19 @@ import { useAuth } from '../components/AuthProvider';
 import { Card, CardHeader } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
+import { ToastContainer } from '../components/common/Toast';
 import { ROLE_PERMISSIONS } from '../types/auth';
-import { useNavigate } from 'react-router-dom';
-import { LogOut, Shield, Mail, Clock, User } from 'lucide-react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { LogOut, Shield, Mail, Clock, User, ChevronLeft } from 'lucide-react';
 import { formatDate } from '../utils/formatters';
 
 export function ProfilePage() {
   const { user, appUser, signOut } = useAuth();
   const navigate = useNavigate();
+  const { id: tournamentId } = useParams<{ id: string }>();
+
+  // Whether this is rendered as a standalone page (not inside tournament layout)
+  const isStandalone = !tournamentId;
 
   if (!user || !appUser) return null;
 
@@ -17,11 +22,21 @@ export function ProfilePage() {
 
   const handleSignOut = async () => {
     await signOut();
-    navigate('/');
+    navigate('/login');
   };
 
-  return (
+  const content = (
     <div className="max-w-2xl mx-auto space-y-6">
+      {/* Back button (standalone only) */}
+      {isStandalone && (
+        <button
+          onClick={() => navigate('/')}
+          className="flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors mb-2"
+        >
+          <ChevronLeft size={16} /> Back to Home
+        </button>
+      )}
+
       {/* Profile Card */}
       <Card>
         <div className="flex items-center gap-4 mb-6">
@@ -110,4 +125,19 @@ export function ProfilePage() {
       </div>
     </div>
   );
+
+  // Standalone: wrap with full page layout
+  if (isStandalone) {
+    return (
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-900">
+        <div className="p-4 sm:p-6 lg:p-8">
+          {content}
+        </div>
+        <ToastContainer />
+      </div>
+    );
+  }
+
+  // Inside tournament layout: just return content
+  return content;
 }

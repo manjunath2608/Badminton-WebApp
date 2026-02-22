@@ -8,7 +8,7 @@ import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { ToastContainer } from '../components/common/Toast';
 import badmintonHero from '../assets/badminton-hero.svg';
 import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
-import { Plus, Trash2, Search, LayoutTemplate, Archive, LogOut, UserCircle } from 'lucide-react';
+import { Plus, Trash2, Search, LayoutTemplate, Archive, LogOut, UserCircle, ShieldCheck } from 'lucide-react';
 import { useState } from 'react';
 import { formatDate, formatTournamentStatus } from '../utils/formatters';
 import { deleteTournamentCascade } from '../utils/tournamentActions';
@@ -26,7 +26,7 @@ export function HomePage() {
   const { getTemplates } = useTemplateStore();
   const templates = getTemplates();
   const { appUser, signOut, isConfigured } = useAuth();
-  const { canCreateTournament, canDeleteTournament } = usePermissions();
+  const { canCreateTournament, canDeleteTournament, canManageUsers } = usePermissions();
 
   const [showCreate, setShowCreate] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
@@ -114,7 +114,11 @@ export function HomePage() {
         {/* User badge - top right */}
         {isConfigured && appUser && (
           <div className="absolute top-4 right-4 z-20 flex items-center gap-2">
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/15 backdrop-blur-sm border border-white/20">
+            <button
+              onClick={() => navigate('/profile')}
+              className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/15 backdrop-blur-sm border border-white/20 hover:bg-white/25 transition-colors cursor-pointer"
+              title="Profile"
+            >
               {appUser.photoURL ? (
                 <img src={appUser.photoURL} alt="" className="w-6 h-6 rounded-full object-cover border border-white/40" referrerPolicy="no-referrer" />
               ) : (
@@ -122,7 +126,16 @@ export function HomePage() {
               )}
               <span className="text-xs font-medium text-white/90">{appUser.displayName || 'User'}</span>
               <span className="text-[10px] text-white/60">{roleInfo?.emoji}</span>
-            </div>
+            </button>
+            {canManageUsers && (
+              <button
+                onClick={() => navigate('/users')}
+                className="p-2 rounded-full bg-white/15 backdrop-blur-sm border border-white/20 text-white/70 hover:text-white hover:bg-white/25 transition-colors"
+                title="Manage Users"
+              >
+                <ShieldCheck size={14} />
+              </button>
+            )}
             <button
               onClick={handleSignOut}
               className="p-2 rounded-full bg-white/15 backdrop-blur-sm border border-white/20 text-white/70 hover:text-white hover:bg-white/25 transition-colors"

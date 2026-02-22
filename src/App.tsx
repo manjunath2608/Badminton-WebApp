@@ -29,6 +29,8 @@ export default function App() {
 
       {/* Protected routes — require authentication */}
       <Route path="/" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
+      <Route path="/users" element={<ProtectedRoute><UserManagementPage /></ProtectedRoute>} />
+      <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
       <Route path="/archives" element={<ProtectedRoute><ArchivesPage /></ProtectedRoute>} />
       <Route path="/tournament/:id" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
         <Route index element={<Navigate to="dashboard" replace />} />

@@ -1,19 +1,26 @@
 import { useEffect, useState } from 'react';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../components/AuthProvider';
 import { Card, CardHeader } from '../components/common/Card';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
+import { ToastContainer } from '../components/common/Toast';
 import { AppUser, UserRole, ROLE_PERMISSIONS } from '../types/auth';
 import { getAllUsers, updateUserRole } from '../stores/authStore';
 import { useToastStore } from '../stores/toastStore';
-import { Shield, Users, Crown } from 'lucide-react';
+import { Shield, Users, Crown, ChevronLeft } from 'lucide-react';
 
 export function UserManagementPage() {
   const { appUser } = useAuth();
+  const navigate = useNavigate();
+  const { id: tournamentId } = useParams<{ id: string }>();
   const addToast = useToastStore((s) => s.addToast);
   const [users, setUsers] = useState<AppUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+
+  // Whether this is rendered as a standalone page (not inside tournament layout)
+  const isStandalone = !tournamentId;
 
   useEffect(() => {
     loadUsers();
@@ -28,7 +35,7 @@ export function UserManagementPage() {
 
   const handleRoleChange = async (uid: string, newRole: UserRole) => {
     if (uid === appUser?.uid) {
-      addToast({ type: 'error', message: "⚠️ You can't change your own role" });
+      addToast({ type: 'error', message: "You can't change your own role" });
       return;
     }
 
@@ -36,25 +43,42 @@ export function UserManagementPage() {
     const ok = await updateUserRole(uid, newRole);
     if (ok) {
       setUsers((prev) => prev.map((u) => (u.uid === uid ? { ...u, role: newRole } : u)));
-      addToast({ type: 'success', message: `✅ Role updated to ${ROLE_PERMISSIONS[newRole].emoji} ${ROLE_PERMISSIONS[newRole].label}` });
+      addToast({ type: 'success', message: `Role updated to ${ROLE_PERMISSIONS[newRole].emoji} ${ROLE_PERMISSIONS[newRole].label}` });
     } else {
-      addToast({ type: 'error', message: '❌ Failed to update role' });
+      addToast({ type: 'error', message: 'Failed to update role' });
     }
     setUpdatingId(null);
   };
 
   if (!appUser || appUser.role !== 'admin') {
     return (
-      <div className="text-center py-16">
-        <Shield size={48} className="mx-auto text-slate-300 dark:text-slate-600 mb-4" />
-        <h2 className="text-xl font-bold text-slate-800 dark:text-slate-200 mb-2">Access Denied</h2>
-        <p className="text-slate-500 dark:text-slate-400">Only admins can manage users.</p>
+      <div className={isStandalone ? 'min-h-screen bg-slate-50 dark:bg-slate-900 flex items-center justify-center' : ''}>
+        <div className="text-center py-16">
+          <Shield size={48} className="mx-auto text-slate-300 dark:text-slate-600 mb-4" />
+          <h2 className="text-xl font-bold text-slate-800 dark:text-slate-200 mb-2">Access Denied</h2>
+          <p className="text-slate-500 dark:text-slate-400">Only admins can manage users.</p>
+          {isStandalone && (
+            <Button variant="ghost" className="mt-4" onClick={() => navigate('/')}>
+              <ChevronLeft size={16} /> Back to Home
+            </Button>
+          )}
+        </div>
       </div>
     );
   }
 
-  return (
+  const content = (
     <div className="max-w-3xl mx-auto space-y-6">
+      {/* Back button (standalone only) */}
+      {isStandalone && (
+        <button
+          onClick={() => navigate('/')}
+          className="flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors mb-2"
+        >
+          <ChevronLeft size={16} /> Back to Home
+        </button>
+      )}
+
       <Card>
         <CardHeader
           title="👥 User Management"
@@ -150,4 +174,19 @@ export function UserManagementPage() {
       </div>
     </div>
   );
+
+  // Standalone: wrap with full page layout
+  if (isStandalone) {
+    return (
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-900">
+        <div className="p-4 sm:p-6 lg:p-8">
+          {content}
+        </div>
+        <ToastContainer />
+      </div>
+    );
+  }
+
+  // Inside tournament layout: just return content
+  return content;
 }
