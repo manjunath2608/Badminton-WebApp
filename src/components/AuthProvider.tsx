@@ -74,6 +74,7 @@ async function getOrCreateUserProfile(user: User): Promise<AppUser | null> {
       displayName: user.displayName || existing.displayName,
       photoURL: user.photoURL || existing.photoURL,
       email: user.email || existing.email,
+      phoneNumber: existing.phoneNumber || null,
       lastLoginAt: new Date().toISOString(),
     };
     await set(userRef, updated).catch(console.error);
@@ -90,6 +91,7 @@ async function getOrCreateUserProfile(user: User): Promise<AppUser | null> {
     email: user.email,
     displayName: user.displayName,
     photoURL: user.photoURL,
+    phoneNumber: null,
     role: isFirstUser ? 'admin' : 'viewer',
     createdAt: new Date().toISOString(),
     lastLoginAt: new Date().toISOString(),

@@ -54,6 +54,19 @@ export function subscribeToUsers(callback: (users: AppUser[]) => void): () => vo
   return () => off(usersRef);
 }
 
+/** Update a user's phone number */
+export async function updateUserPhone(uid: string, phoneNumber: string): Promise<boolean> {
+  const db = getFirebaseDatabase();
+  if (!db) return false;
+  try {
+    await set(ref(db, `users/${uid}/phoneNumber`), phoneNumber || null);
+    return true;
+  } catch (err) {
+    console.error('Failed to update phone number:', err);
+    return false;
+  }
+}
+
 /** Get a single user profile */
 export async function getUserProfile(uid: string): Promise<AppUser | null> {
   const db = getFirebaseDatabase();

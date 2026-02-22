@@ -43,8 +43,6 @@ export default function App() {
         <Route path="stats" element={<StatsPage />} />
         <Route path="history" element={<ScoreHistoryPage />} />
         <Route path="share" element={<SharePage />} />
-        <Route path="profile" element={<ProfilePage />} />
-        <Route path="users" element={<UserManagementPage />} />
       </Route>
     </Routes>
   );

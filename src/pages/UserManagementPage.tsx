@@ -8,7 +8,7 @@ import { ToastContainer } from '../components/common/Toast';
 import { AppUser, UserRole, ROLE_PERMISSIONS } from '../types/auth';
 import { getAllUsers, updateUserRole } from '../stores/authStore';
 import { useToastStore } from '../stores/toastStore';
-import { Shield, Users, Crown, ChevronLeft } from 'lucide-react';
+import { Shield, Users, Crown, ChevronLeft, Mail, Phone, Copy, RefreshCw } from 'lucide-react';
 
 export function UserManagementPage() {
   const { appUser } = useAuth();
@@ -50,6 +50,47 @@ export function UserManagementPage() {
     setUpdatingId(null);
   };
 
+  const copyToClipboard = async (text: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      addToast({ type: 'success', message: `${label} copied to clipboard!` });
+    } catch {
+      addToast({ type: 'error', message: 'Failed to copy to clipboard' });
+    }
+  };
+
+  const handleCopyAllEmails = () => {
+    const emails = users.filter((u) => u.email).map((u) => u.email!);
+    if (emails.length === 0) {
+      addToast({ type: 'error', message: 'No email addresses found' });
+      return;
+    }
+    copyToClipboard(emails.join(', '), `${emails.length} email${emails.length === 1 ? '' : 's'}`);
+  };
+
+  const handleCopyAllPhones = () => {
+    const phones = users.filter((u) => u.phoneNumber).map((u) => u.phoneNumber!);
+    if (phones.length === 0) {
+      addToast({ type: 'error', message: 'No phone numbers found. Users can add their phone in Profile.' });
+      return;
+    }
+    copyToClipboard(phones.join(', '), `${phones.length} phone number${phones.length === 1 ? '' : 's'}`);
+  };
+
+  const handleCopyAllContacts = () => {
+    const lines = users.map((u) => {
+      const name = u.displayName || 'No Name';
+      const email = u.email || 'No email';
+      const phone = u.phoneNumber || 'No phone';
+      return `${name} | ${email} | ${phone}`;
+    });
+    if (lines.length === 0) {
+      addToast({ type: 'error', message: 'No users found' });
+      return;
+    }
+    copyToClipboard(lines.join('\n'), `${lines.length} contact${lines.length === 1 ? '' : 's'}`);
+  };
+
   if (!appUser || appUser.role !== 'admin') {
     return (
       <div className={isStandalone ? 'min-h-screen bg-slate-50 dark:bg-slate-900 flex items-center justify-center' : ''}>
@@ -67,8 +108,11 @@ export function UserManagementPage() {
     );
   }
 
+  const emailCount = users.filter((u) => u.email).length;
+  const phoneCount = users.filter((u) => u.phoneNumber).length;
+
   const content = (
-    <div className="max-w-3xl mx-auto space-y-6">
+    <div className="max-w-4xl mx-auto space-y-6">
       {/* Back button (standalone only) */}
       {isStandalone && (
         <button
@@ -79,13 +123,14 @@ export function UserManagementPage() {
         </button>
       )}
 
+      {/* Users Card */}
       <Card>
         <CardHeader
           title="👥 User Management"
           subtitle={`${users.length} registered user${users.length === 1 ? '' : 's'}`}
           action={
             <Button variant="ghost" size="sm" onClick={loadUsers} disabled={loading}>
-              Refresh
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
             </Button>
           }
         />
@@ -113,47 +158,69 @@ export function UserManagementPage() {
               return (
                 <div
                   key={u.uid}
-                  className={`flex items-center gap-3 p-3 rounded-xl border transition-colors ${
+                  className={`p-3 sm:p-4 rounded-xl border transition-colors ${
                     isMe ? 'border-primary-200 dark:border-primary-800 bg-primary-50/50 dark:bg-primary-900/20' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800'
                   }`}
                 >
-                  {/* Avatar */}
-                  {u.photoURL ? (
-                    <img src={u.photoURL} alt={u.displayName || ''} className="w-10 h-10 rounded-full object-cover border border-slate-200 dark:border-slate-700" referrerPolicy="no-referrer" />
-                  ) : (
-                    <div className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-sm font-bold text-slate-500 dark:text-slate-400">
-                      {(u.displayName || u.email || '?')[0].toUpperCase()}
-                    </div>
-                  )}
+                  <div className="flex items-center gap-3">
+                    {/* Avatar */}
+                    {u.photoURL ? (
+                      <img src={u.photoURL} alt={u.displayName || ''} className="w-10 h-10 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0" referrerPolicy="no-referrer" />
+                    ) : (
+                      <div className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-700 flex items-center justify-center text-sm font-bold text-slate-500 dark:text-slate-400 shrink-0">
+                        {(u.displayName || u.email || '?')[0].toUpperCase()}
+                      </div>
+                    )}
 
-                  {/* Info */}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium text-slate-900 dark:text-slate-100 truncate text-sm">
-                        {u.displayName || 'No Name'}
-                      </span>
-                      {isMe && <Badge variant="info" size="sm">You</Badge>}
+                    {/* Name & Role */}
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium text-slate-900 dark:text-slate-100 truncate text-sm">
+                          {u.displayName || 'No Name'}
+                        </span>
+                        {isMe && <Badge variant="info" size="sm">You</Badge>}
+                      </div>
                     </div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate">{u.email}</p>
+
+                    {/* Role selector */}
+                    <div className="flex items-center gap-2 shrink-0">
+                      {isMe ? (
+                        <Badge variant="purple">
+                          <Crown size={12} /> {roleInfo.emoji} {roleInfo.label}
+                        </Badge>
+                      ) : (
+                        <select
+                          value={u.role}
+                          onChange={(e) => handleRoleChange(u.uid, e.target.value as UserRole)}
+                          disabled={updatingId === u.uid}
+                          className="text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40"
+                        >
+                          <option value="admin">👑 Admin</option>
+                          <option value="editor">✏️ Editor</option>
+                          <option value="viewer">👀 Viewer</option>
+                        </select>
+                      )}
+                    </div>
                   </div>
 
-                  {/* Role selector */}
-                  <div className="flex items-center gap-2 shrink-0">
-                    {isMe ? (
-                      <Badge variant="purple">
-                        <Crown size={12} /> {roleInfo.emoji} {roleInfo.label}
-                      </Badge>
+                  {/* Contact Info Row */}
+                  <div className="mt-2 ml-[52px] flex flex-wrap gap-x-4 gap-y-1">
+                    {u.email && (
+                      <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                        <Mail size={12} className="text-primary-400 shrink-0" />
+                        <span className="truncate">{u.email}</span>
+                      </div>
+                    )}
+                    {u.phoneNumber ? (
+                      <div className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                        <Phone size={12} className="text-green-500 shrink-0" />
+                        <span>{u.phoneNumber}</span>
+                      </div>
                     ) : (
-                      <select
-                        value={u.role}
-                        onChange={(e) => handleRoleChange(u.uid, e.target.value as UserRole)}
-                        disabled={updatingId === u.uid}
-                        className="text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40"
-                      >
-                        <option value="admin">👑 Admin</option>
-                        <option value="editor">✏️ Editor</option>
-                        <option value="viewer">👀 Viewer</option>
-                      </select>
+                      <div className="flex items-center gap-1.5 text-xs text-slate-400 dark:text-slate-500 italic">
+                        <Phone size={12} className="shrink-0" />
+                        <span>No phone added</span>
+                      </div>
                     )}
                   </div>
                 </div>
@@ -163,13 +230,69 @@ export function UserManagementPage() {
         )}
       </Card>
 
+      {/* Bulk Contact Actions Card */}
+      {!loading && users.length > 0 && (
+        <Card>
+          <CardHeader
+            title="📋 Bulk Contact Actions"
+            subtitle="Copy contact information to reach users about tournament updates"
+          />
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <button
+              onClick={handleCopyAllEmails}
+              className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-900/20 hover:border-blue-200 dark:hover:border-blue-800 transition-colors text-left group"
+            >
+              <div className="w-9 h-9 rounded-lg bg-blue-100 dark:bg-blue-900/40 flex items-center justify-center shrink-0">
+                <Mail size={16} className="text-blue-600 dark:text-blue-400" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-slate-800 dark:text-slate-200">Copy All Emails</p>
+                <p className="text-xs text-slate-400 dark:text-slate-500">{emailCount} email{emailCount === 1 ? '' : 's'}</p>
+              </div>
+              <Copy size={14} className="text-slate-300 dark:text-slate-600 group-hover:text-blue-400 transition-colors shrink-0" />
+            </button>
+
+            <button
+              onClick={handleCopyAllPhones}
+              className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-green-50 dark:hover:bg-green-900/20 hover:border-green-200 dark:hover:border-green-800 transition-colors text-left group"
+            >
+              <div className="w-9 h-9 rounded-lg bg-green-100 dark:bg-green-900/40 flex items-center justify-center shrink-0">
+                <Phone size={16} className="text-green-600 dark:text-green-400" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-slate-800 dark:text-slate-200">Copy All Phones</p>
+                <p className="text-xs text-slate-400 dark:text-slate-500">{phoneCount} phone{phoneCount === 1 ? '' : 's'}</p>
+              </div>
+              <Copy size={14} className="text-slate-300 dark:text-slate-600 group-hover:text-green-400 transition-colors shrink-0" />
+            </button>
+
+            <button
+              onClick={handleCopyAllContacts}
+              className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-purple-50 dark:hover:bg-purple-900/20 hover:border-purple-200 dark:hover:border-purple-800 transition-colors text-left group"
+            >
+              <div className="w-9 h-9 rounded-lg bg-purple-100 dark:bg-purple-900/40 flex items-center justify-center shrink-0">
+                <Users size={16} className="text-purple-600 dark:text-purple-400" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-medium text-slate-800 dark:text-slate-200">Copy All Contacts</p>
+                <p className="text-xs text-slate-400 dark:text-slate-500">Name | Email | Phone</p>
+              </div>
+              <Copy size={14} className="text-slate-300 dark:text-slate-600 group-hover:text-purple-400 transition-colors shrink-0" />
+            </button>
+          </div>
+        </Card>
+      )}
+
       {/* Info */}
-      <div className="text-center">
+      <div className="text-center space-y-1">
         <p className="text-xs text-slate-400 dark:text-slate-500">
           <Users size={14} className="inline mr-1" />
           The first user to sign up is automatically assigned the Admin role.
           <br />
           Admins can promote or demote any other user.
+        </p>
+        <p className="text-xs text-slate-400 dark:text-slate-500">
+          Users can add their phone number from their Profile page.
         </p>
       </div>
     </div>

@@ -14,6 +14,7 @@ export interface AppUser {
   email: string | null;
   displayName: string | null;
   photoURL: string | null;
+  phoneNumber: string | null;
   role: UserRole;
   createdAt: string;
   lastLoginAt: string;
