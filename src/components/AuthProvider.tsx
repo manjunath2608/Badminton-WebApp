@@ -112,7 +112,11 @@ function friendlyAuthError(code: string): string {
     case 'auth/popup-closed-by-user': return 'Sign-in popup was closed';
     case 'auth/popup-blocked': return 'Sign-in popup was blocked by your browser';
     case 'auth/network-request-failed': return 'Network error. Check your connection';
-    default: return 'Sign-in failed. Please try again';
+    case 'auth/operation-not-allowed': return 'This sign-in method is not enabled. Please enable it in Firebase Console → Authentication → Sign-in method';
+    case 'auth/admin-restricted-operation': return 'This sign-in method is not enabled. Please enable it in Firebase Console → Authentication → Sign-in method';
+    case 'auth/configuration-not-found': return 'Firebase Auth not configured. Enable Authentication in Firebase Console';
+    case 'auth/internal-error': return 'Firebase Auth internal error. Make sure Authentication is enabled in Firebase Console';
+    default: return `Sign-in failed (${code || 'unknown'}). Please try again`;
   }
 }
 
@@ -163,6 +167,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err: any) {
+      console.error('Google sign-in error:', err?.code, err?.message);
       setError(friendlyAuthError(err?.code || ''));
     }
   };
@@ -174,6 +179,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await signInWithEmailAndPassword(auth, email, password);
     } catch (err: any) {
+      console.error('Email sign-in error:', err?.code, err?.message);
       setError(friendlyAuthError(err?.code || ''));
     }
   };
@@ -187,6 +193,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await updateProfile(cred.user, { displayName });
       // Profile will be created by onAuthStateChanged handler
     } catch (err: any) {
+      console.error('Email sign-up error:', err?.code, err?.message);
       setError(friendlyAuthError(err?.code || ''));
     }
   };
