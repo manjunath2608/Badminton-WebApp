@@ -10,6 +10,7 @@ import { SyncStatusIndicator } from './SyncStatusIndicator';
 import { NotificationBell } from './NotificationBell';
 import { useSyncStatus } from './FirebaseSyncProvider';
 import { APP_VERSION } from '../version';
+import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
 
 const navItems = [
   { to: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -101,8 +102,8 @@ export function Layout() {
           <ThemeToggle />
           <SyncStatusIndicator status={syncStatus} />
           <div className="flex items-center gap-2">
-            <span className="text-lg">🏸</span>
-            <div className="text-xs text-slate-400 dark:text-slate-500">Shuttle Smashers v{APP_VERSION}</div>
+            <img src={shuttleSmashersLogo} alt="Shuttle Smashers logo" className="w-6 h-6 rounded-full object-cover border border-slate-200 dark:border-slate-700" />
+            <div className="text-xs text-slate-400 dark:text-slate-500">🏸 Shuttle Smashers v{APP_VERSION}</div>
           </div>
         </div>
       </aside>

@@ -67,7 +67,7 @@ export const useNotificationStore = create<NotificationState>()(
         if (get().enabled && 'Notification' in window && Notification.permission === 'granted') {
           new Notification(notification.title, {
             body: notification.message,
-            icon: './favicon.svg',
+            icon: './shuttle-smashers-logo.jpg',
             tag: id,
           });
         }

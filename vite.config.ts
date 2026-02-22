@@ -9,7 +9,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg'],
+      includeAssets: ['favicon.svg', 'shuttle-smashers-logo.jpg'],
       manifest: {
         name: 'Shuttle Smashers Tournament',
         short_name: 'Shuttle Smashers',
@@ -20,10 +20,15 @@ export default defineConfig({
         orientation: 'portrait',
         icons: [
           {
+            src: 'shuttle-smashers-logo.jpg',
+            sizes: '192x192',
+            type: 'image/jpeg',
+            purpose: 'any maskable',
+          },
+          {
             src: 'favicon.svg',
             sizes: 'any',
             type: 'image/svg+xml',
-            purpose: 'any maskable',
           },
         ],
       },
