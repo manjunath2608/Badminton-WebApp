@@ -1,6 +1,17 @@
-export const APP_VERSION = '5.1.1';
+export const APP_VERSION = '5.2.0';
 export const BUILD_DATE = '2026-02-23';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '5.2.0',
+    date: '2026-02-23',
+    changes: [
+      'Removed auto-admin — all new users get viewer role',
+      'Admin request system — users can request admin access from Profile page',
+      'Admin approval/denial in notification bell and User Management page',
+      'Real-time role sync — approved users see role change instantly without refresh',
+      'Updated info text for first admin setup via Firebase Console',
+    ],
+  },
   {
     version: '5.1.1',
     date: '2026-02-23',
@@ -64,7 +75,7 @@ export const CHANGELOG: { version: string; date: string; changes: string[] }[] =
       'Profile page with role info & permissions',
       'Route protection - login required for management',
       'Spectator views remain public (scoreboard, print)',
-      'First user auto-promoted to Admin',
+      'First user auto-promoted to Admin (removed in v5.2.0)',
     ],
   },
   {

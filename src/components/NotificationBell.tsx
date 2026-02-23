@@ -1,22 +1,55 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
 import { useNotificationStore } from '../stores/notificationStore';
-import { Bell, BellOff, Volume2, VolumeX, Check } from 'lucide-react';
+import { useAuth } from './AuthProvider';
+import { AdminRequest } from '../types/auth';
+import { subscribeToPendingRequests, approveAdminRequest, denyAdminRequest } from '../stores/adminRequestStore';
+import { Bell, BellOff, Volume2, VolumeX, Check, ShieldCheck, X as XIcon } from 'lucide-react';
 
 export function NotificationBell() {
   const { id: tid } = useParams<{ id: string }>();
   const { notifications, enabled, soundEnabled, markRead, markAllRead, toggleEnabled, toggleSound, getUnreadCount } = useNotificationStore();
+  const { appUser } = useAuth();
   const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
+  const bellRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
+  const [pendingRequests, setPendingRequests] = useState<AdminRequest[]>([]);
+  const [processingUid, setProcessingUid] = useState<string | null>(null);
+
+  const isAdmin = appUser?.role === 'admin';
+
+  // Subscribe to pending admin requests (admins only)
+  useEffect(() => {
+    if (!isAdmin) {
+      setPendingRequests([]);
+      return;
+    }
+    const unsub = subscribeToPendingRequests(setPendingRequests);
+    return unsub;
+  }, [isAdmin]);
+
+  const handleApprove = async (uid: string) => {
+    if (!appUser) return;
+    setProcessingUid(uid);
+    await approveAdminRequest(uid, appUser.uid);
+    setProcessingUid(null);
+  };
+
+  const handleDeny = async (uid: string) => {
+    if (!appUser) return;
+    setProcessingUid(uid);
+    await denyAdminRequest(uid, appUser.uid);
+    setProcessingUid(null);
+  };
 
   const unreadCount = getUnreadCount(tid || '');
+  const totalBadge = unreadCount + (isAdmin ? pendingRequests.length : 0);
   const tournamentNotifs = notifications.filter((n) => n.tournamentId === tid).slice(0, 20);
 
   // Calculate fixed position for dropdown based on bell button location
   const updatePosition = useCallback(() => {
-    if (!ref.current) return;
-    const rect = ref.current.getBoundingClientRect();
+    if (!bellRef.current) return;
+    const rect = bellRef.current.getBoundingClientRect();
     const dropdownWidth = 320;
     const viewportWidth = window.innerWidth;
 
@@ -35,7 +68,7 @@ export function NotificationBell() {
 
   useEffect(() => {
     const handleClick = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) {
+      if (bellRef.current && !bellRef.current.contains(e.target as Node)) {
         // Also check if click is inside the dropdown (which is a portal-like fixed element)
         const dropdown = document.getElementById('notification-dropdown');
         if (dropdown && dropdown.contains(e.target as Node)) return;
@@ -59,15 +92,15 @@ export function NotificationBell() {
   }, [open, updatePosition]);
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={bellRef} className="relative">
       <button
         onClick={() => setOpen(!open)}
         className="relative p-2 rounded-lg text-slate-500 hover:text-slate-700 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-700 transition-colors"
       >
         <Bell size={18} />
-        {unreadCount > 0 && (
+        {totalBadge > 0 && (
           <span className="absolute -top-0.5 -right-0.5 w-4.5 h-4.5 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center min-w-[18px] h-[18px]">
-            {unreadCount > 9 ? '9+' : unreadCount}
+            {totalBadge > 9 ? '9+' : totalBadge}
           </span>
         )}
       </button>
@@ -108,9 +141,52 @@ export function NotificationBell() {
             </div>
           </div>
 
+          {/* Admin request alerts (admins only) */}
+          {isAdmin && pendingRequests.length > 0 && (
+            <div className="border-b border-slate-100 dark:border-slate-700">
+              <div className="px-4 py-2 bg-amber-50 dark:bg-amber-900/20">
+                <span className="text-xs font-semibold text-amber-700 dark:text-amber-400 uppercase tracking-wider">
+                  🛡️ Admin Requests ({pendingRequests.length})
+                </span>
+              </div>
+              {pendingRequests.map((r) => (
+                <div key={r.uid} className="px-4 py-3 border-b border-slate-50 dark:border-slate-700/50 bg-amber-50/30 dark:bg-amber-900/10">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex-1 min-w-0">
+                      <div className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
+                        {r.displayName || r.email || r.uid}
+                      </div>
+                      {r.email && r.displayName && (
+                        <div className="text-xs text-slate-500 dark:text-slate-400 truncate">{r.email}</div>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        onClick={() => handleApprove(r.uid)}
+                        disabled={processingUid === r.uid}
+                        className="p-1.5 rounded-lg bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400 hover:bg-green-200 dark:hover:bg-green-900/60 transition-colors disabled:opacity-50"
+                        title="Approve"
+                      >
+                        <ShieldCheck size={14} />
+                      </button>
+                      <button
+                        onClick={() => handleDeny(r.uid)}
+                        disabled={processingUid === r.uid}
+                        className="p-1.5 rounded-lg bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-400 hover:bg-red-200 dark:hover:bg-red-900/60 transition-colors disabled:opacity-50"
+                        title="Deny"
+                      >
+                        <XIcon size={14} />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
           {/* Notification list */}
           <div className="overflow-y-auto max-h-72">
-            {tournamentNotifs.length === 0 ? (
+            {tournamentNotifs.length === 0 && pendingRequests.length === 0 ? (
               <div className="text-center py-8 text-slate-400 dark:text-slate-500 text-sm">
                 No notifications yet
               </div>

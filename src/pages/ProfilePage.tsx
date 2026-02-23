@@ -1,15 +1,16 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuth } from '../components/AuthProvider';
 import { Card, CardHeader } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
 import { ToastContainer } from '../components/common/Toast';
-import { ROLE_PERMISSIONS } from '../types/auth';
+import { ROLE_PERMISSIONS, AdminRequest } from '../types/auth';
 import { useNavigate } from 'react-router-dom';
-import { LogOut, Shield, Mail, Clock, User, ChevronLeft, Phone, Save } from 'lucide-react';
+import { LogOut, Shield, Mail, Clock, User, ChevronLeft, Phone, Save, ShieldCheck } from 'lucide-react';
 import { formatDate } from '../utils/formatters';
 import { FloatingThemeToggle } from '../components/common/FloatingThemeToggle';
 import { updateUserPhone } from '../stores/authStore';
+import { submitAdminRequest, getMyAdminRequest } from '../stores/adminRequestStore';
 import { useToastStore } from '../stores/toastStore';
 
 export function ProfilePage() {
@@ -19,6 +20,14 @@ export function ProfilePage() {
 
   const [phone, setPhone] = useState(appUser?.phoneNumber || '');
   const [savingPhone, setSavingPhone] = useState(false);
+  const [adminReq, setAdminReq] = useState<AdminRequest | null>(null);
+  const [submittingReq, setSubmittingReq] = useState(false);
+
+  useEffect(() => {
+    if (appUser && appUser.role !== 'admin') {
+      getMyAdminRequest(appUser.uid).then(setAdminReq);
+    }
+  }, [appUser?.uid, appUser?.role]);
 
   if (!user || !appUser) return null;
 
@@ -27,6 +36,18 @@ export function ProfilePage() {
   const handleSignOut = async () => {
     await signOut();
     navigate('/login');
+  };
+
+  const handleRequestAdmin = async () => {
+    setSubmittingReq(true);
+    const ok = await submitAdminRequest(appUser);
+    if (ok) {
+      addToast({ type: 'success', message: 'Admin access requested! An admin will review it.' });
+      setAdminReq({ uid: appUser.uid, displayName: appUser.displayName, email: appUser.email, status: 'pending', requestedAt: new Date().toISOString() });
+    } else {
+      addToast({ type: 'error', message: 'Failed to submit request' });
+    }
+    setSubmittingReq(false);
   };
 
   const handleSavePhone = async () => {
@@ -155,6 +176,42 @@ export function ProfilePage() {
               ))}
             </div>
           </Card>
+
+          {/* Request Admin Access — only for non-admin users */}
+          {appUser.role !== 'admin' && (
+            <Card>
+              <CardHeader title="🛡️ Admin Access" subtitle="Request elevated permissions to manage tournaments and users" />
+              {!adminReq || adminReq.status === 'denied' ? (
+                <div className="space-y-3">
+                  {adminReq?.status === 'denied' && (
+                    <div className="flex items-center gap-2 p-3 rounded-lg bg-red-50 dark:bg-red-900/20 text-sm text-red-700 dark:text-red-400">
+                      <span>❌</span>
+                      <span>Your previous request was denied. You can submit a new one if needed.</span>
+                    </div>
+                  )}
+                  <div className="flex items-center gap-3">
+                    <ShieldCheck size={20} className="text-slate-400 dark:text-slate-500 shrink-0" />
+                    <p className="text-sm text-slate-600 dark:text-slate-400">
+                      Admin access lets you create tournaments, manage users, and edit all settings. An existing admin will review your request.
+                    </p>
+                  </div>
+                  <Button onClick={handleRequestAdmin} loading={submittingReq} disabled={submittingReq}>
+                    <ShieldCheck size={16} /> {adminReq?.status === 'denied' ? 'Request Again' : 'Request Admin Access'}
+                  </Button>
+                </div>
+              ) : adminReq.status === 'pending' ? (
+                <div className="flex items-center gap-3 p-4 rounded-xl bg-amber-50 dark:bg-amber-900/20">
+                  <span className="text-2xl">⏳</span>
+                  <div>
+                    <p className="font-medium text-amber-800 dark:text-amber-300">Request Pending</p>
+                    <p className="text-sm text-amber-600 dark:text-amber-400 mt-0.5">
+                      Your admin request is being reviewed. You'll be promoted automatically once approved.
+                    </p>
+                  </div>
+                </div>
+              ) : null}
+            </Card>
+          )}
 
           {/* Sign Out */}
           <div className="text-center">

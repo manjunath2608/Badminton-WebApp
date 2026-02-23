@@ -9,7 +9,7 @@ import {
   GoogleAuthProvider,
   updateProfile,
 } from 'firebase/auth';
-import { ref, get, set } from 'firebase/database';
+import { ref, get, set, onValue, off } from 'firebase/database';
 import { getFirebaseAuth, getFirebaseDatabase, isFirebaseConfigured } from '../lib/firebase';
 import { AppUser, UserRole } from '../types/auth';
 
@@ -57,7 +57,8 @@ const googleProvider = new GoogleAuthProvider();
 
 /**
  * Fetches or creates a user profile in Firebase RTDB.
- * First registered user automatically gets 'admin' role.
+ * All new users get 'viewer' role. Admins must be promoted manually
+ * (via Firebase Console or by an existing admin through User Management).
  */
 async function getOrCreateUserProfile(user: User): Promise<AppUser | null> {
   const db = getFirebaseDatabase();
@@ -81,18 +82,14 @@ async function getOrCreateUserProfile(user: User): Promise<AppUser | null> {
     return updated;
   }
 
-  // New user — check if this is the first user (gets admin)
-  const usersRef = ref(db, 'users');
-  const allUsersSnap = await get(usersRef);
-  const isFirstUser = !allUsersSnap.exists() || Object.keys(allUsersSnap.val() || {}).length === 0;
-
+  // New user — always gets viewer role
   const newUser: AppUser = {
     uid: user.uid,
     email: user.email,
     displayName: user.displayName,
     photoURL: user.photoURL,
     phoneNumber: null,
-    role: isFirstUser ? 'admin' : 'viewer',
+    role: 'viewer',
     createdAt: new Date().toISOString(),
     lastLoginAt: new Date().toISOString(),
   };
@@ -141,13 +138,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    let profileUnsub: (() => void) | null = null;
+
     const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
+      // Clean up previous profile listener
+      if (profileUnsub) {
+        profileUnsub();
+        profileUnsub = null;
+      }
+
       setUser(firebaseUser);
 
       if (firebaseUser) {
         try {
           const profile = await getOrCreateUserProfile(firebaseUser);
           setAppUser(profile);
+
+          // Subscribe to live profile changes (role updates from admin approval)
+          const db = getFirebaseDatabase();
+          if (db) {
+            const profileRef = ref(db, `users/${firebaseUser.uid}`);
+            onValue(profileRef, (snap) => {
+              if (snap.exists()) {
+                setAppUser(snap.val() as AppUser);
+              }
+            });
+            profileUnsub = () => off(profileRef);
+          }
         } catch (err) {
           console.error('Failed to load user profile:', err);
           setAppUser(null);
@@ -159,7 +176,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false);
     });
 
-    return unsub;
+    return () => {
+      unsub();
+      if (profileUnsub) profileUnsub();
+    };
   }, [configured]);
 
   const signInWithGoogle = async () => {

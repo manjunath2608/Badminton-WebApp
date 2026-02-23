@@ -5,10 +5,11 @@ import { Card, CardHeader } from '../components/common/Card';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
 import { ToastContainer } from '../components/common/Toast';
-import { AppUser, UserRole, ROLE_PERMISSIONS } from '../types/auth';
+import { AppUser, AdminRequest, UserRole, ROLE_PERMISSIONS } from '../types/auth';
 import { getAllUsers, updateUserRole } from '../stores/authStore';
+import { subscribeToPendingRequests, approveAdminRequest, denyAdminRequest } from '../stores/adminRequestStore';
 import { useToastStore } from '../stores/toastStore';
-import { Shield, Users, Crown, ChevronLeft, Mail, Phone, Copy, RefreshCw } from 'lucide-react';
+import { Shield, Users, Crown, ChevronLeft, Mail, Phone, Copy, RefreshCw, ShieldCheck, X as XIcon } from 'lucide-react';
 import { FloatingThemeToggle } from '../components/common/FloatingThemeToggle';
 
 export function UserManagementPage() {
@@ -19,6 +20,8 @@ export function UserManagementPage() {
   const [users, setUsers] = useState<AppUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [pendingRequests, setPendingRequests] = useState<AdminRequest[]>([]);
+  const [processingReqUid, setProcessingReqUid] = useState<string | null>(null);
 
   // Whether this is rendered as a standalone page (not inside tournament layout)
   const isStandalone = !tournamentId;
@@ -26,6 +29,38 @@ export function UserManagementPage() {
   useEffect(() => {
     loadUsers();
   }, []);
+
+  // Subscribe to pending admin requests
+  useEffect(() => {
+    if (appUser?.role !== 'admin') return;
+    const unsub = subscribeToPendingRequests(setPendingRequests);
+    return unsub;
+  }, [appUser?.role]);
+
+  const handleApproveRequest = async (uid: string) => {
+    if (!appUser) return;
+    setProcessingReqUid(uid);
+    const ok = await approveAdminRequest(uid, appUser.uid);
+    if (ok) {
+      addToast({ type: 'success', message: 'Admin request approved! User has been promoted.' });
+      loadUsers(); // Refresh user list to show new role
+    } else {
+      addToast({ type: 'error', message: 'Failed to approve request' });
+    }
+    setProcessingReqUid(null);
+  };
+
+  const handleDenyRequest = async (uid: string) => {
+    if (!appUser) return;
+    setProcessingReqUid(uid);
+    const ok = await denyAdminRequest(uid, appUser.uid);
+    if (ok) {
+      addToast({ type: 'success', message: 'Admin request denied' });
+    } else {
+      addToast({ type: 'error', message: 'Failed to deny request' });
+    }
+    setProcessingReqUid(null);
+  };
 
   const loadUsers = async () => {
     setLoading(true);
@@ -122,6 +157,56 @@ export function UserManagementPage() {
         >
           <ChevronLeft size={16} /> Back to Home
         </button>
+      )}
+
+      {/* Pending Admin Requests */}
+      {pendingRequests.length > 0 && (
+        <Card className="border-amber-200 dark:border-amber-700 bg-gradient-to-br from-amber-50 dark:from-amber-900/20 to-white dark:to-slate-800">
+          <CardHeader
+            title="🛡️ Pending Admin Requests"
+            subtitle={`${pendingRequests.length} user${pendingRequests.length === 1 ? '' : 's'} requesting admin access`}
+          />
+          <div className="space-y-2">
+            {pendingRequests.map((r) => (
+              <div key={r.uid} className="flex items-center gap-3 p-3 rounded-xl border border-amber-100 dark:border-amber-800/50 bg-white dark:bg-slate-800">
+                <div className="w-10 h-10 rounded-full bg-amber-100 dark:bg-amber-900/40 flex items-center justify-center text-sm font-bold text-amber-600 dark:text-amber-400 shrink-0">
+                  {(r.displayName || r.email || '?')[0].toUpperCase()}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="font-medium text-sm text-slate-900 dark:text-slate-100 truncate">
+                    {r.displayName || 'No Name'}
+                  </div>
+                  {r.email && (
+                    <div className="text-xs text-slate-500 dark:text-slate-400 truncate">{r.email}</div>
+                  )}
+                  <div className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">
+                    Requested {new Date(r.requestedAt).toLocaleDateString()}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => handleApproveRequest(r.uid)}
+                    loading={processingReqUid === r.uid}
+                    disabled={processingReqUid === r.uid}
+                  >
+                    <ShieldCheck size={14} /> Approve
+                  </Button>
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    onClick={() => handleDenyRequest(r.uid)}
+                    loading={processingReqUid === r.uid}
+                    disabled={processingReqUid === r.uid}
+                  >
+                    <XIcon size={14} /> Deny
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
       )}
 
       {/* Users Card */}
@@ -288,7 +373,7 @@ export function UserManagementPage() {
       <div className="text-center space-y-1">
         <p className="text-xs text-slate-400 dark:text-slate-500">
           <Users size={14} className="inline mr-1" />
-          The first user to sign up is automatically assigned the Admin role.
+          Users can request admin access from their Profile page. The first admin must be assigned via Firebase Console.
           <br />
           Admins can promote or demote any other user.
         </p>

@@ -20,6 +20,16 @@ export interface AppUser {
   lastLoginAt: string;
 }
 
+export interface AdminRequest {
+  uid: string;
+  displayName: string | null;
+  email: string | null;
+  status: 'pending' | 'approved' | 'denied';
+  requestedAt: string;
+  resolvedAt?: string;
+  resolvedBy?: string;
+}
+
 /**
  * Defines what each role can do in the app
  */
