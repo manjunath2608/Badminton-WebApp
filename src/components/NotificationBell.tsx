@@ -42,9 +42,9 @@ export function NotificationBell() {
     setProcessingUid(null);
   };
 
-  const unreadCount = getUnreadCount(tid || '');
+  const unreadCount = tid ? getUnreadCount(tid) : 0;
   const totalBadge = unreadCount + (isAdmin ? pendingRequests.length : 0);
-  const tournamentNotifs = notifications.filter((n) => n.tournamentId === tid).slice(0, 20);
+  const tournamentNotifs = tid ? notifications.filter((n) => n.tournamentId === tid).slice(0, 20) : [];
 
   // Calculate fixed position for dropdown based on bell button location
   const updatePosition = useCallback(() => {
@@ -188,9 +188,9 @@ export function NotificationBell() {
           <div className="overflow-y-auto max-h-72">
             {tournamentNotifs.length === 0 && pendingRequests.length === 0 ? (
               <div className="text-center py-8 text-slate-400 dark:text-slate-500 text-sm">
-                No notifications yet
+                {tid ? 'No notifications yet' : 'No notifications — open a tournament to see match updates'}
               </div>
-            ) : (
+            ) : tournamentNotifs.length === 0 && !tid ? null : (
               tournamentNotifs.map((n) => (
                 <button
                   key={n.id}

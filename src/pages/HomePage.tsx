@@ -7,6 +7,7 @@ import { Badge } from '../components/common/Badge';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { ToastContainer } from '../components/common/Toast';
 import { FloatingThemeToggle } from '../components/common/FloatingThemeToggle';
+import { NotificationBell } from '../components/NotificationBell';
 import { TournamentCardSkeleton } from '../components/common/Skeleton';
 import badmintonHero from '../assets/badminton-hero.svg';
 import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
@@ -134,6 +135,9 @@ export function HomePage() {
         {/* User badge - top right */}
         {isConfigured && appUser && (
           <div className="absolute top-4 right-4 z-20 flex items-center gap-2">
+            <div className="[&_button]:text-white/70 [&_button]:hover:text-white [&_button]:hover:bg-white/25 [&_.bg-red-500]:bg-red-400">
+              <NotificationBell />
+            </div>
             <button
               onClick={() => navigate('/profile')}
               className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/15 backdrop-blur-sm border border-white/20 hover:bg-white/25 transition-colors cursor-pointer"

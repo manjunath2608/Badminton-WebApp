@@ -197,9 +197,6 @@ export function LoginPage() {
         {/* Info */}
         <div className="text-center mt-6 space-y-1">
           <p className="text-xs text-slate-400 dark:text-slate-500">
-            First user to sign up automatically becomes an <strong>Admin</strong> 👑
-          </p>
-          <p className="text-xs text-slate-400 dark:text-slate-500">
             🏸 Shuttle Smashers Tournament v{APP_VERSION}
           </p>
         </div>
