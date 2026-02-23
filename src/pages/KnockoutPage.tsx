@@ -7,8 +7,9 @@ import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { Modal } from '../components/common/Modal';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
-import { Trophy, Play, Crown, Printer } from 'lucide-react';
+import { Trophy, Play, Crown, Printer, Plus, Minus } from 'lucide-react';
 import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useKeyboardScoring } from '../hooks/useKeyboardScoring';
 import { generateKnockoutBracket, advanceWinner } from '../utils/algorithms/bracketGenerator';
 import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
 import { calculateMatchScore } from '../utils/scoring/badmintonRules';
@@ -131,7 +132,17 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   const [confirmAction, setConfirmAction] = useState<{ action: () => void; title: string; message: string } | null>(null);
   const es = (): SetScore => ({ pair1Points: 0, pair2Points: 0, isComplete: false });
   const [sets, setSets] = useState<SetScore[]>([es(), es(), es()]);
+  const [activeSetIndex, setActiveSetIndex] = useState(0);
   const knockoutAdvancersPerGroup = tournament.settings.pairsAdvancingPerGroup || 1;
+
+  const incrementScore = useCallback((setIdx: number, pairSide: 'pair1' | 'pair2', delta: number) => {
+    setSets((prev) => {
+      const n = [...prev];
+      const key = pairSide === 'pair1' ? 'pair1Points' : 'pair2Points';
+      n[setIdx] = { ...n[setIdx], [key]: Math.max(0, (n[setIdx][key] || 0) + delta) };
+      return n;
+    });
+  }, []);
   const knockoutScoringSettings = useMemo(() => {
     if (!tournament) {
       return {
@@ -244,6 +255,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     if (m && safeSets.length > 0) setSets(normalizeSets(safeSets));
     else setSets(createEmptySets());
     setScoreErrors([]);
+    setActiveSetIndex(0);
     setScoringId(mid);
   };
 
@@ -327,6 +339,16 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     }
     setScoringId(null);
   };
+
+  // Keyboard shortcuts for desktop scoring
+  useKeyboardScoring({
+    isOpen: !!scoringId,
+    activeSetIndex,
+    setActiveSetIndex,
+    incrementScore,
+    maxSets: hasKillGame ? 3 : configuredSetCount,
+    onSave: saveScore,
+  });
 
   if (!tournament) return null;
 
@@ -550,31 +572,39 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
                   if (!shouldShow) return null;
 
                   return (
-                    <div key={i} className={`flex items-center gap-4 rounded-xl p-3 ${
+                    <div key={i} className={`flex items-center gap-4 rounded-xl p-3 transition-shadow ${
                       isKillGame
                         ? 'bg-gradient-to-r from-red-50 dark:from-red-900/30 to-orange-50 dark:to-orange-900/20 border-2 border-orange-300 dark:border-orange-700/60'
-                        : 'bg-slate-50 dark:bg-slate-700/50'
+                        : i === activeSetIndex
+                          ? 'bg-slate-50 dark:bg-slate-700/50 ring-2 ring-primary-300 dark:ring-primary-700'
+                          : 'bg-slate-50 dark:bg-slate-700/50'
                     }`}>
                       <span className={`text-sm font-semibold w-24 ${
                         isKillGame ? 'text-orange-600 dark:text-orange-400' : 'text-slate-400 dark:text-slate-500'
                       }`}>
                         {formatSetLabel(i, killGamePoints)}
                       </span>
+                      <button type="button" onClick={() => incrementScore(i, 'pair1', -1)} className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-600 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-slate-300 dark:hover:bg-slate-500 transition-colors shrink-0"><Minus size={14} /></button>
                       <input type="number" min="0" max={isKillGame ? killGamePoints : 30} value={set.pair1Points}
+                        onFocus={() => setActiveSetIndex(i)}
                         onChange={(e) => { const n = [...sets]; n[i] = { ...n[i], pair1Points: parseInt(e.target.value) || 0 }; setSets(n); }}
-                        className={`w-20 px-3 py-2.5 border rounded-xl text-center text-lg font-bold outline-none transition-shadow ${
+                        className={`w-16 px-2 py-2.5 border rounded-xl text-center text-lg font-bold outline-none transition-shadow ${
                           isKillGame
                             ? 'border-orange-300 dark:border-orange-600 focus:border-orange-500 focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/40 bg-white dark:bg-slate-800 dark:text-slate-100'
                             : 'border-slate-200 dark:border-slate-600 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40 bg-white dark:bg-slate-800 dark:text-slate-100'
                         }`} />
+                      <button type="button" onClick={() => incrementScore(i, 'pair1', 1)} className="w-8 h-8 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-400 flex items-center justify-center hover:bg-primary-200 dark:hover:bg-primary-800/40 transition-colors shrink-0"><Plus size={14} /></button>
                       <span className={`font-bold ${isKillGame ? 'text-orange-300 dark:text-orange-600' : 'text-slate-300 dark:text-slate-600'}`}>—</span>
+                      <button type="button" onClick={() => incrementScore(i, 'pair2', -1)} className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-600 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-slate-300 dark:hover:bg-slate-500 transition-colors shrink-0"><Minus size={14} /></button>
                       <input type="number" min="0" max={isKillGame ? killGamePoints : 30} value={set.pair2Points}
+                        onFocus={() => setActiveSetIndex(i)}
                         onChange={(e) => { const n = [...sets]; n[i] = { ...n[i], pair2Points: parseInt(e.target.value) || 0 }; setSets(n); }}
-                        className={`w-20 px-3 py-2.5 border rounded-xl text-center text-lg font-bold outline-none transition-shadow ${
+                        className={`w-16 px-2 py-2.5 border rounded-xl text-center text-lg font-bold outline-none transition-shadow ${
                           isKillGame
                             ? 'border-orange-300 dark:border-orange-600 focus:border-orange-500 focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/40 bg-white dark:bg-slate-800 dark:text-slate-100'
                             : 'border-slate-200 dark:border-slate-600 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40 bg-white dark:bg-slate-800 dark:text-slate-100'
                         }`} />
+                      <button type="button" onClick={() => incrementScore(i, 'pair2', 1)} className="w-8 h-8 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-400 flex items-center justify-center hover:bg-primary-200 dark:hover:bg-primary-800/40 transition-colors shrink-0"><Plus size={14} /></button>
                       {isKillGame && <span className="text-xs text-orange-500 dark:text-orange-400 font-medium">First to {killGamePoints}</span>}
                     </div>
                   );
@@ -585,6 +615,9 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
                   </div>
                 )}
               </div>
+              <p className="text-[10px] text-slate-400 dark:text-slate-500 text-center mt-3 hidden lg:block">
+                ⌨️ ← Team 1 +1 · → Team 2 +1 · ↑↓ Switch set · Enter Save · Shift+Arrow −1
+              </p>
               {/* Validation errors */}
               {scoreErrors.length > 0 && (
                 <div className="mt-3 p-3 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">

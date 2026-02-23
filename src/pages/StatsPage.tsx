@@ -8,6 +8,8 @@ import { EmptyState } from '../components/common/EmptyState';
 import { ScrollableTable } from '../components/common/ScrollableTable';
 import { BarChart3, Trophy, Download, Share2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { formatStageName, formatMatchScoreLine } from '../utils/formatters';
+import { ensureArray } from '../utils/firebaseSanitize';
 import { exportSimpleStatsCSV, exportTournamentSummaryText, shareText } from '../utils/printExport';
 import { useToastStore } from '../stores/toastStore';
 import { useTournamentStore } from '../stores/tournamentStore';
@@ -22,6 +24,8 @@ export function StatsPage() {
   const allM = getMatchesByTournament(tid || '');
   const pairs = getPairsByTournament(tid || '');
   const [sortBy, setSortBy] = useState<'winRate'|'won'|'ptsFor'>('winRate');
+  const [h2hTeam1, setH2hTeam1] = useState('');
+  const [h2hTeam2, setH2hTeam2] = useState('');
   const addToast = useToastStore((s) => s.addToast);
 
   const stats = useMemo((): PS[] => {
@@ -89,6 +93,103 @@ export function StatsPage() {
             </Card>
           ))}
         </div>
+      )}
+
+      {/* Head-to-Head Comparison */}
+      {pairs.length >= 2 && (
+        <Card>
+          <CardHeader title="⚔️ Head-to-Head" />
+          <div className="grid gap-3 sm:grid-cols-2 mb-4">
+            <div className="space-y-1.5">
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Team A</label>
+              <select
+                value={h2hTeam1}
+                onChange={(e) => { setH2hTeam1(e.target.value); if (e.target.value === h2hTeam2) setH2hTeam2(''); }}
+                className="w-full px-3.5 py-2.5 rounded-xl border text-sm border-slate-200 dark:border-slate-600 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40 outline-none bg-white dark:bg-slate-900 dark:text-slate-100 hover:border-slate-300 dark:hover:border-slate-500 transition-all duration-200 cursor-pointer"
+              >
+                <option value="">Select a team...</option>
+                {pairs.map(p => <option key={p.id} value={p.id}>{p.teamName}</option>)}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Team B</label>
+              <select
+                value={h2hTeam2}
+                onChange={(e) => setH2hTeam2(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border text-sm border-slate-200 dark:border-slate-600 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40 outline-none bg-white dark:bg-slate-900 dark:text-slate-100 hover:border-slate-300 dark:hover:border-slate-500 transition-all duration-200 cursor-pointer"
+              >
+                <option value="">Select a team...</option>
+                {pairs.filter(p => p.id !== h2hTeam1).map(p => <option key={p.id} value={p.id}>{p.teamName}</option>)}
+              </select>
+            </div>
+          </div>
+          {h2hTeam1 && h2hTeam2 && (() => {
+            const h2hMatches = done.filter(m =>
+              (m.pair1Id === h2hTeam1 && m.pair2Id === h2hTeam2) ||
+              (m.pair1Id === h2hTeam2 && m.pair2Id === h2hTeam1)
+            );
+            const t1Name = pairs.find(p => p.id === h2hTeam1)?.teamName || '?';
+            const t2Name = pairs.find(p => p.id === h2hTeam2)?.teamName || '?';
+            let t1Wins = 0, t2Wins = 0, t1Sets = 0, t2Sets = 0, t1Pts = 0, t2Pts = 0;
+            h2hMatches.forEach(m => {
+              const isT1Pair1 = m.pair1Id === h2hTeam1;
+              if (m.score.winnerId === h2hTeam1) t1Wins++;
+              else if (m.score.winnerId === h2hTeam2) t2Wins++;
+              t1Sets += isT1Pair1 ? m.score.setsWonByPair1 : m.score.setsWonByPair2;
+              t2Sets += isT1Pair1 ? m.score.setsWonByPair2 : m.score.setsWonByPair1;
+              t1Pts += isT1Pair1 ? m.score.totalPointsPair1 : m.score.totalPointsPair2;
+              t2Pts += isT1Pair1 ? m.score.totalPointsPair2 : m.score.totalPointsPair1;
+            });
+
+            if (h2hMatches.length === 0) {
+              return <div className="text-center py-6 text-slate-400 dark:text-slate-500 text-sm">These teams haven't played each other yet</div>;
+            }
+
+            return (
+              <div className="space-y-4">
+                {/* Summary banner */}
+                <div className="rounded-xl bg-slate-50 dark:bg-slate-700/50 p-4">
+                  <div className="text-center mb-2">
+                    <span className="text-lg font-bold text-slate-900 dark:text-slate-100">
+                      {t1Wins > t2Wins ? t1Name : t2Wins > t1Wins ? t2Name : 'Tied'}{' '}
+                      {t1Wins !== t2Wins ? 'leads' : ''} {t1Wins}-{t2Wins}
+                    </span>
+                  </div>
+                  <div className="flex justify-center gap-6 text-sm text-slate-600 dark:text-slate-300">
+                    <span>Sets: {t1Sets}-{t2Sets}</span>
+                    <span>Points: {t1Pts}-{t2Pts}</span>
+                    <span>{h2hMatches.length} match{h2hMatches.length !== 1 ? 'es' : ''}</span>
+                  </div>
+                </div>
+
+                {/* Match list */}
+                <div className="space-y-2">
+                  {h2hMatches.map(m => {
+                    const isT1Pair1 = m.pair1Id === h2hTeam1;
+                    const winnerId = m.score.winnerId;
+                    return (
+                      <div key={m.id} className="flex items-center gap-3 p-3 rounded-lg border border-slate-100 dark:border-slate-700">
+                        <Badge variant="info" size="sm">{formatStageName(m.stage)}</Badge>
+                        <div className="flex-1 min-w-0 text-sm">
+                          <span className={`font-medium ${winnerId === h2hTeam1 ? 'text-green-700 dark:text-green-400' : 'text-slate-700 dark:text-slate-300'}`}>
+                            {isT1Pair1 ? t1Name : t2Name}
+                          </span>
+                          <span className="text-slate-400 dark:text-slate-500 mx-1">vs</span>
+                          <span className={`font-medium ${winnerId === h2hTeam2 ? 'text-green-700 dark:text-green-400' : 'text-slate-700 dark:text-slate-300'}`}>
+                            {isT1Pair1 ? t2Name : t1Name}
+                          </span>
+                        </div>
+                        <span className="text-xs font-mono text-slate-500 dark:text-slate-400 shrink-0">
+                          {formatMatchScoreLine(ensureArray(m.score.sets))}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
+        </Card>
       )}
 
       <Card padding={false}>

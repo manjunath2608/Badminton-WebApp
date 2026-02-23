@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useCallback } from 'react';
+import { useKeyboardScoring } from '../hooks/useKeyboardScoring';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { useGroupStore } from '../stores/groupStore';
 import { useMatchStore } from '../stores/matchStore';
@@ -8,7 +9,7 @@ import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
 import { Modal } from '../components/common/Modal';
 import { ScrollableTable } from '../components/common/ScrollableTable';
-import { Trophy, Play, CheckCircle, Crown } from 'lucide-react';
+import { Trophy, Play, CheckCircle, Crown, Plus, Minus } from 'lucide-react';
 import { useToastStore } from '../stores/toastStore';
 import { generateKnockoutRoundRobin } from '../utils/algorithms/knockoutRoundRobinGenerator';
 import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
@@ -36,7 +37,17 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
   const [generating, setGenerating] = useState(false);
   const es = (): SetScore => ({ pair1Points: 0, pair2Points: 0, isComplete: false });
   const [sets, setSets] = useState<SetScore[]>([es()]);
+  const [activeSetIndex] = useState(0); // always 0 for single-set RR
   const knockoutAdvancersPerGroup = tournament.settings.pairsAdvancingPerGroup || 1;
+
+  const incrementScore = useCallback((setIdx: number, pairSide: 'pair1' | 'pair2', delta: number) => {
+    setSets((prev) => {
+      const n = [...prev];
+      const key = pairSide === 'pair1' ? 'pair1Points' : 'pair2Points';
+      n[setIdx] = { ...n[setIdx], [key]: Math.max(0, (n[setIdx][key] || 0) + delta) };
+      return n;
+    });
+  }, []);
 
   const pairNames = useMemo(() => {
     const m = new Map<string, string>();
@@ -112,6 +123,16 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
     }
     setScoringId(null);
   };
+
+  // Keyboard shortcuts for desktop scoring
+  useKeyboardScoring({
+    isOpen: !!scoringId,
+    activeSetIndex,
+    setActiveSetIndex: () => {}, // single set, no-op
+    incrementScore,
+    maxSets: 1,
+    onSave: saveScore,
+  });
 
   if (!tournament) return null;
 
@@ -296,19 +317,26 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
                 </div>
               </div>
               <div className="space-y-3">
-                <div className="flex items-center gap-4 bg-slate-50 dark:bg-slate-700/50 rounded-xl p-3">
+                <div className="flex items-center gap-4 bg-slate-50 dark:bg-slate-700/50 ring-2 ring-primary-300 dark:ring-primary-700 rounded-xl p-3">
                   <span className="text-sm font-semibold text-slate-400 dark:text-slate-500 w-24">
                     Game (to {tournament.settings.pointsPerSet})
                   </span>
+                  <button type="button" onClick={() => incrementScore(0, 'pair1', -1)} className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-600 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-slate-300 dark:hover:bg-slate-500 transition-colors shrink-0"><Minus size={14} /></button>
                   <input type="number" min="0" max="30" value={sets[0]?.pair1Points || 0}
                     onChange={(e) => { const n = [...sets]; n[0] = { ...n[0], pair1Points: parseInt(e.target.value) || 0 }; setSets(n); }}
-                    className="w-20 px-3 py-2.5 border border-slate-200 dark:border-slate-600 rounded-xl text-center text-lg font-bold focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40 outline-none bg-white dark:bg-slate-800 dark:text-slate-100 transition-shadow" />
+                    className="w-16 px-2 py-2.5 border border-slate-200 dark:border-slate-600 rounded-xl text-center text-lg font-bold focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40 outline-none bg-white dark:bg-slate-800 dark:text-slate-100 transition-shadow" />
+                  <button type="button" onClick={() => incrementScore(0, 'pair1', 1)} className="w-8 h-8 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-400 flex items-center justify-center hover:bg-primary-200 dark:hover:bg-primary-800/40 transition-colors shrink-0"><Plus size={14} /></button>
                   <span className="text-slate-300 dark:text-slate-600 font-bold">—</span>
+                  <button type="button" onClick={() => incrementScore(0, 'pair2', -1)} className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-600 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-slate-300 dark:hover:bg-slate-500 transition-colors shrink-0"><Minus size={14} /></button>
                   <input type="number" min="0" max="30" value={sets[0]?.pair2Points || 0}
                     onChange={(e) => { const n = [...sets]; n[0] = { ...n[0], pair2Points: parseInt(e.target.value) || 0 }; setSets(n); }}
-                    className="w-20 px-3 py-2.5 border border-slate-200 dark:border-slate-600 rounded-xl text-center text-lg font-bold focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40 outline-none bg-white dark:bg-slate-800 dark:text-slate-100 transition-shadow" />
+                    className="w-16 px-2 py-2.5 border border-slate-200 dark:border-slate-600 rounded-xl text-center text-lg font-bold focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40 outline-none bg-white dark:bg-slate-800 dark:text-slate-100 transition-shadow" />
+                  <button type="button" onClick={() => incrementScore(0, 'pair2', 1)} className="w-8 h-8 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-400 flex items-center justify-center hover:bg-primary-200 dark:hover:bg-primary-800/40 transition-colors shrink-0"><Plus size={14} /></button>
                 </div>
               </div>
+              <p className="text-[10px] text-slate-400 dark:text-slate-500 text-center mt-3 hidden lg:block">
+                ⌨️ ← Team 1 +1 · → Team 2 +1 · Enter Save · Shift+Arrow −1
+              </p>
               <div className="flex gap-3 mt-6">
                 <Button onClick={saveScore} size="lg" className="flex-1">Save Score</Button>
                 <Button variant="ghost" size="lg" onClick={() => setScoringId(null)}>Cancel</Button>

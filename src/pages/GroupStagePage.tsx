@@ -12,7 +12,8 @@ import { EmptyState } from '../components/common/EmptyState';
 import { ScrollableTable } from '../components/common/ScrollableTable';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { Grid3X3, Play, CheckCircle, Users, Plus, Minus } from 'lucide-react';
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useRef } from 'react';
+import { useKeyboardScoring } from '../hooks/useKeyboardScoring';
 import { useSwipeGesture } from '../hooks/useSwipeGesture';
 import { useNotificationStore } from '../stores/notificationStore';
 import { useConflictDetection } from '../hooks/useConflictDetection';
@@ -56,6 +57,7 @@ export function GroupStagePage() {
   const [assignments, setAssignments] = useState<Record<string, string>>({}); // pairId -> groupId
 
   const addNotification = useNotificationStore((s) => s.addNotification);
+  const saveScoreRef = useRef<() => void>(() => {});
   const { conflicts, resolveConflict, dismissConflict, markEditing, clearEditing } = useConflictDetection(tid || '');
 
   // Active set index for swipe scoring (0-based)
@@ -74,6 +76,20 @@ export function GroupStagePage() {
   const swipeHandlers = useSwipeGesture({
     onSwipeLeft: () => incrementScore(activeSetIndex, 'pair2', 1),
     onSwipeRight: () => incrementScore(activeSetIndex, 'pair1', 1),
+  });
+
+  // Compute maxSets safely for the keyboard hook (tournament may be undefined)
+  const _kbSetCount = Math.max(1, tournament?.settings?.numberOfSets || 1);
+  const _kbHasKillGame = _kbSetCount === 3 && !!(tournament?.settings?.killGamePoints) && (tournament?.settings?.killGamePoints ?? 0) > 0;
+
+  // Keyboard shortcuts for desktop scoring (must be called before any early returns)
+  useKeyboardScoring({
+    isOpen: !!scoringId,
+    activeSetIndex,
+    setActiveSetIndex,
+    incrementScore,
+    maxSets: _kbHasKillGame ? 3 : _kbSetCount,
+    onSave: () => saveScoreRef.current(),
   });
 
   if (!tid || !tournament) return null;
@@ -271,6 +287,7 @@ export function GroupStagePage() {
     clearEditing(scoringId);
     setScoringId(null);
   };
+  saveScoreRef.current = saveScore;
 
   const allDone = groups.length > 0 && groups.every(g => {
     const ms = getMatchesByGroup(g.id);
@@ -574,10 +591,12 @@ export function GroupStagePage() {
                 if (!shouldShow) return null;
 
                 return (
-                  <div key={i} className={`flex items-center gap-4 rounded-xl p-3 ${
+                  <div key={i} className={`flex items-center gap-4 rounded-xl p-3 transition-shadow ${
                     isKillGame
                       ? 'bg-gradient-to-r from-red-50 dark:from-red-900/30 to-orange-50 dark:to-orange-900/20 border-2 border-orange-300 dark:border-orange-700/60'
-                      : 'bg-slate-50 dark:bg-slate-700/50'
+                      : i === activeSetIndex
+                        ? 'bg-slate-50 dark:bg-slate-700/50 ring-2 ring-primary-300 dark:ring-primary-700'
+                        : 'bg-slate-50 dark:bg-slate-700/50'
                   }`}>
                     <span className={`text-sm font-semibold w-24 ${
                       isKillGame ? 'text-orange-600 dark:text-orange-400' : 'text-slate-400 dark:text-slate-500'
@@ -617,6 +636,9 @@ export function GroupStagePage() {
             </div>
             <p className="text-[10px] text-slate-400 dark:text-slate-500 text-center mt-3 lg:hidden">
               Swipe right = +1 left team &middot; Swipe left = +1 right team
+            </p>
+            <p className="text-[10px] text-slate-400 dark:text-slate-500 text-center mt-1 hidden lg:block">
+              ⌨️ ← Team 1 +1 · → Team 2 +1 · ↑↓ Switch set · Enter Save · Shift+Arrow −1
             </p>
             {/* Validation errors */}
             {scoreErrors.length > 0 && (

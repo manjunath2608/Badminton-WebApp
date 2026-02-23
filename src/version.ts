@@ -1,6 +1,18 @@
-export const APP_VERSION = '5.1.0';
-export const BUILD_DATE = '2026-02-22';
+export const APP_VERSION = '5.1.1';
+export const BUILD_DATE = '2026-02-23';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '5.1.1',
+    date: '2026-02-23',
+    changes: [
+      'Court Status control center — live NOW PLAYING / UP NEXT on dashboard',
+      'Keyboard scoring — arrow keys for fast desktop score entry in all modals',
+      '+/− buttons added to knockout scoring modals (previously input-only)',
+      'Active set highlight ring in scoring modals',
+      'Head-to-Head comparison — select two teams on stats page to see match history',
+      'Expanded upcoming matches from 5 to 10 with court name display',
+    ],
+  },
   {
     version: '5.1.0',
     date: '2026-02-22',

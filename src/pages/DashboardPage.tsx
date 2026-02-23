@@ -8,7 +8,7 @@ import { Card, CardHeader } from '../components/common/Card';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
 import { Users, Trophy, Grid3X3, Timer, ArrowRight, Monitor, Printer, Share2, History, Download } from 'lucide-react';
-import { formatMatchScoreLine, formatTournamentStatus, formatStageName } from '../utils/formatters';
+import { formatMatchScoreLine, formatTournamentStatus, formatStageName, formatCourtStatus } from '../utils/formatters';
 import { useConflictDetection } from '../hooks/useConflictDetection';
 import { ConflictBanner } from '../components/ConflictBanner';
 import { AnnouncementBanner } from '../components/AnnouncementBanner';
@@ -19,7 +19,7 @@ export function DashboardPage() {
   const { id: tid } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const tournament = useTournamentStore((s) => tid ? s.tournaments[tid] : undefined);
-  const { getMatchesByTournament } = useMatchStore();
+  const { getMatchesByTournament, getMatch } = useMatchStore();
   const { getPairsByTournament, getPair } = usePairStore();
   const { getGroupsByTournament } = useGroupStore();
   const { getCourtsByTournament } = useCourtStore();
@@ -86,7 +86,7 @@ export function DashboardPage() {
     : allM
         .filter((m) => m.status === 'scheduled' || m.status === 'in_progress')
         .sort((a, b) => (a.round || 0) - (b.round || 0))
-        .slice(0, 5);
+        .slice(0, 10);
   const recent = allM
     .filter((m) => m.status === 'completed' || m.status === 'forfeit')
     .sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''))
@@ -166,6 +166,65 @@ export function DashboardPage() {
         ))}
       </div>
 
+      {/* Court Status Control Center */}
+      {courts.length > 0 && (tournament.status === 'group_stage' || tournament.status === 'knockout') && (
+        <Card>
+          <CardHeader title="🏟️ Court Status" />
+          <div className={`grid gap-4 ${courts.length >= 4 ? 'sm:grid-cols-2 lg:grid-cols-4' : courts.length === 3 ? 'sm:grid-cols-3' : courts.length === 2 ? 'sm:grid-cols-2' : ''}`}>
+            {courts.map(court => {
+              const currentMatch = court.currentMatchId ? getMatch(court.currentMatchId) : undefined;
+              const isPlaying = currentMatch && currentMatch.status === 'in_progress';
+              const courtMatches = allM.filter(m => m.courtId === court.id);
+              const nextMatch = courtMatches
+                .filter(m => m.status === 'scheduled')
+                .sort((a, b) => (a.round || 0) - (b.round || 0))[0];
+              const queueCount = courtMatches.filter(m => m.status === 'scheduled').length;
+
+              return (
+                <div key={court.id} className={`rounded-xl border-2 p-4 transition-all ${
+                  isPlaying
+                    ? 'border-green-300 dark:border-green-700 bg-green-50/50 dark:bg-green-900/20'
+                    : court.status === 'maintenance'
+                      ? 'border-amber-300 dark:border-amber-700 bg-amber-50/50 dark:bg-amber-900/20'
+                      : 'border-slate-200 dark:border-slate-700 bg-slate-50/30 dark:bg-slate-800/30'
+                }`}>
+                  <div className="flex items-center justify-between mb-3">
+                    <span className="font-semibold text-sm text-slate-900 dark:text-slate-100">{court.name}</span>
+                    <Badge variant={isPlaying ? 'success' : court.status === 'maintenance' ? 'warning' : 'default'} size="sm">
+                      {isPlaying ? 'In Use' : formatCourtStatus(court.status)}
+                    </Badge>
+                  </div>
+
+                  {isPlaying && currentMatch ? (
+                    <div className="space-y-1.5 mb-3">
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-green-600 dark:text-green-400">Now Playing</div>
+                      <div className="text-sm font-medium text-slate-900 dark:text-slate-100">
+                        {getPair(currentMatch.pair1Id)?.teamName || '?'} <span className="text-slate-400 dark:text-slate-500">vs</span> {getPair(currentMatch.pair2Id)?.teamName || '?'}
+                      </div>
+                      <div className="text-xs font-mono text-slate-500 dark:text-slate-400">{formatMatchScoreLine(currentMatch.score.sets)}</div>
+                    </div>
+                  ) : (
+                    <div className="text-xs text-slate-400 dark:text-slate-500 mb-3">No active match</div>
+                  )}
+
+                  {nextMatch && (
+                    <div className="pt-2 border-t border-slate-100 dark:border-slate-700">
+                      <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Up Next</div>
+                      <div className="text-xs font-medium text-slate-700 dark:text-slate-300 mt-1">
+                        {getPair(nextMatch.pair1Id)?.teamName || '?'} vs {getPair(nextMatch.pair2Id)?.teamName || '?'}
+                      </div>
+                      {queueCount > 1 && (
+                        <div className="text-[10px] text-slate-400 dark:text-slate-500 mt-1">+{queueCount - 1} more in queue</div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
+
       {/* Live Matches Scoreboard */}
       {liveMatches.length > 0 && (
         <Card className="border-red-200 bg-red-50/20 dark:border-red-800/50 dark:bg-red-900/10">
@@ -198,7 +257,10 @@ export function DashboardPage() {
             <div className="space-y-2">{upcoming.map(m => (
               <div key={m.id} className="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 dark:bg-slate-700/30">
                 <div className="text-sm"><span className="font-medium dark:text-slate-200">{getPair(m.pair1Id)?.teamName || '?'}</span><span className="text-slate-400 dark:text-slate-500 mx-2">vs</span><span className="font-medium dark:text-slate-200">{getPair(m.pair2Id)?.teamName || '?'}</span></div>
-                <Badge variant={m.status === 'in_progress' ? 'live' : 'default'}>{m.status === 'in_progress' ? 'Live' : formatStageName(m.stage)}</Badge>
+                <div className="flex items-center gap-2 shrink-0">
+                  {m.courtId && courts.find(c => c.id === m.courtId) && <span className="text-[10px] text-slate-400 dark:text-slate-500">{courts.find(c => c.id === m.courtId)!.name}</span>}
+                  <Badge variant={m.status === 'in_progress' ? 'live' : 'default'}>{m.status === 'in_progress' ? 'Live' : formatStageName(m.stage)}</Badge>
+                </div>
               </div>
             ))}</div>
           )}
