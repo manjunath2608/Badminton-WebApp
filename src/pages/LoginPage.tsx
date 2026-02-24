@@ -57,7 +57,7 @@ export function LoginPage() {
         <div className="absolute inset-0 bg-gradient-to-br from-slate-950/72 via-slate-900/58 to-teal-900/56" />
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_20%,rgba(255,255,255,0.22),transparent_48%),radial-gradient(circle_at_82%_68%,rgba(52,211,153,0.30),transparent_48%)]" />
 
-        <div className="relative z-10 mx-auto flex min-h-[40vh] max-w-5xl flex-col items-center justify-center px-4 py-12 text-center">
+        <div className="relative z-10 mx-auto flex min-h-[40vh] max-w-5xl flex-col items-center justify-center px-4 py-12 text-center safe-area-pt">
           <img
             src={shuttleSmashersLogo}
             alt="Shuttle Smashers logo"

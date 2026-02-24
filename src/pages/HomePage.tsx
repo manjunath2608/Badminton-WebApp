@@ -134,7 +134,7 @@ export function HomePage() {
 
         {/* User badge - top right */}
         {isConfigured && appUser && (
-          <div className="absolute top-4 right-4 z-20 flex items-center gap-2">
+          <div className="absolute top-4 right-4 z-20 flex items-center gap-2 safe-area-pt">
             <div className="[&_button]:text-white/70 [&_button]:hover:text-white [&_button]:hover:bg-white/25 [&_.bg-red-500]:bg-red-400">
               <NotificationBell />
             </div>

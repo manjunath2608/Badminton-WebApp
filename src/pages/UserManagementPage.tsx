@@ -387,7 +387,7 @@ export function UserManagementPage() {
   // Standalone: wrap with full page layout
   if (isStandalone) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-900">
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-900 safe-area-pt">
         <div className="p-4 sm:p-6 lg:p-8">
           {content}
         </div>

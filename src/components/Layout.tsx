@@ -65,7 +65,7 @@ export function Layout() {
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900">
       {/* Mobile top bar */}
-      <div className="lg:hidden fixed top-0 left-0 right-0 h-14 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 z-40 flex items-center px-4">
+      <div className="lg:hidden fixed top-0 left-0 right-0 safe-top-bar bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 z-40 flex items-end px-4 pb-2">
         <button onClick={() => navigate('/')} className="p-1.5 -ml-1.5 text-slate-500 dark:text-slate-400">
           <ChevronLeft size={20} />
         </button>
@@ -146,7 +146,7 @@ export function Layout() {
       </aside>
 
       {/* Main content */}
-      <main className="lg:ml-64 pt-14 lg:pt-0 pb-20 lg:pb-0 min-h-screen">
+      <main className="lg:ml-64 lg:pt-0 lg:pb-0 min-h-screen safe-main-offset">
         <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto animate-fadeIn"><Outlet /></div>
       </main>
 

@@ -34,7 +34,7 @@ export function BottomNav() {
       {/* More menu overlay */}
       {showMore && (
         <div className="fixed inset-0 z-40 lg:hidden" onClick={() => setShowMore(false)}>
-          <div className="absolute bottom-16 right-3 bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 py-2 min-w-[160px] animate-fadeIn">
+          <div className="absolute right-3 bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 py-2 min-w-[160px] animate-fadeIn" style={{ bottom: 'calc(4rem + env(safe-area-inset-bottom, 0px))' }}>
             {moreItems.map(item => (
               <button
                 key={item.key}

@@ -166,7 +166,7 @@ export function LeaderboardPage() {
   const finishEmoji = (f: number | null) => f === 1 ? '🥇' : f === 2 ? '🥈' : f === 3 ? '🥉' : '-';
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-900">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 safe-area-pt">
       <div className="p-4 sm:p-6 lg:p-8">
         <div className="max-w-5xl mx-auto space-y-6">
           <button
