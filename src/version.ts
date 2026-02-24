@@ -1,6 +1,19 @@
-export const APP_VERSION = '5.2.0';
-export const BUILD_DATE = '2026-02-23';
+export const APP_VERSION = '6.0.0';
+export const BUILD_DATE = '2026-02-24';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '6.0.0',
+    date: '2026-02-24',
+    changes: [
+      'Champions Hall of Fame — monthly tournament winners displayed with podium cards',
+      'Tournament Type selection — Random Partner, Partner of Choice, Balanced Partner, or custom types',
+      'Redesigned Leaderboard page with Hall of Fame + Leaderboard tabs',
+      'Champions & Leaderboard button with golden gradient on home page',
+      'Shuttle Smashers Organizers footer with organizer photos',
+      'App developer signature — "Designed & Developed by Manjunath K"',
+      'iOS PWA safe area fixes for notch/Dynamic Island and home indicator',
+    ],
+  },
   {
     version: '5.2.0',
     date: '2026-02-23',

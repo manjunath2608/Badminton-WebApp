@@ -9,9 +9,50 @@ import { EmptyState } from '../components/common/EmptyState';
 import { ScrollableTable } from '../components/common/ScrollableTable';
 import { FloatingThemeToggle } from '../components/common/FloatingThemeToggle';
 import { ToastContainer } from '../components/common/Toast';
-import { Trophy, ChevronLeft, Download, BarChart3 } from 'lucide-react';
+import { Trophy, ChevronLeft, Download, BarChart3, Crown, Calendar, MapPin } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useToastStore } from '../stores/toastStore';
+
+// ─── Past Tournament Winners (Hall of Fame Data) ───
+interface PastWinner {
+  date: string;
+  venue: string;
+  tournamentType: string;
+  typeEmoji: string;
+  first:  { team: string };
+  second: { team: string };
+  third:  { team: string };
+}
+
+const PAST_WINNERS: PastWinner[] = [
+  {
+    date: '18th Jan 2026',
+    venue: 'Kista Rackethall',
+    tournamentType: 'Random Partner',
+    typeEmoji: '🎲',
+    first:  { team: 'Varun - Sajaval' },
+    second: { team: 'Azar - NK' },
+    third:  { team: 'Manjunath - Caroline' },
+  },
+  {
+    date: '15th Feb 2026',
+    venue: 'Kista Rackethall',
+    tournamentType: 'Partner of Choice',
+    typeEmoji: '🤝',
+    first:  { team: 'Azar - Nikhil' },
+    second: { team: 'Caroline - Irfan' },
+    third:  { team: 'Sachin - Varsha' },
+  },
+  {
+    date: '22nd Mar 2026',
+    venue: 'Kista Rackethall',
+    tournamentType: 'Balanced Partner',
+    typeEmoji: '⚖️',
+    first:  { team: 'TBD' },
+    second: { team: 'TBD' },
+    third:  { team: 'TBD' },
+  },
+];
 
 interface GlobalStats {
   teamName: string;
@@ -30,6 +71,8 @@ interface GlobalStats {
   bestFinish: number | null;
 }
 
+type PageTab = 'hall_of_fame' | 'leaderboard';
+
 export function LeaderboardPage() {
   const navigate = useNavigate();
   const { matches } = useMatchStore();
@@ -37,9 +80,9 @@ export function LeaderboardPage() {
   const { tournaments } = useTournamentStore();
   const addToast = useToastStore((s) => s.addToast);
   const [sortBy, setSortBy] = useState<'winRate' | 'wins' | 'ptsFor' | 'tournaments'>('winRate');
+  const [activeTab, setActiveTab] = useState<PageTab>('hall_of_fame');
 
   const stats = useMemo((): GlobalStats[] => {
-    // Group pairs by normalized team name
     const teamMap = new Map<string, { pairIds: Set<string>; player1: string; player2: string; teamName: string; tournamentIds: Set<string> }>();
 
     Object.values(pairs).forEach(p => {
@@ -62,7 +105,6 @@ export function LeaderboardPage() {
 
     const allMatches = Object.values(matches).filter(m => m.status === 'completed' || m.status === 'forfeit');
 
-    // Compute best finish per pair from knockout matches
     const bestFinishMap = new Map<string, number>();
     allMatches.forEach(m => {
       if (m.stage === 'final' && m.score.winnerId) {
@@ -100,7 +142,6 @@ export function LeaderboardPage() {
         bestFinish: null,
       };
 
-      // Find best finish across all pair IDs for this team
       team.pairIds.forEach(pid => {
         const finish = bestFinishMap.get(pid);
         if (finish && (!s.bestFinish || finish < s.bestFinish)) {
@@ -165,6 +206,10 @@ export function LeaderboardPage() {
   const totalTournaments = Object.keys(tournaments).length;
   const finishEmoji = (f: number | null) => f === 1 ? '🥇' : f === 2 ? '🥈' : f === 3 ? '🥉' : '-';
 
+  // Filter out upcoming (TBD) winners for display
+  const completedWinners = PAST_WINNERS.filter(w => w.first.team !== 'TBD');
+  const upcomingEvents = PAST_WINNERS.filter(w => w.first.team === 'TBD');
+
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 safe-area-pt">
       <div className="p-4 sm:p-6 lg:p-8">
@@ -176,99 +221,205 @@ export function LeaderboardPage() {
             <ChevronLeft size={16} /> Back to Home
           </button>
 
-          {stats.length === 0 ? (
-            <EmptyState
-              icon={BarChart3}
-              title="No leaderboard data yet"
-              description="Play some tournament matches and the global leaderboard will appear here."
-            />
-          ) : (
-            <>
-              <div className="flex items-start justify-between">
-                <div>
-                  <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">🏆 Global Leaderboard</h1>
-                  <p className="text-slate-500 dark:text-slate-400 mt-1">
-                    {stats.length} teams across {totalTournaments} tournament{totalTournaments === 1 ? '' : 's'}
-                  </p>
-                </div>
-                <Button variant="ghost" size="sm" onClick={handleExportCSV}>
-                  <Download size={16} /> Export CSV
-                </Button>
-              </div>
+          {/* Page Header */}
+          <div>
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">🏆 Shuttle Smashers Champions</h1>
+            <p className="text-slate-500 dark:text-slate-400 mt-1">Monthly winners and all-time rankings</p>
+          </div>
 
-              {/* Podium */}
-              {stats.length > 0 && stats[0].totalMatches > 0 && (
-                <div className="grid gap-4 sm:grid-cols-3">
-                  {stats.slice(0, 3).map((s, i) => (
-                    <Card key={s.teamName} className={i === 0 ? 'border-amber-200 dark:border-amber-700 bg-gradient-to-br from-amber-50 dark:from-amber-900/30 to-white dark:to-slate-800' : ''}>
-                      <div className="flex items-center gap-3 mb-2">
-                        {i === 0 && <Trophy size={20} className="text-amber-500" />}
-                        <Badge variant={i === 0 ? 'warning' : 'default'}>{i === 0 ? '🥇' : i === 1 ? '🥈' : '🥉'} #{i + 1}</Badge>
+          {/* Tab Switcher */}
+          <div className="flex gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl w-fit">
+            <button
+              onClick={() => setActiveTab('hall_of_fame')}
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all ${
+                activeTab === 'hall_of_fame'
+                  ? 'bg-white dark:bg-slate-700 text-amber-600 dark:text-amber-400 shadow-sm'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300'
+              }`}
+            >
+              <Crown size={16} /> Hall of Fame
+            </button>
+            <button
+              onClick={() => setActiveTab('leaderboard')}
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all ${
+                activeTab === 'leaderboard'
+                  ? 'bg-white dark:bg-slate-700 text-primary-600 dark:text-primary-400 shadow-sm'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300'
+              }`}
+            >
+              <BarChart3 size={16} /> Leaderboard
+            </button>
+          </div>
+
+          {/* ═══ HALL OF FAME TAB ═══ */}
+          {activeTab === 'hall_of_fame' && (
+            <div className="space-y-6 animate-fadeIn">
+              {completedWinners.map((w, idx) => (
+                <Card key={idx} className="overflow-hidden border-amber-200/50 dark:border-amber-800/30">
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-white font-black text-lg shadow-lg shadow-amber-500/25">
+                        {idx + 1}
                       </div>
-                      <div className="font-semibold text-slate-900 dark:text-slate-100">{s.teamName}</div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{s.player1} & {s.player2}</div>
-                      <div className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-                        {s.wins}W - {s.losses}L &middot; {Math.round(s.winRate * 100)}% win rate &middot; {s.tournamentsPlayed} tournament{s.tournamentsPlayed === 1 ? '' : 's'}
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <Calendar size={14} className="text-slate-400" />
+                          <span className="font-bold text-slate-900 dark:text-slate-100">{w.date}</span>
+                        </div>
+                        <div className="flex items-center gap-2 mt-0.5">
+                          <MapPin size={12} className="text-slate-400" />
+                          <span className="text-xs text-slate-500 dark:text-slate-400">{w.venue}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <Badge variant="default">
+                      {w.typeEmoji} {w.tournamentType}
+                    </Badge>
+                  </div>
+
+                  {/* Podium */}
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="relative p-4 rounded-xl bg-gradient-to-br from-amber-50 via-yellow-50 to-orange-50 dark:from-amber-900/30 dark:via-yellow-900/20 dark:to-orange-900/20 border-2 border-amber-200 dark:border-amber-700/50 text-center">
+                      <div className="text-3xl mb-1">🥇</div>
+                      <div className="text-[10px] uppercase tracking-wider text-amber-600 dark:text-amber-400 font-bold mb-1">Champion</div>
+                      <div className="font-bold text-sm text-slate-900 dark:text-slate-100 leading-tight">{w.first.team}</div>
+                    </div>
+                    <div className="p-4 rounded-xl bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-800/60 dark:to-slate-700/40 border-2 border-slate-200 dark:border-slate-600/50 text-center">
+                      <div className="text-3xl mb-1">🥈</div>
+                      <div className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-bold mb-1">Runner-up</div>
+                      <div className="font-bold text-sm text-slate-900 dark:text-slate-100 leading-tight">{w.second.team}</div>
+                    </div>
+                    <div className="p-4 rounded-xl bg-gradient-to-br from-orange-50 to-amber-50 dark:from-orange-900/20 dark:to-amber-900/15 border-2 border-orange-200 dark:border-orange-700/50 text-center">
+                      <div className="text-3xl mb-1">🥉</div>
+                      <div className="text-[10px] uppercase tracking-wider text-orange-600 dark:text-orange-400 font-bold mb-1">3rd Place</div>
+                      <div className="font-bold text-sm text-slate-900 dark:text-slate-100 leading-tight">{w.third.team}</div>
+                    </div>
+                  </div>
+                </Card>
+              ))}
+
+              {/* Upcoming */}
+              {upcomingEvents.length > 0 && (
+                <div className="space-y-3">
+                  <h3 className="text-sm font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Upcoming</h3>
+                  {upcomingEvents.map((w, idx) => (
+                    <Card key={idx} className="border-dashed border-2 border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/30">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <div className="w-10 h-10 rounded-lg bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-slate-400 dark:text-slate-500">
+                            <Calendar size={18} />
+                          </div>
+                          <div>
+                            <span className="font-semibold text-slate-700 dark:text-slate-300">{w.date}</span>
+                            <div className="text-xs text-slate-400 dark:text-slate-500">{w.venue}</div>
+                          </div>
+                        </div>
+                        <Badge variant="default">
+                          {w.typeEmoji} {w.tournamentType}
+                        </Badge>
                       </div>
                     </Card>
                   ))}
                 </div>
               )}
+            </div>
+          )}
 
-              {/* Sort Controls */}
-              <Card padding={false}>
-                <div className="p-5 pb-3">
-                  <CardHeader title="All Teams" action={
-                    <div className="flex gap-1">
-                      {([['winRate', 'Win Rate'], ['wins', 'Wins'], ['ptsFor', 'Points'], ['tournaments', 'Tournaments']] as const).map(([k, label]) => (
-                        <button key={k} onClick={() => setSortBy(k)} className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${sortBy === k ? 'bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-400' : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'}`}>
-                          {label}
-                        </button>
+          {/* ═══ LEADERBOARD TAB ═══ */}
+          {activeTab === 'leaderboard' && (
+            <div className="space-y-6 animate-fadeIn">
+              {stats.length === 0 ? (
+                <EmptyState
+                  icon={BarChart3}
+                  title="No leaderboard data yet"
+                  description="Play some tournament matches and the global leaderboard will appear here."
+                />
+              ) : (
+                <>
+                  <div className="flex items-start justify-between">
+                    <p className="text-slate-500 dark:text-slate-400">
+                      {stats.length} teams across {totalTournaments} tournament{totalTournaments === 1 ? '' : 's'}
+                    </p>
+                    <Button variant="ghost" size="sm" onClick={handleExportCSV}>
+                      <Download size={16} /> Export CSV
+                    </Button>
+                  </div>
+
+                  {/* Podium */}
+                  {stats.length > 0 && stats[0].totalMatches > 0 && (
+                    <div className="grid gap-4 sm:grid-cols-3">
+                      {stats.slice(0, 3).map((s, i) => (
+                        <Card key={s.teamName} className={i === 0 ? 'border-amber-200 dark:border-amber-700 bg-gradient-to-br from-amber-50 dark:from-amber-900/30 to-white dark:to-slate-800' : ''}>
+                          <div className="flex items-center gap-3 mb-2">
+                            {i === 0 && <Trophy size={20} className="text-amber-500" />}
+                            <Badge variant={i === 0 ? 'warning' : 'default'}>{i === 0 ? '🥇' : i === 1 ? '🥈' : '🥉'} #{i + 1}</Badge>
+                          </div>
+                          <div className="font-semibold text-slate-900 dark:text-slate-100">{s.teamName}</div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{s.player1} & {s.player2}</div>
+                          <div className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+                            {s.wins}W - {s.losses}L &middot; {Math.round(s.winRate * 100)}% win rate &middot; {s.tournamentsPlayed} tournament{s.tournamentsPlayed === 1 ? '' : 's'}
+                          </div>
+                        </Card>
                       ))}
                     </div>
-                  } />
-                </div>
-                <ScrollableTable>
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-y border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50">
-                        <th className="text-left py-3 px-5 font-medium text-slate-500 dark:text-slate-400">#</th>
-                        <th className="text-left py-3 px-3 font-medium text-slate-500 dark:text-slate-400">Team</th>
-                        <th className="text-center py-3 px-2 font-medium text-slate-500 dark:text-slate-400">T</th>
-                        <th className="text-center py-3 px-2 font-medium text-slate-500 dark:text-slate-400">P</th>
-                        <th className="text-center py-3 px-2 font-medium text-slate-500 dark:text-slate-400">W</th>
-                        <th className="text-center py-3 px-2 font-medium text-slate-500 dark:text-slate-400">L</th>
-                        <th className="text-center py-3 px-2 font-medium text-slate-500 dark:text-slate-400">Win%</th>
-                        <th className="text-center py-3 px-2 font-medium text-slate-500 dark:text-slate-400">Sets</th>
-                        <th className="text-center py-3 px-2 font-medium text-slate-500 dark:text-slate-400">Pts</th>
-                        <th className="text-center py-3 px-2 font-medium text-slate-500 dark:text-slate-400">Avg</th>
-                        <th className="text-center py-3 px-2 font-medium text-slate-500 dark:text-slate-400">Best</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {stats.map((s, i) => (
-                        <tr key={s.teamName} className="border-b border-slate-50 dark:border-slate-700/50 hover:bg-slate-50/50 dark:hover:bg-slate-700/30">
-                          <td className="py-3 px-5 text-slate-500 dark:text-slate-400">{i + 1}</td>
-                          <td className="py-3 px-3">
-                            <div className="font-medium text-slate-900 dark:text-slate-100">{s.teamName}</div>
-                            <div className="text-xs text-slate-400 dark:text-slate-500">{s.player1} & {s.player2}</div>
-                          </td>
-                          <td className="py-3 px-2 text-center text-slate-700 dark:text-slate-300">{s.tournamentsPlayed}</td>
-                          <td className="py-3 px-2 text-center text-slate-700 dark:text-slate-300">{s.totalMatches}</td>
-                          <td className="py-3 px-2 text-center font-medium text-green-600 dark:text-green-400">{s.wins}</td>
-                          <td className="py-3 px-2 text-center text-red-500 dark:text-red-400">{s.losses}</td>
-                          <td className="py-3 px-2 text-center font-medium text-slate-700 dark:text-slate-300">{Math.round(s.winRate * 100)}%</td>
-                          <td className="py-3 px-2 text-center text-slate-700 dark:text-slate-300">{s.setsWon}-{s.setsLost}</td>
-                          <td className="py-3 px-2 text-center text-slate-700 dark:text-slate-300">{s.totalPointsFor}</td>
-                          <td className="py-3 px-2 text-center text-slate-700 dark:text-slate-300">{s.avgPointsPerMatch}</td>
-                          <td className="py-3 px-2 text-center">{finishEmoji(s.bestFinish)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </ScrollableTable>
-              </Card>
-            </>
+                  )}
+
+                  {/* Table */}
+                  <Card padding={false}>
+                    <div className="p-5 pb-3">
+                      <CardHeader title="All Teams" action={
+                        <div className="flex gap-1">
+                          {([['winRate', 'Win Rate'], ['wins', 'Wins'], ['ptsFor', 'Points'], ['tournaments', 'Tournaments']] as const).map(([k, label]) => (
+                            <button key={k} onClick={() => setSortBy(k)} className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${sortBy === k ? 'bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-400' : 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'}`}>
+                              {label}
+                            </button>
+                          ))}
+                        </div>
+                      } />
+                    </div>
+                    <ScrollableTable>
+                      <table className="w-full text-sm">
+                        <thead>
+                          <tr className="border-y border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50">
+                            <th className="text-left py-3 px-5 font-medium text-slate-500 dark:text-slate-400">#</th>
+                            <th className="text-left py-3 px-3 font-medium text-slate-500 dark:text-slate-400">Team</th>
+                            <th className="text-center py-3 px-2 font-medium text-slate-500 dark:text-slate-400">T</th>
+                            <th className="text-center py-3 px-2 font-medium text-slate-500 dark:text-slate-400">P</th>
+                            <th className="text-center py-3 px-2 font-medium text-slate-500 dark:text-slate-400">W</th>
+                            <th className="text-center py-3 px-2 font-medium text-slate-500 dark:text-slate-400">L</th>
+                            <th className="text-center py-3 px-2 font-medium text-slate-500 dark:text-slate-400">Win%</th>
+                            <th className="text-center py-3 px-2 font-medium text-slate-500 dark:text-slate-400">Sets</th>
+                            <th className="text-center py-3 px-2 font-medium text-slate-500 dark:text-slate-400">Pts</th>
+                            <th className="text-center py-3 px-2 font-medium text-slate-500 dark:text-slate-400">Avg</th>
+                            <th className="text-center py-3 px-2 font-medium text-slate-500 dark:text-slate-400">Best</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {stats.map((s, i) => (
+                            <tr key={s.teamName} className="border-b border-slate-50 dark:border-slate-700/50 hover:bg-slate-50/50 dark:hover:bg-slate-700/30">
+                              <td className="py-3 px-5 text-slate-500 dark:text-slate-400">{i + 1}</td>
+                              <td className="py-3 px-3">
+                                <div className="font-medium text-slate-900 dark:text-slate-100">{s.teamName}</div>
+                                <div className="text-xs text-slate-400 dark:text-slate-500">{s.player1} & {s.player2}</div>
+                              </td>
+                              <td className="py-3 px-2 text-center text-slate-700 dark:text-slate-300">{s.tournamentsPlayed}</td>
+                              <td className="py-3 px-2 text-center text-slate-700 dark:text-slate-300">{s.totalMatches}</td>
+                              <td className="py-3 px-2 text-center font-medium text-green-600 dark:text-green-400">{s.wins}</td>
+                              <td className="py-3 px-2 text-center text-red-500 dark:text-red-400">{s.losses}</td>
+                              <td className="py-3 px-2 text-center font-medium text-slate-700 dark:text-slate-300">{Math.round(s.winRate * 100)}%</td>
+                              <td className="py-3 px-2 text-center text-slate-700 dark:text-slate-300">{s.setsWon}-{s.setsLost}</td>
+                              <td className="py-3 px-2 text-center text-slate-700 dark:text-slate-300">{s.totalPointsFor}</td>
+                              <td className="py-3 px-2 text-center text-slate-700 dark:text-slate-300">{s.avgPointsPerMatch}</td>
+                              <td className="py-3 px-2 text-center">{finishEmoji(s.bestFinish)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </ScrollableTable>
+                  </Card>
+                </>
+              )}
+            </div>
           )}
         </div>
       </div>

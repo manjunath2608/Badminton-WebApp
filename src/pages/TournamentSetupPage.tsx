@@ -10,7 +10,7 @@ import { Select } from '../components/common/Select';
 import { Modal } from '../components/common/Modal';
 import { BookmarkPlus } from 'lucide-react';
 import { useState, useEffect } from 'react';
-import { KnockoutFormat } from '../types';
+import { KnockoutFormat, TOURNAMENT_TYPES } from '../types';
 
 export function TournamentSetupPage() {
   const { id } = useParams<{ id: string }>();
@@ -35,6 +35,8 @@ export function TournamentSetupPage() {
   const [pairsAdvancing, setPairsAdvancing] = useState('1');
   const [killGamePts, setKillGamePts] = useState('3');
   const [knockoutFormat, setKnockoutFormat] = useState<KnockoutFormat>('bracket');
+  const [tournamentType, setTournamentType] = useState('');
+  const [customType, setCustomType] = useState('');
   const [showSaveTemplate, setShowSaveTemplate] = useState(false);
   const [templateName, setTemplateName] = useState('');
   const [templateDesc, setTemplateDesc] = useState('');
@@ -49,6 +51,16 @@ export function TournamentSetupPage() {
     setPairsAdvancing(String(tournament.settings.pairsAdvancingPerGroup || 1));
     setKillGamePts(String(tournament.settings.killGamePoints || 3));
     setKnockoutFormat(tournament.settings.knockoutFormat || 'bracket');
+    // Tournament type
+    const tt = tournament.tournamentType || '';
+    const isBuiltIn = TOURNAMENT_TYPES.some(t => t.value === tt);
+    if (isBuiltIn || !tt) {
+      setTournamentType(tt);
+      setCustomType('');
+    } else {
+      setTournamentType('custom');
+      setCustomType(tt);
+    }
     const existingCourts = getCourtsByTournament(tournament.id);
     if (existingCourts.length > 0) {
       setCourtNamesInput(existingCourts.map((c) => c.name).join(', '));
@@ -75,7 +87,8 @@ export function TournamentSetupPage() {
     const killGamePoints = showKillGame ? parseInt(killGamePts) || 3 : undefined;
     const courtCount = Math.max(1, parseInt(courts) || 1);
     const targetCourtNames = buildCourtNames(courtCount);
-    updateTournament(id, { name, date, venue, numberOfCourts: courtCount,
+    const resolvedType = tournamentType === 'custom' ? customType.trim() : tournamentType;
+    updateTournament(id, { name, date, venue, numberOfCourts: courtCount, tournamentType: resolvedType || undefined,
       settings: {
         pointsPerSet: parseInt(pts),
         numberOfSets: parseInt(numSets),
@@ -166,6 +179,50 @@ export function TournamentSetupPage() {
               {value:'11',label:'11 groups'},
               {value:'12',label:'12 groups'},
             ]} />
+          <div className="sm:col-span-2">
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Tournament Type</label>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {TOURNAMENT_TYPES.map(tt => (
+                <button
+                  key={tt.value}
+                  type="button"
+                  onClick={() => { setTournamentType(tt.value); setCustomType(''); }}
+                  className={`flex flex-col items-center gap-1 p-3 rounded-xl border-2 transition-all text-center ${
+                    tournamentType === tt.value
+                      ? 'border-primary-400 dark:border-primary-500 bg-primary-50 dark:bg-primary-900/30 ring-2 ring-primary-200 dark:ring-primary-800'
+                      : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600'
+                  }`}
+                >
+                  <span className="text-xl">{tt.emoji}</span>
+                  <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">{tt.label}</span>
+                  <span className="text-[10px] text-slate-400 dark:text-slate-500 leading-tight">{tt.description}</span>
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => setTournamentType('custom')}
+                className={`flex flex-col items-center gap-1 p-3 rounded-xl border-2 transition-all text-center ${
+                  tournamentType === 'custom'
+                    ? 'border-primary-400 dark:border-primary-500 bg-primary-50 dark:bg-primary-900/30 ring-2 ring-primary-200 dark:ring-primary-800'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600'
+                }`}
+              >
+                <span className="text-xl">✏️</span>
+                <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">Custom</span>
+                <span className="text-[10px] text-slate-400 dark:text-slate-500 leading-tight">Define your own type</span>
+              </button>
+            </div>
+            {tournamentType === 'custom' && (
+              <div className="mt-3">
+                <Input
+                  label="Custom Tournament Type"
+                  value={customType}
+                  onChange={(e) => setCustomType(e.target.value)}
+                  placeholder="e.g. Mixed Doubles, Ladies Only"
+                />
+              </div>
+            )}
+          </div>
         </div>
       </Card>
       <Card>

@@ -1,12 +1,12 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { v4 as uuidv4 } from 'uuid';
-import { Tournament, TournamentStatus, TournamentSettings } from '../types';
+import { Tournament, TournamentStatus, TournamentSettings, TournamentType } from '../types';
 
 interface TournamentState {
   tournaments: Record<string, Tournament>;
   activeTournamentId: string | null;
-  createTournament: (data: { name: string; date: string; venue: string; numberOfCourts: number; settings: TournamentSettings }) => string;
+  createTournament: (data: { name: string; date: string; venue: string; numberOfCourts: number; settings: TournamentSettings; tournamentType?: TournamentType }) => string;
   updateTournament: (id: string, data: Partial<Tournament>) => void;
   deleteTournament: (id: string) => void;
   setActiveTournament: (id: string | null) => void;
@@ -88,6 +88,7 @@ export const useTournamentStore = create<TournamentState>()(
           date: new Date().toISOString().split('T')[0],
           venue: source.venue,
           numberOfCourts: source.numberOfCourts,
+          tournamentType: source.tournamentType,
           settings: { ...source.settings },
           status: 'setup',
           createdAt: now,

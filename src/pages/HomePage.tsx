@@ -11,9 +11,11 @@ import { NotificationBell } from '../components/NotificationBell';
 import { TournamentCardSkeleton } from '../components/common/Skeleton';
 import badmintonHero from '../assets/badminton-hero.svg';
 import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
-import { Plus, Trash2, Search, LayoutTemplate, Archive, LogOut, UserCircle, ShieldCheck, Trophy, Copy } from 'lucide-react';
+import organizerManjunath from '../assets/organizer-manjunath.png';
+import organizerNadia from '../assets/organizer-nadia.jpg';
+import { Plus, Trash2, Search, LayoutTemplate, Archive, LogOut, UserCircle, ShieldCheck, Trophy, Copy, Crown, Code2 } from 'lucide-react';
 import { useState, useRef } from 'react';
-import { formatDate, formatTournamentStatus } from '../utils/formatters';
+import { formatDate, formatTournamentStatus, formatTournamentType } from '../utils/formatters';
 import { deleteTournamentCascade } from '../utils/tournamentActions';
 import { useToastStore } from '../stores/toastStore';
 import { useAuth } from '../components/AuthProvider';
@@ -205,7 +207,12 @@ export function HomePage() {
                 <Button variant="secondary" onClick={() => setShowTemplates(true)} size="lg"><LayoutTemplate size={18} /> Use Template</Button>
               </>
             )}
-            <Button variant="ghost" onClick={() => navigate('/leaderboard')} size="lg"><Trophy size={18} /> Leaderboard</Button>
+            <button
+              onClick={() => navigate('/leaderboard')}
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-semibold text-sm shadow-lg shadow-amber-500/25 hover:shadow-amber-500/40 transition-all active:scale-[0.97]"
+            >
+              <Crown size={18} /> Champions & Leaderboard
+            </button>
             <Button variant="ghost" onClick={() => navigate('/archives')} size="lg"><Archive size={18} /> History</Button>
           </div>
         ) : showTemplates ? (
@@ -330,7 +337,10 @@ export function HomePage() {
                   <div className="flex items-center justify-between p-4" onClick={() => navigate(`/tournament/${t.id}`)}>
                     <div className="min-w-0">
                       <h3 className="font-semibold text-slate-900 dark:text-slate-100 truncate">{t.name}</h3>
-                      <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">{t.venue ? `${t.venue} \u00b7 ` : ''}{formatDate(t.date)}</p>
+                      <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+                        {t.venue ? `${t.venue} \u00b7 ` : ''}{formatDate(t.date)}
+                        {t.tournamentType && (() => { const tt = formatTournamentType(t.tournamentType); return <span className="ml-1.5 text-xs text-primary-500 dark:text-primary-400">{tt.emoji} {tt.label}</span>; })()}
+                      </p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <Badge variant={t.status === 'completed' ? 'success' : t.status === 'group_stage' ? 'warning' : t.status === 'knockout' ? 'purple' : 'info'}>
@@ -368,11 +378,56 @@ export function HomePage() {
         )}
       </div>
 
-      {/* Version info */}
-      <div className="max-w-4xl mx-auto px-4 pb-8 text-center">
-        <p className="text-xs text-slate-400 dark:text-slate-500">
-          🏸 Shuttle Smashers Tournament v{APP_VERSION}
-        </p>
+      {/* ═══ Organizers Footer ═══ */}
+      <div className="border-t border-slate-200/60 dark:border-slate-700/60 mt-8">
+        <div className="max-w-4xl mx-auto px-4 py-10">
+          <div className="text-center mb-6">
+            <h3 className="text-sm font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500">Shuttle Smashers Organizers</h3>
+          </div>
+          <div className="flex items-center justify-center gap-8 sm:gap-12">
+            <div className="flex flex-col items-center gap-3">
+              <div className="relative">
+                <img
+                  src={organizerManjunath}
+                  alt="Manjunath K"
+                  className="w-20 h-20 sm:w-24 sm:h-24 rounded-full object-cover border-3 border-primary-200 dark:border-primary-700 shadow-lg"
+                />
+                <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-primary-500 flex items-center justify-center text-white text-xs">🏸</div>
+              </div>
+              <div className="text-center">
+                <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">Manjunath K</p>
+                <p className="text-[10px] text-slate-400 dark:text-slate-500">Organizer</p>
+              </div>
+            </div>
+            <div className="flex flex-col items-center gap-3">
+              <div className="relative">
+                <img
+                  src={organizerNadia}
+                  alt="Nadia D"
+                  className="w-20 h-20 sm:w-24 sm:h-24 rounded-full object-cover border-3 border-primary-200 dark:border-primary-700 shadow-lg"
+                />
+                <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-primary-500 flex items-center justify-center text-white text-xs">🏸</div>
+              </div>
+              <div className="text-center">
+                <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">Nadia D</p>
+                <p className="text-[10px] text-slate-400 dark:text-slate-500">Organizer</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ═══ Developer Signature + Version ═══ */}
+      <div className="border-t border-slate-100 dark:border-slate-800">
+        <div className="max-w-4xl mx-auto px-4 py-6 text-center space-y-2">
+          <div className="flex items-center justify-center gap-2 text-xs text-slate-400 dark:text-slate-500">
+            <Code2 size={12} />
+            <span>Designed & Developed by <span className="font-semibold text-slate-500 dark:text-slate-400">Manjunath K</span></span>
+          </div>
+          <p className="text-[11px] text-slate-300 dark:text-slate-600">
+            🏸 Shuttle Smashers Tournament v{APP_VERSION}
+          </p>
+        </div>
       </div>
 
       <ConfirmDialog

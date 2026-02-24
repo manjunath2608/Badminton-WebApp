@@ -1,4 +1,4 @@
-import { SetScore, MatchStatus, CourtStatus, TournamentStatus, SkillLevel } from '../types';
+import { SetScore, MatchStatus, CourtStatus, TournamentStatus, SkillLevel, TOURNAMENT_TYPES, TournamentType } from '../types';
 
 export function formatDate(dateStr: string): string {
   try {
@@ -53,6 +53,13 @@ export function formatMatchScoreLine(sets: SetScore[] | Record<string, SetScore>
   const setsArray = Array.isArray(sets) ? sets : Object.values(sets);
   if (setsArray.length === 0) return 'vs';
   return setsArray.map(formatSetScore).join(', ');
+}
+
+export function formatTournamentType(type?: TournamentType): { label: string; emoji: string } {
+  if (!type) return { label: '', emoji: '' };
+  const found = TOURNAMENT_TYPES.find(t => t.value === type);
+  if (found) return { label: found.label, emoji: found.emoji };
+  return { label: type, emoji: '🏸' };
 }
 
 export function formatStageName(stage: string): string {

@@ -3,6 +3,13 @@ import { KnockoutBracket } from './knockout';
 export type TournamentStatus = 'setup' | 'registration' | 'group_stage' | 'knockout' | 'completed';
 export type DeuceRule = 'standard' | 'no_deuce';
 export type KnockoutFormat = 'bracket' | 'round_robin_points';
+export type TournamentType = 'random_partner' | 'partner_of_choice' | 'balanced_partner' | string;
+
+export const TOURNAMENT_TYPES: { value: TournamentType; label: string; emoji: string; description: string }[] = [
+  { value: 'random_partner', label: 'Random Partner', emoji: '🎲', description: 'Partners are randomly assigned to each player' },
+  { value: 'partner_of_choice', label: 'Partner of Choice', emoji: '🤝', description: 'Players choose their own partner' },
+  { value: 'balanced_partner', label: 'Balanced Partner', emoji: '⚖️', description: 'Partners assigned to balance skill levels' },
+];
 
 export interface TournamentSettings {
   pointsPerSet: number;
@@ -21,6 +28,7 @@ export interface Tournament {
   date: string;
   venue: string;
   numberOfCourts: number;
+  tournamentType?: TournamentType;
   status: TournamentStatus;
   settings: TournamentSettings;
   knockoutBracket?: KnockoutBracket;
