@@ -64,34 +64,9 @@ function getPointWinner(set: SetScore | undefined): 'pair1' | 'pair2' | undefine
   return undefined;
 }
 
-function isThirdPlaceResultReady(score: MatchScore, settings: TournamentSettings): boolean {
-  if (score.isComplete) return true;
-
-  const configuredSetCount = Math.max(1, settings.numberOfSets || 1);
-  const usesKillGame = configuredSetCount === 3 && !!settings.killGamePoints && settings.killGamePoints > 0;
-
-  if (usesKillGame) {
-    const set1 = score.sets[0];
-    const set2 = score.sets[1];
-    if (!set1?.isComplete || !set2?.isComplete) return false;
-
-    const set1Winner = getPointWinner(set1);
-    const set2Winner = getPointWinner(set2);
-    const splitFirstTwoSets = !!set1Winner && !!set2Winner && set1Winner !== set2Winner;
-    const totalsTied = score.totalPointsPair1 === score.totalPointsPair2;
-
-    if (splitFirstTwoSets && totalsTied) {
-      return !!score.sets[2]?.isComplete;
-    }
-    return true;
-  }
-
-  if (configuredSetCount % 2 === 0) {
-    return score.sets.slice(0, configuredSetCount).every(set => !!set?.isComplete);
-  }
-
-  const setsToWin = Math.floor(configuredSetCount / 2) + 1;
-  return score.setsWonByPair1 >= setsToWin || score.setsWonByPair2 >= setsToWin;
+function isThirdPlaceResultReady(score: MatchScore, _settings: TournamentSettings): boolean {
+  // 3rd place follows same rules as any knockout match — use calculateMatchScore's isComplete
+  return score.isComplete;
 }
 
 function getThirdPlaceWinnerId(score: MatchScore, pair1Id: string, pair2Id: string): string | undefined {

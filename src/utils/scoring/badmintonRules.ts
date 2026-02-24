@@ -133,8 +133,8 @@ export function calculateMatchScore(
   const completeSets = evaluatedSets.map((set, index) => {
     const isKillGame = isKillGameSet(index, settings);
 
-    // Kill game only counts if first two sets are split AND total points are tied.
-    const shouldUseKillGame = setsWonByPair1 === 1 && setsWonByPair2 === 1 && totalPointsPair1 === totalPointsPair2;
+    // Kill game activates whenever first two sets are split 1-1
+    const shouldUseKillGame = setsWonByPair1 === 1 && setsWonByPair2 === 1;
     if (isKillGame && !shouldUseKillGame) {
       return { ...set, isComplete: false, isKillGame };
     }
@@ -168,13 +168,12 @@ export function calculateMatchScore(
 
   if (killGameFormat) {
     const splitFirstTwoSets = setsWonByPair1 === 1 && setsWonByPair2 === 1;
-    const totalsTied = totalPointsPair1 === totalPointsPair2;
     const killGameCompleted = !!completeSets[2]?.isComplete;
 
     baseMatchComplete =
       setsWonByPair1 >= 2 ||
       setsWonByPair2 >= 2 ||
-      (splitFirstTwoSets && (!totalsTied || killGameCompleted));
+      (splitFirstTwoSets && killGameCompleted);
   }
 
   let winnerId: string | undefined;
