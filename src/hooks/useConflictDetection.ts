@@ -12,20 +12,43 @@ export interface ScoreConflict {
 /**
  * Detects when a match score is updated from a remote device while also being
  * edited locally. Shows a conflict warning so the user can choose which version to keep.
+ *
+ * Key design: Only flags a conflict when:
+ *  1. The match is marked as "being edited" (modal open, user hasn't saved yet)
+ *  2. A REMOTE change arrives that differs from the last known score
+ *
+ * Local saves (the user's own edits) are tracked via `recentLocalSaves` so they
+ * are NOT flagged as conflicts, even when Firebase echoes them back.
  */
 export function useConflictDetection(tournamentId: string) {
   const [conflicts, setConflicts] = useState<ScoreConflict[]>([]);
   const localEdits = useRef<Set<string>>(new Set());
   const lastKnownScores = useRef<Record<string, string>>({});
+  // Track match IDs that the user just saved locally — these should not trigger conflicts
+  const recentLocalSaves = useRef<Set<string>>(new Set());
 
   const markEditing = useCallback((matchId: string) => {
     localEdits.current.add(matchId);
+    // Snapshot current score as lastKnown so only truly external changes trigger conflicts
+    const match = useMatchStore.getState().matches[matchId];
+    if (match) {
+      lastKnownScores.current[matchId] = JSON.stringify(match.score);
+    }
     // Auto-clear after 60s in case user abandons edit
     setTimeout(() => localEdits.current.delete(matchId), 60000);
   }, []);
 
   const clearEditing = useCallback((matchId: string) => {
     localEdits.current.delete(matchId);
+    // Mark as a recent local save so the Firebase echo-back doesn't trigger a conflict
+    recentLocalSaves.current.add(matchId);
+    // Update lastKnown to the score we just saved
+    const match = useMatchStore.getState().matches[matchId];
+    if (match) {
+      lastKnownScores.current[matchId] = JSON.stringify(match.score);
+    }
+    // Clear the local save flag after 2s (enough time for Firebase round-trip)
+    setTimeout(() => recentLocalSaves.current.delete(matchId), 2000);
   }, []);
 
   const resolveConflict = useCallback((matchId: string, useRemote: boolean) => {
@@ -59,11 +82,21 @@ export function useConflictDetection(tournamentId: string) {
 
         const currentHash = JSON.stringify(current.score);
         const prevHash = JSON.stringify(prev.score);
-        const lastKnown = lastKnownScores.current[id];
 
         if (currentHash !== prevHash) {
+          // Skip if this is the user's own save echoing back from Firebase
+          if (recentLocalSaves.current.has(id)) {
+            lastKnownScores.current[id] = currentHash;
+            return;
+          }
+
+          const lastKnown = lastKnownScores.current[id];
+
+          // Only flag a conflict when:
+          // - The user has the scoring modal open for this match (localEdits)
+          // - We have a previous score snapshot (lastKnown)
+          // - The incoming score differs from what we last knew
           if (localEdits.current.has(id) && lastKnown && currentHash !== lastKnown) {
-            // Score changed remotely while user is editing locally
             setConflicts((prev) => {
               const existing = prev.find((c) => c.matchId === id);
               if (existing) return prev;
@@ -71,7 +104,7 @@ export function useConflictDetection(tournamentId: string) {
                 ...prev,
                 {
                   matchId: id,
-                  localScore: prev.find((c) => c.matchId === id)?.localScore || JSON.parse(lastKnown),
+                  localScore: JSON.parse(lastKnown),
                   remoteScore: current.score,
                   timestamp: new Date().toISOString(),
                 },

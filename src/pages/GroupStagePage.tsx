@@ -267,6 +267,8 @@ export function GroupStagePage() {
     setScoreErrors([]);
 
     const score = calculateMatchScore(sets, m.pair1Id, m.pair2Id, tournament.settings);
+    // Clear editing BEFORE store update so the subscription doesn't false-flag our own save
+    clearEditing(scoringId);
     if (score.isComplete) {
       completeMatch(scoringId, score);
       addToast({ type: 'success', message: 'Match completed' });
@@ -284,7 +286,6 @@ export function GroupStagePage() {
       updateMatchScore(scoringId, score);
       addToast({ type: 'info', message: 'Score saved' });
     }
-    clearEditing(scoringId);
     setScoringId(null);
   };
   saveScoreRef.current = saveScore;
