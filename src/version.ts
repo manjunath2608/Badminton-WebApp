@@ -1,6 +1,17 @@
-export const APP_VERSION = '6.1.0';
+export const APP_VERSION = '6.2.0';
 export const BUILD_DATE = '2026-02-25';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '6.2.0',
+    date: '2026-02-25',
+    changes: [
+      'Unified footer with 3D gradient background — organizers, about us, and dev signature in one section',
+      'About Us section — community welcome message with contact info for new members',
+      'Organizer contact links — clickable phone and email for Manjunath K and Nadia D',
+      'Middle divider section with subtle 3D background between content and footer',
+      'Two-column responsive layout — organizer photos left, about text right',
+    ],
+  },
   {
     version: '6.1.0',
     date: '2026-02-25',

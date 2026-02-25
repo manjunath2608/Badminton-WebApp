@@ -13,7 +13,7 @@ import badmintonHero from '../assets/badminton-hero.svg';
 import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
 import organizerManjunath from '../assets/organizer-manjunath.png';
 import organizerNadia from '../assets/organizer-nadia.jpg';
-import { Plus, Trash2, Search, LayoutTemplate, Archive, LogOut, UserCircle, ShieldCheck, Copy, Crown, Code2 } from 'lucide-react';
+import { Plus, Trash2, Search, LayoutTemplate, Archive, LogOut, UserCircle, ShieldCheck, Copy, Crown, Code2, Phone, Mail } from 'lucide-react';
 import { useState, useRef } from 'react';
 import { formatDate, formatTournamentStatus, formatTournamentType } from '../utils/formatters';
 import { deleteTournamentCascade } from '../utils/tournamentActions';
@@ -387,55 +387,117 @@ export function HomePage() {
         )}
       </div>
 
-      {/* ═══ Organizers Footer ═══ */}
-      <div className="border-t border-slate-200/60 dark:border-slate-700/60 mt-4">
-        <div className="max-w-4xl mx-auto px-4 py-10">
-          <div className="text-center mb-6">
-            <h3 className="text-sm font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500">Shuttle Smashers Organizers</h3>
-          </div>
-          <div className="flex items-center justify-center gap-8 sm:gap-12">
-            <div className="flex flex-col items-center gap-3">
-              <div className="relative">
-                <img
-                  src={organizerManjunath}
-                  alt="Manjunath K"
-                  className="w-20 h-20 sm:w-24 sm:h-24 rounded-full object-cover border-3 border-primary-200 dark:border-primary-700 shadow-lg"
-                />
-                <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-primary-500 flex items-center justify-center text-white text-xs">🏸</div>
-              </div>
-              <div className="text-center">
-                <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">Manjunath K</p>
-                <p className="text-[10px] text-slate-400 dark:text-slate-500">Organizer</p>
-              </div>
-            </div>
-            <div className="flex flex-col items-center gap-3">
-              <div className="relative">
-                <img
-                  src={organizerNadia}
-                  alt="Nadia D"
-                  className="w-20 h-20 sm:w-24 sm:h-24 rounded-full object-cover border-3 border-primary-200 dark:border-primary-700 shadow-lg"
-                />
-                <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-primary-500 flex items-center justify-center text-white text-xs">🏸</div>
-              </div>
-              <div className="text-center">
-                <p className="text-sm font-semibold text-slate-800 dark:text-slate-200">Nadia D</p>
-                <p className="text-[10px] text-slate-400 dark:text-slate-500">Organizer</p>
-              </div>
-            </div>
-          </div>
+      {/* ═══ Middle Divider with 3D Background ═══ */}
+      <div className="relative overflow-hidden">
+        <img src={badmintonHero} alt="" className="absolute inset-0 h-full w-full object-cover" />
+        <div className="absolute inset-0 bg-gradient-to-r from-slate-950/60 via-slate-900/50 to-teal-900/40" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_50%,rgba(52,211,153,0.10),transparent_60%)]" />
+        <div className="relative z-10 max-w-4xl mx-auto px-4 py-8 text-center">
+          <p className="text-white/70 text-sm font-medium tracking-wide">
+            🏸 Every rally counts. Every player matters. 🏸
+          </p>
         </div>
       </div>
 
-      {/* ═══ Developer Signature + Version ═══ */}
-      <div className="border-t border-slate-100 dark:border-slate-800">
-        <div className="max-w-4xl mx-auto px-4 py-6 text-center space-y-2">
-          <div className="flex items-center justify-center gap-2 text-xs text-slate-400 dark:text-slate-500">
-            <Code2 size={12} />
-            <span>Designed & Developed by <span className="font-semibold text-slate-500 dark:text-slate-400">Manjunath K</span></span>
+      {/* ═══ Unified Footer: About Us + Organizers + Dev Signature ═══ */}
+      <div className="relative overflow-hidden">
+        <img src={badmintonHero} alt="" className="absolute inset-0 h-full w-full object-cover" />
+        <div className="absolute inset-0 bg-gradient-to-r from-slate-950/85 via-slate-900/80 to-teal-900/70" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_80%_50%,rgba(52,211,153,0.12),transparent_60%)]" />
+
+        <div className="relative z-10">
+          <div className="max-w-4xl mx-auto px-4 py-10 sm:py-14">
+            {/* Section Header */}
+            <div className="text-center mb-8">
+              <h3 className="text-sm font-bold uppercase tracking-widest text-white/50">
+                Shuttle Smashers Organizers
+              </h3>
+            </div>
+
+            {/* Two-column: Organizers LEFT, About Us RIGHT */}
+            <div className="flex flex-col md:flex-row gap-8 md:gap-12 items-start">
+
+              {/* LEFT: Organizer Photos + Contact Info */}
+              <div className="flex flex-col gap-6 md:w-2/5">
+                {/* Manjunath */}
+                <div className="flex items-start gap-4">
+                  <div className="relative shrink-0">
+                    <img
+                      src={organizerManjunath}
+                      alt="Manjunath K"
+                      className="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover border-2 border-white/20 shadow-lg"
+                    />
+                    <div className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-primary-500 flex items-center justify-center text-white text-[10px]">🏸</div>
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-white">Manjunath K</p>
+                    <p className="text-[10px] text-white/40 mb-2">Organizer</p>
+                    <div className="flex flex-col gap-1">
+                      <a href="tel:+46735162181" className="flex items-center gap-1.5 text-xs text-white/60 hover:text-emerald-300 transition-colors">
+                        <Phone size={11} className="shrink-0" />
+                        <span>+46 73 516 2181</span>
+                      </a>
+                      <a href="mailto:manjunath2608@gmail.com" className="flex items-center gap-1.5 text-xs text-white/60 hover:text-emerald-300 transition-colors">
+                        <Mail size={11} className="shrink-0" />
+                        <span>manjunath2608@gmail.com</span>
+                      </a>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Nadia */}
+                <div className="flex items-start gap-4">
+                  <div className="relative shrink-0">
+                    <img
+                      src={organizerNadia}
+                      alt="Nadia D"
+                      className="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover border-2 border-white/20 shadow-lg"
+                    />
+                    <div className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-primary-500 flex items-center justify-center text-white text-[10px]">🏸</div>
+                  </div>
+                  <div>
+                    <p className="text-sm font-semibold text-white">Nadia D</p>
+                    <p className="text-[10px] text-white/40 mb-2">Organizer</p>
+                    <div className="flex flex-col gap-1">
+                      <a href="tel:+46707714692" className="flex items-center gap-1.5 text-xs text-white/60 hover:text-emerald-300 transition-colors">
+                        <Phone size={11} className="shrink-0" />
+                        <span>+46 70 771 4692</span>
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* RIGHT: About Us */}
+              <div className="md:w-3/5">
+                <h4 className="text-base font-bold text-white mb-3">About Us</h4>
+                <p className="text-sm text-white/80 leading-relaxed mb-2 font-medium">
+                  Welcome to The Elite badminton Squad 💥
+                </p>
+                <p className="text-sm text-white/60 leading-relaxed italic mb-3">
+                  Play hard. Sweat more. Laugh the loudest. Repeat every week.
+                </p>
+                <p className="text-sm text-white/60 leading-relaxed mb-4">
+                  We're a community of badminton enthusiasts who show up for the rallies and stay for the vibes. Whether you're here for sharp smashes, long defensive battles, or just a great Sunday workout — you're in the right place.
+                </p>
+                <p className="text-sm text-white/50 leading-relaxed">
+                  To become a member of our group reach out to:<br />
+                  <span className="text-white/70 font-medium">Message Nadia or Manjunath</span>
+                </p>
+              </div>
+            </div>
+
+            {/* Developer Signature + Version (merged) */}
+            <div className="mt-10 pt-6 border-t border-white/10 text-center space-y-1.5">
+              <div className="flex items-center justify-center gap-2 text-xs text-white/40">
+                <Code2 size={12} />
+                <span>Designed & Developed by <span className="font-semibold text-white/55">Manjunath K</span></span>
+              </div>
+              <p className="text-[11px] text-white/25">
+                🏸 Shuttle Smashers Tournament v{APP_VERSION}
+              </p>
+            </div>
           </div>
-          <p className="text-[11px] text-slate-300 dark:text-slate-600">
-            🏸 Shuttle Smashers Tournament v{APP_VERSION}
-          </p>
         </div>
       </div>
 
