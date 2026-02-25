@@ -13,7 +13,7 @@ import badmintonHero from '../assets/badminton-hero.svg';
 import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
 import organizerManjunath from '../assets/organizer-manjunath.png';
 import organizerNadia from '../assets/organizer-nadia.jpg';
-import { Plus, Trash2, Search, LayoutTemplate, Archive, LogOut, UserCircle, ShieldCheck, Trophy, Copy, Crown, Code2 } from 'lucide-react';
+import { Plus, Trash2, Search, LayoutTemplate, Archive, LogOut, UserCircle, ShieldCheck, Copy, Crown, Code2 } from 'lucide-react';
 import { useState, useRef } from 'react';
 import { formatDate, formatTournamentStatus, formatTournamentType } from '../utils/formatters';
 import { deleteTournamentCascade } from '../utils/tournamentActions';
@@ -125,82 +125,91 @@ export function HomePage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white dark:from-slate-900 dark:to-slate-900">
-      <div className="relative min-h-[72vh] overflow-hidden border-b border-slate-200/60 dark:border-slate-700/60">
+      {/* ═══ Compact Hero Banner ═══ */}
+      <div className="relative overflow-hidden border-b border-slate-200/60 dark:border-slate-700/60">
         <img
           src={badmintonHero}
-          alt="Badminton hero artwork"
+          alt=""
           className="absolute inset-0 h-full w-full object-cover"
         />
-        <div className="absolute inset-0 bg-gradient-to-br from-slate-950/72 via-slate-900/58 to-teal-900/56" />
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_20%,rgba(255,255,255,0.22),transparent_48%),radial-gradient(circle_at_82%_68%,rgba(52,211,153,0.30),transparent_48%)]" />
+        <div className="absolute inset-0 bg-gradient-to-r from-slate-950/80 via-slate-900/70 to-teal-900/60" />
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_80%_50%,rgba(52,211,153,0.18),transparent_60%)]" />
 
-        {/* User badge - top right */}
-        {isConfigured && appUser && (
-          <div className="absolute top-4 right-4 z-20 flex items-center gap-2 safe-area-pt">
-            <div className="[&_button]:text-white/70 [&_button]:hover:text-white [&_button]:hover:bg-white/25 [&_.bg-red-500]:bg-red-400">
-              <NotificationBell />
+        <div className="relative z-10 safe-area-pt">
+          {/* Top row: logo + user controls */}
+          <div className="flex items-center justify-between px-4 sm:px-6 pt-4 pb-2">
+            {/* Logo + brand */}
+            <div className="flex items-center gap-3">
+              <img
+                src={shuttleSmashersLogo}
+                alt="Shuttle Smashers"
+                className="w-11 h-11 rounded-full border-2 border-white/50 object-cover bg-white/90 shadow-lg"
+              />
+              <div className="hidden sm:block">
+                <h1 className="text-base font-bold text-white leading-tight">Shuttle Smashers</h1>
+                <p className="text-[11px] text-white/60">Tournament Manager</p>
+              </div>
             </div>
-            <button
-              onClick={() => navigate('/profile')}
-              className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/15 backdrop-blur-sm border border-white/20 hover:bg-white/25 transition-colors cursor-pointer"
-              title="Profile"
-            >
-              {appUser.photoURL ? (
-                <img src={appUser.photoURL} alt="" className="w-6 h-6 rounded-full object-cover border border-white/40" referrerPolicy="no-referrer" />
-              ) : (
-                <UserCircle size={18} className="text-white/80" />
-              )}
-              <span className="text-xs font-medium text-white/90">{appUser.displayName || 'User'}</span>
-              <span className="text-[10px] text-white/60">{roleInfo?.emoji}</span>
-            </button>
-            {canManageUsers && (
-              <button
-                onClick={() => navigate('/users')}
-                className="p-2 rounded-full bg-white/15 backdrop-blur-sm border border-white/20 text-white/70 hover:text-white hover:bg-white/25 transition-colors"
-                title="Manage Users"
-              >
-                <ShieldCheck size={14} />
-              </button>
-            )}
-            <button
-              onClick={handleSignOut}
-              className="p-2 rounded-full bg-white/15 backdrop-blur-sm border border-white/20 text-white/70 hover:text-white hover:bg-white/25 transition-colors"
-              title="Sign out"
-            >
-              <LogOut size={14} />
-            </button>
-          </div>
-        )}
 
-        <div className="relative z-10 mx-auto flex min-h-[72vh] max-w-5xl flex-col items-center justify-center px-4 py-16 text-center">
-          <img
-            src={shuttleSmashersLogo}
-            alt="Shuttle Smashers logo"
-            className="w-24 h-24 sm:w-28 sm:h-28 rounded-full border-2 border-white/70 mb-5 shadow-2xl shadow-primary-950/45 object-cover bg-white/90"
-          />
-          <h1 className="text-4xl sm:text-5xl font-black text-white mb-3 tracking-tight">
-            🏸 Welcome to Shuttle Smashers Tournament 🏸
-          </h1>
-          <p className="text-slate-100/90 text-base sm:text-lg max-w-2xl">
-            Smash it. Win it. Own the court.
-          </p>
+            {/* User controls */}
+            {isConfigured && appUser && (
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <div className="[&_button]:text-white/70 [&_button]:hover:text-white [&_button]:hover:bg-white/25 [&_.bg-red-500]:bg-red-400">
+                  <NotificationBell />
+                </div>
+                <button
+                  onClick={() => navigate('/profile')}
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/12 backdrop-blur-sm border border-white/15 hover:bg-white/20 transition-colors"
+                  title="Profile"
+                >
+                  {appUser.photoURL ? (
+                    <img src={appUser.photoURL} alt="" className="w-5 h-5 rounded-full object-cover border border-white/40" referrerPolicy="no-referrer" />
+                  ) : (
+                    <UserCircle size={16} className="text-white/80" />
+                  )}
+                  <span className="text-[11px] font-medium text-white/90 hidden sm:inline">{appUser.displayName || 'User'}</span>
+                  <span className="text-[10px] text-white/50">{roleInfo?.emoji}</span>
+                </button>
+                {canManageUsers && (
+                  <button
+                    onClick={() => navigate('/users')}
+                    className="p-1.5 rounded-full bg-white/12 border border-white/15 text-white/60 hover:text-white hover:bg-white/20 transition-colors"
+                    title="Manage Users"
+                  >
+                    <ShieldCheck size={13} />
+                  </button>
+                )}
+                <button
+                  onClick={handleSignOut}
+                  className="p-1.5 rounded-full bg-white/12 border border-white/15 text-white/60 hover:text-white hover:bg-white/20 transition-colors"
+                  title="Sign out"
+                >
+                  <LogOut size={13} />
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Hero text + tagline */}
+          <div className="px-4 sm:px-6 pt-3 pb-6 sm:pb-8 text-center">
+            <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
+              🏸 Shuttle Smashers Tournament 🏸
+            </h2>
+            <p className="text-white/70 text-sm mt-1.5">Smash it. Win it. Own the court.</p>
+            {isConfigured && appUser && (
+              <p className="text-[11px] text-white/40 mt-1.5">
+                Signed in as <span className="text-white/60">{appUser.displayName || appUser.email}</span> {roleInfo?.emoji} {roleInfo?.label}
+              </p>
+            )}
+          </div>
         </div>
       </div>
 
-      <div className="max-w-4xl mx-auto px-4 py-10">
-        {/* Hero Section */}
-        <div className="text-center mb-8 animate-fadeIn">
-          <p className="text-slate-500 dark:text-slate-400">Create and manage tournaments across setup, groups, and knockout stages.</p>
-          {isConfigured && appUser && (
-            <p className="text-xs text-slate-400 dark:text-slate-500 mt-2">
-              Signed in as <span className="font-medium">{appUser.displayName || appUser.email}</span> {roleInfo?.emoji} {roleInfo?.label}
-            </p>
-          )}
-        </div>
-
-        {/* Create / Template / Archives / Leaderboard Buttons */}
+      {/* ═══ Main Content ═══ */}
+      <div className="max-w-4xl mx-auto px-4 py-6 sm:py-8">
+        {/* Action Buttons */}
         {!showCreate && !showTemplates ? (
-          <div className="flex flex-wrap justify-center gap-3 mb-8">
+          <div className="flex flex-wrap justify-center gap-3 mb-6">
             {canCreateTournament && (
               <>
                 <Button onClick={() => setShowCreate(true)} size="lg"><Plus size={20} /> Create Tournament</Button>
@@ -216,7 +225,7 @@ export function HomePage() {
             <Button variant="ghost" onClick={() => navigate('/archives')} size="lg"><Archive size={18} /> History</Button>
           </div>
         ) : showTemplates ? (
-          <Card className="mb-8 animate-fadeIn">
+          <Card className="mb-6 animate-fadeIn">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">📋 Choose a Template</h2>
               <Button variant="ghost" size="sm" onClick={() => setShowTemplates(false)}>Cancel</Button>
@@ -250,7 +259,7 @@ export function HomePage() {
             </div>
           </Card>
         ) : (
-          <Card className="mb-8 animate-fadeIn">
+          <Card className="mb-6 animate-fadeIn">
             <div className="flex items-center justify-between mb-4">
               <div>
                 <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
@@ -292,7 +301,7 @@ export function HomePage() {
 
         {/* Loading skeletons */}
         {showSkeletons && (
-          <div className="space-y-3 mb-8">
+          <div className="space-y-3 mb-6">
             <TournamentCardSkeleton />
             <TournamentCardSkeleton />
             <TournamentCardSkeleton />
@@ -379,7 +388,7 @@ export function HomePage() {
       </div>
 
       {/* ═══ Organizers Footer ═══ */}
-      <div className="border-t border-slate-200/60 dark:border-slate-700/60 mt-8">
+      <div className="border-t border-slate-200/60 dark:border-slate-700/60 mt-4">
         <div className="max-w-4xl mx-auto px-4 py-10">
           <div className="text-center mb-6">
             <h3 className="text-sm font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500">Shuttle Smashers Organizers</h3>

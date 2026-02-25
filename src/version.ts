@@ -1,6 +1,15 @@
-export const APP_VERSION = '6.0.0';
-export const BUILD_DATE = '2026-02-24';
+export const APP_VERSION = '6.1.0';
+export const BUILD_DATE = '2026-02-25';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '6.1.0',
+    date: '2026-02-25',
+    changes: [
+      'Compact home page hero — logo moved to top-left, content visible without scrolling',
+      'Streamlined header bar with brand, user controls, and sign-out in one row',
+      'Hall of Fame page — clean podium-only view without stats clutter',
+    ],
+  },
   {
     version: '6.0.0',
     date: '2026-02-24',
