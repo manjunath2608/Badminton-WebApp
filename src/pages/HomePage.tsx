@@ -387,18 +387,6 @@ export function HomePage() {
         )}
       </div>
 
-      {/* ═══ Middle Divider with 3D Background ═══ */}
-      <div className="relative overflow-hidden">
-        <img src={badmintonHero} alt="" className="absolute inset-0 h-full w-full object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-r from-slate-950/60 via-slate-900/50 to-teal-900/40" />
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_50%,rgba(52,211,153,0.10),transparent_60%)]" />
-        <div className="relative z-10 max-w-4xl mx-auto px-4 py-8 text-center">
-          <p className="text-white/70 text-sm font-medium tracking-wide">
-            🏸 Every rally counts. Every player matters. 🏸
-          </p>
-        </div>
-      </div>
-
       {/* ═══ Unified Footer: About Us + Organizers + Dev Signature ═══ */}
       <div className="relative overflow-hidden">
         <img src={badmintonHero} alt="" className="absolute inset-0 h-full w-full object-cover" />
