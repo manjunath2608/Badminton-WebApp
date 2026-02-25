@@ -211,7 +211,7 @@ export function HomePage() {
               onClick={() => navigate('/leaderboard')}
               className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-semibold text-sm shadow-lg shadow-amber-500/25 hover:shadow-amber-500/40 transition-all active:scale-[0.97]"
             >
-              <Crown size={18} /> Champions & Leaderboard
+              <Crown size={18} /> Hall of Fame
             </button>
             <Button variant="ghost" onClick={() => navigate('/archives')} size="lg"><Archive size={18} /> History</Button>
           </div>
