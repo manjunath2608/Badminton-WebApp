@@ -143,11 +143,11 @@ export function HomePage() {
               <img
                 src={shuttleSmashersLogo}
                 alt="Shuttle Smashers"
-                className="w-11 h-11 rounded-full border-2 border-white/50 object-cover bg-white/90 shadow-lg"
+                className="w-14 h-14 sm:w-16 sm:h-16 rounded-full border-2 border-white/50 object-cover bg-white/90 shadow-lg"
               />
-              <div className="hidden sm:block">
-                <h1 className="text-base font-bold text-white leading-tight">Shuttle Smashers</h1>
-                <p className="text-[11px] text-white/60">Tournament Manager</p>
+              <div>
+                <h1 className="text-sm sm:text-base font-bold text-white leading-tight">Shuttle Smashers</h1>
+                <p className="text-[10px] sm:text-[11px] text-white/60">Tournament Manager</p>
               </div>
             </div>
 
