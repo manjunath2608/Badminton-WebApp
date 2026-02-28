@@ -1,6 +1,7 @@
 import { useNavigate, useLocation, useParams } from 'react-router-dom';
 import { LayoutDashboard, Users, Grid3X3, Trophy, BarChart3, Timer, Settings, MoreHorizontal, Share2, History, Megaphone } from 'lucide-react';
 import { useState } from 'react';
+import { usePermissions } from '../hooks/usePermissions';
 
 const navItems = [
   { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, path: '' },
@@ -10,12 +11,12 @@ const navItems = [
   { key: 'stats', label: 'Stats', icon: BarChart3, path: '/stats' },
 ];
 
-const moreItems = [
+const allMoreItems: { key: string; label: string; icon: any; path: string; adminOnly?: boolean }[] = [
   { key: 'courts', label: '🏟️ Courts', icon: Timer, path: '/courts' },
   { key: 'announcements', label: '📢 Announcements', icon: Megaphone, path: '/announcements' },
   { key: 'share', label: '🔗 Share', icon: Share2, path: '/share' },
   { key: 'history', label: '📜 History', icon: History, path: '/history' },
-  { key: 'setup', label: '⚙️ Settings', icon: Settings, path: '/setup' },
+  { key: 'setup', label: '⚙️ Settings', icon: Settings, path: '/setup', adminOnly: true },
 ];
 
 export function BottomNav() {
@@ -23,11 +24,13 @@ export function BottomNav() {
   const navigate = useNavigate();
   const location = useLocation();
   const [showMore, setShowMore] = useState(false);
+  const { canEditSettings } = usePermissions();
 
   if (!id) return null;
 
   const basePath = `/tournament/${id}`;
   const currentPath = location.pathname.replace(basePath, '') || '';
+  const moreItems = allMoreItems.filter(item => !item.adminOnly || canEditSettings);
 
   return (
     <>

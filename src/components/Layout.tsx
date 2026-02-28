@@ -10,12 +10,13 @@ import { SyncStatusIndicator } from './SyncStatusIndicator';
 import { NotificationBell } from './NotificationBell';
 import { useSyncStatus } from './FirebaseSyncProvider';
 import { useAuth } from './AuthProvider';
+import { usePermissions } from '../hooks/usePermissions';
 import { APP_VERSION } from '../version';
 import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
 import { ROLE_PERMISSIONS } from '../types/auth';
 import { useMatchNotifications } from '../hooks/useMatchNotifications';
 
-const navItems = [
+const navItems: { to: string; label: string; icon: any; adminOnly?: boolean }[] = [
   { to: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: 'registration', label: 'Teams', icon: Users },
   { to: 'groups', label: 'Groups', icon: Grid3X3 },
@@ -25,7 +26,7 @@ const navItems = [
   { to: 'announcements', label: 'Announcements', icon: Megaphone },
   { to: 'share', label: 'Share', icon: Share2 },
   { to: 'history', label: 'History', icon: History },
-  { to: 'setup', label: 'Settings', icon: Settings },
+  { to: 'setup', label: 'Settings', icon: Settings, adminOnly: true },
 ];
 
 export function Layout() {
@@ -34,6 +35,7 @@ export function Layout() {
   const tournament = useTournamentStore((s) => (id ? s.tournaments[id] : undefined));
   const syncStatus = useSyncStatus();
   const { appUser, signOut, isConfigured } = useAuth();
+  const { canEditSettings } = usePermissions();
 
   // Auto-trigger match notifications for admin/editor users
   useMatchNotifications(id || '');
@@ -97,7 +99,7 @@ export function Layout() {
         </div>
 
         <nav className="flex-1 p-3 space-y-0.5 overflow-y-auto">
-          {navItems.map((item) => (
+          {navItems.filter(item => !item.adminOnly || canEditSettings).map((item) => (
             <NavLink key={item.to} to={`/tournament/${id}/${item.to}`}
               className={({ isActive }) => `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 ${isActive ? 'bg-primary-50 text-primary-700 shadow-sm shadow-primary-100/50 dark:bg-primary-900/30 dark:text-primary-400' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200'}`}>
               <item.icon size={18} />{item.label}

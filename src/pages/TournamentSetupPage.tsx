@@ -8,13 +8,15 @@ import { Button } from '../components/common/Button';
 import { Input } from '../components/common/Input';
 import { Select } from '../components/common/Select';
 import { Modal } from '../components/common/Modal';
-import { BookmarkPlus } from 'lucide-react';
+import { BookmarkPlus, ShieldAlert } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { KnockoutFormat, TOURNAMENT_TYPES } from '../types';
+import { usePermissions } from '../hooks/usePermissions';
 
 export function TournamentSetupPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const { canEditSettings } = usePermissions();
   const tournament = useTournamentStore((s) => id ? s.tournaments[id] : undefined);
   const updateTournament = useTournamentStore((s) => s.updateTournament);
   const setStatus = useTournamentStore((s) => s.setTournamentStatus);
@@ -72,6 +74,18 @@ export function TournamentSetupPage() {
   }, [tournament, getCourtsByTournament]);
 
   if (!tournament || !id) return null;
+
+  // Only admins can access tournament settings
+  if (!canEditSettings) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 text-center">
+        <ShieldAlert size={48} className="text-slate-300 dark:text-slate-600 mb-4" />
+        <h2 className="text-xl font-bold text-slate-800 dark:text-slate-200 mb-2">Access Denied</h2>
+        <p className="text-slate-500 dark:text-slate-400 mb-4">Only admins can modify tournament settings.</p>
+        <Button onClick={() => navigate(`/tournament/${id}`)}>Go to Dashboard</Button>
+      </div>
+    );
+  }
 
   const showKillGame = numSets === '3';
 

@@ -40,12 +40,12 @@ export function ProfilePage() {
 
   const handleRequestAdmin = async () => {
     setSubmittingReq(true);
-    const ok = await submitAdminRequest(appUser);
-    if (ok) {
+    const result = await submitAdminRequest(appUser);
+    if (result.ok) {
       addToast({ type: 'success', message: 'Admin access requested! An admin will review it.' });
       setAdminReq({ uid: appUser.uid, displayName: appUser.displayName, email: appUser.email, status: 'pending', requestedAt: new Date().toISOString() });
     } else {
-      addToast({ type: 'error', message: 'Failed to submit request' });
+      addToast({ type: 'error', message: result.error || 'Failed to submit request' });
     }
     setSubmittingReq(false);
   };

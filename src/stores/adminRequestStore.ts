@@ -9,24 +9,57 @@ import { updateUserRole } from './authStore';
  * Plain exported functions (no Zustand) — same pattern as authStore.
  */
 
+/** Strip undefined values to prevent Firebase write failures */
+function cleanForFirebase(obj: Record<string, any>): Record<string, any> {
+  const cleaned: Record<string, any> = {};
+  for (const [key, value] of Object.entries(obj)) {
+    if (value !== undefined) {
+      cleaned[key] = value;
+    }
+  }
+  return cleaned;
+}
+
 /** Submit an admin access request */
-export async function submitAdminRequest(user: AppUser): Promise<boolean> {
+export async function submitAdminRequest(user: AppUser): Promise<{ ok: boolean; error?: string }> {
   const db = getFirebaseDatabase();
-  if (!db) return false;
+  if (!db) return { ok: false, error: 'Firebase not configured' };
+
+  if (!user.uid) {
+    return { ok: false, error: 'User ID is missing' };
+  }
+
   try {
-    const request: AdminRequest = {
+    // Check if a pending request already exists
+    const existingSnap = await get(ref(db, `adminRequests/${user.uid}`));
+    if (existingSnap.exists()) {
+      const existing = existingSnap.val() as AdminRequest;
+      if (existing.status === 'pending') {
+        return { ok: false, error: 'You already have a pending admin request' };
+      }
+    }
+
+    const request = cleanForFirebase({
       uid: user.uid,
-      displayName: user.displayName,
-      email: user.email,
+      displayName: user.displayName || null,
+      email: user.email || null,
       status: 'pending',
       requestedAt: new Date().toISOString(),
-    };
-    // Don't include resolvedAt/resolvedBy — Firebase rejects undefined
+    });
+
     await set(ref(db, `adminRequests/${user.uid}`), request);
-    return true;
-  } catch (err) {
+    return { ok: true };
+  } catch (err: any) {
     console.error('Failed to submit admin request:', err);
-    return false;
+    // Provide a user-friendly error message based on common Firebase errors
+    const code = err?.code || '';
+    if (code === 'PERMISSION_DENIED' || code.includes('permission')) {
+      return { ok: false, error: 'Permission denied. Please contact an admin directly.' };
+    }
+    if (code === 'NETWORK_ERROR' || code.includes('network')) {
+      return { ok: false, error: 'Network error. Check your connection and try again.' };
+    }
+    return { ok: false, error: err?.message || 'Failed to submit request. Please try again.' };
   }
 }
 

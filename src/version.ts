@@ -1,6 +1,16 @@
-export const APP_VERSION = '6.2.1';
+export const APP_VERSION = '6.2.2';
 export const BUILD_DATE = '2026-02-28';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '6.2.2',
+    date: '2026-02-28',
+    changes: [
+      'Settings tab hidden from viewers and editors — only admins can see and access it',
+      'Permission guard on Tournament Settings page — non-admins see Access Denied',
+      'Admin request error handling improved — specific error messages instead of generic failure',
+      'Duplicate admin request prevention — warns if a pending request already exists',
+    ],
+  },
   {
     version: '6.2.1',
     date: '2026-02-28',
