@@ -79,8 +79,10 @@ export function GroupStagePage() {
   });
 
   // Compute maxSets safely for the keyboard hook (tournament may be undefined)
-  const _kbSetCount = Math.max(1, tournament?.settings?.numberOfSets || 1);
-  const _kbHasKillGame = _kbSetCount === 3 && !!(tournament?.settings?.killGamePoints) && (tournament?.settings?.killGamePoints ?? 0) > 0;
+  const _kbRawSets = tournament?.settings?.numberOfSets || 1;
+  const _kbSetCount = Math.max(1, _kbRawSets === 2 ? 3 : _kbRawSets);
+  const _kbKillGamePts = _kbRawSets === 2 ? (tournament?.settings?.killGamePoints || 3) : (tournament?.settings?.killGamePoints ?? 0);
+  const _kbHasKillGame = _kbSetCount === 3 && _kbKillGamePts > 0;
 
   // Keyboard shortcuts for desktop scoring (must be called before any early returns)
   useKeyboardScoring({
@@ -106,8 +108,19 @@ export function GroupStagePage() {
     return courts[groupIndex % courts.length].id;
   };
 
-  const configuredSetCount = Math.max(1, tournament.settings.numberOfSets || 1);
-  const killGamePoints = tournament.settings.killGamePoints;
+  // If best-of-2, auto-upgrade to best-of-3 with a kill game tiebreaker (same as knockout)
+  const groupScoringSettings = useMemo(() => {
+    if (tournament.settings.numberOfSets === 2) {
+      return {
+        ...tournament.settings,
+        numberOfSets: 3,
+        killGamePoints: tournament.settings.killGamePoints || 3,
+      };
+    }
+    return tournament.settings;
+  }, [tournament]);
+  const configuredSetCount = Math.max(1, groupScoringSettings.numberOfSets || 1);
+  const killGamePoints = groupScoringSettings.killGamePoints;
   const hasKillGame = configuredSetCount === 3 && !!killGamePoints && killGamePoints > 0;
   const knockoutAdvancersPerGroup = tournament.settings.pairsAdvancingPerGroup || 1;
 
@@ -258,15 +271,15 @@ export function GroupStagePage() {
     const m = getMatch(scoringId);
     if (!m) return;
 
-    // Validate before saving
-    const validation = validateMatchSets(sets, tournament.settings);
+    // Validate before saving (use groupScoringSettings which includes kill game auto-upgrade)
+    const validation = validateMatchSets(sets, groupScoringSettings);
     if (!validation.valid) {
       setScoreErrors(validation.errors);
       return;
     }
     setScoreErrors([]);
 
-    const score = calculateMatchScore(sets, m.pair1Id, m.pair2Id, tournament.settings);
+    const score = calculateMatchScore(sets, m.pair1Id, m.pair2Id, groupScoringSettings);
     // Clear editing BEFORE store update so the subscription doesn't false-flag our own save
     clearEditing(scoringId);
     if (score.isComplete) {
