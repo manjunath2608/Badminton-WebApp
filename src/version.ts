@@ -1,6 +1,15 @@
-export const APP_VERSION = '6.2.0';
-export const BUILD_DATE = '2026-02-25';
+export const APP_VERSION = '6.2.1';
+export const BUILD_DATE = '2026-02-28';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '6.2.1',
+    date: '2026-02-28',
+    changes: [
+      'Fix kill game not appearing in knockout stage when sets are tied 1-1',
+      'Fix kill game not appearing in group stage for best-of-2 tournaments',
+      'Removed incorrect total-points-equal check that blocked kill game display',
+    ],
+  },
   {
     version: '6.2.0',
     date: '2026-02-25',

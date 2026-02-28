@@ -330,14 +330,11 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   const getShowKillGame = () => {
     if (!hasKillGame || sets.length < 3) return false;
     let s1Won = 0, s2Won = 0;
-    let p1Total = 0, p2Total = 0;
     for (let i = 0; i < 2; i++) {
       if (sets[i].pair1Points > sets[i].pair2Points) s1Won++;
       else if (sets[i].pair2Points > sets[i].pair1Points) s2Won++;
-      p1Total += sets[i].pair1Points || 0;
-      p2Total += sets[i].pair2Points || 0;
     }
-    return s1Won === 1 && s2Won === 1 && p1Total === p2Total;
+    return s1Won === 1 && s2Won === 1;
   };
   const showKillGame = getShowKillGame();
 
