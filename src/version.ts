@@ -1,6 +1,16 @@
-export const APP_VERSION = '6.2.4';
+export const APP_VERSION = '6.2.5';
 export const BUILD_DATE = '2026-02-28';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '6.2.5',
+    date: '2026-02-28',
+    changes: [
+      'Profile page works when RTDB profile is unavailable — falls back to Firebase Auth data',
+      'Name, email, provider, and sign-out visible on Profile even without synced database profile',
+      'Phone number and admin access request available from Profile without RTDB profile',
+      'Warning banner shown when profile is not fully synced with database',
+    ],
+  },
   {
     version: '6.2.4',
     date: '2026-02-28',

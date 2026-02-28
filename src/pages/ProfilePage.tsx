@@ -6,7 +6,7 @@ import { Badge } from '../components/common/Badge';
 import { ToastContainer } from '../components/common/Toast';
 import { ROLE_PERMISSIONS, AdminRequest } from '../types/auth';
 import { useNavigate } from 'react-router-dom';
-import { LogOut, Shield, Mail, Clock, User, ChevronLeft, Phone, Save, ShieldCheck } from 'lucide-react';
+import { LogOut, Shield, Mail, Clock, User, ChevronLeft, Phone, Save, ShieldCheck, AlertTriangle } from 'lucide-react';
 import { formatDate } from '../utils/formatters';
 import { FloatingThemeToggle } from '../components/common/FloatingThemeToggle';
 import { updateUserPhone } from '../stores/authStore';
@@ -23,15 +23,31 @@ export function ProfilePage() {
   const [adminReq, setAdminReq] = useState<AdminRequest | null>(null);
   const [submittingReq, setSubmittingReq] = useState(false);
 
+  // Sync phone field when appUser loads later (e.g. RTDB profile arrives after initial render)
   useEffect(() => {
-    if (appUser && appUser.role !== 'admin') {
-      getMyAdminRequest(appUser.uid).then(setAdminReq);
+    if (appUser?.phoneNumber && !phone) {
+      setPhone(appUser.phoneNumber);
     }
-  }, [appUser?.uid, appUser?.role]);
+  }, [appUser?.phoneNumber]);
 
-  if (!user || !appUser) return null;
+  useEffect(() => {
+    const uid = appUser?.uid || user?.uid;
+    const role = appUser?.role;
+    if (uid && role !== 'admin') {
+      getMyAdminRequest(uid).then(setAdminReq);
+    }
+  }, [appUser?.uid, appUser?.role, user?.uid]);
 
-  const roleInfo = ROLE_PERMISSIONS[appUser.role];
+  // Need at least Firebase Auth user to show anything
+  if (!user) return null;
+
+  // Derive display values — prefer appUser (RTDB profile), fall back to Firebase Auth user
+  const displayName = appUser?.displayName || user.displayName || 'User';
+  const displayEmail = appUser?.email || user.email || '';
+  const displayPhoto = appUser?.photoURL || user.photoURL || null;
+  const displayRole = appUser?.role || null;
+  const roleInfo = displayRole ? ROLE_PERMISSIONS[displayRole] : null;
+  const hasProfile = !!appUser;
 
   const handleSignOut = async () => {
     await signOut();
@@ -39,11 +55,22 @@ export function ProfilePage() {
   };
 
   const handleRequestAdmin = async () => {
+    // Build a minimal AppUser from available data for the request
+    const requestUser = appUser || {
+      uid: user.uid,
+      email: user.email,
+      displayName: user.displayName,
+      photoURL: user.photoURL,
+      phoneNumber: null,
+      role: 'viewer' as const,
+      createdAt: new Date().toISOString(),
+      lastLoginAt: new Date().toISOString(),
+    };
     setSubmittingReq(true);
-    const result = await submitAdminRequest(appUser);
+    const result = await submitAdminRequest(requestUser);
     if (result.ok) {
       addToast({ type: 'success', message: 'Admin access requested! An admin will review it.' });
-      setAdminReq({ uid: appUser.uid, displayName: appUser.displayName, email: appUser.email, status: 'pending', requestedAt: new Date().toISOString() });
+      setAdminReq({ uid: requestUser.uid, displayName: requestUser.displayName, email: requestUser.email, status: 'pending', requestedAt: new Date().toISOString() });
     } else {
       addToast({ type: 'error', message: result.error || 'Failed to submit request' });
     }
@@ -51,8 +78,9 @@ export function ProfilePage() {
   };
 
   const handleSavePhone = async () => {
+    const uid = appUser?.uid || user.uid;
     setSavingPhone(true);
-    const ok = await updateUserPhone(appUser.uid, phone.trim());
+    const ok = await updateUserPhone(uid, phone.trim());
     if (ok) {
       addToast({ type: 'success', message: 'Phone number saved' });
     } else {
@@ -72,58 +100,79 @@ export function ProfilePage() {
             <ChevronLeft size={16} /> Back to Home
           </button>
 
+          {/* Profile not synced warning */}
+          {!hasProfile && (
+            <div className="flex items-start gap-3 p-4 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/40">
+              <AlertTriangle size={20} className="text-amber-500 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-medium text-amber-800 dark:text-amber-300 text-sm">Profile not fully synced</p>
+                <p className="text-xs text-amber-600 dark:text-amber-400 mt-0.5">
+                  Your profile hasn't synced with the database yet. You can still request admin access below. An admin can grant you permissions from User Management.
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* Profile Card */}
           <Card>
             <div className="flex items-center gap-4 mb-6">
-              {appUser.photoURL ? (
+              {displayPhoto ? (
                 <img
-                  src={appUser.photoURL}
-                  alt={appUser.displayName || 'User'}
+                  src={displayPhoto}
+                  alt={displayName}
                   className="w-16 h-16 rounded-full border-2 border-slate-200 dark:border-slate-700 object-cover"
                   referrerPolicy="no-referrer"
                 />
               ) : (
                 <div className="w-16 h-16 rounded-full bg-primary-100 dark:bg-primary-900/40 flex items-center justify-center text-2xl font-bold text-primary-600 dark:text-primary-400">
-                  {(appUser.displayName || appUser.email || '?')[0].toUpperCase()}
+                  {(displayName || displayEmail || '?')[0].toUpperCase()}
                 </div>
               )}
               <div className="flex-1 min-w-0">
                 <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100 truncate">
-                  {appUser.displayName || 'User'}
+                  {displayName}
                 </h2>
                 <p className="text-sm text-slate-500 dark:text-slate-400 truncate">
-                  {appUser.email}
+                  {displayEmail}
                 </p>
                 <div className="mt-1">
-                  <Badge variant={appUser.role === 'admin' ? 'purple' : appUser.role === 'editor' ? 'warning' : 'info'}>
-                    {roleInfo.emoji} {roleInfo.label}
-                  </Badge>
+                  {roleInfo ? (
+                    <Badge variant={displayRole === 'admin' ? 'purple' : displayRole === 'editor' ? 'warning' : 'info'}>
+                      {roleInfo.emoji} {roleInfo.label}
+                    </Badge>
+                  ) : (
+                    <Badge variant="info">👀 Viewer</Badge>
+                  )}
                 </div>
               </div>
             </div>
 
             {/* Info */}
             <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-700/40 space-y-3">
-              <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
-                <Shield size={16} className="text-primary-500" />
-                <span className="font-medium">Role:</span>
-                <span>{roleInfo.emoji} {roleInfo.label} — {roleInfo.description}</span>
-              </div>
+              {roleInfo && (
+                <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+                  <Shield size={16} className="text-primary-500" />
+                  <span className="font-medium">Role:</span>
+                  <span>{roleInfo.emoji} {roleInfo.label} — {roleInfo.description}</span>
+                </div>
+              )}
               <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
                 <Mail size={16} className="text-primary-500" />
                 <span className="font-medium">Email:</span>
-                <span>{appUser.email || 'Not set'}</span>
+                <span>{displayEmail || 'Not set'}</span>
               </div>
               <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
                 <User size={16} className="text-primary-500" />
                 <span className="font-medium">Provider:</span>
                 <span>{user.providerData?.[0]?.providerId === 'google.com' ? '🔵 Google' : '📧 Email/Password'}</span>
               </div>
-              <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
-                <Clock size={16} className="text-primary-500" />
-                <span className="font-medium">Member since:</span>
-                <span>{formatDate(appUser.createdAt)}</span>
-              </div>
+              {appUser?.createdAt && (
+                <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+                  <Clock size={16} className="text-primary-500" />
+                  <span className="font-medium">Member since:</span>
+                  <span>{formatDate(appUser.createdAt)}</span>
+                </div>
+              )}
             </div>
           </Card>
 
@@ -145,40 +194,42 @@ export function ProfilePage() {
                 size="md"
                 onClick={handleSavePhone}
                 loading={savingPhone}
-                disabled={savingPhone || phone.trim() === (appUser.phoneNumber || '')}
+                disabled={savingPhone || phone.trim() === (appUser?.phoneNumber || '')}
               >
                 <Save size={16} /> Save
               </Button>
             </div>
           </Card>
 
-          {/* Permissions Card */}
-          <Card>
-            <CardHeader title="🔑 Your Permissions" subtitle={`What you can do as ${roleInfo.emoji} ${roleInfo.label}`} />
-            <div className="grid grid-cols-2 gap-2">
-              {[
-                { label: 'Create tournaments', value: roleInfo.canCreateTournament },
-                { label: 'Delete tournaments', value: roleInfo.canDeleteTournament },
-                { label: 'Edit settings', value: roleInfo.canEditSettings },
-                { label: 'Manage teams', value: roleInfo.canManageTeams },
-                { label: 'Enter scores', value: roleInfo.canEditScores },
-                { label: 'Manage groups', value: roleInfo.canManageGroups },
-                { label: 'Manage knockout', value: roleInfo.canManageKnockout },
-                { label: 'Manage courts', value: roleInfo.canManageCourts },
-                { label: 'Manage users', value: roleInfo.canManageUsers },
-                { label: 'View tournaments', value: roleInfo.canViewTournament },
-                { label: 'Share tournaments', value: roleInfo.canShareTournament },
-              ].map(({ label, value }) => (
-                <div key={label} className={`flex items-center gap-2 text-xs px-3 py-2 rounded-lg ${value ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400' : 'bg-slate-50 dark:bg-slate-700/40 text-slate-400 dark:text-slate-500'}`}>
-                  <span>{value ? '✅' : '🔒'}</span>
-                  <span>{label}</span>
-                </div>
-              ))}
-            </div>
-          </Card>
+          {/* Permissions Card — only show when we have role info */}
+          {roleInfo && (
+            <Card>
+              <CardHeader title="🔑 Your Permissions" subtitle={`What you can do as ${roleInfo.emoji} ${roleInfo.label}`} />
+              <div className="grid grid-cols-2 gap-2">
+                {[
+                  { label: 'Create tournaments', value: roleInfo.canCreateTournament },
+                  { label: 'Delete tournaments', value: roleInfo.canDeleteTournament },
+                  { label: 'Edit settings', value: roleInfo.canEditSettings },
+                  { label: 'Manage teams', value: roleInfo.canManageTeams },
+                  { label: 'Enter scores', value: roleInfo.canEditScores },
+                  { label: 'Manage groups', value: roleInfo.canManageGroups },
+                  { label: 'Manage knockout', value: roleInfo.canManageKnockout },
+                  { label: 'Manage courts', value: roleInfo.canManageCourts },
+                  { label: 'Manage users', value: roleInfo.canManageUsers },
+                  { label: 'View tournaments', value: roleInfo.canViewTournament },
+                  { label: 'Share tournaments', value: roleInfo.canShareTournament },
+                ].map(({ label, value }) => (
+                  <div key={label} className={`flex items-center gap-2 text-xs px-3 py-2 rounded-lg ${value ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400' : 'bg-slate-50 dark:bg-slate-700/40 text-slate-400 dark:text-slate-500'}`}>
+                    <span>{value ? '✅' : '🔒'}</span>
+                    <span>{label}</span>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
 
-          {/* Request Admin Access — only for non-admin users */}
-          {appUser.role !== 'admin' && (
+          {/* Request Admin Access — show for non-admin users (or when profile not synced) */}
+          {displayRole !== 'admin' && (
             <Card>
               <CardHeader title="🛡️ Admin Access" subtitle="Request elevated permissions to manage tournaments and users" />
               {!adminReq || adminReq.status === 'denied' ? (
