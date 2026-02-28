@@ -1,6 +1,6 @@
 import { Outlet, NavLink, useParams, useNavigate } from 'react-router-dom';
 import { useTournamentStore } from '../stores/tournamentStore';
-import { LayoutDashboard, Users, Grid3X3, Trophy, Timer, BarChart3, Settings, ChevronLeft, Share2, History, Monitor, LogOut, Megaphone } from 'lucide-react';
+import { LayoutDashboard, Users, Grid3X3, Trophy, Timer, BarChart3, Settings, ChevronLeft, Share2, History, Monitor, LogOut, Megaphone, UserCircle } from 'lucide-react';
 import { formatTournamentStatus } from '../utils/formatters';
 import { TournamentStepper } from './TournamentStepper';
 import { ToastContainer } from './common/Toast';
@@ -73,7 +73,14 @@ export function Layout() {
         </button>
         <span className="ml-2 font-semibold text-slate-800 dark:text-slate-200 truncate flex-1">{tournament.name}</span>
         <NotificationBell />
-        <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ml-2 ${statusColors[tournament.status] || ''}`}>
+        <button onClick={() => navigate('/profile')} className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors" title="Profile">
+          {appUser?.photoURL ? (
+            <img src={appUser.photoURL} alt="" className="w-5 h-5 rounded-full object-cover border border-slate-200 dark:border-slate-700" referrerPolicy="no-referrer" />
+          ) : (
+            <UserCircle size={18} />
+          )}
+        </button>
+        <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ml-1 ${statusColors[tournament.status] || ''}`}>
           {formatTournamentStatus(tournament.status)}
         </span>
       </div>
@@ -121,17 +128,19 @@ export function Layout() {
           {/* User info */}
           {isConfigured && appUser && (
             <div className="flex items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-800">
-              {appUser.photoURL ? (
-                <img src={appUser.photoURL} alt="" className="w-7 h-7 rounded-full object-cover border border-slate-200 dark:border-slate-700" referrerPolicy="no-referrer" />
-              ) : (
-                <div className="w-7 h-7 rounded-full bg-primary-100 dark:bg-primary-900/40 flex items-center justify-center text-xs font-bold text-primary-600 dark:text-primary-400">
-                  {(appUser.displayName || appUser.email || '?')[0].toUpperCase()}
+              <button onClick={() => navigate('/profile')} className="flex items-center gap-2 flex-1 min-w-0 hover:opacity-80 transition-opacity" title="View Profile">
+                {appUser.photoURL ? (
+                  <img src={appUser.photoURL} alt="" className="w-7 h-7 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0" referrerPolicy="no-referrer" />
+                ) : (
+                  <div className="w-7 h-7 rounded-full bg-primary-100 dark:bg-primary-900/40 flex items-center justify-center text-xs font-bold text-primary-600 dark:text-primary-400 shrink-0">
+                    {(appUser.displayName || appUser.email || '?')[0].toUpperCase()}
+                  </div>
+                )}
+                <div className="flex-1 min-w-0 text-left">
+                  <p className="text-xs font-medium text-slate-700 dark:text-slate-200 truncate">{appUser.displayName || 'User'}</p>
+                  <p className="text-[10px] text-slate-400 dark:text-slate-500">{roleInfo?.emoji} {roleInfo?.label}</p>
                 </div>
-              )}
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-medium text-slate-700 dark:text-slate-200 truncate">{appUser.displayName || 'User'}</p>
-                <p className="text-[10px] text-slate-400 dark:text-slate-500">{roleInfo?.emoji} {roleInfo?.label}</p>
-              </div>
+              </button>
               <button onClick={handleSignOut} className="p-1 text-slate-400 hover:text-red-500 dark:text-slate-500 dark:hover:text-red-400 rounded-lg transition-colors" title="Sign out">
                 <LogOut size={14} />
               </button>

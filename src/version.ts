@@ -1,6 +1,16 @@
-export const APP_VERSION = '6.2.2';
+export const APP_VERSION = '6.2.3';
 export const BUILD_DATE = '2026-02-28';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '6.2.3',
+    date: '2026-02-28',
+    changes: [
+      'Profile page accessible from tournament sidebar and mobile top bar',
+      'Viewers can no longer edit or save scores — score buttons hidden for read-only users',
+      'Fix display name missing after email sign-up — race condition with Firebase Auth resolved',
+      'Score permission checks added to Group Stage, Knockout Bracket, and Knockout Round-Robin',
+    ],
+  },
   {
     version: '6.2.2',
     date: '2026-02-28',

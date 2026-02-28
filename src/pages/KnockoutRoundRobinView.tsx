@@ -9,8 +9,9 @@ import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
 import { Modal } from '../components/common/Modal';
 import { ScrollableTable } from '../components/common/ScrollableTable';
-import { Trophy, Play, CheckCircle, Crown, Plus, Minus } from 'lucide-react';
+import { Trophy, Play, CheckCircle, Crown, Plus, Minus, Eye } from 'lucide-react';
 import { useToastStore } from '../stores/toastStore';
+import { usePermissions } from '../hooks/usePermissions';
 import { generateKnockoutRoundRobin } from '../utils/algorithms/knockoutRoundRobinGenerator';
 import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
 import { calculateKnockoutRRStandings } from '../utils/algorithms/standingsCalculator';
@@ -32,6 +33,7 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
   const groups = getGroupsByTournament(tournamentId);
   const pairs = getPairsByTournament(tournamentId);
   const addToast = useToastStore((s) => s.addToast);
+  const { canEditScores } = usePermissions();
 
   const [scoringId, setScoringId] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
@@ -281,16 +283,20 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
                   <div className="text-right">
                     <div className="text-sm font-mono font-bold text-slate-700 dark:text-slate-300">{formatMatchScoreLine(match.score.sets)}</div>
                     <Badge variant="success" size="sm"><CheckCircle size={10} /> Done</Badge>
-                    <div className="mt-1">
-                      <Button size="sm" variant="ghost" onClick={() => openScoring(match.id)}>
-                        Edit Score
-                      </Button>
-                    </div>
+                    {canEditScores && (
+                      <div className="mt-1">
+                        <Button size="sm" variant="ghost" onClick={() => openScoring(match.id)}>
+                          Edit Score
+                        </Button>
+                      </div>
+                    )}
                   </div>
-                ) : (
+                ) : canEditScores ? (
                   <Button size="sm" variant={match.status === 'in_progress' ? 'success' : 'secondary'} onClick={() => openScoring(match.id)}>
                     <Play size={12} /> {match.status === 'in_progress' ? 'Continue' : 'Score'}
                   </Button>
+                ) : (
+                  <Badge variant="info" size="sm"><Eye size={10} /> {match.status === 'in_progress' ? 'In Progress' : 'Pending'}</Badge>
                 )}
               </div>
             );

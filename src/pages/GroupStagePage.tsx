@@ -11,7 +11,7 @@ import { Modal } from '../components/common/Modal';
 import { EmptyState } from '../components/common/EmptyState';
 import { ScrollableTable } from '../components/common/ScrollableTable';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
-import { Grid3X3, Play, CheckCircle, Users, Plus, Minus } from 'lucide-react';
+import { Grid3X3, Play, CheckCircle, Users, Plus, Minus, Eye } from 'lucide-react';
 import { useState, useMemo, useCallback, useRef } from 'react';
 import { useKeyboardScoring } from '../hooks/useKeyboardScoring';
 import { useSwipeGesture } from '../hooks/useSwipeGesture';
@@ -19,6 +19,7 @@ import { useNotificationStore } from '../stores/notificationStore';
 import { useConflictDetection } from '../hooks/useConflictDetection';
 import { ConflictBanner } from '../components/ConflictBanner';
 import { useToastStore } from '../stores/toastStore';
+import { usePermissions } from '../hooks/usePermissions';
 import { distributeIntoGroups, generateRoundRobinMatches } from '../utils/algorithms/roundRobinGenerator';
 import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
 import { calculateMatchScore } from '../utils/scoring/badmintonRules';
@@ -43,6 +44,7 @@ export function GroupStagePage() {
   const courts = getCourtsByTournament(tid || '');
   const [activeTab, setActiveTab] = useState<string>('overview');
   const addToast = useToastStore((s) => s.addToast);
+  const { canEditScores } = usePermissions();
   const [scoringId, setScoringId] = useState<string | null>(null);
   const emptySet = (): SetScore => ({ pair1Points: 0, pair2Points: 0, isComplete: false });
   const [sets, setSets] = useState<SetScore[]>([emptySet(), emptySet(), emptySet()]);
@@ -555,20 +557,26 @@ export function GroupStagePage() {
                             <div className="text-right">
                               <div className="text-sm font-mono text-slate-700 dark:text-slate-300">{formatMatchScoreLine(match.score.sets)}</div>
                               <Badge variant="success" size="sm"><CheckCircle size={10} /> Done</Badge>
-                              <div className="mt-1">
-                                <Button size="sm" variant="ghost" onClick={() => openScoring(match.id)}>
-                                  Edit Score
-                                </Button>
-                              </div>
+                              {canEditScores && (
+                                <div className="mt-1">
+                                  <Button size="sm" variant="ghost" onClick={() => openScoring(match.id)}>
+                                    Edit Score
+                                  </Button>
+                                </div>
+                              )}
                             </div>
                           ) : (
                             <div className="text-right space-y-1">
                               {ensureArray(match.score.sets).length > 0 && (
                                 <div className="text-xs font-mono text-slate-500 dark:text-slate-400">{formatMatchScoreLine(match.score.sets)}</div>
                               )}
-                              <Button size="sm" variant={match.status === 'in_progress' ? 'success' : 'secondary'} onClick={() => openScoring(match.id)}>
-                                <Play size={12} /> {match.status === 'in_progress' ? 'Continue' : 'Score'}
-                              </Button>
+                              {canEditScores ? (
+                                <Button size="sm" variant={match.status === 'in_progress' ? 'success' : 'secondary'} onClick={() => openScoring(match.id)}>
+                                  <Play size={12} /> {match.status === 'in_progress' ? 'Continue' : 'Score'}
+                                </Button>
+                              ) : (
+                                <Badge variant="info" size="sm"><Eye size={10} /> {match.status === 'in_progress' ? 'In Progress' : 'Pending'}</Badge>
+                              )}
                             </div>
                           )}
                         </div>

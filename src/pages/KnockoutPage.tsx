@@ -7,7 +7,7 @@ import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { Modal } from '../components/common/Modal';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
-import { Trophy, Play, Crown, Printer, Plus, Minus } from 'lucide-react';
+import { Trophy, Play, Crown, Printer, Plus, Minus, Eye } from 'lucide-react';
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useKeyboardScoring } from '../hooks/useKeyboardScoring';
 import { generateKnockoutBracket, advanceWinner } from '../utils/algorithms/bracketGenerator';
@@ -19,6 +19,8 @@ import { KnockoutBracket, BracketSlot, SetScore, MatchStage, Match, MatchScore, 
 import { useToastStore } from '../stores/toastStore';
 import { ensureArray } from '../utils/firebaseSanitize';
 import { KnockoutRoundRobinView } from './KnockoutRoundRobinView';
+import { usePermissions } from '../hooks/usePermissions';
+import { Badge } from '../components/common/Badge';
 
 export function KnockoutPage() {
   const { id: tid } = useParams<{ id: string }>();
@@ -99,6 +101,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   const groups = getGroupsByTournament(tournamentId);
   const pairs = getPairsByTournament(tournamentId);
   const addToast = useToastStore((s) => s.addToast);
+  const { canEditScores } = usePermissions();
   const [bracket, setBracket] = useState<KnockoutBracket | null>(null);
   const [scoringId, setScoringId] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
@@ -485,6 +488,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
                           getMatch={getMatch}
                           pairNames={pairNames}
                           onScore={openScoring}
+                          canEditScores={canEditScores}
                         />
                       </div>
                     );
@@ -508,6 +512,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
               getMatch={getMatch}
               pairNames={pairNames}
               onScore={openScoring}
+              canEditScores={canEditScores}
             />
           </div>
         </div>
@@ -627,11 +632,13 @@ function MatchCard({
   getMatch,
   pairNames,
   onScore,
+  canEditScores = true,
 }: {
   slot: BracketSlot;
   getMatch: (id: string) => Match | undefined;
   pairNames: Map<string, string>;
   onScore: (matchId: string) => void;
+  canEditScores?: boolean;
 }) {
   const match = slot.matchId ? getMatch(slot.matchId) : undefined;
   const p1 = slot.pair1Id ? pairNames.get(slot.pair1Id) || 'TBD' : 'TBD';
@@ -700,20 +707,26 @@ function MatchCard({
           <div>
             <span className="text-[11px] font-mono text-slate-400 dark:text-slate-500">{formatMatchScoreLine(match.score.sets)}</span>
           </div>
-          <button
-            onClick={() => onScore(match.id)}
-            className="w-full px-2 py-1 rounded-lg bg-slate-200/60 dark:bg-slate-600/40 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 text-[11px] font-semibold transition-colors cursor-pointer"
-          >
-            Edit Score
-          </button>
+          {canEditScores && (
+            <button
+              onClick={() => onScore(match.id)}
+              className="w-full px-2 py-1 rounded-lg bg-slate-200/60 dark:bg-slate-600/40 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 text-[11px] font-semibold transition-colors cursor-pointer"
+            >
+              Edit Score
+            </button>
+          )}
         </div>
-      ) : ready && match ? (
+      ) : ready && match && canEditScores ? (
         <button
           onClick={() => onScore(match.id)}
           className="w-full px-3 py-2 bg-primary-50 dark:bg-primary-900/30 hover:bg-primary-100 dark:hover:bg-primary-900/50 border-t border-primary-100 dark:border-primary-800/50 text-primary-700 dark:text-primary-400 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
         >
           <Play size={11} /> {isLive ? 'Continue Scoring' : 'Enter Score'}
         </button>
+      ) : ready && match && !canEditScores && (isLive || done) ? (
+        <div className="px-3.5 py-1.5 bg-slate-50/80 dark:bg-slate-700/50 border-t border-slate-100 dark:border-slate-700 flex items-center justify-center gap-1 text-[11px] text-slate-400 dark:text-slate-500">
+          <Eye size={10} /> {isLive ? 'In Progress' : 'View Only'}
+        </div>
       ) : null}
     </div>
   );

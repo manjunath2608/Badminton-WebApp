@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, useRef, ReactNode } from 'react';
 import {
   User,
   onAuthStateChanged,
@@ -59,10 +59,17 @@ const googleProvider = new GoogleAuthProvider();
  * Fetches or creates a user profile in Firebase RTDB.
  * All new users get 'viewer' role. Admins must be promoted manually
  * (via Firebase Console or by an existing admin through User Management).
+ *
+ * @param pendingDisplayName - Optional override for displayName.
+ *   Needed during email sign-up because onAuthStateChanged fires
+ *   before updateProfile completes, so user.displayName is still null.
  */
-async function getOrCreateUserProfile(user: User): Promise<AppUser | null> {
+async function getOrCreateUserProfile(user: User, pendingDisplayName?: string): Promise<AppUser | null> {
   const db = getFirebaseDatabase();
   if (!db) return null;
+
+  // Use pending name if the Auth user object hasn't been updated yet
+  const resolvedName = user.displayName || pendingDisplayName || null;
 
   const userRef = ref(db, `users/${user.uid}`);
   const snap = await get(userRef);
@@ -72,7 +79,7 @@ async function getOrCreateUserProfile(user: User): Promise<AppUser | null> {
     const existing = snap.val() as AppUser;
     const updated: AppUser = {
       ...existing,
-      displayName: user.displayName || existing.displayName,
+      displayName: resolvedName || existing.displayName,
       photoURL: user.photoURL || existing.photoURL,
       email: user.email || existing.email,
       phoneNumber: existing.phoneNumber || null,
@@ -86,7 +93,7 @@ async function getOrCreateUserProfile(user: User): Promise<AppUser | null> {
   const newUser: AppUser = {
     uid: user.uid,
     email: user.email,
-    displayName: user.displayName,
+    displayName: resolvedName,
     photoURL: user.photoURL,
     phoneNumber: null,
     role: 'viewer',
@@ -125,6 +132,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const configured = isFirebaseConfigured();
+  // Ref to store displayName during sign-up (before updateProfile completes)
+  const pendingDisplayNameRef = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     if (!configured) {
@@ -151,7 +160,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       if (firebaseUser) {
         try {
-          const profile = await getOrCreateUserProfile(firebaseUser);
+          // Pass pending displayName from sign-up (avoids race condition with updateProfile)
+          const pendingName = pendingDisplayNameRef.current;
+          pendingDisplayNameRef.current = undefined; // consume it once
+          const profile = await getOrCreateUserProfile(firebaseUser, pendingName);
           setAppUser(profile);
 
           // Subscribe to live profile changes (role updates from admin approval)
@@ -211,10 +223,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!auth) return;
     setError(null);
     try {
+      // Store displayName before creating user so onAuthStateChanged can use it
+      // (onAuthStateChanged fires before updateProfile completes)
+      pendingDisplayNameRef.current = displayName;
       const cred = await createUserWithEmailAndPassword(auth, email, password);
       await updateProfile(cred.user, { displayName });
-      // Profile will be created by onAuthStateChanged handler
+
+      // Also patch the RTDB profile in case onAuthStateChanged already ran with null name
+      const db = getFirebaseDatabase();
+      if (db) {
+        const profileRef = ref(db, `users/${cred.user.uid}/displayName`);
+        await set(profileRef, displayName).catch(console.error);
+      }
     } catch (err: any) {
+      pendingDisplayNameRef.current = undefined; // Clear on error
       console.error('Email sign-up error:', err?.code, err?.message);
       setError(friendlyAuthError(err?.code || ''));
     }
