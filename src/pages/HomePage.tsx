@@ -13,7 +13,7 @@ import badmintonHero from '../assets/badminton-hero.svg';
 import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
 import organizerManjunath from '../assets/organizer-manjunath.png';
 import organizerNadia from '../assets/organizer-nadia.jpg';
-import { Plus, Trash2, Search, LayoutTemplate, Archive, LogOut, UserCircle, ShieldCheck, Copy, Crown, Code2, Phone, Mail, LogIn } from 'lucide-react';
+import { Plus, Trash2, Search, LayoutTemplate, Archive, LogOut, UserCircle, ShieldCheck, Copy, Crown, Code2, Phone, Mail } from 'lucide-react';
 import { useState, useRef } from 'react';
 import { formatDate, formatTournamentStatus, formatTournamentType } from '../utils/formatters';
 import { deleteTournamentCascade } from '../utils/tournamentActions';
@@ -31,7 +31,7 @@ export function HomePage() {
   const addToast = useToastStore((s) => s.addToast);
   const { getTemplates } = useTemplateStore();
   const templates = getTemplates();
-  const { user, appUser, signOut, isConfigured } = useAuth();
+  const { appUser, signOut, isConfigured } = useAuth();
   const { canCreateTournament, canDeleteTournament, canManageUsers } = usePermissions();
   const syncStatus = useSyncStatus();
 
@@ -152,7 +152,7 @@ export function HomePage() {
             </div>
 
             {/* User controls */}
-            {isConfigured && appUser ? (
+            {isConfigured && appUser && (
               <div className="flex items-center gap-1.5 sm:gap-2">
                 <div className="[&_button]:text-white/70 [&_button]:hover:text-white [&_button]:hover:bg-white/25 [&_.bg-red-500]:bg-red-400">
                   <NotificationBell />
@@ -187,14 +187,7 @@ export function HomePage() {
                   <LogOut size={13} />
                 </button>
               </div>
-            ) : isConfigured && !user ? (
-              <button
-                onClick={() => navigate('/login')}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/15 backdrop-blur-sm border border-white/20 hover:bg-white/25 transition-colors text-white/90 text-xs font-medium"
-              >
-                <LogIn size={14} /> Sign In
-              </button>
-            ) : null}
+            )}
           </div>
 
           {/* Hero text + tagline */}
@@ -203,18 +196,11 @@ export function HomePage() {
               🏸 Shuttle Smashers Tournament 🏸
             </h2>
             <p className="text-white/70 text-sm mt-1.5">Smash it. Win it. Own the court.</p>
-            {isConfigured && appUser ? (
+            {isConfigured && appUser && (
               <p className="text-[11px] text-white/40 mt-1.5">
                 Signed in as <span className="text-white/60">{appUser.displayName || appUser.email}</span> {roleInfo?.emoji} {roleInfo?.label}
               </p>
-            ) : isConfigured && !user ? (
-              <button
-                onClick={() => navigate('/login')}
-                className="mt-2 text-[11px] text-emerald-300/70 hover:text-emerald-300 transition-colors underline underline-offset-2"
-              >
-                Sign in to manage tournaments & view your profile
-              </button>
-            ) : null}
+            )}
           </div>
         </div>
       </div>
