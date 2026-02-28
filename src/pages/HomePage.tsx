@@ -31,7 +31,7 @@ export function HomePage() {
   const addToast = useToastStore((s) => s.addToast);
   const { getTemplates } = useTemplateStore();
   const templates = getTemplates();
-  const { appUser, signOut, isConfigured } = useAuth();
+  const { user, appUser, signOut, isConfigured } = useAuth();
   const { canCreateTournament, canDeleteTournament, canManageUsers } = usePermissions();
   const syncStatus = useSyncStatus();
 
@@ -151,8 +151,8 @@ export function HomePage() {
               </div>
             </div>
 
-            {/* User controls */}
-            {isConfigured && appUser && (
+            {/* User controls — show when logged in (appUser or at least Firebase user) */}
+            {isConfigured && (appUser || user) && (
               <div className="flex items-center gap-1.5 sm:gap-2">
                 <div className="[&_button]:text-white/70 [&_button]:hover:text-white [&_button]:hover:bg-white/25 [&_.bg-red-500]:bg-red-400">
                   <NotificationBell />
@@ -162,12 +162,12 @@ export function HomePage() {
                   className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/12 backdrop-blur-sm border border-white/15 hover:bg-white/20 transition-colors"
                   title="Profile"
                 >
-                  {appUser.photoURL ? (
+                  {appUser?.photoURL ? (
                     <img src={appUser.photoURL} alt="" className="w-5 h-5 rounded-full object-cover border border-white/40" referrerPolicy="no-referrer" />
                   ) : (
                     <UserCircle size={16} className="text-white/80" />
                   )}
-                  <span className="text-[11px] font-medium text-white/90 hidden sm:inline">{appUser.displayName || 'User'}</span>
+                  <span className="text-[11px] font-medium text-white/90 hidden sm:inline">{appUser?.displayName || user?.displayName || 'Profile'}</span>
                   <span className="text-[10px] text-white/50">{roleInfo?.emoji}</span>
                 </button>
                 {canManageUsers && (
@@ -196,9 +196,9 @@ export function HomePage() {
               🏸 Shuttle Smashers Tournament 🏸
             </h2>
             <p className="text-white/70 text-sm mt-1.5">Smash it. Win it. Own the court.</p>
-            {isConfigured && appUser && (
+            {isConfigured && (appUser || user) && (
               <p className="text-[11px] text-white/40 mt-1.5">
-                Signed in as <span className="text-white/60">{appUser.displayName || appUser.email}</span> {roleInfo?.emoji} {roleInfo?.label}
+                Signed in as <span className="text-white/60">{appUser?.displayName || user?.displayName || appUser?.email || user?.email || 'User'}</span> {roleInfo?.emoji} {roleInfo?.label}
               </p>
             )}
           </div>

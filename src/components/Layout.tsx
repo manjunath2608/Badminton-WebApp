@@ -34,7 +34,7 @@ export function Layout() {
   const navigate = useNavigate();
   const tournament = useTournamentStore((s) => (id ? s.tournaments[id] : undefined));
   const syncStatus = useSyncStatus();
-  const { appUser, signOut, isConfigured } = useAuth();
+  const { user, appUser, signOut, isConfigured } = useAuth();
   const { canEditSettings } = usePermissions();
 
   // Auto-trigger match notifications for admin/editor users
@@ -126,18 +126,18 @@ export function Layout() {
 
         <div className="p-4 border-t border-slate-100 dark:border-slate-700 space-y-3">
           {/* User info */}
-          {isConfigured && appUser && (
+          {isConfigured && (appUser || user) && (
             <div className="flex items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-800">
               <button onClick={() => navigate('/profile')} className="flex items-center gap-2 flex-1 min-w-0 hover:opacity-80 transition-opacity" title="View Profile">
-                {appUser.photoURL ? (
-                  <img src={appUser.photoURL} alt="" className="w-7 h-7 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0" referrerPolicy="no-referrer" />
+                {appUser?.photoURL || user?.photoURL ? (
+                  <img src={appUser?.photoURL || user?.photoURL || ''} alt="" className="w-7 h-7 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0" referrerPolicy="no-referrer" />
                 ) : (
                   <div className="w-7 h-7 rounded-full bg-primary-100 dark:bg-primary-900/40 flex items-center justify-center text-xs font-bold text-primary-600 dark:text-primary-400 shrink-0">
-                    {(appUser.displayName || appUser.email || '?')[0].toUpperCase()}
+                    {(appUser?.displayName || user?.displayName || appUser?.email || user?.email || '?')[0].toUpperCase()}
                   </div>
                 )}
                 <div className="flex-1 min-w-0 text-left">
-                  <p className="text-xs font-medium text-slate-700 dark:text-slate-200 truncate">{appUser.displayName || 'User'}</p>
+                  <p className="text-xs font-medium text-slate-700 dark:text-slate-200 truncate">{appUser?.displayName || user?.displayName || 'User'}</p>
                   <p className="text-[10px] text-slate-400 dark:text-slate-500">{roleInfo?.emoji} {roleInfo?.label}</p>
                 </div>
               </button>

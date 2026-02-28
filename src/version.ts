@@ -1,6 +1,16 @@
-export const APP_VERSION = '6.2.3';
+export const APP_VERSION = '6.2.4';
 export const BUILD_DATE = '2026-02-28';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '6.2.4',
+    date: '2026-02-28',
+    changes: [
+      'Fix user controls not showing for logged-in users when RTDB profile is unavailable',
+      'Profile button, sign-out, and notification bell now visible even if appUser is null',
+      'Layout sidebar user card falls back to Firebase Auth user when RTDB profile missing',
+      'Signed-in-as text on home page shows Firebase Auth name/email as fallback',
+    ],
+  },
   {
     version: '6.2.3',
     date: '2026-02-28',
