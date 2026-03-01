@@ -1,6 +1,14 @@
-export const APP_VERSION = '6.2.6';
+export const APP_VERSION = '6.2.7';
 export const BUILD_DATE = '2026-03-01';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '6.2.7',
+    date: '2026-03-01',
+    changes: [
+      'Improved profile sync error handling — detailed console logs for diagnosing RTDB issues',
+      'Profile creation now retries with write if initial read fails',
+    ],
+  },
   {
     version: '6.2.6',
     date: '2026-03-01',

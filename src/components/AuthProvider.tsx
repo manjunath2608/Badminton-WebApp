@@ -66,13 +66,41 @@ const googleProvider = new GoogleAuthProvider();
  */
 async function getOrCreateUserProfile(user: User, pendingDisplayName?: string): Promise<AppUser | null> {
   const db = getFirebaseDatabase();
-  if (!db) return null;
+  if (!db) {
+    console.warn('[Auth] Firebase database not available — cannot load profile');
+    return null;
+  }
 
   // Use pending name if the Auth user object hasn't been updated yet
   const resolvedName = user.displayName || pendingDisplayName || null;
 
   const userRef = ref(db, `users/${user.uid}`);
-  const snap = await get(userRef);
+
+  let snap;
+  try {
+    snap = await get(userRef);
+  } catch (err: any) {
+    console.error('[Auth] Failed to read user profile:', err?.code, err?.message);
+    // If read fails (permissions, network), try to create profile directly
+    const newUser: AppUser = {
+      uid: user.uid,
+      email: user.email,
+      displayName: resolvedName,
+      photoURL: user.photoURL,
+      phoneNumber: null,
+      role: 'viewer',
+      createdAt: new Date().toISOString(),
+      lastLoginAt: new Date().toISOString(),
+    };
+    try {
+      await set(userRef, newUser);
+      console.log('[Auth] Created new user profile after read failure');
+      return newUser;
+    } catch (writeErr: any) {
+      console.error('[Auth] Failed to create user profile:', writeErr?.code, writeErr?.message);
+      return null;
+    }
+  }
 
   if (snap.exists()) {
     // Update last login
@@ -85,7 +113,9 @@ async function getOrCreateUserProfile(user: User, pendingDisplayName?: string): 
       phoneNumber: existing.phoneNumber || null,
       lastLoginAt: new Date().toISOString(),
     };
-    await set(userRef, updated).catch(console.error);
+    await set(userRef, updated).catch((err: any) =>
+      console.error('[Auth] Failed to update profile:', err?.code, err?.message)
+    );
     return updated;
   }
 
@@ -101,7 +131,12 @@ async function getOrCreateUserProfile(user: User, pendingDisplayName?: string): 
     lastLoginAt: new Date().toISOString(),
   };
 
-  await set(userRef, newUser).catch(console.error);
+  try {
+    await set(userRef, newUser);
+  } catch (err: any) {
+    console.error('[Auth] Failed to create new user profile:', err?.code, err?.message);
+    return null;
+  }
   return newUser;
 }
 
