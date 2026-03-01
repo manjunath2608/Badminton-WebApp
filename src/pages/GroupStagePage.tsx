@@ -44,7 +44,7 @@ export function GroupStagePage() {
   const courts = getCourtsByTournament(tid || '');
   const [activeTab, setActiveTab] = useState<string>('overview');
   const addToast = useToastStore((s) => s.addToast);
-  const { canEditScores } = usePermissions();
+  const { canEditScores, canManageCourts } = usePermissions();
   const [scoringId, setScoringId] = useState<string | null>(null);
   const emptySet = (): SetScore => ({ pair1Points: 0, pair2Points: 0, isComplete: false });
   const [sets, setSets] = useState<SetScore[]>([emptySet(), emptySet(), emptySet()]);
@@ -478,7 +478,7 @@ export function GroupStagePage() {
                 <CardHeader
                   title={`Group ${group.name}`}
                   subtitle={`${ms.filter(m=>m.status==='completed').length}/${ms.length} matches`}
-                  action={renderCourtSelector(group.id, group.courtId)}
+                  action={canManageCourts ? renderCourtSelector(group.id, group.courtId) : undefined}
                 />
                 <table className="w-full text-sm">
                   <thead><tr className="border-b border-slate-100 dark:border-slate-700">
@@ -512,7 +512,7 @@ export function GroupStagePage() {
           <div className="space-y-6">
             <Card padding={false}>
               <div className="p-5 pb-3">
-                <CardHeader title={`Group ${group.name} Standings`} action={renderCourtSelector(group.id, group.courtId)} />
+                <CardHeader title={`Group ${group.name} Standings`} action={canManageCourts ? renderCourtSelector(group.id, group.courtId) : undefined} />
               </div>
               <ScrollableTable>
                 <table className="w-full text-sm">

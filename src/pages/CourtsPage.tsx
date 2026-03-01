@@ -11,12 +11,14 @@ import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { Timer, Play, Pause, Wrench } from 'lucide-react';
 import { formatCourtStatus, formatMatchScoreLine } from '../utils/formatters';
 import { ensureArray } from '../utils/firebaseSanitize';
+import { usePermissions } from '../hooks/usePermissions';
 
 export function CourtsPage() {
   const { id: tid } = useParams<{ id: string }>();
   const { getCourtsByTournament, updateCourtStatus, releaseCourtFromMatch } = useCourtStore();
   const { getMatch } = useMatchStore();
   const { getPair } = usePairStore();
+  const { canManageCourts } = usePermissions();
   const [confirmAction, setConfirmAction] = useState<{ action: () => void; title: string; message: string; variant?: 'danger' | 'warning' } | null>(null);
 
   if (!tid) return null;
@@ -57,27 +59,29 @@ export function CourtsPage() {
                   {ensureArray(cm.score.sets).length > 0 && <div className="text-slate-500 dark:text-slate-400 font-mono">{formatMatchScoreLine(cm.score.sets)}</div>}
                 </div>
               ) : <p className="text-sm text-slate-500 dark:text-slate-400 mb-3">{court.matchesPlayed} matches played</p>}
-              <div className="flex gap-2">
-                {court.status === 'in_use' && (
-                  <Button size="sm" variant="secondary" onClick={() => setConfirmAction({
-                    action: () => releaseCourtFromMatch(court.id),
-                    title: `Release ${court.name}`,
-                    message: 'This will release the court from its current match. The match will continue but no longer be assigned to this court.',
-                    variant: 'warning',
-                  })}><Pause size={12} /> Release</Button>
-                )}
-                {court.status === 'available' && (
-                  <Button size="sm" variant="ghost" onClick={() => setConfirmAction({
-                    action: () => updateCourtStatus(court.id, 'maintenance'),
-                    title: `${court.name} — Maintenance`,
-                    message: 'Mark this court as under maintenance? It will not be available for matches until reactivated.',
-                    variant: 'warning',
-                  })}><Wrench size={12} /> Maintenance</Button>
-                )}
-                {court.status === 'maintenance' && (
-                  <Button size="sm" variant="success" onClick={() => updateCourtStatus(court.id, 'available')}><Play size={12} /> Activate</Button>
-                )}
-              </div>
+              {canManageCourts && (
+                <div className="flex gap-2">
+                  {court.status === 'in_use' && (
+                    <Button size="sm" variant="secondary" onClick={() => setConfirmAction({
+                      action: () => releaseCourtFromMatch(court.id),
+                      title: `Release ${court.name}`,
+                      message: 'This will release the court from its current match. The match will continue but no longer be assigned to this court.',
+                      variant: 'warning',
+                    })}><Pause size={12} /> Release</Button>
+                  )}
+                  {court.status === 'available' && (
+                    <Button size="sm" variant="ghost" onClick={() => setConfirmAction({
+                      action: () => updateCourtStatus(court.id, 'maintenance'),
+                      title: `${court.name} — Maintenance`,
+                      message: 'Mark this court as under maintenance? It will not be available for matches until reactivated.',
+                      variant: 'warning',
+                    })}><Wrench size={12} /> Maintenance</Button>
+                  )}
+                  {court.status === 'maintenance' && (
+                    <Button size="sm" variant="success" onClick={() => updateCourtStatus(court.id, 'available')}><Play size={12} /> Activate</Button>
+                  )}
+                </div>
+              )}
             </Card>
           );
         })}

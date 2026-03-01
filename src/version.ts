@@ -1,6 +1,14 @@
-export const APP_VERSION = '6.2.5';
-export const BUILD_DATE = '2026-02-28';
+export const APP_VERSION = '6.2.6';
+export const BUILD_DATE = '2026-03-01';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '6.2.6',
+    date: '2026-03-01',
+    changes: [
+      'Viewers can no longer change court assignments in group stage',
+      'Court management actions (release, maintenance, activate) hidden for viewers',
+    ],
+  },
   {
     version: '6.2.5',
     date: '2026-02-28',
