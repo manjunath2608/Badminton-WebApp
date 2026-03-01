@@ -198,27 +198,41 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(firebaseUser);
 
       if (firebaseUser) {
+        // Pass pending displayName from sign-up (avoids race condition with updateProfile)
+        const pendingName = pendingDisplayNameRef.current;
+        pendingDisplayNameRef.current = undefined; // consume it once
+
         try {
-          // Pass pending displayName from sign-up (avoids race condition with updateProfile)
-          const pendingName = pendingDisplayNameRef.current;
-          pendingDisplayNameRef.current = undefined; // consume it once
           const profile = await getOrCreateUserProfile(firebaseUser, pendingName);
           setAppUser(profile);
-
-          // Subscribe to live profile changes (role updates from admin approval)
-          const db = getFirebaseDatabase();
-          if (db) {
-            const profileRef = ref(db, `users/${firebaseUser.uid}`);
-            onValue(profileRef, (snap) => {
-              if (snap.exists()) {
-                setAppUser(snap.val() as AppUser);
-              }
-            });
-            profileUnsub = () => off(profileRef);
-          }
         } catch (err) {
           console.error('Failed to load user profile:', err);
           setAppUser(null);
+        }
+
+        // Always subscribe to live profile changes — even if initial load failed,
+        // an admin may create/update the profile later (role change, approval, etc.)
+        const db = getFirebaseDatabase();
+        if (db) {
+          const profileRef = ref(db, `users/${firebaseUser.uid}`);
+          onValue(profileRef, (snap) => {
+            if (snap.exists()) {
+              const data = snap.val();
+              // Ensure the profile has required fields (guard against partial writes)
+              const liveProfile: AppUser = {
+                uid: firebaseUser.uid,
+                email: data.email ?? firebaseUser.email ?? null,
+                displayName: data.displayName ?? firebaseUser.displayName ?? null,
+                photoURL: data.photoURL ?? firebaseUser.photoURL ?? null,
+                phoneNumber: data.phoneNumber ?? null,
+                role: data.role || 'viewer',
+                createdAt: data.createdAt || new Date().toISOString(),
+                lastLoginAt: data.lastLoginAt || new Date().toISOString(),
+              };
+              setAppUser(liveProfile);
+            }
+          });
+          profileUnsub = () => off(profileRef);
         }
       } else {
         setAppUser(null);

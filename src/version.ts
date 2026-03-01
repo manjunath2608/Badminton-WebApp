@@ -1,6 +1,15 @@
-export const APP_VERSION = '6.2.8';
+export const APP_VERSION = '6.2.9';
 export const BUILD_DATE = '2026-03-01';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '6.2.9',
+    date: '2026-03-01',
+    changes: [
+      'Fix role updates not taking effect — live profile listener now handles partial RTDB data',
+      'Profile listener always active even if initial profile creation failed',
+      'Admin role changes now reflected in real-time without requiring page refresh',
+    ],
+  },
   {
     version: '6.2.8',
     date: '2026-03-01',
