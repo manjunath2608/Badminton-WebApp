@@ -1,6 +1,13 @@
-export const APP_VERSION = '6.2.9';
+export const APP_VERSION = '6.3.0';
 export const BUILD_DATE = '2026-03-01';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '6.3.0',
+    date: '2026-03-01',
+    changes: [
+      'Fix kill game shown for Best of 3 — now only appears for Best of 2 sets',
+    ],
+  },
   {
     version: '6.2.9',
     date: '2026-03-01',

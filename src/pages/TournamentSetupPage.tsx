@@ -87,7 +87,7 @@ export function TournamentSetupPage() {
     );
   }
 
-  const showKillGame = numSets === '3';
+  const showKillGame = numSets === '2';
 
   const buildCourtNames = (count: number) => {
     const parsed = courtNamesInput
