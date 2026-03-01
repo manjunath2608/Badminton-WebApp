@@ -1,6 +1,14 @@
-export const APP_VERSION = '6.2.7';
+export const APP_VERSION = '6.2.8';
 export const BUILD_DATE = '2026-03-01';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '6.2.8',
+    date: '2026-03-01',
+    changes: [
+      'Fix profile sync crash — sanitize undefined values (photoURL, email) before Firebase write',
+      'Email sign-up users now get their profile created correctly in RTDB',
+    ],
+  },
   {
     version: '6.2.7',
     date: '2026-03-01',

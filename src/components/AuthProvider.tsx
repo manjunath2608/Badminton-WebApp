@@ -74,6 +74,10 @@ async function getOrCreateUserProfile(user: User, pendingDisplayName?: string): 
   // Use pending name if the Auth user object hasn't been updated yet
   const resolvedName = user.displayName || pendingDisplayName || null;
 
+  // Firebase set() throws if ANY property is undefined — always coerce to null
+  const safeEmail = user.email ?? null;
+  const safePhoto = user.photoURL ?? null;
+
   const userRef = ref(db, `users/${user.uid}`);
 
   let snap;
@@ -84,9 +88,9 @@ async function getOrCreateUserProfile(user: User, pendingDisplayName?: string): 
     // If read fails (permissions, network), try to create profile directly
     const newUser: AppUser = {
       uid: user.uid,
-      email: user.email,
+      email: safeEmail,
       displayName: resolvedName,
-      photoURL: user.photoURL,
+      photoURL: safePhoto,
       phoneNumber: null,
       role: 'viewer',
       createdAt: new Date().toISOString(),
@@ -107,10 +111,10 @@ async function getOrCreateUserProfile(user: User, pendingDisplayName?: string): 
     const existing = snap.val() as AppUser;
     const updated: AppUser = {
       ...existing,
-      displayName: resolvedName || existing.displayName,
-      photoURL: user.photoURL || existing.photoURL,
-      email: user.email || existing.email,
-      phoneNumber: existing.phoneNumber || null,
+      displayName: resolvedName || existing.displayName || null,
+      photoURL: safePhoto || existing.photoURL || null,
+      email: safeEmail || existing.email || null,
+      phoneNumber: existing.phoneNumber ?? null,
       lastLoginAt: new Date().toISOString(),
     };
     await set(userRef, updated).catch((err: any) =>
@@ -122,9 +126,9 @@ async function getOrCreateUserProfile(user: User, pendingDisplayName?: string): 
   // New user — always gets viewer role
   const newUser: AppUser = {
     uid: user.uid,
-    email: user.email,
+    email: safeEmail,
     displayName: resolvedName,
-    photoURL: user.photoURL,
+    photoURL: safePhoto,
     phoneNumber: null,
     role: 'viewer',
     createdAt: new Date().toISOString(),
