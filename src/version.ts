@@ -1,6 +1,14 @@
-export const APP_VERSION = '6.3.0';
-export const BUILD_DATE = '2026-03-01';
+export const APP_VERSION = '6.3.1';
+export const BUILD_DATE = '2026-03-07';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '6.3.1',
+    date: '2026-03-07',
+    changes: [
+      'Full-page 3D background — consistent visual style across hero, content, and footer',
+      'Frosted glass content area with backdrop blur for a cohesive parallax effect',
+    ],
+  },
   {
     version: '6.3.0',
     date: '2026-03-01',

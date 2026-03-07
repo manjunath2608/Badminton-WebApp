@@ -124,18 +124,15 @@ export function HomePage() {
   ];
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white dark:from-slate-900 dark:to-slate-900">
-      {/* ═══ Compact Hero Banner ═══ */}
-      <div className="relative overflow-hidden border-b border-slate-200/60 dark:border-slate-700/60">
-        <img
-          src={badmintonHero}
-          alt=""
-          className="absolute inset-0 h-full w-full object-cover"
-        />
-        <div className="absolute inset-0 bg-gradient-to-r from-slate-950/80 via-slate-900/70 to-teal-900/60" />
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_80%_50%,rgba(52,211,153,0.18),transparent_60%)]" />
+    <div className="min-h-screen relative">
+      {/* ═══ Fixed full-page 3D background ═══ */}
+      <img src={badmintonHero} alt="" className="fixed inset-0 h-full w-full object-cover z-0" />
+      <div className="fixed inset-0 bg-gradient-to-r from-slate-950/80 via-slate-900/70 to-teal-900/60 z-0" />
+      <div className="fixed inset-0 bg-[radial-gradient(circle_at_80%_50%,rgba(52,211,153,0.18),transparent_60%)] z-0" />
 
-        <div className="relative z-10 safe-area-pt">
+      {/* ═══ Compact Hero Banner ═══ */}
+      <div className="relative z-10">
+        <div className="relative safe-area-pt">
           {/* Top row: logo + user controls */}
           <div className="flex items-center justify-between px-4 sm:px-6 pt-4 pb-2">
             {/* Logo + brand */}
@@ -205,7 +202,8 @@ export function HomePage() {
         </div>
       </div>
 
-      {/* ═══ Main Content ═══ */}
+      {/* ═══ Main Content (frosted glass overlay) ═══ */}
+      <div className="relative z-10 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm">
       <div className="max-w-4xl mx-auto px-4 py-6 sm:py-8">
         {/* Action Buttons */}
         {!showCreate && !showTemplates ? (
@@ -386,14 +384,11 @@ export function HomePage() {
           </Card>
         )}
       </div>
+      </div>
 
       {/* ═══ Unified Footer: About Us + Organizers + Dev Signature ═══ */}
-      <div className="relative overflow-hidden">
-        <img src={badmintonHero} alt="" className="absolute inset-0 h-full w-full object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-r from-slate-950/85 via-slate-900/80 to-teal-900/70" />
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_80%_50%,rgba(52,211,153,0.12),transparent_60%)]" />
-
-        <div className="relative z-10">
+      <div className="relative z-10">
+        <div>
           <div className="max-w-4xl mx-auto px-4 py-10 sm:py-14">
             {/* Section Header */}
             <div className="text-center mb-8">
