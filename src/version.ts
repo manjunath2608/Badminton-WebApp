@@ -1,6 +1,16 @@
-export const APP_VERSION = '6.3.1';
-export const BUILD_DATE = '2026-03-07';
+export const APP_VERSION = '6.3.2';
+export const BUILD_DATE = '2026-03-08';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '6.3.2',
+    date: '2026-03-08',
+    changes: [
+      'Inline team editing — click pencil icon to edit team name, player names, phone, and skill level',
+      'Edit available to all roles (admin, editor, viewer)',
+      'Fix duplicate match completion notifications — removed direct call, hook handles all notifications',
+      'Improved notification messages — includes group name or knockout stage (e.g. "Group A — Team1 vs Team2 — Team1 won")',
+    ],
+  },
   {
     version: '6.3.1',
     date: '2026-03-07',

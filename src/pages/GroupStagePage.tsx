@@ -15,7 +15,6 @@ import { Grid3X3, Play, CheckCircle, Users, Plus, Minus, Eye } from 'lucide-reac
 import { useState, useMemo, useCallback, useRef } from 'react';
 import { useKeyboardScoring } from '../hooks/useKeyboardScoring';
 import { useSwipeGesture } from '../hooks/useSwipeGesture';
-import { useNotificationStore } from '../stores/notificationStore';
 import { useConflictDetection } from '../hooks/useConflictDetection';
 import { ConflictBanner } from '../components/ConflictBanner';
 import { useToastStore } from '../stores/toastStore';
@@ -58,7 +57,6 @@ export function GroupStagePage() {
   const [manualGroups, setManualGroups] = useState<{ id: string; name: string; pairIds: string[]; courtId?: string }[]>([]);
   const [assignments, setAssignments] = useState<Record<string, string>>({}); // pairId -> groupId
 
-  const addNotification = useNotificationStore((s) => s.addNotification);
   const saveScoreRef = useRef<() => void>(() => {});
   const { conflicts, resolveConflict, dismissConflict, markEditing, clearEditing } = useConflictDetection(tid || '');
 
@@ -287,15 +285,7 @@ export function GroupStagePage() {
     if (score.isComplete) {
       completeMatch(scoringId, score);
       addToast({ type: 'success', message: 'Match completed' });
-      const p1Name = getPair(m.pair1Id)?.teamName || '?';
-      const p2Name = getPair(m.pair2Id)?.teamName || '?';
-      const winnerName = score.winnerId === m.pair1Id ? p1Name : p2Name;
-      addNotification({
-        tournamentId: tid!,
-        type: 'match_complete',
-        title: 'Match Completed',
-        message: `${winnerName} won! ${p1Name} vs ${p2Name}`,
-      });
+      // Notification handled by useMatchNotifications hook (avoids duplicates)
     } else {
       startMatch(scoringId);
       updateMatchScore(scoringId, score);

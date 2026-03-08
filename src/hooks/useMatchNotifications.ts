@@ -2,7 +2,23 @@ import { useEffect, useRef } from 'react';
 import { useMatchStore } from '../stores/matchStore';
 import { useNotificationStore } from '../stores/notificationStore';
 import { usePairStore } from '../stores/pairStore';
-import { Match } from '../types';
+import { useGroupStore } from '../stores/groupStore';
+import { Match, MatchStage } from '../types';
+
+/** Format a match stage into a human-readable label */
+function formatStage(stage: MatchStage, groupName?: string): string {
+  if (stage === 'group' && groupName) return `Group ${groupName}`;
+  const map: Record<string, string> = {
+    group: 'Group Stage',
+    round_of_16: 'Round of 16',
+    quarterfinal: 'Quarterfinal',
+    semifinal: 'Semifinal',
+    final: 'Final',
+    third_place: '3rd Place',
+    knockout_round_robin: 'Knockout RR',
+  };
+  return map[stage] || stage;
+}
 
 /**
  * Auto-triggers notifications when match states change.
@@ -16,6 +32,7 @@ export function useMatchNotifications(tournamentId: string) {
   const { matches } = useMatchStore();
   const { addNotification, getFollowedTeams } = useNotificationStore();
   const { getPair } = usePairStore();
+  const { getGroup } = useGroupStore();
 
   useEffect(() => {
     // Build current match map for this tournament
@@ -39,6 +56,10 @@ export function useMatchNotifications(tournamentId: string) {
       const involvesFollowed = !hasFollowed ||
         followed.includes(m.pair1Id) || followed.includes(m.pair2Id);
 
+      // Resolve stage context (e.g. "Group A", "Semifinal")
+      const groupName = m.groupId ? getGroup(m.groupId)?.name : undefined;
+      const stageLabel = formatStage(m.stage, groupName);
+
       // Match started
       if (prev.status === 'scheduled' && m.status === 'in_progress') {
         if (involvesFollowed) {
@@ -46,7 +67,7 @@ export function useMatchNotifications(tournamentId: string) {
             tournamentId,
             type: 'match_starting',
             title: '🏸 Match Starting!',
-            message: `${p1Name} vs ${p2Name}`,
+            message: `${stageLabel} — ${p1Name} vs ${p2Name}`,
           });
         }
       }
@@ -61,7 +82,7 @@ export function useMatchNotifications(tournamentId: string) {
             tournamentId,
             type: 'match_complete',
             title: '✅ Match Complete',
-            message: `${winnerName} wins! ${p1Name} vs ${p2Name}`,
+            message: `${stageLabel} — ${p1Name} vs ${p2Name} — ${winnerName} won`,
           });
         }
       }
@@ -69,5 +90,5 @@ export function useMatchNotifications(tournamentId: string) {
 
     // Update ref
     prevMatches.current = currentMatches;
-  }, [matches, tournamentId, addNotification, getFollowedTeams, getPair]);
+  }, [matches, tournamentId, addNotification, getFollowedTeams, getPair, getGroup]);
 }

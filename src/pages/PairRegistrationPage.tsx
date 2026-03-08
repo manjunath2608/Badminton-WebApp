@@ -7,17 +7,17 @@ import { Input } from '../components/common/Input';
 import { EmptyState } from '../components/common/EmptyState';
 import { Badge } from '../components/common/Badge';
 import { Select } from '../components/common/Select';
-import { Users, Plus, Trash2, ArrowUpDown } from 'lucide-react';
+import { Users, Plus, Trash2, ArrowUpDown, Pencil, Check, X } from 'lucide-react';
 import { useState } from 'react';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { useToastStore } from '../stores/toastStore';
-import { SkillLevel } from '../types';
+import { Pair, SkillLevel } from '../types';
 import { formatSkillLevel, skillLevelEmoji } from '../utils/formatters';
 
 export function PairRegistrationPage() {
   const { id: tid } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { addPair, deletePair, getPairsByTournament, bulkSetSeeding } = usePairStore();
+  const { addPair, updatePair, deletePair, getPairsByTournament, bulkSetSeeding } = usePairStore();
   const tournament = useTournamentStore((s) => tid ? s.tournaments[tid] : undefined);
   const setStatus = useTournamentStore((s) => s.setTournamentStatus);
   const pairs = getPairsByTournament(tid || '');
@@ -29,6 +29,14 @@ export function PairRegistrationPage() {
   const [skillLevel, setSkillLevel] = useState<SkillLevel | ''>('');
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+
+  // ── Edit state ──
+  const [editingPairId, setEditingPairId] = useState<string | null>(null);
+  const [editTeamName, setEditTeamName] = useState('');
+  const [editP1, setEditP1] = useState(''); const [editP2, setEditP2] = useState('');
+  const [editPh1, setEditPh1] = useState(''); const [editPh2, setEditPh2] = useState('');
+  const [editSkillLevel, setEditSkillLevel] = useState<SkillLevel | ''>('');
+  const [editErrors, setEditErrors] = useState<Record<string, string>>({});
 
   if (!tid || !tournament) return null;
 
@@ -51,6 +59,51 @@ export function PairRegistrationPage() {
       ...(skillLevel ? { skillLevel } : {}) });
     addToast({ type: 'success', message: `"${teamName.trim()}" registered` });
     setTeamName(''); setP1(''); setP2(''); setPh1(''); setPh2(''); setSkillLevel(''); setShowForm(false);
+  };
+
+  const handleStartEdit = (pair: Pair) => {
+    setEditingPairId(pair.id);
+    setEditTeamName(pair.teamName);
+    setEditP1(pair.player1.name);
+    setEditP2(pair.player2.name);
+    setEditPh1(pair.player1.phone || '');
+    setEditPh2(pair.player2.phone || '');
+    setEditSkillLevel(pair.skillLevel || '');
+    setEditErrors({});
+  };
+
+  const handleCancelEdit = () => {
+    setEditingPairId(null);
+    setEditErrors({});
+  };
+
+  const handleSaveEdit = () => {
+    if (!editingPairId) return;
+    const pair = pairs.find(p => p.id === editingPairId);
+    if (!pair) return;
+
+    const errors: Record<string, string> = {};
+    if (!editTeamName.trim()) errors.editTeamName = 'Team name is required';
+    if (!editP1.trim()) errors.editP1 = 'Player 1 name is required';
+    if (!editP2.trim()) errors.editP2 = 'Player 2 name is required';
+    // Check for duplicate team name (excluding self)
+    if (editTeamName.trim() && pairs.some(p => p.id !== editingPairId && p.teamName.toLowerCase() === editTeamName.trim().toLowerCase())) {
+      errors.editTeamName = 'A team with this name already exists';
+    }
+    if (Object.keys(errors).length > 0) {
+      setEditErrors(errors);
+      return;
+    }
+
+    updatePair(editingPairId, {
+      teamName: editTeamName.trim(),
+      player1: { ...pair.player1, name: editP1.trim(), phone: editPh1.trim() || undefined },
+      player2: { ...pair.player2, name: editP2.trim(), phone: editPh2.trim() || undefined },
+      ...(editSkillLevel ? { skillLevel: editSkillLevel } : { skillLevel: undefined }),
+    });
+    addToast({ type: 'success', message: `"${editTeamName.trim()}" updated` });
+    setEditingPairId(null);
+    setEditErrors({});
   };
 
   const handleShuffle = () => {
@@ -118,25 +171,58 @@ export function PairRegistrationPage() {
             </div>
             <div className="space-y-2">
               {pairs.map((pair, i) => (
-                <div key={pair.id} className="flex items-center gap-3 p-3 rounded-lg border border-slate-100 dark:border-slate-700 hover:border-slate-200 dark:hover:border-slate-600 transition-colors">
-                  <div className="w-8 h-8 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-400 flex items-center justify-center text-sm font-bold shrink-0">
-                    {pair.seeding || i + 1}
+                editingPairId === pair.id ? (
+                  /* ── Inline Edit Form ── */
+                  <div key={pair.id} className="p-4 rounded-lg border-2 border-primary-300 dark:border-primary-600 bg-primary-50/50 dark:bg-primary-900/20 animate-fadeIn">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="sm:col-span-2">
+                        <Input label="Team Name" value={editTeamName} onChange={(e) => { setEditTeamName(e.target.value); setEditErrors(prev => { const { editTeamName: _, ...rest } = prev; return rest; }); }} required autoFocus error={editErrors.editTeamName} />
+                      </div>
+                      <Input label="Player 1 Name" value={editP1} onChange={(e) => { setEditP1(e.target.value); setEditErrors(prev => { const { editP1: _, ...rest } = prev; return rest; }); }} required error={editErrors.editP1} />
+                      <Input label="Player 1 Phone" value={editPh1} onChange={(e) => setEditPh1(e.target.value)} placeholder="Optional" />
+                      <Input label="Player 2 Name" value={editP2} onChange={(e) => { setEditP2(e.target.value); setEditErrors(prev => { const { editP2: _, ...rest } = prev; return rest; }); }} required error={editErrors.editP2} />
+                      <Input label="Player 2 Phone" value={editPh2} onChange={(e) => setEditPh2(e.target.value)} placeholder="Optional" />
+                      <Select label="Skill Level" value={editSkillLevel} onChange={(e) => setEditSkillLevel(e.target.value as SkillLevel | '')}
+                        options={[
+                          { value: '', label: 'Not set (optional)' },
+                          { value: 'beginner', label: '🟢 Beginner' },
+                          { value: 'intermediate', label: '🟡 Intermediate' },
+                          { value: 'advanced', label: '🔴 Advanced' },
+                        ]} />
+                    </div>
+                    <div className="flex gap-2 mt-4">
+                      <Button size="sm" onClick={handleSaveEdit}><Check size={14} /> Save</Button>
+                      <Button variant="ghost" size="sm" onClick={handleCancelEdit}><X size={14} /> Cancel</Button>
+                    </div>
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="font-medium text-slate-900 dark:text-slate-100 truncate">{pair.teamName}</div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400">{pair.player1.name} & {pair.player2.name}</div>
+                ) : (
+                  /* ── Normal Display Row ── */
+                  <div key={pair.id} className="flex items-center gap-3 p-3 rounded-lg border border-slate-100 dark:border-slate-700 hover:border-slate-200 dark:hover:border-slate-600 transition-colors">
+                    <div className="w-8 h-8 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-400 flex items-center justify-center text-sm font-bold shrink-0">
+                      {pair.seeding || i + 1}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="font-medium text-slate-900 dark:text-slate-100 truncate">{pair.teamName}</div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400">{pair.player1.name} & {pair.player2.name}</div>
+                    </div>
+                    {pair.skillLevel && (
+                      <Badge variant={pair.skillLevel === 'advanced' ? 'danger' : pair.skillLevel === 'intermediate' ? 'warning' : 'success'}>
+                        {skillLevelEmoji(pair.skillLevel)} {formatSkillLevel(pair.skillLevel)}
+                      </Badge>
+                    )}
+                    {pair.seeding && pair.seeding <= 4 && <Badge variant="warning">Seed {pair.seeding}</Badge>}
+                    <button onClick={() => handleStartEdit(pair)}
+                      className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-primary-500 dark:hover:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg transition-colors shrink-0"
+                      title="Edit pair">
+                      <Pencil size={15} />
+                    </button>
+                    <button onClick={() => setDeleteConfirmId(pair.id)}
+                      className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors shrink-0"
+                      title="Remove pair">
+                      <Trash2 size={15} />
+                    </button>
                   </div>
-                  {pair.skillLevel && (
-                    <Badge variant={pair.skillLevel === 'advanced' ? 'danger' : pair.skillLevel === 'intermediate' ? 'warning' : 'success'}>
-                      {skillLevelEmoji(pair.skillLevel)} {formatSkillLevel(pair.skillLevel)}
-                    </Badge>
-                  )}
-                  {pair.seeding && pair.seeding <= 4 && <Badge variant="warning">Seed {pair.seeding}</Badge>}
-                  <button onClick={() => setDeleteConfirmId(pair.id)}
-                    className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors shrink-0">
-                    <Trash2 size={15} />
-                  </button>
-                </div>
+                )
               ))}
             </div>
           </Card>
