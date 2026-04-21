@@ -12,7 +12,7 @@ import { Users, Plus, Trash2, Pencil, Check, X, Phone, Trophy, Sparkles, ArrowRi
 import { useToastStore } from '../stores/toastStore';
 import { Tournament, Pair, SkillLevel, CategoryConfig } from '../types';
 import { formatSkillLevel, skillLevelEmoji } from '../utils/formatters';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { usePermissions } from '../hooks/usePermissions';
 
 interface Props {
@@ -21,6 +21,8 @@ interface Props {
 
 export function CategoryRegistrationView({ tournament }: Props) {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const presetCategoryId = searchParams.get('category') || '';
   const { addPair, updatePair, deletePair, getPairsByTournament } = usePairStore();
   const getChildTournaments = useTournamentStore((s) => s.getChildTournaments);
   const setStatus = useTournamentStore((s) => s.setTournamentStatus);
@@ -30,8 +32,9 @@ export function CategoryRegistrationView({ tournament }: Props) {
   const children = getChildTournaments(tournament.id);
   const activeCategories = tournament.tournyStyleCategories?.filter(c => c.isActive) || [];
 
-  // Tab state — which category is selected
-  const [activeTab, setActiveTab] = useState<string>(children[0]?.id || '');
+  // Tab state — which category is selected (pre-select via ?category= query param if provided)
+  const presetChild = presetCategoryId ? children.find(c => c.categoryId === presetCategoryId) : undefined;
+  const [activeTab, setActiveTab] = useState<string>(presetChild?.id || children[0]?.id || '');
   const activeChild = children.find(c => c.id === activeTab);
 
   // Reset tab if current one no longer exists (category toggled off)
@@ -197,7 +200,7 @@ export function CategoryRegistrationView({ tournament }: Props) {
             </p>
           </div>
           {canManageTeams && (
-            <button onClick={() => setShowForm(true)} className="flex items-center gap-2 px-5 py-3 rounded-xl bg-white text-primary-700 font-semibold shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all">
+            <button onClick={() => { if (activeChild) setSelectedCategoryIds([activeChild.id]); setShowForm(true); }} className="flex items-center gap-2 px-5 py-3 rounded-xl bg-white text-primary-700 font-semibold shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all">
               <Plus size={18} /> Add Pair
             </button>
           )}

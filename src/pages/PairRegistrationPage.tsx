@@ -1,4 +1,5 @@
 import { useParams, useNavigate } from 'react-router-dom';
+import { useEffect } from 'react';
 import { usePairStore } from '../stores/pairStore';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { Card, CardHeader } from '../components/common/Card';
@@ -39,9 +40,18 @@ export function PairRegistrationPage() {
   const [editSkillLevel, setEditSkillLevel] = useState<SkillLevel | ''>('');
   const [editErrors, setEditErrors] = useState<Record<string, string>>({});
 
-  if (!tid || !tournament) return null;
+  // ── Tourny Style: child tournament registration must happen at the parent,
+  // so redirect up to the parent's registration page (which shows all categories) ──
+  useEffect(() => {
+    if (tournament?.parentTournamentId) {
+      navigate(`/tournament/${tournament.parentTournamentId}/registration?category=${tournament.categoryId || ''}`, { replace: true });
+    }
+  }, [tournament?.parentTournamentId, tournament?.categoryId, navigate]);
 
-  // ── Tourny Style: delegate to CategoryRegistrationView ──
+  if (!tid || !tournament) return null;
+  if (tournament.parentTournamentId) return null; // redirecting
+
+  // ── Tourny Style (parent): delegate to CategoryRegistrationView ──
   if (tournament.tournyStyleEnabled && tournament.childTournamentIds?.length) {
     return <CategoryRegistrationView tournament={tournament} />;
   }

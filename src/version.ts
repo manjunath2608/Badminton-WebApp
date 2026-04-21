@@ -1,6 +1,15 @@
-export const APP_VERSION = '7.2.0';
+export const APP_VERSION = '7.2.1';
 export const BUILD_DATE = '2026-04-21';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '7.2.1',
+    date: '2026-04-21',
+    changes: [
+      'Tourny Style: Register Teams on a child category now redirects to the parent multi-category view',
+      'Parent registration pre-selects the current category tab (via ?category= URL param)',
+      'Clicking Add Pair on a category tab pre-checks that category in the form',
+    ],
+  },
   {
     version: '7.2.0',
     date: '2026-04-21',
