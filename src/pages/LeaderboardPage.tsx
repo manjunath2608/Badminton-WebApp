@@ -65,7 +65,7 @@ export function LeaderboardPage() {
 
           {/* Page Header */}
           <div className="text-center">
-            <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">🏆 Hall of Fame</h1>
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Hall of Fame</h1>
             <p className="text-slate-500 dark:text-slate-400 mt-1">Shuttle Smashers monthly champions</p>
           </div>
 
@@ -75,7 +75,7 @@ export function LeaderboardPage() {
               <Card key={idx} className="overflow-hidden border-amber-200/50 dark:border-amber-800/30">
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-white font-black text-lg shadow-lg shadow-amber-500/25">
+                    <div className="w-12 h-12 rounded-xl bg-amber-500 dark:bg-amber-600 flex items-center justify-center text-white font-black text-lg shadow-sm">
                       {idx + 1}
                     </div>
                     <div>
@@ -96,17 +96,17 @@ export function LeaderboardPage() {
 
                 {/* Podium */}
                 <div className="grid grid-cols-3 gap-3">
-                  <div className="p-4 rounded-xl bg-gradient-to-br from-amber-50 via-yellow-50 to-orange-50 dark:from-amber-900/30 dark:via-yellow-900/20 dark:to-orange-900/20 border-2 border-amber-200 dark:border-amber-700/50 text-center">
+                  <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/40 text-center">
                     <div className="text-3xl mb-1">🥇</div>
                     <div className="text-[10px] uppercase tracking-wider text-amber-600 dark:text-amber-400 font-bold mb-1">Champion</div>
                     <div className="font-bold text-sm text-slate-900 dark:text-slate-100 leading-tight">{w.first.team}</div>
                   </div>
-                  <div className="p-4 rounded-xl bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-800/60 dark:to-slate-700/40 border-2 border-slate-200 dark:border-slate-600/50 text-center">
+                  <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-600/40 text-center">
                     <div className="text-3xl mb-1">🥈</div>
                     <div className="text-[10px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-bold mb-1">Runner-up</div>
                     <div className="font-bold text-sm text-slate-900 dark:text-slate-100 leading-tight">{w.second.team}</div>
                   </div>
-                  <div className="p-4 rounded-xl bg-gradient-to-br from-orange-50 to-amber-50 dark:from-orange-900/20 dark:to-amber-900/15 border-2 border-orange-200 dark:border-orange-700/50 text-center">
+                  <div className="p-4 rounded-xl bg-orange-50 dark:bg-orange-900/15 border border-orange-200 dark:border-orange-700/40 text-center">
                     <div className="text-3xl mb-1">🥉</div>
                     <div className="text-[10px] uppercase tracking-wider text-orange-600 dark:text-orange-400 font-bold mb-1">3rd Place</div>
                     <div className="font-bold text-sm text-slate-900 dark:text-slate-100 leading-tight">{w.third.team}</div>

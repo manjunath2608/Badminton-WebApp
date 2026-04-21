@@ -403,11 +403,9 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
       </div>
 
       {champion && showCelebration && (
-        <Card className="relative overflow-hidden border-2 border-amber-300 dark:border-amber-600 bg-gradient-to-br from-amber-100/90 via-yellow-100/70 to-orange-100/80 dark:from-amber-900/40 dark:via-yellow-900/30 dark:to-orange-900/40 animate-scaleIn">
+        <Card className="relative overflow-hidden border border-amber-200 dark:border-amber-700/50 bg-amber-50 dark:bg-amber-900/20 animate-scaleIn">
           <div className="absolute inset-0 pointer-events-none">
-            <div className="absolute -top-10 -left-8 h-28 w-28 rounded-full bg-amber-300/40 blur-2xl" />
-            <div className="absolute -bottom-10 right-0 h-32 w-32 rounded-full bg-yellow-300/30 blur-2xl" />
-            <div className="absolute top-1/3 left-1/2 h-20 w-20 -translate-x-1/2 rounded-full bg-orange-300/30 blur-2xl" />
+            <div className="absolute -top-10 -left-8 h-28 w-28 rounded-full bg-amber-200/30 blur-3xl" />
           </div>
 
           <div className="relative">
@@ -441,14 +439,14 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
 
       {/* Champion Banner */}
       {champion && !showCelebration && (
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-400 p-[2px]">
-          <div className="bg-gradient-to-r from-amber-50 dark:from-amber-900/40 via-yellow-50 dark:via-yellow-900/30 to-amber-50 dark:to-amber-900/40 rounded-[14px] p-5">
+        <div className="relative overflow-hidden rounded-2xl border border-amber-200 dark:border-amber-700/50 bg-amber-50 dark:bg-amber-900/20">
+          <div className="rounded-[14px] p-5">
             <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-400 to-yellow-500 flex items-center justify-center shadow-lg shadow-amber-200/50 dark:shadow-amber-900/30">
+              <div className="w-14 h-14 rounded-2xl bg-amber-500 dark:bg-amber-600 flex items-center justify-center shadow-sm">
                 <Crown size={28} className="text-white" />
               </div>
               <div>
-                <div className="text-sm font-semibold text-amber-600 dark:text-amber-400 uppercase tracking-wider">🏆 Champion</div>
+                <div className="text-sm font-semibold text-amber-600 dark:text-amber-400 uppercase tracking-wider">Champion</div>
                 <div className="text-2xl font-bold text-amber-900 dark:text-amber-200">{pairNames.get(champion) || 'Unknown'}</div>
               </div>
             </div>

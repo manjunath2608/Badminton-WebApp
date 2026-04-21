@@ -1,5 +1,5 @@
 import { useAnnouncementStore } from '../stores/announcementStore';
-import { Megaphone } from 'lucide-react';
+import { Megaphone, Pin } from 'lucide-react';
 import { formatDistanceToNow } from 'date-fns';
 
 interface AnnouncementBannerProps {
@@ -20,8 +20,8 @@ export function AnnouncementBanner({ tournamentId }: AnnouncementBannerProps) {
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-0.5">
-            <span className="text-xs font-medium text-amber-700 dark:text-amber-300">
-              {latest.isPinned ? '📌 Pinned' : '📢 Announcement'}
+            <span className="text-xs font-medium text-amber-700 dark:text-amber-300 inline-flex items-center gap-1">
+              {latest.isPinned ? (<><Pin size={11} /> Pinned</>) : 'Announcement'}
             </span>
             <span className="text-xs text-amber-500 dark:text-amber-500">
               {formatDistanceToNow(new Date(latest.createdAt), { addSuffix: true })}

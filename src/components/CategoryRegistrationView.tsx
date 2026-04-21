@@ -182,7 +182,7 @@ export function CategoryRegistrationView({ tournament }: Props) {
   return (
     <div className="space-y-6">
       {/* ═══ Hero stats banner ═══ */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary-500 via-indigo-500 to-purple-600 dark:from-primary-700 dark:via-indigo-700 dark:to-purple-800 p-6 shadow-xl shadow-primary-500/20 dark:shadow-primary-900/30">
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary-600 to-indigo-700 dark:from-primary-700 dark:to-indigo-800 p-6 shadow-md">
         <div className="absolute -right-8 -top-8 w-40 h-40 rounded-full bg-white/10 blur-2xl" />
         <div className="absolute -left-4 -bottom-12 w-48 h-48 rounded-full bg-white/10 blur-3xl" />
         <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">

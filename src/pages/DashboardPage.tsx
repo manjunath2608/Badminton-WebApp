@@ -100,10 +100,10 @@ export function DashboardPage() {
     .slice(0, 5);
 
   const stats = [
-    { label: '👥 Teams', value: pairs.length, icon: Users, color: 'text-blue-600 bg-blue-100 dark:bg-blue-900/40 dark:text-blue-400' },
-    { label: '📊 Groups', value: groups.length, icon: Grid3X3, color: 'text-amber-600 bg-amber-100 dark:bg-amber-900/40 dark:text-amber-400' },
-    { label: '🏸 Matches', value: `${shownCompletedMatches}/${totalMatches}`, icon: Trophy, color: 'text-purple-600 bg-purple-100 dark:bg-purple-900/40 dark:text-purple-400' },
-    { label: '🏟️ Courts', value: courts.length, icon: Timer, color: 'text-green-600 bg-green-100 dark:bg-green-900/40 dark:text-green-400' },
+    { label: 'Teams', value: pairs.length, icon: Users, color: 'text-primary-600 bg-primary-50 dark:bg-primary-900/30 dark:text-primary-400' },
+    { label: 'Groups', value: groups.length, icon: Grid3X3, color: 'text-slate-600 bg-slate-100 dark:bg-slate-700/50 dark:text-slate-300' },
+    { label: 'Matches', value: `${shownCompletedMatches}/${totalMatches}`, icon: Trophy, color: 'text-primary-600 bg-primary-50 dark:bg-primary-900/30 dark:text-primary-400' },
+    { label: 'Courts', value: courts.length, icon: Timer, color: 'text-slate-600 bg-slate-100 dark:bg-slate-700/50 dark:text-slate-300' },
   ];
 
   const handleShareSummary = async () => {
@@ -176,7 +176,7 @@ export function DashboardPage() {
       {/* Court Status Control Center */}
       {courts.length > 0 && (tournament.status === 'group_stage' || tournament.status === 'knockout') && (
         <Card>
-          <CardHeader title="🏟️ Court Status" />
+          <CardHeader title="Court Status" />
           <div className={`grid gap-4 ${courts.length >= 4 ? 'sm:grid-cols-2 lg:grid-cols-4' : courts.length === 3 ? 'sm:grid-cols-3' : courts.length === 2 ? 'sm:grid-cols-2' : ''}`}>
             {courts.map(court => {
               const currentMatch = court.currentMatchId ? getMatch(court.currentMatchId) : undefined;
@@ -236,7 +236,7 @@ export function DashboardPage() {
       {liveMatches.length > 0 && (
         <Card className="border-red-200 bg-red-50/20 dark:border-red-800/50 dark:bg-red-900/10">
           <div className="flex items-center gap-2 mb-3">
-            <h3 className="font-semibold text-slate-900 dark:text-slate-100">🔴 Live Matches</h3>
+            <h3 className="font-semibold text-slate-900 dark:text-slate-100">Live Matches</h3>
             <Badge variant="live">Live</Badge>
           </div>
           <div className="space-y-2">
@@ -290,19 +290,19 @@ export function DashboardPage() {
       </div>
 
       <Card>
-        <CardHeader title="⚡ Quick Actions" />
+        <CardHeader title="Quick Actions" />
         <div className="flex flex-wrap gap-3">
-          {(tournament.status === 'setup' || tournament.status === 'registration') && <Button onClick={() => navigate(`/tournament/${tid}/registration`)}><Users size={16} /> 📝 Register Teams</Button>}
-          {tournament.status === 'group_stage' && <Button onClick={() => navigate(`/tournament/${tid}/groups`)}><Grid3X3 size={16} /> ⚔️ Group Stage</Button>}
-          {tournament.status === 'knockout' && <Button onClick={() => navigate(`/tournament/${tid}/knockout`)}><Trophy size={16} /> 🏆 Knockout</Button>}
-          <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/courts`)}><Timer size={16} /> 🏟️ Courts</Button>
-          <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/stats`)}>📊 Stats</Button>
-          <a href={`#/tournament/${tid}/scoreboard`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 transition-colors"><Monitor size={16} /> 📺 Scoreboard</a>
-          <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/print`)}><Printer size={16} /> 🖨️ Print</Button>
-          <Button variant="secondary" onClick={handleShareSummary}><Share2 size={16} /> 📤 Share Results</Button>
-          <Button variant="secondary" onClick={handleExportCSV}><Download size={16} /> 📥 Export CSV</Button>
-          <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/share`)}><Share2 size={16} /> 🔗 Share</Button>
-          <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/history`)}><History size={16} /> 📜 History</Button>
+          {(tournament.status === 'setup' || tournament.status === 'registration') && <Button onClick={() => navigate(`/tournament/${tid}/registration`)}><Users size={16} /> Register Teams</Button>}
+          {tournament.status === 'group_stage' && <Button onClick={() => navigate(`/tournament/${tid}/groups`)}><Grid3X3 size={16} /> Group Stage</Button>}
+          {tournament.status === 'knockout' && <Button onClick={() => navigate(`/tournament/${tid}/knockout`)}><Trophy size={16} /> Knockout</Button>}
+          <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/courts`)}><Timer size={16} /> Courts</Button>
+          <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/stats`)}>Stats</Button>
+          <a href={`#/tournament/${tid}/scoreboard`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 transition-colors"><Monitor size={16} /> Scoreboard</a>
+          <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/print`)}><Printer size={16} /> Print</Button>
+          <Button variant="secondary" onClick={handleShareSummary}><Share2 size={16} /> Share Results</Button>
+          <Button variant="secondary" onClick={handleExportCSV}><Download size={16} /> Export CSV</Button>
+          <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/share`)}><Share2 size={16} /> Share</Button>
+          <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/history`)}><History size={16} /> History</Button>
         </div>
       </Card>
     </div>

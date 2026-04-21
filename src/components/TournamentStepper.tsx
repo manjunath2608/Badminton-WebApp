@@ -39,9 +39,9 @@ export function TournamentStepper({ status }: TournamentStepperProps) {
                 <div
                   className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-all ${
                     isCompleted
-                      ? 'bg-green-500 text-white'
+                      ? 'bg-emerald-600 text-white'
                       : isCurrent
-                      ? 'bg-primary-500 text-white ring-4 ring-primary-100 dark:ring-primary-900/40'
+                      ? 'bg-primary-600 text-white ring-4 ring-primary-200/60 dark:ring-primary-900/50'
                       : 'bg-slate-100 dark:bg-slate-700 text-slate-400 dark:text-slate-500'
                   }`}
                 >
@@ -55,7 +55,7 @@ export function TournamentStepper({ status }: TournamentStepperProps) {
                 {i < steps.length - 1 && (
                   <div
                     className={`w-0.5 flex-1 min-h-[16px] ${
-                      isCompleted ? 'bg-green-300' : isCurrent ? 'bg-primary-200' : 'bg-slate-100 dark:bg-slate-700'
+                      isCompleted ? 'bg-emerald-300 dark:bg-emerald-700' : isCurrent ? 'bg-primary-200 dark:bg-primary-800' : 'bg-slate-100 dark:bg-slate-700'
                     }`}
                   />
                 )}
@@ -65,7 +65,7 @@ export function TournamentStepper({ status }: TournamentStepperProps) {
                 <span
                   className={`text-xs font-medium ${
                     isCompleted
-                      ? 'text-green-700 dark:text-green-400'
+                      ? 'text-emerald-700 dark:text-emerald-400'
                       : isCurrent
                       ? 'text-primary-700 dark:text-primary-400 font-semibold'
                       : 'text-slate-400 dark:text-slate-500'

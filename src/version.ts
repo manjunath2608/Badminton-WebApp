@@ -1,6 +1,22 @@
-export const APP_VERSION = '7.1.0';
+export const APP_VERSION = '7.2.0';
 export const BUILD_DATE = '2026-04-21';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '7.2.0',
+    date: '2026-04-21',
+    changes: [
+      'Design pass — muted, professional palette across the app for tournament day',
+      'HomePage: single neutral gradient overlay, cleaner hero typography, softer Hall of Fame button',
+      'Empty search state now uses shared EmptyState component for consistency',
+      'Dashboard: unified stat card palette (primary + slate), removed decorative emoji from headers',
+      'Leaderboard: podium cards toned down — single-color tiers, lighter borders',
+      'Knockout: champion banner and winners podium simplified — less gradient noise, still celebratory',
+      'Tournament Setup: kill-game callout and section headers cleaned up',
+      'Announcement banner: Pin icon replaces emoji, quieter typography',
+      'CategoryRegistrationView: 2-color hero gradient instead of 3-color, softer shadow',
+      'TournamentStepper: emerald completed color + better dark-mode ring contrast',
+    ],
+  },
   {
     version: '7.1.0',
     date: '2026-04-21',

@@ -9,6 +9,7 @@ import { ToastContainer } from '../components/common/Toast';
 import { FloatingThemeToggle } from '../components/common/FloatingThemeToggle';
 import { NotificationBell } from '../components/NotificationBell';
 import { TournamentCardSkeleton } from '../components/common/Skeleton';
+import { EmptyState } from '../components/common/EmptyState';
 import badmintonHero from '../assets/badminton-hero.svg';
 import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
 import organizerManjunath from '../assets/organizer-manjunath.png';
@@ -127,10 +128,9 @@ export function HomePage() {
 
   return (
     <div className="min-h-screen relative">
-      {/* ═══ Fixed full-page 3D background ═══ */}
+      {/* ═══ Fixed full-page background — single subtle overlay ═══ */}
       <img src={badmintonHero} alt="" className="fixed inset-0 h-full w-full object-cover z-0" />
-      <div className="fixed inset-0 bg-gradient-to-r from-slate-950/80 via-slate-900/70 to-teal-900/60 z-0" />
-      <div className="fixed inset-0 bg-[radial-gradient(circle_at_80%_50%,rgba(52,211,153,0.18),transparent_60%)] z-0" />
+      <div className="fixed inset-0 bg-gradient-to-b from-slate-900/85 via-slate-900/75 to-slate-950/80 z-0" />
 
       {/* ═══ Compact Hero Banner ═══ */}
       <div className="relative z-10">
@@ -192,9 +192,9 @@ export function HomePage() {
           {/* Hero text + tagline */}
           <div className="px-4 sm:px-6 pt-3 pb-6 sm:pb-8 text-center">
             <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-              🏸 Shuttle Smashers Tournament 🏸
+              Shuttle Smashers Tournament
             </h2>
-            <p className="text-white/70 text-sm mt-1.5">Smash it. Win it. Own the court.</p>
+            <p className="text-white/70 text-sm mt-1.5 tracking-wide">Smash it. Win it. Own the court.</p>
             {isConfigured && (appUser || user) && (
               <p className="text-[11px] text-white/40 mt-1.5">
                 Signed in as <span className="text-white/60">{appUser?.displayName || user?.displayName || appUser?.email || user?.email || 'User'}</span> {roleInfo?.emoji} {roleInfo?.label}
@@ -218,7 +218,7 @@ export function HomePage() {
             )}
             <button
               onClick={() => navigate('/leaderboard')}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 text-white font-semibold text-sm shadow-lg shadow-amber-500/25 hover:shadow-amber-500/40 transition-all active:scale-[0.97]"
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-sm shadow-sm transition-colors active:scale-[0.97]"
             >
               <Crown size={18} /> Hall of Fame
             </button>
@@ -340,7 +340,7 @@ export function HomePage() {
 
             <div className="space-y-3 animate-stagger">
               {filtered.length === 0 ? (
-                <div className="text-center py-8 text-slate-500 dark:text-slate-400 text-sm">No tournaments match your search</div>
+                <EmptyState icon={Search} title="No tournaments found" description="Try adjusting your search or filter criteria." />
               ) : filtered.map((t) => (
                 <Card key={t.id} className="hover:border-primary-200 dark:hover:border-primary-700 transition-colors cursor-pointer" padding={false}>
                   <div className="flex items-center justify-between p-4" onClick={() => navigate(`/tournament/${t.id}`)}>

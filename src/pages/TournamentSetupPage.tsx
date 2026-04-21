@@ -183,7 +183,7 @@ export function TournamentSetupPage() {
 
   return (
     <div className="space-y-6">
-      <div><h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">⚙️ Tournament Settings</h2>
+      <div><h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Tournament Settings</h2>
         <p className="text-slate-500 dark:text-slate-400 mt-1">Configure your tournament details and rules</p></div>
       <Card>
         <CardHeader title="General Information" />
@@ -264,7 +264,7 @@ export function TournamentSetupPage() {
 
       {/* ═══ Tourny Style (Categories) ═══ */}
       <Card>
-        <CardHeader title="🏸 Tourny Style" subtitle="Run multiple categories (e.g. Starter Men's, Beginner+ Mixed, Intermediate)" />
+        <CardHeader title="Tourny Style" subtitle="Run multiple categories (e.g. Starter Men's, Beginner+ Mixed, Intermediate)" />
         <label className="flex items-center gap-2.5 cursor-pointer mb-4">
           <input
             type="checkbox"
@@ -383,7 +383,7 @@ export function TournamentSetupPage() {
       </Card>
 
       <Card>
-        <CardHeader title="🏸 Match Rules" subtitle="Configure scoring and game format" />
+        <CardHeader title="Match Rules" subtitle="Configure scoring and game format" />
         <div className="grid gap-4 sm:grid-cols-3">
           <Select label="Points per Set" value={pts} onChange={(e) => setPts(e.target.value)}
             options={[{value:'11',label:'11 points'},{value:'15',label:'15 points'},{value:'21',label:'21 points'}]} />
@@ -400,7 +400,7 @@ export function TournamentSetupPage() {
 
         {/* Kill Game Settings */}
         {showKillGame && (
-          <div className="mt-4 p-4 rounded-xl border-2 border-orange-200 dark:border-orange-800/50 bg-gradient-to-r from-orange-50 dark:from-orange-900/20 to-red-50 dark:to-red-900/10">
+          <div className="mt-4 p-4 rounded-xl border border-orange-200 dark:border-orange-800/40 bg-orange-50/70 dark:bg-orange-900/15">
             <div className="flex items-center gap-2 mb-3">
               <span className="text-lg">🔥</span>
               <h4 className="font-semibold text-slate-800 dark:text-slate-200">Kill Game (3rd Set Tiebreaker)</h4>
@@ -423,7 +423,7 @@ export function TournamentSetupPage() {
       </Card>
 
       <Card>
-        <CardHeader title="🏆 Knockout Format" subtitle="How the knockout stage is played" />
+        <CardHeader title="Knockout Format" subtitle="How the knockout stage is played" />
         <div className="grid gap-4 sm:grid-cols-2">
           <Select label="Teams Advancing Per Group" value={pairsAdvancing} onChange={(e) => {
             const val = e.target.value;
