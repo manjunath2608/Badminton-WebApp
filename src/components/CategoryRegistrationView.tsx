@@ -8,7 +8,7 @@ import { Select } from './common/Select';
 import { Badge } from './common/Badge';
 import { EmptyState } from './common/EmptyState';
 import { ConfirmDialog } from './common/ConfirmDialog';
-import { Users, Plus, Trash2, Pencil, Check, X } from 'lucide-react';
+import { Users, Plus, Trash2, Pencil, Check, X, Phone, Trophy, Sparkles, ArrowRight } from 'lucide-react';
 import { useToastStore } from '../stores/toastStore';
 import { Tournament, Pair, SkillLevel, CategoryConfig } from '../types';
 import { formatSkillLevel, skillLevelEmoji } from '../utils/formatters';
@@ -152,6 +152,17 @@ export function CategoryRegistrationView({ tournament }: Props) {
     );
   };
 
+  /** Map skill tier from category id to a color theme (tailwind utility fragments) */
+  const tierTheme = (categoryId?: string) => {
+    if (!categoryId) return { grad: 'from-slate-400 to-slate-500', ring: 'ring-slate-300 dark:ring-slate-600', chip: 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200', border: 'border-slate-200 dark:border-slate-700', soft: 'bg-slate-50 dark:bg-slate-800/50' };
+    if (categoryId.startsWith('starter')) return { grad: 'from-emerald-400 to-green-600', ring: 'ring-emerald-400/50', chip: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300', border: 'border-emerald-200 dark:border-emerald-800', soft: 'bg-emerald-50/70 dark:bg-emerald-900/10' };
+    if (categoryId.startsWith('beginner_plus')) return { grad: 'from-sky-400 to-blue-600', ring: 'ring-sky-400/50', chip: 'bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300', border: 'border-sky-200 dark:border-sky-800', soft: 'bg-sky-50/70 dark:bg-sky-900/10' };
+    if (categoryId.startsWith('intermediate')) return { grad: 'from-amber-400 to-orange-500', ring: 'ring-amber-400/50', chip: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300', border: 'border-amber-200 dark:border-amber-800', soft: 'bg-amber-50/70 dark:bg-amber-900/10' };
+    return { grad: 'from-slate-400 to-slate-500', ring: 'ring-slate-300 dark:ring-slate-600', chip: 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200', border: 'border-slate-200 dark:border-slate-700', soft: 'bg-slate-50 dark:bg-slate-800/50' };
+  };
+
+  const getInitials = (name: string) => name.split(' ').map(n => n[0]).filter(Boolean).slice(0, 2).join('').toUpperCase() || '?';
+
   if (children.length === 0) {
     return (
       <div className="space-y-6">
@@ -165,16 +176,32 @@ export function CategoryRegistrationView({ tournament }: Props) {
     );
   }
 
+  const readyCategories = children.filter(c => getPairsByTournament(c.id).length >= 4).length;
+  const activeTheme = tierTheme(activeChild?.categoryId);
+
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between">
-        <div>
-          <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Team Registration</h2>
-          <p className="text-slate-500 dark:text-slate-400 mt-1">
-            {totalPairs} pair{totalPairs !== 1 ? 's' : ''} across {children.length} categor{children.length === 1 ? 'y' : 'ies'}
-          </p>
+      {/* ═══ Hero stats banner ═══ */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary-500 via-indigo-500 to-purple-600 dark:from-primary-700 dark:via-indigo-700 dark:to-purple-800 p-6 shadow-xl shadow-primary-500/20 dark:shadow-primary-900/30">
+        <div className="absolute -right-8 -top-8 w-40 h-40 rounded-full bg-white/10 blur-2xl" />
+        <div className="absolute -left-4 -bottom-12 w-48 h-48 rounded-full bg-white/10 blur-3xl" />
+        <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2 text-white/80 text-xs font-semibold uppercase tracking-wider mb-1">
+              <Sparkles size={14} /> Team Registration
+            </div>
+            <h2 className="text-3xl font-bold text-white">{totalPairs} Pair{totalPairs !== 1 ? 's' : ''} Registered</h2>
+            <p className="text-white/80 mt-1 text-sm">
+              Across {children.length} categor{children.length === 1 ? 'y' : 'ies'}
+              {readyCategories > 0 && <span className="ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/20 text-white text-xs font-medium"><Trophy size={12} /> {readyCategories} ready for groups</span>}
+            </p>
+          </div>
+          {canManageTeams && (
+            <button onClick={() => setShowForm(true)} className="flex items-center gap-2 px-5 py-3 rounded-xl bg-white text-primary-700 font-semibold shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all">
+              <Plus size={18} /> Add Pair
+            </button>
+          )}
         </div>
-        {canManageTeams && <Button onClick={() => setShowForm(true)}><Plus size={16} /> Add Pair</Button>}
       </div>
 
       {/* ═══ Add Pair Form (multi-category) ═══ */}
@@ -239,24 +266,44 @@ export function CategoryRegistrationView({ tournament }: Props) {
         </Card>
       )}
 
-      {/* ═══ Category Tabs ═══ */}
-      <div className="flex gap-1.5 overflow-x-auto pb-1">
+      {/* ═══ Category cards ═══ */}
+      <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {children.map(child => {
           const cat = activeCategories.find(c => c.id === child.categoryId);
           const childPairCount = getPairsByTournament(child.id).length;
+          const isActive = activeTab === child.id;
+          const theme = tierTheme(child.categoryId);
+          const ready = childPairCount >= 4;
           return (
             <button
               key={child.id}
               onClick={() => setActiveTab(child.id)}
-              className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
-                activeTab === child.id
-                  ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/40 dark:text-primary-400'
-                  : 'bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-400 dark:hover:bg-slate-600'
+              className={`group relative overflow-hidden rounded-2xl p-4 text-left transition-all border-2 ${
+                isActive
+                  ? `${theme.border} shadow-lg scale-[1.02] bg-white dark:bg-slate-800`
+                  : 'border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-800/60 hover:border-slate-300 dark:hover:border-slate-600 hover:-translate-y-0.5'
               }`}
             >
-              <span>{cat?.emoji || '🏸'}</span>
-              {child.categoryLabel}
-              <Badge variant="default" size="sm">{childPairCount}</Badge>
+              {isActive && (
+                <div className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${theme.grad}`} />
+              )}
+              <div className="flex items-start justify-between mb-3">
+                <div className={`flex items-center justify-center w-12 h-12 rounded-xl bg-gradient-to-br ${theme.grad} text-white text-xl shadow-md`}>
+                  {cat?.emoji || '🏸'}
+                </div>
+                {ready && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 text-[10px] font-semibold">
+                    <Check size={10} /> Ready
+                  </span>
+                )}
+              </div>
+              <div className={`text-sm font-semibold mb-1 ${isActive ? 'text-slate-900 dark:text-slate-100' : 'text-slate-700 dark:text-slate-300'}`}>
+                {child.categoryLabel}
+              </div>
+              <div className="flex items-baseline gap-1.5">
+                <span className={`text-2xl font-bold ${isActive ? 'text-slate-900 dark:text-slate-100' : 'text-slate-600 dark:text-slate-400'}`}>{childPairCount}</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400">pair{childPairCount !== 1 ? 's' : ''}</span>
+              </div>
             </button>
           );
         })}
@@ -264,20 +311,33 @@ export function CategoryRegistrationView({ tournament }: Props) {
 
       {/* ═══ Pairs for active category ═══ */}
       {activeChild && (
-        pairs.length === 0 ? (
-          <EmptyState
-            icon={Users}
-            title={`No pairs in ${activeChild.categoryLabel}`}
-            description="Add pairs using the button above and select this category"
-          />
-        ) : (
-          <>
-            <Card>
-              <CardHeader title={`${activeChild.categoryLabel}`} subtitle={`${pairs.length} pair${pairs.length !== 1 ? 's' : ''} registered`} />
-              <div className="space-y-2">
+        <div className="space-y-4">
+          {/* Section header with category banner */}
+          <div className={`flex items-center gap-3 p-4 rounded-xl ${activeTheme.soft} border ${activeTheme.border}`}>
+            <div className={`flex items-center justify-center w-12 h-12 rounded-xl bg-gradient-to-br ${activeTheme.grad} text-white text-xl shadow-md shrink-0`}>
+              {activeCategories.find(c => c.id === activeChild.categoryId)?.emoji || '🏸'}
+            </div>
+            <div className="flex-1 min-w-0">
+              <div className="text-lg font-bold text-slate-900 dark:text-slate-100 truncate">{activeChild.categoryLabel}</div>
+              <div className="text-xs text-slate-600 dark:text-slate-400">
+                {pairs.length} pair{pairs.length !== 1 ? 's' : ''} registered
+                {pairs.length >= 4 ? ' · Ready for groups' : pairs.length > 0 ? ` · ${4 - pairs.length} more for minimum` : ''}
+              </div>
+            </div>
+          </div>
+
+          {pairs.length === 0 ? (
+            <EmptyState
+              icon={Users}
+              title={`No pairs in ${activeChild.categoryLabel}`}
+              description="Add pairs using the button above and select this category"
+            />
+          ) : (
+            <>
+              <div className="grid gap-3 grid-cols-1 md:grid-cols-2">
                 {pairs.map((pair, i) => (
                   editingPairId === pair.id ? (
-                    <div key={pair.id} className="p-4 rounded-lg border-2 border-primary-300 dark:border-primary-600 bg-primary-50/50 dark:bg-primary-900/20 animate-fadeIn">
+                    <div key={pair.id} className={`md:col-span-2 p-5 rounded-2xl border-2 ${activeTheme.border} ${activeTheme.soft} animate-fadeIn`}>
                       <div className="grid gap-3 sm:grid-cols-2">
                         <div className="sm:col-span-2">
                           <Input label="Team Name" value={editTeamName} onChange={(e) => { setEditTeamName(e.target.value); setEditErrors(prev => { const { editTeamName: _, ...rest } = prev; return rest; }); }} required autoFocus error={editErrors.editTeamName} />
@@ -300,46 +360,77 @@ export function CategoryRegistrationView({ tournament }: Props) {
                       </div>
                     </div>
                   ) : (
-                    <div key={pair.id} className="flex items-center gap-3 p-3 rounded-lg border border-slate-100 dark:border-slate-700 hover:border-slate-200 dark:hover:border-slate-600 transition-colors">
-                      <div className="w-8 h-8 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-400 flex items-center justify-center text-sm font-bold shrink-0">
-                        {pair.seeding || i + 1}
+                    <div
+                      key={pair.id}
+                      className={`group relative overflow-hidden rounded-2xl border ${activeTheme.border} bg-white dark:bg-slate-800 p-5 hover:shadow-lg hover:-translate-y-0.5 transition-all`}
+                    >
+                      <div className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${activeTheme.grad}`} />
+                      <div className="flex items-start gap-4">
+                        <div className={`flex items-center justify-center w-12 h-12 rounded-xl bg-gradient-to-br ${activeTheme.grad} text-white text-lg font-bold shrink-0 shadow-md`}>
+                          #{pair.seeding || i + 1}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 mb-0.5">
+                            <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 truncate">{pair.teamName}</h3>
+                            {pair.skillLevel && (
+                              <Badge variant={pair.skillLevel === 'advanced' ? 'danger' : pair.skillLevel === 'intermediate' ? 'warning' : 'success'} size="sm">
+                                {skillLevelEmoji(pair.skillLevel)} {formatSkillLevel(pair.skillLevel)}
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400 mb-3">Pair #{pair.seeding || i + 1}</div>
+
+                          {/* Players */}
+                          <div className="space-y-1.5">
+                            {[pair.player1, pair.player2].map((player, idx) => (
+                              <div key={idx} className="flex items-center gap-2.5">
+                                <div className={`flex items-center justify-center w-7 h-7 rounded-full bg-gradient-to-br ${activeTheme.grad} text-white text-[10px] font-bold shrink-0 shadow-sm`}>
+                                  {getInitials(player.name)}
+                                </div>
+                                <div className="flex-1 min-w-0 flex items-center gap-2 flex-wrap">
+                                  <span className="text-sm font-medium text-slate-800 dark:text-slate-200 truncate">{player.name}</span>
+                                  {player.phone && (
+                                    <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
+                                      <Phone size={10} /> {player.phone}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+
+                        {canManageTeams && (
+                          <div className="flex flex-col gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <button onClick={() => handleStartEdit(pair)}
+                              className="p-2 text-slate-400 dark:text-slate-500 hover:text-primary-500 dark:hover:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg transition-colors" title="Edit pair">
+                              <Pencil size={15} />
+                            </button>
+                            <button onClick={() => setDeleteConfirmId(pair.id)}
+                              className="p-2 text-slate-400 dark:text-slate-500 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors" title="Remove pair">
+                              <Trash2 size={15} />
+                            </button>
+                          </div>
+                        )}
                       </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="font-medium text-slate-900 dark:text-slate-100 truncate">{pair.teamName}</div>
-                        <div className="text-xs text-slate-500 dark:text-slate-400">{pair.player1.name} & {pair.player2.name}</div>
-                      </div>
-                      {pair.skillLevel && (
-                        <Badge variant={pair.skillLevel === 'advanced' ? 'danger' : pair.skillLevel === 'intermediate' ? 'warning' : 'success'}>
-                          {skillLevelEmoji(pair.skillLevel)} {formatSkillLevel(pair.skillLevel)}
-                        </Badge>
-                      )}
-                      {canManageTeams && (
-                        <>
-                          <button onClick={() => handleStartEdit(pair)}
-                            className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-primary-500 dark:hover:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg transition-colors shrink-0" title="Edit pair">
-                            <Pencil size={15} />
-                          </button>
-                          <button onClick={() => setDeleteConfirmId(pair.id)}
-                            className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors shrink-0" title="Remove pair">
-                            <Trash2 size={15} />
-                          </button>
-                        </>
-                      )}
                     </div>
                   )
                 ))}
               </div>
-            </Card>
-            {pairs.length >= 4 && canManageGroups && (
-              <div className="flex items-center gap-4">
-                <Button onClick={() => handleProceed(activeChild.id)} size="lg">
-                  Proceed {activeChild.categoryLabel} to Groups →
-                </Button>
-                <span className="text-sm text-slate-500 dark:text-slate-400">{pairs.length} pairs ready</span>
-              </div>
-            )}
-          </>
-        )
+              {pairs.length >= 4 && canManageGroups && (
+                <div className={`flex flex-col sm:flex-row sm:items-center gap-3 p-4 rounded-2xl bg-gradient-to-r ${activeTheme.grad} text-white shadow-lg`}>
+                  <div className="flex-1">
+                    <div className="text-xs uppercase tracking-wider opacity-80 font-semibold">Ready to start</div>
+                    <div className="text-lg font-bold">{pairs.length} pairs registered in {activeChild.categoryLabel}</div>
+                  </div>
+                  <button onClick={() => handleProceed(activeChild.id)} className="flex items-center gap-2 px-5 py-3 rounded-xl bg-white text-slate-900 font-semibold shadow-md hover:shadow-xl hover:-translate-y-0.5 transition-all whitespace-nowrap">
+                    Proceed to Groups <ArrowRight size={16} />
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
       )}
 
       <ConfirmDialog
