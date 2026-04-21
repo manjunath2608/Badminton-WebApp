@@ -60,6 +60,12 @@ export const useCourtStore = create<CourtState>()(
         set((state) => {
           const existing = state.courts[id];
           if (!existing) return state;
+          // Guard: don't allow silent transition out of 'in_use' that strands a match.
+          // Caller must release the court first (via releaseCourtFromMatch or complete the match).
+          if (existing.status === 'in_use' && status !== 'in_use' && existing.currentMatchId) {
+            console.warn(`[courtStore] Refusing to change court ${id} from in_use to ${status}: active match ${existing.currentMatchId}. Release the court first.`);
+            return state;
+          }
           return {
             courts: {
               ...state.courts,

@@ -38,3 +38,111 @@ export function deleteTournamentCascade(tournamentId: string): void {
   // Delete the tournament itself
   deleteSingleTournament(tournamentId);
 }
+
+/**
+ * Fully disable Tourny Style on a parent: delete ALL child tournaments and their
+ * data (pairs, matches, groups, courts, score history, announcements, bracket).
+ * Clears parent's tournyStyle flags.
+ */
+export function disableTournyStyleCascade(parentId: string): void {
+  const parent = useTournamentStore.getState().getTournament(parentId);
+  if (!parent) return;
+  const childIds = parent.childTournamentIds || [];
+  for (const childId of childIds) {
+    deleteSingleTournament(childId);
+  }
+  useTournamentStore.getState().updateTournament(parentId, {
+    childTournamentIds: undefined,
+    tournyStyleEnabled: false,
+    tournyStyleCategories: undefined,
+  });
+}
+
+/**
+ * Reconcile child tournaments against the current list of active categories:
+ * - Active categories without a child → create new child (with courts)
+ * - Existing children whose category is no longer active → delete child + data
+ * - Remaining children keep their IDs (preserve pairs/matches/etc.)
+ * Updates parent's tournyStyleCategories and childTournamentIds.
+ */
+export function reconcileChildTournaments(
+  parentId: string,
+  categories: import('../types').CategoryConfig[],
+  courtNames?: string[]
+): void {
+  const store = useTournamentStore.getState();
+  const parent = store.getTournament(parentId);
+  if (!parent) return;
+
+  const activeCategories = categories.filter(c => c.isActive);
+  const existingChildren = store.getChildTournaments(parentId);
+
+  // 1) Delete children whose category is no longer active
+  const keepCategoryIds = new Set(activeCategories.map(c => c.id));
+  const remainingChildIds: string[] = [];
+  for (const child of existingChildren) {
+    if (child.categoryId && keepCategoryIds.has(child.categoryId)) {
+      remainingChildIds.push(child.id);
+    } else {
+      deleteSingleTournament(child.id);
+    }
+  }
+
+  // 2) Create children for newly-active categories
+  const existingCategoryIds = new Set(
+    existingChildren
+      .filter(c => c.categoryId && keepCategoryIds.has(c.categoryId))
+      .map(c => c.categoryId as string)
+  );
+  const toCreate = activeCategories.filter(c => !existingCategoryIds.has(c.id));
+  if (toCreate.length > 0) {
+    const createdIds = store.createChildTournaments(parentId, toCreate.map(c => ({ ...c, isActive: true })));
+    // createChildTournaments overwrites childTournamentIds with ONLY the newly-created ones.
+    // We must merge with the remaining ones.
+    remainingChildIds.push(...createdIds);
+    // Copy courts to each new child
+    if (courtNames && courtNames.length > 0) {
+      const { createCourts } = useCourtStore.getState();
+      for (const childId of createdIds) {
+        createCourts(childId, courtNames.length, courtNames);
+      }
+    }
+  }
+
+  // 3) Final parent update — authoritative category list + merged child IDs
+  store.updateTournament(parentId, {
+    tournyStyleEnabled: activeCategories.length > 0,
+    tournyStyleCategories: categories,
+    childTournamentIds: remainingChildIds.length > 0 ? remainingChildIds : undefined,
+  });
+
+  // 4) Sync settings to all surviving children
+  store.syncChildSettings(parentId);
+
+  // 5) Reconcile court records for surviving children when court count or names changed
+  if (courtNames && courtNames.length > 0) {
+    const courtStore = useCourtStore.getState();
+    const finalChildren = store.getChildTournaments(parentId);
+    for (const child of finalChildren) {
+      const existing = courtStore.getCourtsByTournament(child.id);
+      if (existing.length !== courtNames.length) {
+        // Court count changed — rebuild (safe only if no in-use courts)
+        const anyInUse = existing.some(c => c.status === 'in_use');
+        if (anyInUse) {
+          console.warn(`[reconcileChildTournaments] Skipping court rebuild for ${child.name}: ${existing.filter(c => c.status === 'in_use').length} court(s) in use`);
+          continue;
+        }
+        courtStore.deleteCourtsByTournament(child.id);
+        courtStore.createCourts(child.id, courtNames.length, courtNames);
+      } else {
+        // Same count — update names in place
+        existing.forEach((court, idx) => {
+          const nextName = courtNames[idx];
+          if (nextName && court.name !== nextName) {
+            courtStore.updateCourtName(court.id, nextName);
+          }
+        });
+      }
+    }
+  }
+}

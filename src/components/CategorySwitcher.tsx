@@ -42,8 +42,17 @@ export function CategorySwitcher() {
   if (children.length === 0) return null;
 
   // Determine the current page suffix (e.g., "dashboard", "registration", "groups")
+  // Guard: if URL is just `/tournament/{id}` the last segment is the UUID — default to dashboard.
+  const KNOWN_SUFFIXES = new Set([
+    'dashboard', 'registration', 'groups', 'knockout', 'courts',
+    'stats', 'announcements', 'share', 'history', 'setup',
+  ]);
+  // Hide switcher entirely on pages that don't make sense per-category
+  const HIDDEN_ON = new Set(['setup', 'share', 'history']);
   const pathParts = location.pathname.split('/');
-  const pageSuffix = pathParts[pathParts.length - 1] || 'dashboard';
+  const lastPart = pathParts[pathParts.length - 1];
+  const pageSuffix = KNOWN_SUFFIXES.has(lastPart) ? lastPart : 'dashboard';
+  if (HIDDEN_ON.has(pageSuffix)) return null;
 
   const handleSwitch = (targetId: string) => {
     navigate(`/tournament/${targetId}/${pageSuffix}`);

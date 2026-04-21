@@ -87,6 +87,8 @@ export const useTournamentStore = create<TournamentState>()(
       duplicateTournament: (sourceId, newName) => {
         const source = get().tournaments[sourceId];
         if (!source) return null;
+        // Children cannot be duplicated directly — duplicate the parent instead
+        if (source.parentTournamentId) return null;
         const id = uuidv4();
         const now = new Date().toISOString();
         const tournament: Tournament = {
@@ -100,6 +102,10 @@ export const useTournamentStore = create<TournamentState>()(
           status: 'setup',
           createdAt: now,
           updatedAt: now,
+          // Preserve Tourny Style config (categories kept, children NOT copied —
+          // they'll be recreated on first save from setup page)
+          ...(source.tournyStyleEnabled ? { tournyStyleEnabled: true } : {}),
+          ...(source.tournyStyleCategories ? { tournyStyleCategories: source.tournyStyleCategories.map(c => ({ ...c })) } : {}),
         };
         set((state) => ({
           tournaments: { ...state.tournaments, [id]: tournament },

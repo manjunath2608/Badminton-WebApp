@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { v4 as uuidv4 } from 'uuid';
 import { Match, MatchStatus, MatchScore, SetScore, MatchStage } from '../types';
+import { useCourtStore } from './courtStore';
 
 interface MatchState {
   matches: Record<string, Match>;
@@ -88,9 +89,15 @@ export const useMatchStore = create<MatchState>()(
       },
 
       startMatch: (id) => {
+        let courtToAssign: string | undefined;
+        let matchIdForCourt: string | undefined;
         set((state) => {
           const existing = state.matches[id];
           if (!existing) return state;
+          if (existing.courtId) {
+            courtToAssign = existing.courtId;
+            matchIdForCourt = id;
+          }
           return {
             matches: {
               ...state.matches,
@@ -98,12 +105,17 @@ export const useMatchStore = create<MatchState>()(
             },
           };
         });
+        if (courtToAssign && matchIdForCourt) {
+          useCourtStore.getState().assignMatchToCourt(courtToAssign, matchIdForCourt);
+        }
       },
 
       completeMatch: (id, score) => {
+        let courtToRelease: string | undefined;
         set((state) => {
           const existing = state.matches[id];
           if (!existing) return state;
+          if (existing.courtId) courtToRelease = existing.courtId;
           return {
             matches: {
               ...state.matches,
@@ -111,18 +123,35 @@ export const useMatchStore = create<MatchState>()(
             },
           };
         });
+        if (courtToRelease) {
+          useCourtStore.getState().releaseCourtFromMatch(courtToRelease);
+        }
       },
 
       forfeitMatch: (id, winnerId, setsToWin = 2) => {
+        let courtToRelease: string | undefined;
         set((state) => {
           const existing = state.matches[id];
           if (!existing) return state;
+          if (existing.courtId) courtToRelease = existing.courtId;
+          // Walkover: record as 21-0 sets so standings/points tally correctly
+          const sets: SetScore[] = [];
+          for (let i = 0; i < setsToWin; i++) {
+            sets.push({
+              pair1Points: winnerId === existing.pair1Id ? 21 : 0,
+              pair2Points: winnerId === existing.pair2Id ? 21 : 0,
+              isComplete: true,
+              winnerId,
+            });
+          }
+          const totalP1 = sets.reduce((s, x) => s + x.pair1Points, 0);
+          const totalP2 = sets.reduce((s, x) => s + x.pair2Points, 0);
           const score: MatchScore = {
-            sets: [],
+            sets,
             setsWonByPair1: winnerId === existing.pair1Id ? setsToWin : 0,
             setsWonByPair2: winnerId === existing.pair2Id ? setsToWin : 0,
-            totalPointsPair1: 0,
-            totalPointsPair2: 0,
+            totalPointsPair1: totalP1,
+            totalPointsPair2: totalP2,
             winnerId,
             isComplete: true,
           };
@@ -133,6 +162,9 @@ export const useMatchStore = create<MatchState>()(
             },
           };
         });
+        if (courtToRelease) {
+          useCourtStore.getState().releaseCourtFromMatch(courtToRelease);
+        }
       },
 
       getMatch: (id) => get().matches[id],

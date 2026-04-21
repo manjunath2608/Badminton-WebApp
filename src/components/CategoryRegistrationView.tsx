@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { usePairStore } from '../stores/pairStore';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { Card, CardHeader } from './common/Card';
@@ -13,6 +13,7 @@ import { useToastStore } from '../stores/toastStore';
 import { Tournament, Pair, SkillLevel, CategoryConfig } from '../types';
 import { formatSkillLevel, skillLevelEmoji } from '../utils/formatters';
 import { useNavigate } from 'react-router-dom';
+import { usePermissions } from '../hooks/usePermissions';
 
 interface Props {
   tournament: Tournament; // The PARENT tournament
@@ -24,6 +25,7 @@ export function CategoryRegistrationView({ tournament }: Props) {
   const getChildTournaments = useTournamentStore((s) => s.getChildTournaments);
   const setStatus = useTournamentStore((s) => s.setTournamentStatus);
   const addToast = useToastStore((s) => s.addToast);
+  const { canManageTeams, canManageGroups } = usePermissions();
 
   const children = getChildTournaments(tournament.id);
   const activeCategories = tournament.tournyStyleCategories?.filter(c => c.isActive) || [];
@@ -31,6 +33,13 @@ export function CategoryRegistrationView({ tournament }: Props) {
   // Tab state — which category is selected
   const [activeTab, setActiveTab] = useState<string>(children[0]?.id || '');
   const activeChild = children.find(c => c.id === activeTab);
+
+  // Reset tab if current one no longer exists (category toggled off)
+  useEffect(() => {
+    if (children.length > 0 && !children.find(c => c.id === activeTab)) {
+      setActiveTab(children[0].id);
+    }
+  }, [children, activeTab]);
 
   // Add form state
   const [showForm, setShowForm] = useState(false);
@@ -165,7 +174,7 @@ export function CategoryRegistrationView({ tournament }: Props) {
             {totalPairs} pair{totalPairs !== 1 ? 's' : ''} across {children.length} categor{children.length === 1 ? 'y' : 'ies'}
           </p>
         </div>
-        <Button onClick={() => setShowForm(true)}><Plus size={16} /> Add Pair</Button>
+        {canManageTeams && <Button onClick={() => setShowForm(true)}><Plus size={16} /> Add Pair</Button>}
       </div>
 
       {/* ═══ Add Pair Form (multi-category) ═══ */}
@@ -304,20 +313,24 @@ export function CategoryRegistrationView({ tournament }: Props) {
                           {skillLevelEmoji(pair.skillLevel)} {formatSkillLevel(pair.skillLevel)}
                         </Badge>
                       )}
-                      <button onClick={() => handleStartEdit(pair)}
-                        className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-primary-500 dark:hover:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg transition-colors shrink-0" title="Edit pair">
-                        <Pencil size={15} />
-                      </button>
-                      <button onClick={() => setDeleteConfirmId(pair.id)}
-                        className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors shrink-0" title="Remove pair">
-                        <Trash2 size={15} />
-                      </button>
+                      {canManageTeams && (
+                        <>
+                          <button onClick={() => handleStartEdit(pair)}
+                            className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-primary-500 dark:hover:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg transition-colors shrink-0" title="Edit pair">
+                            <Pencil size={15} />
+                          </button>
+                          <button onClick={() => setDeleteConfirmId(pair.id)}
+                            className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors shrink-0" title="Remove pair">
+                            <Trash2 size={15} />
+                          </button>
+                        </>
+                      )}
                     </div>
                   )
                 ))}
               </div>
             </Card>
-            {pairs.length >= 4 && (
+            {pairs.length >= 4 && canManageGroups && (
               <div className="flex items-center gap-4">
                 <Button onClick={() => handleProceed(activeChild.id)} size="lg">
                   Proceed {activeChild.categoryLabel} to Groups →

@@ -1,6 +1,27 @@
-export const APP_VERSION = '7.0.0';
+export const APP_VERSION = '7.1.0';
 export const BUILD_DATE = '2026-04-21';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '7.1.0',
+    date: '2026-04-21',
+    changes: [
+      'Pre-tournament hardening — 15 fixes across scoring, match lifecycle, Tourny Style, permissions, and UI',
+      'Courts auto-release on match complete/forfeit — no more stuck "in use" courts',
+      'Block court → maintenance transition while a match is in progress',
+      'Walkover/forfeit now records 21-0 sets so standings and points tally correctly',
+      'Kill game / manual score entry now requires target points reached + deuce margin — rejects 5-3 "wins"',
+      'Firebase sync: tournyStyleCategories & childTournamentIds arrays restored after read (fixes .filter crash)',
+      'Tourny Style reconciliation — toggling categories on/off now adds/removes child tournaments correctly',
+      'Disabling Tourny Style cascades: deletes all child pairs/matches/groups/courts/history/announcements',
+      'Child court records now sync when parent court count or names change',
+      'CategoryRegistrationView gated by canManageTeams / canManageGroups permissions',
+      'CategorySwitcher: validates page suffix (no more UUID routing), hides on setup/share/history',
+      'Duplicate Tournament now preserves Tourny Style config (categories kept, children recreated on save)',
+      'Modal: Escape key closes, role="dialog" + aria-modal for accessibility',
+      'localStorage bracket writes wrapped in try/catch — quota errors no longer crash knockout page',
+      'Auto-reset active category tab if current one is removed',
+    ],
+  },
   {
     version: '7.0.0',
     date: '2026-04-21',

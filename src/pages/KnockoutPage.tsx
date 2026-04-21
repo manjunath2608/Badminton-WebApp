@@ -216,7 +216,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
         addMatches(matches);
         setBracket(nb);
         updateTournament(tournamentId, { knockoutBracket: nb });
-        localStorage.setItem(`badminton-bracket-${tournamentId}`, JSON.stringify(nb));
+        try { localStorage.setItem(`badminton-bracket-${tournamentId}`, JSON.stringify(nb)); } catch (e) { console.warn('localStorage full, bracket already in tournament record', e); }
         addToast({ type: 'success', message: 'Knockout bracket generated!' });
       } catch (err) {
         console.error('Bracket generation error:', err);
@@ -296,7 +296,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
         const { updatedBracket, updatedMatches } = advanceWinner(bracket, scoringId, finalScore.winnerId, loserId, allM);
         setBracket(updatedBracket);
         updateTournament(tournamentId, { knockoutBracket: updatedBracket });
-        localStorage.setItem(`badminton-bracket-${tournamentId}`, JSON.stringify(updatedBracket));
+        try { localStorage.setItem(`badminton-bracket-${tournamentId}`, JSON.stringify(updatedBracket)); } catch (e) { console.warn('localStorage full, bracket already in tournament record', e); }
 
         const matchesToSync = updatedMatches.filter(um => um.id !== scoringId);
         if (matchesToSync.length > 0) {

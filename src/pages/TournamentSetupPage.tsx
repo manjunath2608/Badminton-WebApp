@@ -13,6 +13,7 @@ import { useState, useEffect } from 'react';
 import { KnockoutFormat, TOURNAMENT_TYPES, CategoryConfig, ALL_CATEGORIES, buildDefaultCategories } from '../types';
 import { usePermissions } from '../hooks/usePermissions';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
+import { reconcileChildTournaments, disableTournyStyleCascade } from '../utils/tournamentActions';
 
 export function TournamentSetupPage() {
   const { id } = useParams<{ id: string }>();
@@ -21,9 +22,6 @@ export function TournamentSetupPage() {
   const tournament = useTournamentStore((s) => id ? s.tournaments[id] : undefined);
   const updateTournament = useTournamentStore((s) => s.updateTournament);
   const setStatus = useTournamentStore((s) => s.setTournamentStatus);
-  const createChildTournaments = useTournamentStore((s) => s.createChildTournaments);
-  const deleteChildTournaments = useTournamentStore((s) => s.deleteChildTournaments);
-  const syncChildSettings = useTournamentStore((s) => s.syncChildSettings);
   const { createCourts, getCourtsByTournament, deleteCourtsByTournament, updateCourtName } = useCourtStore();
   const { addTemplate } = useTemplateStore();
   const addToast = useToastStore((s) => s.addToast);
@@ -143,25 +141,11 @@ export function TournamentSetupPage() {
     }
     if (tournament.status === 'setup') setStatus(id, 'registration');
 
-    // ── Tourny Style: create/sync children ──
+    // ── Tourny Style: reconcile children (add new, remove unchecked) ──
     if (tournyStyleEnabled) {
-      const activeCount = categories.filter(c => c.isActive).length;
-      if (activeCount > 0) {
-        if (tournament.childTournamentIds?.length) {
-          // Children exist — sync settings and update parent categories
-          updateTournament(id, { tournyStyleEnabled: true, tournyStyleCategories: categories });
-          syncChildSettings(id);
-        } else {
-          // First time — create child tournaments
-          updateTournament(id, { tournyStyleEnabled: true, tournyStyleCategories: categories });
-          const courtNames = buildCourtNames(courtCount);
-          const childIds = createChildTournaments(id, categories);
-          // Copy courts to each child
-          for (const childId of childIds) {
-            createCourts(childId, courtCount, courtNames);
-          }
-        }
-      }
+      // Unified path: creates missing children, deletes children whose category
+      // is no longer active, syncs settings + court records for survivors.
+      reconcileChildTournaments(id, categories, targetCourtNames);
     } else if (!tournyStyleEnabled && tournament.tournyStyleEnabled) {
       // Tourny Style was just disabled — handled by the confirm dialog
     }
@@ -498,7 +482,7 @@ export function TournamentSetupPage() {
         confirmLabel="Disable & Delete"
         variant="danger"
         onConfirm={() => {
-          deleteChildTournaments(id);
+          disableTournyStyleCascade(id);
           setTournyStyleEnabled(false);
           setCategories(buildDefaultCategories());
           setShowDisableTournyConfirm(false);

@@ -54,13 +54,25 @@ export function getSetWinner(set: SetScore, settings: TournamentSettings, setInd
   return undefined;
 }
 
-function getEnteredSetWinner(set: SetScore): 'pair1' | 'pair2' | undefined {
-  // Fallback for manual score entry: once both sides have points and are not tied,
-  // treat the higher score as the entered game winner.
-  if (set.pair1Points > 0 && set.pair2Points > 0 && set.pair1Points !== set.pair2Points) {
-    return set.pair1Points > set.pair2Points ? 'pair1' : 'pair2';
+function getEnteredSetWinner(
+  set: SetScore,
+  settings: TournamentSettings,
+  setIndex: number
+): 'pair1' | 'pair2' | undefined {
+  // Fallback for manual score entry: only accept a set as finished if the
+  // higher score has reached the point target AND they're not tied. Prevents
+  // in-progress scores like 5-3 or 11-7 from ending a set prematurely.
+  const target = getPointTarget(setIndex, settings);
+  const hi = Math.max(set.pair1Points, set.pair2Points);
+  const lo = Math.min(set.pair1Points, set.pair2Points);
+  if (hi < target) return undefined;
+  if (hi === lo) return undefined;
+  // For deuce matches, still require a 2-point lead or cap
+  if (settings.deuceRule === 'standard') {
+    const cap = target + 9;
+    if (hi < cap && hi - lo < 2) return undefined;
   }
-  return undefined;
+  return set.pair1Points > set.pair2Points ? 'pair1' : 'pair2';
 }
 
 export function validateSetScore(
@@ -141,7 +153,7 @@ export function calculateMatchScore(
 
     const strictComplete = isSetComplete(set, settings, index);
     const strictWinner = getSetWinner(set, settings, index);
-    const manualWinner = !isKillGame ? getEnteredSetWinner(set) : undefined;
+    const manualWinner = !isKillGame ? getEnteredSetWinner(set, settings, index) : undefined;
     const winner = strictWinner || manualWinner;
     const complete = strictComplete || !!winner;
 

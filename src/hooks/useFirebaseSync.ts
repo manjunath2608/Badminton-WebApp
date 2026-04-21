@@ -132,6 +132,14 @@ function sanitizeTournament(tournament: any): any {
     }
   }
 
+  // v7.0.0 Tourny Style: Firebase converts arrays to objects; restore them
+  if (sanitized.tournyStyleCategories && !Array.isArray(sanitized.tournyStyleCategories)) {
+    sanitized.tournyStyleCategories = firebaseObjToArray(sanitized.tournyStyleCategories);
+  }
+  if (sanitized.childTournamentIds && !Array.isArray(sanitized.childTournamentIds)) {
+    sanitized.childTournamentIds = firebaseObjToArray(sanitized.childTournamentIds);
+  }
+
   return sanitized;
 }
 
