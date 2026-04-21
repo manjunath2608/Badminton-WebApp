@@ -280,7 +280,7 @@ export function TournamentSetupPage() {
 
       {/* ═══ Tourny Style (Categories) ═══ */}
       <Card>
-        <CardHeader title="🏸 Tourny Style" subtitle="Run multiple categories (e.g. Beginner Men's, Intermediate Mixed)" />
+        <CardHeader title="🏸 Tourny Style" subtitle="Run multiple categories (e.g. Starter Men's, Beginner+ Mixed, Intermediate)" />
         <label className="flex items-center gap-2.5 cursor-pointer mb-4">
           <input
             type="checkbox"
@@ -304,11 +304,11 @@ export function TournamentSetupPage() {
 
         {tournyStyleEnabled && (
           <div className="space-y-4">
-            {/* Beginner Row */}
+            {/* Starter Row */}
             <div>
-              <h4 className="text-sm font-semibold text-green-600 dark:text-green-400 mb-2">🟢 Beginner</h4>
+              <h4 className="text-sm font-semibold text-green-600 dark:text-green-400 mb-2">🟢 Starter</h4>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                {categories.filter(c => c.skillTier === 'beginner').map(cat => (
+                {categories.filter(c => c.skillTier === 'starter').map(cat => (
                   <button
                     key={cat.id}
                     type="button"
@@ -316,6 +316,33 @@ export function TournamentSetupPage() {
                     className={`flex items-center gap-2.5 p-3 rounded-xl border-2 transition-all text-left ${
                       cat.isActive
                         ? 'border-green-400 dark:border-green-600 bg-green-50 dark:bg-green-900/20 ring-1 ring-green-200 dark:ring-green-800'
+                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600 opacity-60'
+                    }`}
+                  >
+                    <span className="text-lg">{cat.emoji}</span>
+                    <div className="min-w-0">
+                      <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 block truncate">
+                        {cat.eventType === 'mens_doubles' ? "Men's Doubles" : cat.eventType === 'mixed_doubles' ? "Mixed Doubles" : "Women's Doubles"}
+                      </span>
+                      <span className="text-[10px] text-slate-400 dark:text-slate-500">{cat.isActive ? '✓ Active' : 'Tap to enable'}</span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Beginner Plus Row */}
+            <div>
+              <h4 className="text-sm font-semibold text-blue-600 dark:text-blue-400 mb-2">🔵 Beginner+</h4>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                {categories.filter(c => c.skillTier === 'beginner_plus').map(cat => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setCategories(prev => prev.map(c => c.id === cat.id ? { ...c, isActive: !c.isActive } : c))}
+                    className={`flex items-center gap-2.5 p-3 rounded-xl border-2 transition-all text-left ${
+                      cat.isActive
+                        ? 'border-blue-400 dark:border-blue-600 bg-blue-50 dark:bg-blue-900/20 ring-1 ring-blue-200 dark:ring-blue-800'
                         : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600 opacity-60'
                     }`}
                   >

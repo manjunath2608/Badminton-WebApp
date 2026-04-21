@@ -6,7 +6,7 @@ export const CHANGELOG: { version: string; date: string; changes: string[] }[] =
     date: '2026-04-21',
     changes: [
       'Tournament Categories ("Tourny Style") — optional skill-level and event-type categories per tournament',
-      'Six category combinations: Beginner/Intermediate x Men\'s/Mixed/Women\'s Doubles',
+      'Nine category combinations: Starter/Beginner+/Intermediate x Men\'s/Mixed/Women\'s Doubles',
       'Admin toggles categories in Setup — each category runs its own complete flow (registration → groups → knockout)',
       'Multi-category registration — register a pair in multiple categories at once',
       'Category Switcher — horizontal tab bar in sidebar and mobile to navigate between categories',
