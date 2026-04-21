@@ -14,6 +14,7 @@ import { ConflictBanner } from '../components/ConflictBanner';
 import { AnnouncementBanner } from '../components/AnnouncementBanner';
 import { exportTournamentSummaryText, exportResultsCSV, shareText } from '../utils/printExport';
 import { useToastStore } from '../stores/toastStore';
+import { ParentDashboardView } from '../components/ParentDashboardView';
 
 export function DashboardPage() {
   const { id: tid } = useParams<{ id: string }>();
@@ -28,6 +29,12 @@ export function DashboardPage() {
   const addToast = useToastStore((s) => s.addToast);
 
   if (!tid || !tournament) return null;
+
+  // ── Tourny Style: show parent dashboard overview ──
+  if (tournament.tournyStyleEnabled && tournament.childTournamentIds?.length) {
+    return <ParentDashboardView tournament={tournament} />;
+  }
+
   const groups = getGroupsByTournament(tid);
   const courts = getCourtsByTournament(tid);
   const pairs = getPairsByTournament(tid);

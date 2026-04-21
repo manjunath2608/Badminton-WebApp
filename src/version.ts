@@ -1,6 +1,21 @@
-export const APP_VERSION = '6.3.2';
-export const BUILD_DATE = '2026-03-08';
+export const APP_VERSION = '7.0.0';
+export const BUILD_DATE = '2026-04-21';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '7.0.0',
+    date: '2026-04-21',
+    changes: [
+      'Tournament Categories ("Tourny Style") — optional skill-level and event-type categories per tournament',
+      'Six category combinations: Beginner/Intermediate x Men\'s/Mixed/Women\'s Doubles',
+      'Admin toggles categories in Setup — each category runs its own complete flow (registration → groups → knockout)',
+      'Multi-category registration — register a pair in multiple categories at once',
+      'Category Switcher — horizontal tab bar in sidebar and mobile to navigate between categories',
+      'Parent Dashboard overview — aggregate stats and per-category progress cards',
+      'Child tournaments hidden from Home — clean main list, category badge on parent cards',
+      'Cascade delete — removing a parent tournament removes all category children',
+      'Backward compatible — existing tournaments work exactly as before',
+    ],
+  },
   {
     version: '6.3.2',
     date: '2026-03-08',

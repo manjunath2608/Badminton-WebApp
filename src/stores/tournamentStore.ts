@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { v4 as uuidv4 } from 'uuid';
-import { Tournament, TournamentStatus, TournamentSettings, TournamentType } from '../types';
+import { Tournament, TournamentStatus, TournamentSettings, TournamentType, CategoryConfig } from '../types';
 
 interface TournamentState {
   tournaments: Record<string, Tournament>;
@@ -14,6 +14,13 @@ interface TournamentState {
   getTournament: (id: string) => Tournament | undefined;
   getActiveTournament: () => Tournament | undefined;
   duplicateTournament: (sourceId: string, newName: string) => string | null;
+
+  // ── Tourny Style (categories) ──
+  createChildTournaments: (parentId: string, categories: CategoryConfig[]) => string[];
+  getChildTournaments: (parentId: string) => Tournament[];
+  isChildTournament: (id: string) => boolean;
+  syncChildSettings: (parentId: string) => void;
+  deleteChildTournaments: (parentId: string) => void;
 }
 
 export const useTournamentStore = create<TournamentState>()(
@@ -105,6 +112,103 @@ export const useTournamentStore = create<TournamentState>()(
       getActiveTournament: () => {
         const { activeTournamentId, tournaments } = get();
         return activeTournamentId ? tournaments[activeTournamentId] : undefined;
+      },
+
+      // ── Tourny Style (categories) ──
+
+      createChildTournaments: (parentId, categories) => {
+        const parent = get().tournaments[parentId];
+        if (!parent) return [];
+        const now = new Date().toISOString();
+        const activeCategories = categories.filter(c => c.isActive);
+        const childIds: string[] = [];
+        const newTournaments: Record<string, Tournament> = {};
+
+        for (const cat of activeCategories) {
+          const childId = uuidv4();
+          childIds.push(childId);
+          newTournaments[childId] = {
+            id: childId,
+            name: `${parent.name} — ${cat.label}`,
+            date: parent.date,
+            venue: parent.venue,
+            numberOfCourts: parent.numberOfCourts,
+            tournamentType: parent.tournamentType,
+            status: 'registration',
+            settings: { ...parent.settings },
+            createdAt: now,
+            updatedAt: now,
+            parentTournamentId: parentId,
+            categoryId: cat.id,
+            categoryLabel: cat.label,
+          };
+        }
+
+        set((state) => ({
+          tournaments: {
+            ...state.tournaments,
+            ...newTournaments,
+            [parentId]: {
+              ...state.tournaments[parentId],
+              childTournamentIds: childIds,
+              tournyStyleEnabled: true,
+              tournyStyleCategories: categories,
+              updatedAt: now,
+            },
+          },
+        }));
+        return childIds;
+      },
+
+      getChildTournaments: (parentId) =>
+        Object.values(get().tournaments)
+          .filter(t => t.parentTournamentId === parentId)
+          .sort((a, b) => (a.categoryLabel || '').localeCompare(b.categoryLabel || '')),
+
+      isChildTournament: (id) => !!get().tournaments[id]?.parentTournamentId,
+
+      syncChildSettings: (parentId) => {
+        const parent = get().tournaments[parentId];
+        if (!parent || !parent.childTournamentIds) return;
+        const now = new Date().toISOString();
+        set((state) => {
+          const updated = { ...state.tournaments };
+          for (const childId of parent.childTournamentIds!) {
+            const child = updated[childId];
+            if (child) {
+              updated[childId] = {
+                ...child,
+                settings: { ...parent.settings },
+                venue: parent.venue,
+                date: parent.date,
+                numberOfCourts: parent.numberOfCourts,
+                updatedAt: now,
+              };
+            }
+          }
+          return { tournaments: updated };
+        });
+      },
+
+      deleteChildTournaments: (parentId) => {
+        const parent = get().tournaments[parentId];
+        if (!parent || !parent.childTournamentIds) return;
+        const childIds = parent.childTournamentIds;
+        set((state) => {
+          const updated = { ...state.tournaments };
+          for (const childId of childIds) {
+            delete updated[childId];
+          }
+          // Clear parent's child references
+          updated[parentId] = {
+            ...updated[parentId],
+            childTournamentIds: undefined,
+            tournyStyleEnabled: false,
+            tournyStyleCategories: undefined,
+            updatedAt: new Date().toISOString(),
+          };
+          return { tournaments: updated };
+        });
       },
     }),
     { name: 'badminton-tournaments' }

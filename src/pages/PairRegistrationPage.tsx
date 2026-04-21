@@ -13,6 +13,7 @@ import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { useToastStore } from '../stores/toastStore';
 import { Pair, SkillLevel } from '../types';
 import { formatSkillLevel, skillLevelEmoji } from '../utils/formatters';
+import { CategoryRegistrationView } from '../components/CategoryRegistrationView';
 
 export function PairRegistrationPage() {
   const { id: tid } = useParams<{ id: string }>();
@@ -39,6 +40,11 @@ export function PairRegistrationPage() {
   const [editErrors, setEditErrors] = useState<Record<string, string>>({});
 
   if (!tid || !tournament) return null;
+
+  // ── Tourny Style: delegate to CategoryRegistrationView ──
+  if (tournament.tournyStyleEnabled && tournament.childTournamentIds?.length) {
+    return <CategoryRegistrationView tournament={tournament} />;
+  }
 
   const handleAdd = () => {
     const errors: Record<string, string> = {};

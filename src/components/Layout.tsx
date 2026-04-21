@@ -15,6 +15,7 @@ import { APP_VERSION } from '../version';
 import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
 import { ROLE_PERMISSIONS } from '../types/auth';
 import { useMatchNotifications } from '../hooks/useMatchNotifications';
+import { CategorySwitcher } from './CategorySwitcher';
 
 const navItems: { to: string; label: string; icon: any; adminOnly?: boolean }[] = [
   { to: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -105,6 +106,9 @@ export function Layout() {
           <TournamentStepper status={tournament.status} />
         </div>
 
+        {/* Category Switcher for Tourny Style tournaments */}
+        <CategorySwitcher />
+
         <nav className="flex-1 p-3 space-y-0.5 overflow-y-auto">
           {navItems.filter(item => !item.adminOnly || canEditSettings).map((item) => (
             <NavLink key={item.to} to={`/tournament/${id}/${item.to}`}
@@ -158,6 +162,10 @@ export function Layout() {
 
       {/* Main content */}
       <main className="lg:ml-64 lg:pt-0 lg:pb-0 min-h-screen safe-main-offset">
+        {/* Mobile Category Switcher (hidden on desktop since it's in sidebar) */}
+        <div className="lg:hidden border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+          <CategorySwitcher />
+        </div>
         <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto animate-fadeIn"><Outlet /></div>
       </main>
 

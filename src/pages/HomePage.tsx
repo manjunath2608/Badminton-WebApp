@@ -50,7 +50,9 @@ export function HomePage() {
   if (Object.keys(tournaments).length > 0) hasLoadedData.current = true;
   const showSkeletons = !hasLoadedData.current && syncStatus === 'syncing';
 
-  const list = Object.values(tournaments).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const list = Object.values(tournaments)
+    .filter(t => !t.parentTournamentId) // Hide child sub-tournaments (Tourny Style)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const filtered = list
     .filter(t => statusFilter === 'all' || t.status === statusFilter)
     .filter(t => {
@@ -350,6 +352,11 @@ export function HomePage() {
                       </p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
+                      {t.tournyStyleEnabled && (
+                        <Badge variant="purple">
+                          🏸 {t.tournyStyleCategories?.filter(c => c.isActive).length || 0} Categories
+                        </Badge>
+                      )}
                       <Badge variant={t.status === 'completed' ? 'success' : t.status === 'group_stage' ? 'warning' : t.status === 'knockout' ? 'purple' : 'info'}>
                         {statusEmoji[t.status] || ''} {formatTournamentStatus(t.status)}
                       </Badge>

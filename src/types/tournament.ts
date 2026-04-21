@@ -1,4 +1,5 @@
 import { KnockoutBracket } from './knockout';
+import { CategoryConfig } from './category';
 
 export type TournamentStatus = 'setup' | 'registration' | 'group_stage' | 'knockout' | 'completed';
 export type DeuceRule = 'standard' | 'no_deuce';
@@ -34,4 +35,12 @@ export interface Tournament {
   knockoutBracket?: KnockoutBracket;
   createdAt: string;
   updatedAt: string;
+
+  // ── Tourny Style (categories) ──
+  tournyStyleEnabled?: boolean;             // true when categories are active
+  tournyStyleCategories?: CategoryConfig[]; // which categories (parent only)
+  parentTournamentId?: string;              // set on child sub-tournaments
+  childTournamentIds?: string[];            // set on parent, lists child IDs
+  categoryId?: string;                      // e.g. "beginner-mens_doubles" (child only)
+  categoryLabel?: string;                   // e.g. "Beginner Men's Doubles" (child only)
 }

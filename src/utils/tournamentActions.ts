@@ -6,8 +6,8 @@ import { useCourtStore } from '../stores/courtStore';
 import { useScoreHistoryStore } from '../stores/scoreHistoryStore';
 import { useAnnouncementStore } from '../stores/announcementStore';
 
-export function deleteTournamentCascade(tournamentId: string): void {
-  // Delete all related data first, then the tournament
+/** Delete a single tournament and all its data (matches, groups, courts, pairs, etc.) */
+function deleteSingleTournament(tournamentId: string): void {
   useMatchStore.getState().deleteMatchesByTournament(tournamentId);
   useGroupStore.getState().deleteGroupsByTournament(tournamentId);
   useCourtStore.getState().deleteCourtsByTournament(tournamentId);
@@ -22,6 +22,19 @@ export function deleteTournamentCascade(tournamentId: string): void {
     // Ignore localStorage errors
   }
 
-  // Finally delete the tournament itself
   useTournamentStore.getState().deleteTournament(tournamentId);
+}
+
+export function deleteTournamentCascade(tournamentId: string): void {
+  const tournament = useTournamentStore.getState().getTournament(tournamentId);
+
+  // If this is a parent with Tourny Style children, delete all children first
+  if (tournament?.childTournamentIds?.length) {
+    for (const childId of tournament.childTournamentIds) {
+      deleteSingleTournament(childId);
+    }
+  }
+
+  // Delete the tournament itself
+  deleteSingleTournament(tournamentId);
 }
