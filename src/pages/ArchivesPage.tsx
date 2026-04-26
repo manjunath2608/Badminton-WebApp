@@ -5,7 +5,6 @@ import { usePairStore } from '../stores/pairStore';
 import { Card, CardHeader } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
-import { FloatingThemeToggle } from '../components/common/FloatingThemeToggle';
 import { formatDate, formatMatchScoreLine } from '../utils/formatters';
 import { useMemo, useState } from 'react';
 import { Trophy, Users, BarChart3, ArrowRight, ChevronDown, ChevronUp, Copy } from 'lucide-react';
@@ -221,7 +220,6 @@ export function ArchivesPage() {
           )}
         </div>
       </div>
-      <FloatingThemeToggle />
       <ToastContainer />
     </div>
   );

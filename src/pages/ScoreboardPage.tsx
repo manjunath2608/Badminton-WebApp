@@ -7,7 +7,6 @@ import { useCourtStore } from '../stores/courtStore';
 import { formatMatchScoreLine, formatStageName, formatTournamentStatus, formatSkillLevel, skillLevelEmoji } from '../utils/formatters';
 import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
 import { useEffect, useState, useMemo } from 'react';
-import { FloatingThemeToggle } from '../components/common/FloatingThemeToggle';
 import { useNotificationStore } from '../stores/notificationStore';
 import { useMatchNotifications } from '../hooks/useMatchNotifications';
 import { SkillLevel } from '../types';
@@ -504,7 +503,6 @@ export function ScoreboardPage() {
         </p>
       </div>
 
-      <FloatingThemeToggle />
     </div>
   );
 }

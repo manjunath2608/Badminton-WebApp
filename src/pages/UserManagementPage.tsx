@@ -10,7 +10,6 @@ import { getAllUsers, updateUserRole } from '../stores/authStore';
 import { subscribeToPendingRequests, approveAdminRequest, denyAdminRequest } from '../stores/adminRequestStore';
 import { useToastStore } from '../stores/toastStore';
 import { Shield, Users, Crown, ChevronLeft, Mail, Phone, Copy, RefreshCw, ShieldCheck, X as XIcon } from 'lucide-react';
-import { FloatingThemeToggle } from '../components/common/FloatingThemeToggle';
 import { AppBackground } from '../components/AppBackground';
 
 export function UserManagementPage() {
@@ -393,7 +392,6 @@ export function UserManagementPage() {
         <div className="p-4 sm:p-6 lg:p-8">
           {content}
         </div>
-        <FloatingThemeToggle />
         <ToastContainer />
       </div>
     );

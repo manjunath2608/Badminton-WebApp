@@ -4,7 +4,6 @@ import { LayoutDashboard, Users, Grid3X3, Trophy, Timer, BarChart3, Settings, Ch
 import { formatTournamentStatus } from '../utils/formatters';
 import { TournamentStepper } from './TournamentStepper';
 import { ToastContainer } from './common/Toast';
-import { ThemeToggle } from './common/ThemeToggle';
 import { BottomNav } from './BottomNav';
 import { SyncStatusIndicator } from './SyncStatusIndicator';
 import { NotificationBell } from './NotificationBell';
@@ -71,8 +70,8 @@ export function Layout() {
   return (
     <div className="min-h-screen relative">
       <AppBackground />
-      {/* Mobile top bar */}
-      <div className="lg:hidden fixed top-0 left-0 right-0 safe-top-bar bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 z-40 flex items-end px-4 pb-2">
+      {/* Mobile top bar — transparent so AppBackground shows through */}
+      <div className="lg:hidden fixed top-0 left-0 right-0 safe-top-bar backdrop-blur-md border-b border-slate-200/40 dark:border-slate-700/40 z-40 flex items-end px-4 pb-2">
         <button onClick={() => navigate('/')} className="p-1.5 -ml-1.5 text-slate-500 dark:text-slate-400">
           <ChevronLeft size={20} />
         </button>
@@ -160,7 +159,6 @@ export function Layout() {
 
         {/* Compact footer: theme + version (no user card, no sync card) */}
         <div className="p-3 border-t border-slate-100 dark:border-slate-700 flex items-center justify-between gap-2">
-          <ThemeToggle />
           <div className="flex items-center gap-2 min-w-0">
             <SyncStatusIndicator status={syncStatus} compact />
             <span className="text-[10px] text-slate-400 dark:text-slate-500 truncate">v{APP_VERSION}</span>

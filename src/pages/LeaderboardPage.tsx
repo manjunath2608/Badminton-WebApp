@@ -1,7 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { Card } from '../components/common/Card';
 import { Badge } from '../components/common/Badge';
-import { FloatingThemeToggle } from '../components/common/FloatingThemeToggle';
 import { ToastContainer } from '../components/common/Toast';
 import { ChevronLeft, Calendar, MapPin } from 'lucide-react';
 import { AppBackground } from '../components/AppBackground';
@@ -148,7 +147,6 @@ export function LeaderboardPage() {
           )}
         </div>
       </div>
-      <FloatingThemeToggle />
       <ToastContainer />
     </div>
   );

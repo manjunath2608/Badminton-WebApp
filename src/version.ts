@@ -1,6 +1,17 @@
-export const APP_VERSION = '7.5.1';
+export const APP_VERSION = '7.5.2';
 export const BUILD_DATE = '2026-04-26';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '7.5.2',
+    date: '2026-04-26',
+    changes: [
+      'Removed dark mode entirely — app is light-mode only, no toggle anywhere',
+      'Deleted ThemeToggle and FloatingThemeToggle components, stripped imports + JSX usages from HomePage, LoginPage, ArchivesPage, LeaderboardPage, ProfilePage, ScoreboardPage, UserManagementPage, Layout',
+      'themeStore reduced to a no-op shim that always returns light and strips any leftover dark class on import (back-compat for persisted state)',
+      'Inline FOUC script in index.html now strips the dark class and clears the persisted theme key',
+      'Top bar transparency fix — HomePage header and Layout mobile top bar dropped their bg-white classes; backdrop-blur stays for readability. Image now shows through from top to bottom of the viewport',
+    ],
+  },
   {
     version: '7.5.1',
     date: '2026-04-26',

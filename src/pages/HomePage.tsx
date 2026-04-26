@@ -6,7 +6,6 @@ import { Card } from '../components/common/Card';
 import { Badge } from '../components/common/Badge';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { ToastContainer } from '../components/common/Toast';
-import { FloatingThemeToggle } from '../components/common/FloatingThemeToggle';
 import { NotificationBell } from '../components/NotificationBell';
 import { TournamentCardSkeleton } from '../components/common/Skeleton';
 import { EmptyState } from '../components/common/EmptyState';
@@ -161,8 +160,8 @@ export function HomePage() {
       {/* App-wide themed background (photo + tone-down overlay) */}
       <AppBackground />
 
-      {/* ═══ Top bar: brand + user controls ═══ */}
-      <header className="sticky top-0 z-30 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200/60 dark:border-slate-800/80 safe-area-pt">
+      {/* ═══ Top bar: transparent so AppBackground image shows through top-to-bottom ═══ */}
+      <header className="sticky top-0 z-30 backdrop-blur-md border-b border-slate-200/40 dark:border-slate-800/40 safe-area-pt">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <img
@@ -596,7 +595,6 @@ export function HomePage() {
         onConfirm={handleDelete}
         onCancel={() => setDeleteId(null)}
       />
-      <FloatingThemeToggle />
       <ToastContainer />
     </div>
   );

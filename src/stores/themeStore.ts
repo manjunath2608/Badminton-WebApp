@@ -1,41 +1,33 @@
-import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+// ── Theme store ──────────────────────────────────────────────
+// Dark mode was removed in v7.5.2 per user request. The app is
+// light-mode only. This module is kept as a tiny no-op so existing
+// imports don't break, but the toggle UI components have been deleted
+// and the `dark` class is never applied to <html>.
 
-type Theme = 'light' | 'dark' | 'system';
+import { create } from 'zustand';
 
 interface ThemeState {
-  theme: Theme;
-  setTheme: (theme: Theme) => void;
-  getResolvedTheme: () => 'light' | 'dark';
+  /** Always 'light'. Kept for back-compat with persist data. */
+  theme: 'light';
+  setTheme: (_t: 'light') => void;
+  getResolvedTheme: () => 'light';
 }
 
-function getSystemTheme(): 'light' | 'dark' {
-  if (typeof window === 'undefined') return 'light';
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-}
-
-export function applyThemeToDOM(theme: Theme) {
-  const resolved = theme === 'system' ? getSystemTheme() : theme;
-  if (resolved === 'dark') {
-    document.documentElement.classList.add('dark');
-  } else {
+/** Strip any leftover `dark` class — runs once when the store is first imported. */
+export function applyThemeToDOM(_t?: unknown) {
+  if (typeof document !== 'undefined') {
     document.documentElement.classList.remove('dark');
   }
 }
 
-export const useThemeStore = create<ThemeState>()(
-  persist(
-    (set, get) => ({
-      theme: 'dark',
-      setTheme: (theme: Theme) => {
-        set({ theme });
-        applyThemeToDOM(theme);
-      },
-      getResolvedTheme: () => {
-        const { theme } = get();
-        return theme === 'system' ? getSystemTheme() : theme;
-      },
-    }),
-    { name: 'badminton-theme' }
-  )
-);
+// Run on module load to clear any persisted dark-mode state for users
+// who upgraded mid-session.
+applyThemeToDOM();
+
+export const useThemeStore = create<ThemeState>(() => ({
+  theme: 'light',
+  setTheme: () => {
+    /* no-op: dark mode removed */
+  },
+  getResolvedTheme: () => 'light',
+}));
