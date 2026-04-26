@@ -12,6 +12,22 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="description" content="Shuttle Smashers Tournament Manager — smash it, win it, own the court." />
     <title>Shuttle Smashers Tournament</title>
+    <!-- Apply theme class before React mounts to avoid FOUC. Dark is the default. -->
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem('badminton-theme');
+          var saved = raw ? JSON.parse(raw)?.state?.theme : null;
+          var theme = saved || 'dark';
+          var resolved = theme === 'system'
+            ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+            : theme;
+          if (resolved === 'dark') document.documentElement.classList.add('dark');
+        } catch (_) {
+          document.documentElement.classList.add('dark');
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

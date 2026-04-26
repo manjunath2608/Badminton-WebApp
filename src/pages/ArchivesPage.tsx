@@ -11,6 +11,7 @@ import { useMemo, useState } from 'react';
 import { Trophy, Users, BarChart3, ArrowRight, ChevronDown, ChevronUp, Copy } from 'lucide-react';
 import { useToastStore } from '../stores/toastStore';
 import { ToastContainer } from '../components/common/Toast';
+import { AppBackground } from '../components/AppBackground';
 
 export function ArchivesPage() {
   const navigate = useNavigate();
@@ -64,7 +65,8 @@ export function ArchivesPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white dark:from-slate-900 dark:to-slate-900 safe-area-pt">
+    <div className="min-h-screen relative safe-area-pt">
+      <AppBackground />
       <div className="max-w-4xl mx-auto px-4 py-10">
         <div className="flex items-center justify-between mb-8">
           <div>

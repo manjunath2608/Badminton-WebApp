@@ -1,6 +1,17 @@
-export const APP_VERSION = '7.4.9';
+export const APP_VERSION = '7.5.0';
 export const BUILD_DATE = '2026-04-26';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '7.5.0',
+    date: '2026-04-26',
+    changes: [
+      'New <AppBackground /> component — single source of truth for the badminton-photo background, applied app-wide',
+      'Wired into HomePage, Layout (covers Dashboard / Setup / Groups / Knockout / Courts / Stats / etc.), ProfilePage, ArchivesPage, UserManagementPage',
+      'Tuned overlay so the photo is actually visible: white/85 in light mode, slate-950/55 in dark mode (~45% photo visibility)',
+      'Dark mode is now the default theme — applied via inline script in index.html before React mounts so there is no flash of light theme on cold load',
+      'Hall of Fame keeps its own player-smash hero band on top of the global background — best of both worlds',
+    ],
+  },
   {
     version: '7.4.9',
     date: '2026-04-26',

@@ -11,6 +11,7 @@ import { subscribeToPendingRequests, approveAdminRequest, denyAdminRequest } fro
 import { useToastStore } from '../stores/toastStore';
 import { Shield, Users, Crown, ChevronLeft, Mail, Phone, Copy, RefreshCw, ShieldCheck, X as XIcon } from 'lucide-react';
 import { FloatingThemeToggle } from '../components/common/FloatingThemeToggle';
+import { AppBackground } from '../components/AppBackground';
 
 export function UserManagementPage() {
   const { appUser } = useAuth();
@@ -387,7 +388,8 @@ export function UserManagementPage() {
   // Standalone: wrap with full page layout
   if (isStandalone) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-900 safe-area-pt">
+      <div className="min-h-screen relative safe-area-pt">
+        <AppBackground />
         <div className="p-4 sm:p-6 lg:p-8">
           {content}
         </div>

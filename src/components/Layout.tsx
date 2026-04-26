@@ -15,6 +15,7 @@ import { APP_VERSION } from '../version';
 import { ROLE_PERMISSIONS } from '../types/auth';
 import { useMatchNotifications } from '../hooks/useMatchNotifications';
 import { CategorySwitcher } from './CategorySwitcher';
+import { AppBackground } from './AppBackground';
 
 const navItems: { to: string; label: string; icon: any; adminOnly?: boolean }[] = [
   { to: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -68,7 +69,8 @@ export function Layout() {
   const roleInfo = appUser ? ROLE_PERMISSIONS[appUser.role] : null;
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-900">
+    <div className="min-h-screen relative">
+      <AppBackground />
       {/* Mobile top bar */}
       <div className="lg:hidden fixed top-0 left-0 right-0 safe-top-bar bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 z-40 flex items-end px-4 pb-2">
         <button onClick={() => navigate('/')} className="p-1.5 -ml-1.5 text-slate-500 dark:text-slate-400">

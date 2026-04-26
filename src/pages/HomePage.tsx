@@ -11,7 +11,7 @@ import { NotificationBell } from '../components/NotificationBell';
 import { TournamentCardSkeleton } from '../components/common/Skeleton';
 import { EmptyState } from '../components/common/EmptyState';
 import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
-import badmintonBg from '../assets/badminton-bg.jpg';
+import { AppBackground } from '../components/AppBackground';
 import organizerManjunath from '../assets/organizer-manjunath.png';
 import organizerNadia from '../assets/organizer-nadia.jpg';
 import { Plus, Trash2, Search, LayoutTemplate, Archive, LogOut, UserCircle, ShieldCheck, Copy, Crown, Code2, Phone, Mail, Layers, Trophy, Calendar, MapPin, Clock, Activity, ArrowRight } from 'lucide-react';
@@ -157,24 +157,9 @@ export function HomePage() {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 relative overflow-x-hidden">
-      {/* ═══ Full-page background — badminton photo with strong overlay ═══
-          Fixed so it stays in place while the page scrolls (subtle parallax).
-          Same tone-down treatment as the hero band — never feels bright. */}
-      <div className="fixed inset-0 pointer-events-none overflow-hidden -z-10" aria-hidden>
-        <img src={badmintonBg} alt="" className="absolute inset-0 h-full w-full object-cover" />
-        {/* Tone-down overlay: light mode = bright wash, dark mode = deep slate */}
-        <div className="absolute inset-0 bg-white/82 dark:bg-slate-950/78" />
-        {/* Subtle dot-grid texture over the photo for tactile detail */}
-        <div
-          className="absolute inset-0 opacity-[0.04] dark:opacity-[0.06]"
-          style={{
-            backgroundImage: 'radial-gradient(circle, currentColor 1px, transparent 1px)',
-            backgroundSize: '24px 24px',
-            color: 'rgb(15 23 42)',
-          }}
-        />
-      </div>
+    <div className="min-h-screen relative overflow-x-hidden">
+      {/* App-wide themed background (photo + tone-down overlay) */}
+      <AppBackground />
 
       {/* ═══ Top bar: brand + user controls ═══ */}
       <header className="sticky top-0 z-30 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200/60 dark:border-slate-800/80 safe-area-pt">

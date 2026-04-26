@@ -9,6 +9,7 @@ import { useNavigate } from 'react-router-dom';
 import { LogOut, Shield, Mail, Clock, User, ChevronLeft, Phone, Save, ShieldCheck, AlertTriangle } from 'lucide-react';
 import { formatDate } from '../utils/formatters';
 import { FloatingThemeToggle } from '../components/common/FloatingThemeToggle';
+import { AppBackground } from '../components/AppBackground';
 import { updateUserPhone } from '../stores/authStore';
 import { submitAdminRequest, getMyAdminRequest } from '../stores/adminRequestStore';
 import { useToastStore } from '../stores/toastStore';
@@ -90,7 +91,8 @@ export function ProfilePage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 safe-area-pt">
+    <div className="min-h-screen relative safe-area-pt">
+      <AppBackground />
       <div className="p-4 sm:p-6 lg:p-8">
         <div className="max-w-2xl mx-auto space-y-6">
           <button
