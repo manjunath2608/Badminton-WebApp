@@ -1,6 +1,22 @@
-export const APP_VERSION = '7.4.3';
+export const APP_VERSION = '7.5.0';
 export const BUILD_DATE = '2026-04-26';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '7.5.0',
+    date: '2026-04-26',
+    changes: [
+      'ScoringModal extracted into shared component — removes ~170 lines of duplication between Group Stage and Knockout pages',
+      'Mobile scoring: +/− buttons enlarged to 36px touch targets on small screens',
+      'Group standings memoized per group — avoids redundant recalculations on every render',
+      'Bracket advance: pair-existence validation added — shows error toast if a team reference is invalid instead of silently corrupting the bracket',
+      'Security: localStorage tournament data cleared on sign-out to prevent data leakage on shared devices',
+      'Dashboard Quick Actions restructured into 3 tiers: primary stage-aware CTA, secondary 4-column tool grid (Courts/Stats/Scoreboard/Announce), compact tertiary utilities',
+      'Tiebreaker terminology: "Kill Game" renamed to "Tiebreaker Game / 3rd Set Decider" throughout for clarity',
+      'Tiebreaker points dropdown options include speed hint e.g. "3 points (fastest)"',
+      '"Teams Advancing Per Group" renamed to "Teams Advancing to Knockout" with bracket consequence in each option label',
+      'Number of Groups selector: Auto option now shows ~3 teams per group hint; help text below explains size/duration tradeoff',
+    ],
+  },
   {
     version: '7.4.3',
     date: '2026-04-26',
