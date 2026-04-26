@@ -84,6 +84,8 @@ export interface Tournament {
   startsAt?: string;            // ISO timestamp (date+time) — preferred
   endsAt?: string;              // ISO timestamp (date+time) — optional
   venue: string;
+  venueLat?: number;            // optional geocoded latitude (from OSM Nominatim)
+  venueLon?: number;            // optional geocoded longitude
   numberOfCourts: number;
   tournamentType?: TournamentType;
   status: TournamentStatus;

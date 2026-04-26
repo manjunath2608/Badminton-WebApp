@@ -13,6 +13,8 @@ interface TournamentState {
     startsAt?: string;
     endsAt?: string;
     venue: string;
+    venueLat?: number;
+    venueLon?: number;
     numberOfCourts: number;
     settings: TournamentSettings;
     tournamentType?: TournamentType;

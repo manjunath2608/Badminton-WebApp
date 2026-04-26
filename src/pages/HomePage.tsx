@@ -25,6 +25,7 @@ import { ROLE_PERMISSIONS } from '../types/auth';
 import { APP_VERSION } from '../version';
 import { TournamentStatus, TournamentTemplate, EventMode } from '../types';
 import { useSyncStatus } from '../components/FirebaseSyncProvider';
+import { VenueSearch } from '../components/VenueSearch';
 
 export function HomePage() {
   const navigate = useNavigate();
@@ -47,6 +48,8 @@ export function HomePage() {
   const [endDate, setEndDate] = useState(today);
   const [endTime, setEndTime] = useState('17:00');
   const [venue, setVenue] = useState('');
+  const [venueLat, setVenueLat] = useState<number | undefined>(undefined);
+  const [venueLon, setVenueLon] = useState<number | undefined>(undefined);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<TournamentStatus | 'all'>('all');
   const [deleteId, setDeleteId] = useState<string | null>(null);
@@ -82,6 +85,8 @@ export function HomePage() {
       startsAt,
       endsAt,
       venue: venue.trim(),
+      venueLat,
+      venueLon,
       numberOfCourts,
       settings,
       eventMode,
@@ -89,7 +94,7 @@ export function HomePage() {
     });
     addToast({ type: 'success', message: `Tournament "${name.trim()}" created` });
     // Reset
-    setName(''); setVenue(''); setEventMode('shuttle_smashers');
+    setName(''); setVenue(''); setVenueLat(undefined); setVenueLon(undefined); setEventMode('shuttle_smashers');
     setStartDate(today); setEndDate(today); setStartTime('09:00'); setEndTime('17:00');
     navigate(`/tournament/${id}/setup`);
   };
@@ -362,11 +367,20 @@ export function HomePage() {
               </div>
             </div>
 
-            {/* Venue */}
+            {/* Venue (with OSM autocomplete) */}
             <div className="mb-5">
               <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"><MapPin size={12} className="inline mr-1" /> Venue</label>
-              <input value={venue} onChange={(e) => setVenue(e.target.value)} placeholder="e.g. Kista Sports Hall"
-                className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100" />
+              <VenueSearch
+                value={venue}
+                onChange={(v) => { setVenue(v); setVenueLat(undefined); setVenueLon(undefined); }}
+                onSelect={(s) => { setVenue(s.name); setVenueLat(s.lat); setVenueLon(s.lon); }}
+                placeholder="Type to search a venue (or just type freely)"
+              />
+              {venueLat !== undefined && venueLon !== undefined && (
+                <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-1">
+                  Pinned · {venueLat.toFixed(4)}, {venueLon.toFixed(4)}
+                </p>
+              )}
             </div>
 
             <div className="flex gap-3">

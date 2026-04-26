@@ -16,6 +16,8 @@ import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { reconcileChildTournaments, disableTournyStyleCascade } from '../utils/tournamentActions';
 import { CategoryEditor } from '../components/CategoryEditor';
 import { FormatPickerModal } from '../components/FormatPickerModal';
+import { VenueSearch } from '../components/VenueSearch';
+import { VenueMap } from '../components/VenueMap';
 
 export function TournamentSetupPage() {
   const { id } = useParams<{ id: string }>();
@@ -35,6 +37,8 @@ export function TournamentSetupPage() {
   const [endDate, setEndDate] = useState('');
   const [endTime, setEndTime] = useState('17:00');
   const [venue, setVenue] = useState('');
+  const [venueLat, setVenueLat] = useState<number | undefined>(undefined);
+  const [venueLon, setVenueLon] = useState<number | undefined>(undefined);
   const [courts, setCourts] = useState('2');
   const [pts, setPts] = useState('21');
   const [numSets, setNumSets] = useState('3');
@@ -61,6 +65,8 @@ export function TournamentSetupPage() {
   useEffect(() => {
     if (!tournament) return;
     setName(tournament.name); setDate(tournament.date); setVenue(tournament.venue);
+    setVenueLat(tournament.venueLat);
+    setVenueLon(tournament.venueLon);
     // Date+time fields (derive from startsAt/endsAt or fall back to legacy `date`)
     if (tournament.startsAt) {
       const [d, t] = tournament.startsAt.split('T');
@@ -152,6 +158,8 @@ export function TournamentSetupPage() {
       startsAt,
       endsAt,
       venue,
+      venueLat,
+      venueLon,
       numberOfCourts: courtCount,
       tournamentType: resolvedType || undefined,
       eventMode,
@@ -293,7 +301,20 @@ export function TournamentSetupPage() {
             </div>
           </div>
 
-          <Input label="Venue" value={venue} onChange={(e) => setVenue(e.target.value)} placeholder="e.g. City Sports Hall" />
+          <div className="sm:col-span-2">
+            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Venue</label>
+            <VenueSearch
+              value={venue}
+              onChange={(v) => { setVenue(v); setVenueLat(undefined); setVenueLon(undefined); }}
+              onSelect={(s) => { setVenue(s.name); setVenueLat(s.lat); setVenueLon(s.lon); }}
+              placeholder="e.g. City Sports Hall"
+            />
+            {venueLat !== undefined && venueLon !== undefined && (
+              <div className="mt-3">
+                <VenueMap lat={venueLat} lon={venueLon} name={venue} />
+              </div>
+            )}
+          </div>
           <Input label="Number of Courts" type="number" min="1" max="10" value={courts} onChange={(e) => setCourts(e.target.value)} />
           <div className="sm:col-span-2">
             <Input

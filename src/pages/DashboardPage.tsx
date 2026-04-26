@@ -15,6 +15,7 @@ import { AnnouncementBanner } from '../components/AnnouncementBanner';
 import { exportTournamentSummaryText, exportResultsCSV, shareText } from '../utils/printExport';
 import { useToastStore } from '../stores/toastStore';
 import { ParentDashboardView } from '../components/ParentDashboardView';
+import { VenueMap } from '../components/VenueMap';
 
 export function DashboardPage() {
   const { id: tid } = useParams<{ id: string }>();
@@ -149,6 +150,10 @@ export function DashboardPage() {
         <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{tournament.name}</h2>
         <p className="text-slate-500 dark:text-slate-400 mt-1">{tournament.venue}{tournament.venue ? ' \u00b7 ' : ''}{formatTournamentStatus(tournament.status)}</p>
       </div>
+
+      {tournament.venueLat !== undefined && tournament.venueLon !== undefined && (
+        <VenueMap lat={tournament.venueLat} lon={tournament.venueLon} name={tournament.venue} />
+      )}
 
       {allM.length > 0 && (
         <Card>
