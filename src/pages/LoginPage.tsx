@@ -4,7 +4,7 @@ import { useAuth } from '../components/AuthProvider';
 import { Button } from '../components/common/Button';
 import { Card } from '../components/common/Card';
 import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
-import badmintonHero from '../assets/badminton-hero.svg';
+import badmintonBg from '../assets/badminton-bg.jpg';
 import { APP_VERSION } from '../version';
 import { FloatingThemeToggle } from '../components/common/FloatingThemeToggle';
 
@@ -51,23 +51,23 @@ export function LoginPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-50 to-white dark:from-slate-900 dark:to-slate-900">
-      {/* Hero background */}
+      {/* Hero background — badminton photo with soft dark overlay for readability */}
       <div className="relative min-h-[40vh] overflow-hidden border-b border-slate-200/60 dark:border-slate-700/60">
-        <img src={badmintonHero} alt="" className="absolute inset-0 h-full w-full object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-br from-slate-950/72 via-slate-900/58 to-teal-900/56" />
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_20%,rgba(255,255,255,0.22),transparent_48%),radial-gradient(circle_at_82%_68%,rgba(52,211,153,0.30),transparent_48%)]" />
+        <img src={badmintonBg} alt="" className="absolute inset-0 h-full w-full object-cover" />
+        {/* Subtle vignette so the photo's right-side rackets don't compete with content; keeps left clean */}
+        <div className="absolute inset-0 bg-gradient-to-r from-slate-950/70 via-slate-900/55 to-slate-900/40" />
 
         <div className="relative z-10 mx-auto flex min-h-[40vh] max-w-5xl flex-col items-center justify-center px-4 py-12 text-center safe-area-pt">
           <img
             src={shuttleSmashersLogo}
             alt="Shuttle Smashers logo"
-            className="w-20 h-20 sm:w-24 sm:h-24 rounded-full border-2 border-white/70 mb-4 shadow-2xl shadow-primary-950/45 object-cover bg-white/90"
+            className="w-20 h-20 sm:w-24 sm:h-24 rounded-full border-2 border-white/70 mb-4 shadow-2xl shadow-black/40 object-cover bg-white/90"
           />
           <h1 className="text-3xl sm:text-4xl font-black text-white mb-2 tracking-tight">
-            🏸 Shuttle Smashers Tournament 🏸
+            Shuttle Smashers Tournament
           </h1>
-          <p className="text-slate-100/90 text-sm sm:text-base">
-            Smash it. Win it. Own the court.
+          <p className="text-slate-100/85 text-sm sm:text-base tracking-wide">
+            Sign in to manage your tournaments
           </p>
         </div>
       </div>

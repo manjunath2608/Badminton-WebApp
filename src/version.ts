@@ -1,6 +1,16 @@
-export const APP_VERSION = '7.4.5';
+export const APP_VERSION = '7.4.6';
 export const BUILD_DATE = '2026-04-26';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '7.4.6',
+    date: '2026-04-26',
+    changes: [
+      'New badminton photo background on Login + Home pages (rackets/shuttlecocks on a dark mat)',
+      'Login: replaced abstract SVG hero with the photo + soft left-to-right slate vignette so the title stays readable',
+      'Login: removed brand emojis on tagline, swapped tagline to "Sign in to manage your tournaments"',
+      'Home: hero band uses the photo with a strong tone-down overlay (white/82 in light, slate-950/78 in dark) so the page never feels too bright; subtle dot grid + fade-to-content keeps the transition natural',
+    ],
+  },
   {
     version: '7.4.5',
     date: '2026-04-26',

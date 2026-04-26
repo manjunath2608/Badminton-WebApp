@@ -12,6 +12,7 @@ import { NotificationBell } from '../components/NotificationBell';
 import { TournamentCardSkeleton } from '../components/common/Skeleton';
 import { EmptyState } from '../components/common/EmptyState';
 import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
+import badmintonBg from '../assets/badminton-bg.jpg';
 import organizerManjunath from '../assets/organizer-manjunath.png';
 import organizerNadia from '../assets/organizer-nadia.jpg';
 import { Plus, Trash2, Search, LayoutTemplate, Archive, LogOut, UserCircle, ShieldCheck, Copy, Crown, Code2, Phone, Mail, Layers, Trophy, Calendar, MapPin, Clock, Activity, Users, Sparkles, ArrowRight } from 'lucide-react';
@@ -165,14 +166,16 @@ export function HomePage() {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 relative overflow-x-hidden">
-      {/* ═══ Soft hero background — only top portion ═══ */}
+      {/* ═══ Hero background — badminton photo, only top portion ═══ */}
       <div className="absolute inset-x-0 top-0 h-[520px] pointer-events-none overflow-hidden" aria-hidden>
-        {/* Base gradient */}
-        <div className="absolute inset-0 bg-gradient-to-b from-primary-50 via-slate-50 to-slate-50 dark:from-primary-950/30 dark:via-slate-950 dark:to-slate-950" />
-        {/* Soft accent blobs */}
-        <div className="absolute -top-32 right-[-8rem] w-[36rem] h-[36rem] rounded-full bg-primary-200/40 dark:bg-primary-800/15 blur-3xl" />
-        <div className="absolute top-20 left-[-6rem] w-[26rem] h-[26rem] rounded-full bg-indigo-200/30 dark:bg-indigo-800/10 blur-3xl" />
-        {/* Subtle grid texture (drawn-on dot grid) */}
+        {/* Photo */}
+        <img src={badmintonBg} alt="" className="absolute inset-0 h-full w-full object-cover" />
+        {/* Light-mode overlay: bright wash so content reads dark text on light bg
+            Dark-mode overlay: deep slate so the photo recedes and content reads */}
+        <div className="absolute inset-0 bg-white/82 dark:bg-slate-950/78" />
+        {/* Soft fade at the bottom into page background to blend hero into content */}
+        <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent to-slate-50 dark:to-slate-950" />
+        {/* Subtle dot-grid texture for tactile detail (very faint over the photo) */}
         <div
           className="absolute inset-0 opacity-[0.04] dark:opacity-[0.06]"
           style={{
