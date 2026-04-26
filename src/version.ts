@@ -1,6 +1,16 @@
-export const APP_VERSION = '7.4.6';
+export const APP_VERSION = '7.4.7';
 export const BUILD_DATE = '2026-04-26';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '7.4.7',
+    date: '2026-04-26',
+    changes: [
+      'Hall of Fame (LeaderboardPage) hero now features the geometric smash illustration as a backdrop with a strong tone-down overlay (white/82 light, slate-950/82 dark)',
+      'Hall of Fame heading restyled — Champions pill, larger black title, fade-to-content seam',
+      'Renamed istockphoto-466766434-612x612.jpg → player-smash.jpg for clean imports',
+      'Skipped the dreamstime-watermarked female-player webp — recommend replacing with a licensed copy or a clean alternative before using',
+    ],
+  },
   {
     version: '7.4.6',
     date: '2026-04-26',

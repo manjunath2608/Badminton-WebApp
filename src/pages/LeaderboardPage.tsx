@@ -4,6 +4,7 @@ import { Badge } from '../components/common/Badge';
 import { FloatingThemeToggle } from '../components/common/FloatingThemeToggle';
 import { ToastContainer } from '../components/common/Toast';
 import { ChevronLeft, Calendar, MapPin } from 'lucide-react';
+import playerSmash from '../assets/player-smash.jpg';
 
 // ─── Past Tournament Winners (Hall of Fame Data) ───
 interface PastWinner {
@@ -53,20 +54,32 @@ export function LeaderboardPage() {
   const upcomingEvents = PAST_WINNERS.filter(w => w.first.team === 'TBD');
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 safe-area-pt">
-      <div className="p-4 sm:p-6 lg:p-8">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 safe-area-pt relative">
+      {/* ═══ Hero band background — geometric smash illustration ═══ */}
+      <div className="absolute inset-x-0 top-0 h-[280px] sm:h-[340px] pointer-events-none overflow-hidden" aria-hidden>
+        <img src={playerSmash} alt="" className="absolute inset-0 h-full w-full object-cover object-right" />
+        {/* Strong overlay so the colorful image becomes a tasteful backdrop, never loud */}
+        <div className="absolute inset-0 bg-white/82 dark:bg-slate-950/82" />
+        {/* Soft fade at the bottom of the hero band into page background */}
+        <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-b from-transparent to-slate-50 dark:to-slate-900" />
+      </div>
+
+      <div className="p-4 sm:p-6 lg:p-8 relative">
         <div className="max-w-3xl mx-auto space-y-6">
           <button
             onClick={() => navigate('/')}
-            className="flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors mb-2"
+            className="flex items-center gap-1.5 text-sm text-slate-600 hover:text-slate-800 dark:text-slate-300 dark:hover:text-slate-100 transition-colors mb-2"
           >
             <ChevronLeft size={16} /> Back to Home
           </button>
 
           {/* Page Header */}
-          <div className="text-center">
-            <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Hall of Fame</h1>
-            <p className="text-slate-500 dark:text-slate-400 mt-1">Shuttle Smashers monthly champions</p>
+          <div className="text-center pt-4 pb-2">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100/80 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 text-xs font-semibold mb-3 backdrop-blur-sm">
+              Champions
+            </div>
+            <h1 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-slate-100 tracking-tight">Hall of Fame</h1>
+            <p className="text-slate-600 dark:text-slate-300 mt-2 text-sm">Shuttle Smashers monthly champions</p>
           </div>
 
           {/* Completed tournament winners */}
