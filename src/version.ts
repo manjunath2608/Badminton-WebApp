@@ -1,6 +1,18 @@
-export const APP_VERSION = '7.4.8';
+export const APP_VERSION = '7.4.9';
 export const BUILD_DATE = '2026-04-26';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '7.4.9',
+    date: '2026-04-26',
+    changes: [
+      'HomePage hero simplified — title is now "Tournament Manager" (centered)',
+      'Removed the "Shuttle Smashers · Spring 2026" pill chip',
+      'Removed at-a-glance stats row (Live now / Upcoming / Completed / Players)',
+      'Action buttons moved up under the title with consistent secondary styling — only Create Tournament keeps the primary blue, Use Template / Hall of Fame / History all share the same secondary look (Crown icon stays amber for visual cue)',
+      'Dropped the duplicate buttons row that was sitting lower in the page',
+      'Cleanup: dropped StatCard helper, unused stat computations, and unused lucide imports (Sparkles, Users)',
+    ],
+  },
   {
     version: '7.4.8',
     date: '2026-04-26',

@@ -1,6 +1,5 @@
 import { useNavigate } from 'react-router-dom';
 import { useTournamentStore } from '../stores/tournamentStore';
-import { usePairStore } from '../stores/pairStore';
 import { useTemplateStore } from '../stores/templateStore';
 import { Button } from '../components/common/Button';
 import { Card } from '../components/common/Card';
@@ -15,7 +14,7 @@ import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
 import badmintonBg from '../assets/badminton-bg.jpg';
 import organizerManjunath from '../assets/organizer-manjunath.png';
 import organizerNadia from '../assets/organizer-nadia.jpg';
-import { Plus, Trash2, Search, LayoutTemplate, Archive, LogOut, UserCircle, ShieldCheck, Copy, Crown, Code2, Phone, Mail, Layers, Trophy, Calendar, MapPin, Clock, Activity, Users, Sparkles, ArrowRight } from 'lucide-react';
+import { Plus, Trash2, Search, LayoutTemplate, Archive, LogOut, UserCircle, ShieldCheck, Copy, Crown, Code2, Phone, Mail, Layers, Trophy, Calendar, MapPin, Clock, Activity, ArrowRight } from 'lucide-react';
 import { useState, useRef } from 'react';
 import { formatDate, formatDateRange, formatTournamentStatus, formatTournamentType } from '../utils/formatters';
 import { deleteTournamentCascade } from '../utils/tournamentActions';
@@ -71,13 +70,6 @@ export function HomePage() {
       const q = search.toLowerCase();
       return t.name.toLowerCase().includes(q) || t.venue.toLowerCase().includes(q);
     });
-
-  // ── At-a-glance stats ──
-  const activeCount = list.filter(t => t.status === 'group_stage' || t.status === 'knockout').length;
-  const upcomingCount = list.filter(t => t.status === 'setup' || t.status === 'registration').length;
-  const completedCount = list.filter(t => t.status === 'completed').length;
-  const allPairs = usePairStore((s) => s.pairs);
-  const totalPlayers = Object.values(allPairs).length * 2;
 
   // Featured "happening now": prefer a live tournament; fallback to nearest upcoming
   const liveTournament = list.find(t => t.status === 'group_stage' || t.status === 'knockout');
@@ -235,25 +227,26 @@ export function HomePage() {
         </div>
       </header>
 
-      {/* ═══ Main content (single light flow with subtle hero gradient) ═══ */}
+      {/* ═══ Main content (single light flow over photo bg) ═══ */}
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-10 relative">
-        {/* Hero block — title + at-a-glance stats */}
-        <div className="mb-6">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-100/80 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400 text-xs font-semibold mb-3 backdrop-blur-sm">
-            <Sparkles size={12} /> Shuttle Smashers · Spring 2026
-          </div>
+        {/* Hero block — centered title + primary actions */}
+        <div className="text-center mb-6 sm:mb-8">
           <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-slate-100 tracking-tight">
-            Shuttle Smashers Tournament
+            Tournament Manager
           </h2>
         </div>
 
-        {/* Stats row */}
-        {list.length > 0 && (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
-            <StatCard icon={Activity} label="Live now"     value={activeCount}   accent="emerald" />
-            <StatCard icon={Calendar} label="Upcoming"     value={upcomingCount} accent="primary" />
-            <StatCard icon={Trophy}   label="Completed"    value={completedCount} accent="amber" />
-            <StatCard icon={Users}    label="Players"      value={totalPlayers}  accent="purple" />
+        {/* Action buttons — moved up, consistent secondary styling, primary CTA only on Create */}
+        {!showCreate && !showTemplates && (
+          <div className="flex flex-wrap justify-center gap-2 sm:gap-3 mb-8">
+            {canCreateTournament && (
+              <>
+                <Button onClick={() => setShowCreate(true)} size="md"><Plus size={16} /> Create Tournament</Button>
+                <Button variant="secondary" onClick={() => setShowTemplates(true)} size="md"><LayoutTemplate size={16} /> Use Template</Button>
+              </>
+            )}
+            <Button variant="secondary" onClick={() => navigate('/leaderboard')} size="md"><Crown size={16} className="text-amber-500" /> Hall of Fame</Button>
+            <Button variant="secondary" onClick={() => navigate('/archives')} size="md"><Archive size={16} /> History</Button>
           </div>
         )}
 
@@ -289,24 +282,8 @@ export function HomePage() {
         )}
 
         <div>
-        {/* Action Buttons */}
-        {!showCreate && !showTemplates ? (
-          <div className="flex flex-wrap justify-center gap-3 mb-6">
-            {canCreateTournament && (
-              <>
-                <Button onClick={() => setShowCreate(true)} size="lg"><Plus size={20} /> Create Tournament</Button>
-                <Button variant="secondary" onClick={() => setShowTemplates(true)} size="lg"><LayoutTemplate size={18} /> Use Template</Button>
-              </>
-            )}
-            <button
-              onClick={() => navigate('/leaderboard')}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-sm shadow-sm transition-colors active:scale-[0.97]"
-            >
-              <Crown size={18} /> Hall of Fame
-            </button>
-            <Button variant="ghost" onClick={() => navigate('/archives')} size="lg"><Archive size={18} /> History</Button>
-          </div>
-        ) : showTemplates ? (
+        {/* Templates picker / Create form (action buttons live up top now) */}
+        {!showCreate && !showTemplates ? null : showTemplates ? (
           <Card className="mb-6 animate-fadeIn">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">📋 Choose a Template</h2>
@@ -636,32 +613,6 @@ export function HomePage() {
       />
       <FloatingThemeToggle />
       <ToastContainer />
-    </div>
-  );
-}
-
-// ── Small at-a-glance stat card used in the hero row ──
-type StatAccent = 'primary' | 'emerald' | 'amber' | 'purple';
-const ACCENT_TOKENS: Record<StatAccent, { bg: string; text: string }> = {
-  primary: { bg: 'bg-primary-50 dark:bg-primary-900/30', text: 'text-primary-600 dark:text-primary-400' },
-  emerald: { bg: 'bg-emerald-50 dark:bg-emerald-900/30', text: 'text-emerald-600 dark:text-emerald-400' },
-  amber:   { bg: 'bg-amber-50 dark:bg-amber-900/30',     text: 'text-amber-600 dark:text-amber-400' },
-  purple:  { bg: 'bg-purple-50 dark:bg-purple-900/30',   text: 'text-purple-600 dark:text-purple-400' },
-};
-
-function StatCard({ icon: Icon, label, value, accent }: { icon: React.ComponentType<{ size?: number; className?: string }>; label: string; value: number | string; accent: StatAccent }) {
-  const tokens = ACCENT_TOKENS[accent];
-  return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/70 backdrop-blur-sm p-3 sm:p-4 transition-colors">
-      <div className="flex items-center gap-2.5">
-        <div className={`shrink-0 w-9 h-9 sm:w-10 sm:h-10 rounded-lg flex items-center justify-center ${tokens.bg} ${tokens.text}`}>
-          <Icon size={18} />
-        </div>
-        <div className="min-w-0">
-          <div className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100 leading-none">{value}</div>
-          <div className="text-[10px] sm:text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold mt-1">{label}</div>
-        </div>
-      </div>
     </div>
   );
 }
