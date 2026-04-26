@@ -1,6 +1,15 @@
-export const APP_VERSION = '7.4.7';
+export const APP_VERSION = '7.4.8';
 export const BUILD_DATE = '2026-04-26';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '7.4.8',
+    date: '2026-04-26',
+    changes: [
+      'HomePage background extended from a top hero band to the entire page — fixed-position photo with subtle parallax as you scroll',
+      'Same tone-down overlay (white/82 light, slate-950/78 dark) so the photo never feels bright',
+      'Removed unused assets: badminton-hero.svg (replaced by photo) and the dreamstime-watermarked female-player webp',
+    ],
+  },
   {
     version: '7.4.7',
     date: '2026-04-26',

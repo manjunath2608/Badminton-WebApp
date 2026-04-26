@@ -166,16 +166,14 @@ export function HomePage() {
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 relative overflow-x-hidden">
-      {/* ═══ Hero background — badminton photo, only top portion ═══ */}
-      <div className="absolute inset-x-0 top-0 h-[520px] pointer-events-none overflow-hidden" aria-hidden>
-        {/* Photo */}
+      {/* ═══ Full-page background — badminton photo with strong overlay ═══
+          Fixed so it stays in place while the page scrolls (subtle parallax).
+          Same tone-down treatment as the hero band — never feels bright. */}
+      <div className="fixed inset-0 pointer-events-none overflow-hidden -z-10" aria-hidden>
         <img src={badmintonBg} alt="" className="absolute inset-0 h-full w-full object-cover" />
-        {/* Light-mode overlay: bright wash so content reads dark text on light bg
-            Dark-mode overlay: deep slate so the photo recedes and content reads */}
+        {/* Tone-down overlay: light mode = bright wash, dark mode = deep slate */}
         <div className="absolute inset-0 bg-white/82 dark:bg-slate-950/78" />
-        {/* Soft fade at the bottom into page background to blend hero into content */}
-        <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent to-slate-50 dark:to-slate-950" />
-        {/* Subtle dot-grid texture for tactile detail (very faint over the photo) */}
+        {/* Subtle dot-grid texture over the photo for tactile detail */}
         <div
           className="absolute inset-0 opacity-[0.04] dark:opacity-[0.06]"
           style={{
