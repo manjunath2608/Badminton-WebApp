@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { useTournamentStore } from '../stores/tournamentStore';
+import { usePairStore } from '../stores/pairStore';
 import { useTemplateStore } from '../stores/templateStore';
 import { Button } from '../components/common/Button';
 import { Card } from '../components/common/Card';
@@ -13,7 +14,7 @@ import { EmptyState } from '../components/common/EmptyState';
 import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
 import organizerManjunath from '../assets/organizer-manjunath.png';
 import organizerNadia from '../assets/organizer-nadia.jpg';
-import { Plus, Trash2, Search, LayoutTemplate, Archive, LogOut, UserCircle, ShieldCheck, Copy, Crown, Code2, Phone, Mail, Layers, Trophy, Calendar, MapPin, Clock } from 'lucide-react';
+import { Plus, Trash2, Search, LayoutTemplate, Archive, LogOut, UserCircle, ShieldCheck, Copy, Crown, Code2, Phone, Mail, Layers, Trophy, Calendar, MapPin, Clock, Activity, Users, Sparkles, ArrowRight } from 'lucide-react';
 import { useState, useRef } from 'react';
 import { formatDate, formatDateRange, formatTournamentStatus, formatTournamentType } from '../utils/formatters';
 import { deleteTournamentCascade } from '../utils/tournamentActions';
@@ -69,6 +70,20 @@ export function HomePage() {
       const q = search.toLowerCase();
       return t.name.toLowerCase().includes(q) || t.venue.toLowerCase().includes(q);
     });
+
+  // ── At-a-glance stats ──
+  const activeCount = list.filter(t => t.status === 'group_stage' || t.status === 'knockout').length;
+  const upcomingCount = list.filter(t => t.status === 'setup' || t.status === 'registration').length;
+  const completedCount = list.filter(t => t.status === 'completed').length;
+  const allPairs = usePairStore((s) => s.pairs);
+  const totalPlayers = Object.values(allPairs).length * 2;
+
+  // Featured "happening now": prefer a live tournament; fallback to nearest upcoming
+  const liveTournament = list.find(t => t.status === 'group_stage' || t.status === 'knockout');
+  const nextUpcoming = list
+    .filter(t => t.status === 'setup' || t.status === 'registration')
+    .sort((a, b) => (a.startsAt || a.date).localeCompare(b.startsAt || b.date))[0];
+  const featured = liveTournament || nextUpcoming;
 
   const handleCreate = () => {
     if (!name.trim()) return;
@@ -149,9 +164,27 @@ export function HomePage() {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 relative overflow-x-hidden">
+      {/* ═══ Soft hero background — only top portion ═══ */}
+      <div className="absolute inset-x-0 top-0 h-[520px] pointer-events-none overflow-hidden" aria-hidden>
+        {/* Base gradient */}
+        <div className="absolute inset-0 bg-gradient-to-b from-primary-50 via-slate-50 to-slate-50 dark:from-primary-950/30 dark:via-slate-950 dark:to-slate-950" />
+        {/* Soft accent blobs */}
+        <div className="absolute -top-32 right-[-8rem] w-[36rem] h-[36rem] rounded-full bg-primary-200/40 dark:bg-primary-800/15 blur-3xl" />
+        <div className="absolute top-20 left-[-6rem] w-[26rem] h-[26rem] rounded-full bg-indigo-200/30 dark:bg-indigo-800/10 blur-3xl" />
+        {/* Subtle grid texture (drawn-on dot grid) */}
+        <div
+          className="absolute inset-0 opacity-[0.04] dark:opacity-[0.06]"
+          style={{
+            backgroundImage: 'radial-gradient(circle, currentColor 1px, transparent 1px)',
+            backgroundSize: '24px 24px',
+            color: 'rgb(15 23 42)',
+          }}
+        />
+      </div>
+
       {/* ═══ Top bar: brand + user controls ═══ */}
-      <header className="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 safe-area-pt">
+      <header className="sticky top-0 z-30 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200/60 dark:border-slate-800/80 safe-area-pt">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <img
@@ -170,7 +203,7 @@ export function HomePage() {
               <NotificationBell />
               <button
                 onClick={() => navigate('/profile')}
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors"
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/70 dark:bg-slate-800/70 hover:bg-white dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors"
                 title="Profile"
               >
                 {appUser?.photoURL ? (
@@ -183,7 +216,7 @@ export function HomePage() {
               {canManageUsers && (
                 <button
                   onClick={() => navigate('/users')}
-                  className="p-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
+                  className="p-1.5 rounded-full bg-white/70 dark:bg-slate-800/70 hover:bg-white dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
                   title="Manage Users"
                 >
                   <ShieldCheck size={13} />
@@ -191,7 +224,7 @@ export function HomePage() {
               )}
               <button
                 onClick={handleSignOut}
-                className="p-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
+                className="p-1.5 rounded-full bg-white/70 dark:bg-slate-800/70 hover:bg-white dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
                 title="Sign out"
               >
                 <LogOut size={13} />
@@ -201,20 +234,58 @@ export function HomePage() {
         </div>
       </header>
 
-      {/* ═══ Main content (single light flow, no dark hero) ═══ */}
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
-        {/* Hero block */}
-        <div className="mb-8 sm:mb-10">
+      {/* ═══ Main content (single light flow with subtle hero gradient) ═══ */}
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-10 relative">
+        {/* Hero block — title + at-a-glance stats */}
+        <div className="mb-6">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-100/80 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400 text-xs font-semibold mb-3 backdrop-blur-sm">
+            <Sparkles size={12} /> Shuttle Smashers · Spring 2026
+          </div>
           <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-slate-100 tracking-tight">
             Shuttle Smashers Tournament
           </h2>
-          <p className="text-slate-500 dark:text-slate-400 text-sm sm:text-base mt-2">Smash it. Win it. Own the court.</p>
-          {isConfigured && (appUser || user) && (
-            <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-2">
-              Signed in as <span className="text-slate-600 dark:text-slate-300 font-medium">{appUser?.displayName || user?.displayName || appUser?.email || user?.email || 'User'}</span> · {roleInfo?.label}
-            </p>
-          )}
         </div>
+
+        {/* Stats row */}
+        {list.length > 0 && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+            <StatCard icon={Activity} label="Live now"     value={activeCount}   accent="emerald" />
+            <StatCard icon={Calendar} label="Upcoming"     value={upcomingCount} accent="primary" />
+            <StatCard icon={Trophy}   label="Completed"    value={completedCount} accent="amber" />
+            <StatCard icon={Users}    label="Players"      value={totalPlayers}  accent="purple" />
+          </div>
+        )}
+
+        {/* Featured tournament card */}
+        {featured && !showCreate && !showTemplates && (
+          <button
+            onClick={() => navigate(`/tournament/${featured.id}`)}
+            className="w-full text-left mb-8 group"
+          >
+            <div className="relative overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-primary-300 dark:hover:border-primary-600 hover:shadow-md transition-all p-5">
+              <div className="flex items-start gap-4">
+                <div className={`shrink-0 w-12 h-12 rounded-xl flex items-center justify-center ${liveTournament ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-400' : 'bg-primary-100 text-primary-600 dark:bg-primary-900/40 dark:text-primary-400'}`}>
+                  {liveTournament ? <Activity size={22} /> : <Calendar size={22} />}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap mb-1">
+                    <span className={`text-[10px] font-bold uppercase tracking-wider ${liveTournament ? 'text-emerald-600 dark:text-emerald-400' : 'text-primary-600 dark:text-primary-400'}`}>
+                      {liveTournament ? 'Happening now' : 'Up next'}
+                    </span>
+                    <Badge variant={featured.status === 'group_stage' ? 'warning' : featured.status === 'knockout' ? 'purple' : 'info'} size="sm">
+                      {formatTournamentStatus(featured.status)}
+                    </Badge>
+                  </div>
+                  <h3 className="font-bold text-base text-slate-900 dark:text-slate-100 truncate">{featured.name}</h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 truncate">
+                    {featured.venue ? `${featured.venue} · ` : ''}{formatDateRange(featured.startsAt, featured.endsAt, featured.date) || formatDate(featured.date)}
+                  </p>
+                </div>
+                <ArrowRight size={18} className="shrink-0 text-slate-400 group-hover:text-primary-500 group-hover:translate-x-0.5 transition-all" />
+              </div>
+            </div>
+          </button>
+        )}
 
         <div>
         {/* Action Buttons */}
@@ -564,6 +635,32 @@ export function HomePage() {
       />
       <FloatingThemeToggle />
       <ToastContainer />
+    </div>
+  );
+}
+
+// ── Small at-a-glance stat card used in the hero row ──
+type StatAccent = 'primary' | 'emerald' | 'amber' | 'purple';
+const ACCENT_TOKENS: Record<StatAccent, { bg: string; text: string }> = {
+  primary: { bg: 'bg-primary-50 dark:bg-primary-900/30', text: 'text-primary-600 dark:text-primary-400' },
+  emerald: { bg: 'bg-emerald-50 dark:bg-emerald-900/30', text: 'text-emerald-600 dark:text-emerald-400' },
+  amber:   { bg: 'bg-amber-50 dark:bg-amber-900/30',     text: 'text-amber-600 dark:text-amber-400' },
+  purple:  { bg: 'bg-purple-50 dark:bg-purple-900/30',   text: 'text-purple-600 dark:text-purple-400' },
+};
+
+function StatCard({ icon: Icon, label, value, accent }: { icon: React.ComponentType<{ size?: number; className?: string }>; label: string; value: number | string; accent: StatAccent }) {
+  const tokens = ACCENT_TOKENS[accent];
+  return (
+    <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white/80 dark:bg-slate-900/70 backdrop-blur-sm p-3 sm:p-4 transition-colors">
+      <div className="flex items-center gap-2.5">
+        <div className={`shrink-0 w-9 h-9 sm:w-10 sm:h-10 rounded-lg flex items-center justify-center ${tokens.bg} ${tokens.text}`}>
+          <Icon size={18} />
+        </div>
+        <div className="min-w-0">
+          <div className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100 leading-none">{value}</div>
+          <div className="text-[10px] sm:text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 font-semibold mt-1">{label}</div>
+        </div>
+      </div>
     </div>
   );
 }

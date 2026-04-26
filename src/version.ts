@@ -1,6 +1,18 @@
-export const APP_VERSION = '7.4.2';
+export const APP_VERSION = '7.4.3';
 export const BUILD_DATE = '2026-04-26';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '7.4.3',
+    date: '2026-04-26',
+    changes: [
+      'HomePage redesign — softer hero with primary gradient, blob accents, and a subtle dot grid (no longer plain white)',
+      'Removed tagline "Smash it. Win it. Own the court." and the "Signed in as..." line per user request',
+      'Added at-a-glance stats row: Live now, Upcoming, Completed, Players (auto-derives from tournaments + pairs)',
+      'Featured tournament card — surfaces the live or next-upcoming event with a clear "Happening now" / "Up next" pill',
+      'Spring 2026 chip below the brand pill, light backdrop-blur on top bar feels modern',
+      'Stat cards use accent-tinted icon tile (primary/emerald/amber/purple) for visual hierarchy',
+    ],
+  },
   {
     version: '7.4.2',
     date: '2026-04-26',
