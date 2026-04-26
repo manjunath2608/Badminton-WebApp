@@ -7,7 +7,7 @@ import { useCourtStore } from '../stores/courtStore';
 import { Card, CardHeader } from '../components/common/Card';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
-import { Users, Trophy, Grid3X3, Timer, ArrowRight, Monitor, Printer, Share2, History, Download } from 'lucide-react';
+import { Users, Trophy, Grid3X3, Timer, ArrowRight, Monitor, Printer, Share2, History, Download, Link as LinkIcon } from 'lucide-react';
 import { formatMatchScoreLine, formatTournamentStatus, formatStageName, formatCourtStatus } from '../utils/formatters';
 import { useConflictDetection } from '../hooks/useConflictDetection';
 import { ConflictBanner } from '../components/ConflictBanner';
@@ -125,6 +125,16 @@ export function DashboardPage() {
     else addToast({ type: 'error', message: 'Failed to share' });
   };
 
+  const handleCopyLink = async () => {
+    const url = `${window.location.origin}${window.location.pathname}#/tournament/${tid}/scoreboard`;
+    try {
+      await navigator.clipboard.writeText(url);
+      addToast({ type: 'success', message: 'Spectator link copied — share it!' });
+    } catch {
+      addToast({ type: 'error', message: 'Could not copy link' });
+    }
+  };
+
   const handleExportCSV = () => {
     const completed = allM.filter(m => m.status === 'completed' || m.status === 'forfeit');
     const rows = completed.map(m => ({
@@ -153,6 +163,28 @@ export function DashboardPage() {
 
       {tournament.venueLat !== undefined && tournament.venueLon !== undefined && (
         <VenueMap lat={tournament.venueLat} lon={tournament.venueLon} name={tournament.venue} />
+      )}
+
+      {/* Registration progress banner */}
+      {(tournament.status === 'setup' || tournament.status === 'registration') && (
+        <Card className="border-primary-200 bg-primary-50/40 dark:border-primary-800/50 dark:bg-primary-900/15">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-primary-100 dark:bg-primary-900/40 text-primary-600 dark:text-primary-400 flex items-center justify-center shrink-0">
+              <Users size={20} />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold text-primary-700 dark:text-primary-300">
+                {pairs.length} team{pairs.length === 1 ? '' : 's'} registered
+              </p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                {pairs.length < 4 ? `${4 - pairs.length} more recommended before starting groups.` : 'Ready to start the group stage when you are.'}
+              </p>
+            </div>
+            <Button size="sm" onClick={() => navigate(`/tournament/${tid}/registration`)}>
+              Manage <ArrowRight size={14} />
+            </Button>
+          </div>
+        </Card>
       )}
 
       {allM.length > 0 && (
@@ -304,6 +336,7 @@ export function DashboardPage() {
           <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/stats`)}>Stats</Button>
           <a href={`#/tournament/${tid}/scoreboard`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 transition-colors"><Monitor size={16} /> Scoreboard</a>
           <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/print`)}><Printer size={16} /> Print</Button>
+          <Button variant="secondary" onClick={handleCopyLink}><LinkIcon size={16} /> Copy Spectator Link</Button>
           <Button variant="secondary" onClick={handleShareSummary}><Share2 size={16} /> Share Results</Button>
           <Button variant="secondary" onClick={handleExportCSV}><Download size={16} /> Export CSV</Button>
           <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/share`)}><Share2 size={16} /> Share</Button>

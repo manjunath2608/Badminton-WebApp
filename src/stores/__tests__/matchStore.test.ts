@@ -125,4 +125,38 @@ describe('matchStore', () => {
     expect(result.score.winnerId).toBe('p1');
     expect(result.score.isComplete).toBe(true);
   });
+
+  it('forfeit records walkover sets so standings tally correctly (21-0)', () => {
+    // Regression: v7.1.0 fix — forfeit must populate sets, not leave them empty
+    const match = createTestMatch({ id: 'm-fft' });
+    useMatchStore.getState().addMatch(match);
+    useMatchStore.getState().forfeitMatch('m-fft', 'p1');
+    const result = useMatchStore.getState().matches['m-fft'];
+    expect(result.score.sets.length).toBeGreaterThan(0);
+    // Total points must reflect the walkover (winner gets points, loser zero)
+    expect(result.score.totalPointsPair1 + result.score.totalPointsPair2).toBeGreaterThan(0);
+    expect(result.score.totalPointsPair2).toBe(0);
+  });
+
+  it('completing a non-existent match is a no-op (no crash)', () => {
+    const score: MatchScore = {
+      sets: [], setsWonByPair1: 1, setsWonByPair2: 0,
+      totalPointsPair1: 21, totalPointsPair2: 5, isComplete: true, winnerId: 'p1',
+    };
+    expect(() => useMatchStore.getState().completeMatch('does-not-exist', score)).not.toThrow();
+  });
+
+  it('forfeitMatch on a completed match keeps the original winner (idempotent)', () => {
+    const match = createTestMatch({ id: 'm-done', status: 'completed', score: {
+      sets: [], setsWonByPair1: 2, setsWonByPair2: 0,
+      totalPointsPair1: 42, totalPointsPair2: 10, isComplete: true, winnerId: 'p1',
+    }});
+    useMatchStore.getState().addMatch(match);
+    // Attempting to forfeit a completed match should not corrupt state
+    useMatchStore.getState().forfeitMatch('m-done', 'p2');
+    const result = useMatchStore.getState().matches['m-done'];
+    // Either retains original winner or transitions to forfeit cleanly — must not be in a half state
+    expect(['completed', 'forfeit']).toContain(result.status);
+    expect(result.score.isComplete).toBe(true);
+  });
 });

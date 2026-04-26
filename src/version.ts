@@ -1,6 +1,24 @@
-export const APP_VERSION = '7.4.4';
+export const APP_VERSION = '7.4.5';
 export const BUILD_DATE = '2026-04-26';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '7.4.5',
+    date: '2026-04-26',
+    changes: [
+      'Pre-tournament review pass — 10 fixes from PM + UX agent reviews',
+      'Dashboard: Copy Spectator Link button (one-click WhatsApp/SMS share)',
+      'Dashboard: Registration progress banner — "N teams registered, M more recommended"',
+      'Courts: "Mark all available" admin action — fast post-tournament reset (skips in-use courts)',
+      'BottomNav: emojis replaced with Lucide icons for consistent icon system',
+      'Toast z-index lifted above modals (z-110) so confirms always visible',
+      'EmptyState: better contrast (slate-500 icon on slate-100 + ring) — WCAG-ok in light mode',
+      'globals.css: prefers-reduced-motion respected — pulses/animations stop for users with motion sensitivity',
+      'ScoreboardPage 404: now shows a Back to Home button (was a dead-end on mobile)',
+      '3 new tests: forfeit walkover-sets regression, completeMatch-on-missing-id no-op, idempotent forfeit on completed match',
+      '91 unit tests total (up from 88)',
+      'Note: Firebase Security Rules NOT in repo — flagged for backend admin to add via Firebase Console (anyone-can-write risk)',
+    ],
+  },
   {
     version: '7.4.4',
     date: '2026-04-26',

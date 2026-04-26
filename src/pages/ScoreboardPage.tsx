@@ -74,8 +74,14 @@ export function ScoreboardPage() {
 
   if (!tid || !tournament) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center">
-        <p className="text-slate-400 text-xl">Tournament not found</p>
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-6 safe-area-pt">
+        <div className="text-center max-w-sm">
+          <p className="text-slate-700 dark:text-slate-200 text-2xl font-bold mb-2">Tournament not found</p>
+          <p className="text-slate-500 dark:text-slate-400 text-sm mb-6">It may have been deleted, or the link is incorrect.</p>
+          <a href="#/" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-medium text-sm transition-colors">
+            ← Back to Home
+          </a>
+        </div>
       </div>
     );
   }

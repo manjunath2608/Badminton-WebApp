@@ -8,7 +8,8 @@ import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
 import { EmptyState } from '../components/common/EmptyState';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
-import { Timer, Play, Pause, Wrench } from 'lucide-react';
+import { Timer, Play, Pause, Wrench, RefreshCw } from 'lucide-react';
+import { useToastStore } from '../stores/toastStore';
 import { formatCourtStatus, formatMatchScoreLine } from '../utils/formatters';
 import { ensureArray } from '../utils/firebaseSanitize';
 import { usePermissions } from '../hooks/usePermissions';
@@ -19,6 +20,7 @@ export function CourtsPage() {
   const { getMatch } = useMatchStore();
   const { getPair } = usePairStore();
   const { canManageCourts } = usePermissions();
+  const addToast = useToastStore((s) => s.addToast);
   const [confirmAction, setConfirmAction] = useState<{ action: () => void; title: string; message: string; variant?: 'danger' | 'warning' } | null>(null);
 
   if (!tid) return null;
@@ -33,9 +35,35 @@ export function CourtsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Court Management</h2>
-        <p className="text-slate-500 dark:text-slate-400 mt-1">{courts.filter(c=>c.status==='available').length} of {courts.length} courts available</p>
+      <div className="flex items-start justify-between gap-3 flex-wrap">
+        <div>
+          <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Court Management</h2>
+          <p className="text-slate-500 dark:text-slate-400 mt-1">{courts.filter(c=>c.status==='available').length} of {courts.length} courts available</p>
+        </div>
+        {canManageCourts && courts.some(c => c.status !== 'available') && (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setConfirmAction({
+              title: 'Reset all courts?',
+              message: 'Mark every court as available. This will clear maintenance flags but will NOT release courts that have a live match in progress.',
+              variant: 'warning',
+              action: () => {
+                let resetCount = 0;
+                courts.forEach(c => {
+                  // Only reset courts that aren't currently hosting a live match
+                  if (c.status !== 'in_use' && c.status !== 'available') {
+                    updateCourtStatus(c.id, 'available');
+                    resetCount++;
+                  }
+                });
+                addToast({ type: 'success', message: resetCount > 0 ? `${resetCount} court${resetCount === 1 ? '' : 's'} reset to available` : 'No courts needed resetting' });
+              },
+            })}
+          >
+            <RefreshCw size={14} /> Mark all available
+          </Button>
+        )}
       </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {courts.map(court => {

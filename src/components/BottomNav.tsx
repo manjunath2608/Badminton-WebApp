@@ -12,11 +12,11 @@ const navItems = [
 ];
 
 const allMoreItems: { key: string; label: string; icon: any; path: string; adminOnly?: boolean }[] = [
-  { key: 'courts', label: '🏟️ Courts', icon: Timer, path: '/courts' },
-  { key: 'announcements', label: '📢 Announcements', icon: Megaphone, path: '/announcements' },
-  { key: 'share', label: '🔗 Share', icon: Share2, path: '/share' },
-  { key: 'history', label: '📜 History', icon: History, path: '/history' },
-  { key: 'setup', label: '⚙️ Settings', icon: Settings, path: '/setup', adminOnly: true },
+  { key: 'courts', label: 'Courts', icon: Timer, path: '/courts' },
+  { key: 'announcements', label: 'Announcements', icon: Megaphone, path: '/announcements' },
+  { key: 'share', label: 'Share', icon: Share2, path: '/share' },
+  { key: 'history', label: 'History', icon: History, path: '/history' },
+  { key: 'setup', label: 'Settings', icon: Settings, path: '/setup', adminOnly: true },
 ];
 
 export function BottomNav() {

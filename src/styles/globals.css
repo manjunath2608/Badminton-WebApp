@@ -64,6 +64,18 @@ html.dark body {
   color: #e2e8f0;
 }
 
+/* ─── Reduced motion: respect OS preference ─── */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* ─── Animations ─── */
 /* Note: `to` keyframes use `transform: none` (not `translate*(0)` or `scale(1)`)
    because any non-`none` transform value creates a CSS containing block, which
