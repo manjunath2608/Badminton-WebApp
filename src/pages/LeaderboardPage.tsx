@@ -4,7 +4,7 @@ import { Badge } from '../components/common/Badge';
 import { FloatingThemeToggle } from '../components/common/FloatingThemeToggle';
 import { ToastContainer } from '../components/common/Toast';
 import { ChevronLeft, Calendar, MapPin } from 'lucide-react';
-import playerSmash from '../assets/player-smash.jpg';
+import { AppBackground } from '../components/AppBackground';
 
 // ─── Past Tournament Winners (Hall of Fame Data) ───
 interface PastWinner {
@@ -54,15 +54,8 @@ export function LeaderboardPage() {
   const upcomingEvents = PAST_WINNERS.filter(w => w.first.team === 'TBD');
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 safe-area-pt relative">
-      {/* ═══ Hero band background — geometric smash illustration ═══ */}
-      <div className="absolute inset-x-0 top-0 h-[280px] sm:h-[340px] pointer-events-none overflow-hidden" aria-hidden>
-        <img src={playerSmash} alt="" className="absolute inset-0 h-full w-full object-cover object-right" />
-        {/* Strong overlay so the colorful image becomes a tasteful backdrop, never loud */}
-        <div className="absolute inset-0 bg-white/82 dark:bg-slate-950/82" />
-        {/* Soft fade at the bottom of the hero band into page background */}
-        <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-b from-transparent to-slate-50 dark:to-slate-900" />
-      </div>
+    <div className="min-h-screen relative safe-area-pt">
+      <AppBackground />
 
       <div className="p-4 sm:p-6 lg:p-8 relative">
         <div className="max-w-3xl mx-auto space-y-6">

@@ -1,20 +1,23 @@
-import badmintonBg from '../assets/badminton-bg.jpg';
+import playerSmash from '../assets/player-smash.jpg';
 
 /**
- * Reusable app-wide background — a fixed badminton photo with a tone-down
- * overlay and a faint dot-grid texture. Drop this into any page wrapper
- * (or once into Layout) to get a consistent themed look.
+ * Reusable app-wide background — the same low-poly badminton illustration
+ * used on the Hall of Fame, applied as a fixed full-page backdrop with
+ * a tone-down overlay matching the HoF treatment.
  *
- * Overlay is tuned so:
- *   - Light mode: image shows as a very subtle accent, content reads dark on light
- *   - Dark mode: image is clearly visible (~45%) without competing with content
+ * The dark rackets photo we tried previously was unusable in dark mode —
+ * dark-on-dark made the image effectively invisible. The colorful geometric
+ * smash illustration has bright blues / purples / reds that push through
+ * a heavy overlay cleanly.
  */
 export function AppBackground() {
   return (
     <div className="fixed inset-0 pointer-events-none overflow-hidden -z-10" aria-hidden>
-      <img src={badmintonBg} alt="" className="absolute inset-0 h-full w-full object-cover" />
-      {/* Tone-down overlay — lighter in dark mode so the photo is visible */}
-      <div className="absolute inset-0 bg-white/85 dark:bg-slate-950/55" />
+      {/* Image anchored right so the player figure sits on the right side
+          of the screen, leaving the left clear for content text. */}
+      <img src={playerSmash} alt="" className="absolute inset-0 h-full w-full object-cover object-right" />
+      {/* Tone-down overlay — matches the Hall of Fame strength so content is readable */}
+      <div className="absolute inset-0 bg-white/82 dark:bg-slate-950/82" />
       {/* Subtle dot-grid texture for tactile detail */}
       <div
         className="absolute inset-0 opacity-[0.04] dark:opacity-[0.06]"

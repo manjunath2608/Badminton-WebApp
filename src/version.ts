@@ -1,6 +1,16 @@
-export const APP_VERSION = '7.5.0';
+export const APP_VERSION = '7.5.1';
 export const BUILD_DATE = '2026-04-26';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '7.5.1',
+    date: '2026-04-26',
+    changes: [
+      'AppBackground now uses the same low-poly smash illustration as Hall of Fame — colors push through dark overlay cleanly (the dark rackets photo was effectively invisible in dark mode because dark-on-dark)',
+      'Same overlay strength as HoF (white/82 light, slate-950/82 dark) so every page has the same lovely tone the user wanted',
+      'Image anchored object-right so the player figure sits on the right side, leaving the left clear for content',
+      'Removed Hall of Fame page’s separate hero band — AppBackground covers it consistently now',
+    ],
+  },
   {
     version: '7.5.0',
     date: '2026-04-26',
