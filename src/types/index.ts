@@ -11,3 +11,5 @@ export * from './template';
 export * from './auth';
 export * from './announcement';
 export * from './category';
+export * from './doubleElim';
+export * from './swiss';

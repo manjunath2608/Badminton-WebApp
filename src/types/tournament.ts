@@ -21,7 +21,7 @@ export type TournamentFormat =
   | 'swiss_ladder'                 // [coming soon]
   | 'custom';                      // manual configuration
 
-export const FORMAT_META: Record<TournamentFormat, { label: string; description: string; available: boolean; recommended?: boolean }> = {
+export const FORMAT_META: Record<TournamentFormat, { label: string; description: string; available: boolean; recommended?: boolean; beta?: boolean }> = {
   pool_to_bracket: {
     label: 'Pool Play → Bracket',
     description: 'Teams play round-robin in groups, top finishers advance to a single-elimination bracket.',
@@ -45,13 +45,15 @@ export const FORMAT_META: Record<TournamentFormat, { label: string; description:
   },
   double_elimination: {
     label: 'Double Elimination',
-    description: 'Lose twice before being eliminated. Includes losers bracket.',
-    available: false,
+    description: 'Lose twice before being eliminated. Includes losers bracket and grand final reset.',
+    available: true,
+    beta: true,
   },
   swiss_ladder: {
     label: 'Swiss Ladder',
-    description: 'Teams play opponents with similar records each round. No eliminations.',
-    available: false,
+    description: 'Teams play opponents with similar records each round. No eliminations — Buchholz tiebreaker.',
+    available: true,
+    beta: true,
   },
   custom: {
     label: 'Custom',

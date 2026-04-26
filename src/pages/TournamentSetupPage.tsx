@@ -407,7 +407,10 @@ export function TournamentSetupPage() {
         >
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 font-medium mb-0.5">Selected format</div>
+              <div className="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 font-medium mb-0.5 flex items-center gap-1.5">
+                Selected format
+                {FORMAT_META[format]?.beta && <span className="px-1.5 py-0 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-[9px] font-bold tracking-wider">BETA</span>}
+              </div>
               <div className="text-base font-semibold text-slate-900 dark:text-slate-100">{FORMAT_META[format]?.label || 'Pool Play → Bracket'}</div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">{FORMAT_META[format]?.description}</p>
             </div>
@@ -416,6 +419,11 @@ export function TournamentSetupPage() {
             </div>
           </div>
         </button>
+        {FORMAT_META[format]?.beta && (
+          <div className="mt-3 p-3 rounded-lg border border-amber-200 dark:border-amber-800/50 bg-amber-50/70 dark:bg-amber-900/15 text-xs text-amber-800 dark:text-amber-200">
+            <strong>Beta format.</strong> The pairing engine is unit-tested and stable, but the play-time UX (bracket view + integrated score entry) is finishing up in the next release. For your live tournament, use <em>Pool Play → Bracket</em> until then.
+          </div>
+        )}
       </Card>
 
       <Card>

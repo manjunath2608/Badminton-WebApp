@@ -1,6 +1,27 @@
-export const APP_VERSION = '7.3.0';
+export const APP_VERSION = '7.4.0';
 export const BUILD_DATE = '2026-04-26';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '7.4.0',
+    date: '2026-04-26',
+    changes: [
+      'Double Elimination format — algorithm + tests (Beta — full play UX in next release)',
+      'Swiss Ladder format — pairing engine with Buchholz / Sonneborn-Berger tiebreakers (Beta)',
+      'Both formats unlocked in Format Picker with Beta badge + safety hint on Setup',
+      'OpenStreetMap venue search (free, no API key) integrated into Create + Setup',
+      'OSM map preview on Dashboard with Directions + Open links',
+      'Tournament now stores venueLat/venueLon for geocoded venues',
+      '25 new unit tests covering DE bracket generation, advancement, GF reset, and Swiss pairing',
+      '88 total tests passing',
+    ],
+  },
+  {
+    version: '7.3.1',
+    date: '2026-04-26',
+    changes: [
+      'OSM venue search + map preview (preview release in 7.4.0)',
+    ],
+  },
   {
     version: '7.3.0',
     date: '2026-04-26',
