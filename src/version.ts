@@ -1,6 +1,18 @@
-export const APP_VERSION = '7.5.2';
+export const APP_VERSION = '7.5.3';
 export const BUILD_DATE = '2026-04-26';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '7.5.3',
+    date: '2026-04-26',
+    changes: [
+      'VenueSearch switched from Nominatim → Photon (komoot OSM geocoder, purpose-built for typeahead) — noticeably faster, no rate-limit headaches',
+      'Address format: stored as "Place, Street House#, Suburb" (e.g. "Sollentuna Rackethall, Stubbhagsvägen 6, Sollentuna")',
+      'Smarter parsing pulls name + street + housenumber + district/city from Photon GeoJSON properties',
+      'Dropdown rows show place name (bold) over a muted "street + suburb" line for at-a-glance recognition',
+      'Tightened debounce to 180ms (was 300ms), min 2 chars (was 3) — Photon handles typeahead bursts cleanly so we can be more aggressive',
+      'Single-flight + LRU cache kept — re-typing prefixes still instant',
+    ],
+  },
   {
     version: '7.5.2',
     date: '2026-04-26',

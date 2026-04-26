@@ -2,49 +2,52 @@ import { useState, useEffect, useRef } from 'react';
 import { MapPin, Search, Loader2, X } from 'lucide-react';
 
 /**
- * Free venue/place search via OpenStreetMap Nominatim.
- * - No API key required.
- * - Usage policy: ≤1 request/second sustained, descriptive Accept-Language.
- * - Docs: https://nominatim.org/release-docs/latest/api/Search/
+ * Free venue / place search via Photon (komoot's OSM geocoder).
+ *
+ * Photon is purpose-built for typeahead: faster than Nominatim, no API
+ * key, no rate-limit headaches. We previously used Nominatim which felt
+ * sluggish for live typing.
+ *   • Endpoint: https://photon.komoot.io/api/?q=...
+ *   • Returns GeoJSON-ish features with name / street / housenumber /
+ *     district / city / postcode / country.
  *
  * Performance:
- * - 300ms debounce (was 650). Single-flight: in-flight request is aborted on
- *   each new keystroke so users always see fresh results, never stale ones.
- * - In-memory cache keyed by normalized query — re-typing a prefix is instant.
+ *   • 180ms debounce (Photon handles typeahead bursts cleanly)
+ *   • Min 2 chars before firing
+ *   • In-flight AbortController so each new keystroke cancels the
+ *     previous request — no stale results
+ *   • Module-level LRU cache (50 entries) — re-typing prefixes is instant
  *
- * Display:
- * - Primary line: short label (place name OR road + house number).
- * - Secondary line: "Suburb · Postcode" (or city + country fallback).
- * - On select, the input is set to the SHORT label (not the verbose
- *   1000-char display_name) and the full display_name is preserved for
- *   reference.
+ * Display & storage format:
+ *   "Place name, Street House#, Suburb"  e.g.
+ *   "Sollentuna Rackethall, Stubbhagsvägen 6, Sollentuna"
  */
 
-interface NominatimAddress {
-  amenity?: string;
-  building?: string;
-  house_number?: string;
-  road?: string;
-  neighbourhood?: string;
-  suburb?: string;
+interface PhotonProperties {
+  osm_id?: number;
+  osm_type?: string;
+  osm_key?: string;
+  osm_value?: string;
+  type?: string;
+  name?: string;
+  street?: string;
+  housenumber?: string;
+  district?: string;
   city?: string;
-  town?: string;
-  village?: string;
   county?: string;
   state?: string;
   country?: string;
-  country_code?: string;
+  countrycode?: string;
   postcode?: string;
 }
 
-interface NominatimResult {
-  place_id: number;
-  display_name: string;
-  lat: string;
-  lon: string;
-  type?: string;
-  class?: string;
-  address?: NominatimAddress;
+interface PhotonFeature {
+  geometry?: { type: 'Point'; coordinates: [number, number] };
+  properties?: PhotonProperties;
+}
+
+interface PhotonResponse {
+  features?: PhotonFeature[];
 }
 
 interface VenueSelection {
@@ -62,66 +65,56 @@ interface Props {
   className?: string;
 }
 
-const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search';
-const DEBOUNCE_MS = 300;
+const PHOTON_URL = 'https://photon.komoot.io/api/';
+const DEBOUNCE_MS = 180;
+const MIN_QUERY = 2;
 const CACHE_LIMIT = 50;
 
 // Module-level cache survives re-mounts within a session
-const cache = new Map<string, NominatimResult[]>();
+const cache = new Map<string, PhotonFeature[]>();
 
-/** Trim postcode to its trailing chunk (Swedish style: "164 43" → "43"). */
-function shortPostcode(p?: string): string {
+/** Pick the best locality name (district > city > county). */
+function localityOf(p?: PhotonProperties): string {
   if (!p) return '';
-  const trimmed = p.trim();
-  const parts = trimmed.split(/\s+/);
-  return parts[parts.length - 1] || trimmed;
+  return p.district || p.city || p.county || '';
 }
 
-/** Pick a place locality (suburb > city > town > village). */
-function localityOf(a?: NominatimAddress): string {
-  if (!a) return '';
-  return a.suburb || a.neighbourhood || a.city || a.town || a.village || '';
+/** Build the bold / primary line: place name, OR street + house number, OR locality. */
+function primaryLabel(p?: PhotonProperties): string {
+  if (!p) return 'Untitled';
+  if (p.name) return p.name;
+  if (p.street) return p.housenumber ? `${p.street} ${p.housenumber}` : p.street;
+  return localityOf(p) || 'Untitled';
 }
 
-/** Short primary label: prefer first segment of display_name (POI/road). */
-function primaryLabel(r: NominatimResult): string {
-  const a = r.address;
-  if (a) {
-    if (a.amenity) return a.amenity;
-    if (a.building) return a.building;
-    if (a.road) {
-      return a.house_number ? `${a.road} ${a.house_number}` : a.road;
-    }
+/** Build the muted secondary line: street + house, then locality + country. */
+function secondaryLabel(p?: PhotonProperties): string {
+  if (!p) return '';
+  const parts: string[] = [];
+  // If primary already used street, skip it here — show locality instead
+  if (p.name && p.street) {
+    parts.push(p.housenumber ? `${p.street} ${p.housenumber}` : p.street);
   }
-  return (r.display_name.split(',')[0] || 'Untitled').trim();
+  const loc = localityOf(p);
+  if (loc) parts.push(loc);
+  if (p.postcode && parts.length === 0) parts.push(p.postcode);
+  return parts.join(', ');
 }
 
-/** Short secondary label: locality + postcode tail, or city + country fallback. */
-function secondaryLabel(r: NominatimResult): string {
-  const a = r.address || {};
-  const locality = localityOf(a);
-  const post = shortPostcode(a.postcode);
-  if (locality && post) return `${locality} ${post}`;
-  if (locality && a.country) return `${locality}, ${a.country}`;
-  if (a.city && a.country) return `${a.city}, ${a.country}`;
-  // Fallback: middle parts of display_name
-  const parts = r.display_name.split(',').map((s) => s.trim()).filter(Boolean);
-  return parts.slice(1, 3).join(', ');
-}
-
-/** Combined short venue name to store: "Locality Postcode" (e.g. "Kista 43").
- *  Falls back to primary label only if locality+postcode aren't available. */
-function combinedShortName(r: NominatimResult): string {
-  const a = r.address || {};
-  const locality = localityOf(a);
-  const post = shortPostcode(a.postcode);
-  if (locality && post) return `${locality} ${post}`;
-  if (locality && a.country) return `${locality}, ${a.country}`;
-  return primaryLabel(r);
+/** Combined address used as the saved venue name:
+ *  "Place, Street House#, Suburb" — drops parts that aren't available. */
+function combinedAddress(p?: PhotonProperties): string {
+  if (!p) return '';
+  const parts: string[] = [];
+  if (p.name) parts.push(p.name);
+  if (p.street) parts.push(p.housenumber ? `${p.street} ${p.housenumber}` : p.street);
+  const loc = localityOf(p);
+  if (loc && (!p.name || !loc.toLowerCase().includes(p.name.toLowerCase()))) parts.push(loc);
+  return parts.join(', ');
 }
 
 export function VenueSearch({ value, onChange, onSelect, placeholder = 'e.g. Kista Sports Hall', className = '' }: Props) {
-  const [results, setResults] = useState<NominatimResult[]>([]);
+  const [results, setResults] = useState<PhotonFeature[]>([]);
   const [loading, setLoading] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -134,7 +127,7 @@ export function VenueSearch({ value, onChange, onSelect, placeholder = 'e.g. Kis
     if (abortRef.current) abortRef.current.abort();
 
     const q = value.trim();
-    if (!q || q.length < 3) {
+    if (!q || q.length < MIN_QUERY) {
       setResults([]);
       setLoading(false);
       return;
@@ -154,24 +147,22 @@ export function VenueSearch({ value, onChange, onSelect, placeholder = 'e.g. Kis
       const controller = new AbortController();
       abortRef.current = controller;
       try {
-        const url = `${NOMINATIM_URL}?q=${encodeURIComponent(q)}&format=json&limit=6&addressdetails=1&dedupe=1`;
-        const res = await fetch(url, {
-          signal: controller.signal,
-          headers: { 'Accept-Language': navigator.language || 'en' },
-        });
+        const lang = (navigator.language || 'en').split('-')[0];
+        const url = `${PHOTON_URL}?q=${encodeURIComponent(q)}&limit=6&lang=${encodeURIComponent(lang)}`;
+        const res = await fetch(url, { signal: controller.signal });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data: NominatimResult[] = await res.json();
-        const arr = Array.isArray(data) ? data : [];
-        // Cache (LRU-ish: drop oldest when over limit)
+        const data: PhotonResponse = await res.json();
+        const features = Array.isArray(data?.features) ? data.features : [];
+        // LRU eviction
         if (cache.size >= CACHE_LIMIT) {
           const firstKey = cache.keys().next().value;
           if (firstKey) cache.delete(firstKey);
         }
-        cache.set(cacheKey, arr);
-        setResults(arr);
+        cache.set(cacheKey, features);
+        setResults(features);
       } catch (err: any) {
         if (err?.name !== 'AbortError') {
-          console.warn('[VenueSearch] Nominatim error', err);
+          console.warn('[VenueSearch] Photon error', err);
           setResults([]);
         }
       } finally {
@@ -195,14 +186,16 @@ export function VenueSearch({ value, onChange, onSelect, placeholder = 'e.g. Kis
     return () => document.removeEventListener('mousedown', onDocClick);
   }, []);
 
-  const handleSelect = (r: NominatimResult) => {
-    const shortName = combinedShortName(r);
-    onChange(shortName);
+  const handleSelect = (f: PhotonFeature) => {
+    const p = f.properties;
+    const formatted = combinedAddress(p);
+    const [lon, lat] = f.geometry?.coordinates || [];
+    onChange(formatted);
     onSelect?.({
-      name: shortName,
-      lat: parseFloat(r.lat),
-      lon: parseFloat(r.lon),
-      fullAddress: r.display_name,
+      name: formatted,
+      lat: typeof lat === 'number' ? lat : undefined,
+      lon: typeof lon === 'number' ? lon : undefined,
+      fullAddress: formatted,
     });
     setShowDropdown(false);
     setResults([]);
@@ -239,14 +232,15 @@ export function VenueSearch({ value, onChange, onSelect, placeholder = 'e.g. Kis
 
       {showDropdown && results.length > 0 && (
         <div className="absolute z-30 left-0 right-0 mt-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-lg max-h-72 overflow-y-auto">
-          {results.map((r) => {
-            const primary = primaryLabel(r);
-            const secondary = secondaryLabel(r);
+          {results.map((f, idx) => {
+            const p = f.properties;
+            const primary = primaryLabel(p);
+            const secondary = secondaryLabel(p);
             return (
               <button
-                key={r.place_id}
+                key={`${p?.osm_id}-${idx}`}
                 type="button"
-                onClick={() => handleSelect(r)}
+                onClick={() => handleSelect(f)}
                 className="w-full text-left px-3 py-2 hover:bg-primary-50 dark:hover:bg-primary-900/20 border-b border-slate-100 dark:border-slate-700 last:border-b-0 flex items-center gap-2"
               >
                 <MapPin size={13} className="text-slate-400 shrink-0" />
@@ -258,7 +252,7 @@ export function VenueSearch({ value, onChange, onSelect, placeholder = 'e.g. Kis
             );
           })}
           <div className="px-3 py-1 text-[10px] text-slate-400 dark:text-slate-500 bg-slate-50 dark:bg-slate-900/50 border-t border-slate-100 dark:border-slate-700">
-            Powered by OpenStreetMap
+            Powered by Photon · OpenStreetMap
           </div>
         </div>
       )}
