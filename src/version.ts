@@ -1,6 +1,16 @@
-export const APP_VERSION = '7.4.3';
+export const APP_VERSION = '7.4.4';
 export const BUILD_DATE = '2026-04-26';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '7.4.4',
+    date: '2026-04-26',
+    changes: [
+      'VenueSearch faster: 300ms debounce (was 650), single-flight (in-flight requests aborted on new keystroke)',
+      'In-memory cache for repeated/prefix queries — re-typing is instant',
+      'Concise venue labels: dropdown shows "Place name" + "Suburb 43"; selection stores just "Suburb 43"',
+      'Smarter address parsing — uses suburb / neighbourhood / city plus postcode tail (Swedish-style)',
+    ],
+  },
   {
     version: '7.4.3',
     date: '2026-04-26',
