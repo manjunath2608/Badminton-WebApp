@@ -2,6 +2,8 @@ import { SyncStatus } from '../hooks/useFirebaseSync';
 
 interface SyncStatusIndicatorProps {
   status: SyncStatus;
+  /** Compact variant: small dot + tooltip only, no inline label */
+  compact?: boolean;
 }
 
 const statusConfig: Record<SyncStatus, { color: string; label: string; dot: string }> = {
@@ -11,8 +13,18 @@ const statusConfig: Record<SyncStatus, { color: string; label: string; dot: stri
   offline: { color: 'text-slate-400 dark:text-slate-500', label: 'Local only', dot: 'bg-slate-400' },
 };
 
-export function SyncStatusIndicator({ status }: SyncStatusIndicatorProps) {
+export function SyncStatusIndicator({ status, compact = false }: SyncStatusIndicatorProps) {
   const config = statusConfig[status];
+
+  if (compact) {
+    return (
+      <span
+        className={`w-2 h-2 rounded-full shrink-0 ${config.dot}`}
+        title={config.label}
+        aria-label={`Sync: ${config.label}`}
+      />
+    );
+  }
 
   return (
     <div className={`flex items-center gap-1.5 text-xs ${config.color}`}>

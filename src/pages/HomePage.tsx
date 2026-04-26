@@ -10,7 +10,6 @@ import { FloatingThemeToggle } from '../components/common/FloatingThemeToggle';
 import { NotificationBell } from '../components/NotificationBell';
 import { TournamentCardSkeleton } from '../components/common/Skeleton';
 import { EmptyState } from '../components/common/EmptyState';
-import badmintonHero from '../assets/badminton-hero.svg';
 import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
 import organizerManjunath from '../assets/organizer-manjunath.png';
 import organizerNadia from '../assets/organizer-nadia.jpg';
@@ -150,86 +149,74 @@ export function HomePage() {
   ];
 
   return (
-    <div className="min-h-screen relative">
-      {/* ═══ Fixed full-page background — single subtle overlay ═══ */}
-      <img src={badmintonHero} alt="" className="fixed inset-0 h-full w-full object-cover z-0" />
-      <div className="fixed inset-0 bg-gradient-to-b from-slate-900/85 via-slate-900/75 to-slate-950/80 z-0" />
-
-      {/* ═══ Compact Hero Banner ═══ */}
-      <div className="relative z-10">
-        <div className="relative safe-area-pt">
-          {/* Top row: logo + user controls */}
-          <div className="flex items-center justify-between px-4 sm:px-6 pt-4 pb-2">
-            {/* Logo + brand */}
-            <div className="flex items-center gap-3">
-              <img
-                src={shuttleSmashersLogo}
-                alt="Shuttle Smashers"
-                className="w-14 h-14 sm:w-16 sm:h-16 rounded-full border-2 border-white/50 object-cover bg-white/90 shadow-lg"
-              />
-              <div>
-                <h1 className="text-sm sm:text-base font-bold text-white leading-tight">Shuttle Smashers</h1>
-                <p className="text-[10px] sm:text-[11px] text-white/60">Tournament Manager</p>
-              </div>
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950">
+      {/* ═══ Top bar: brand + user controls ═══ */}
+      <header className="sticky top-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 safe-area-pt">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <img
+              src={shuttleSmashersLogo}
+              alt="Shuttle Smashers"
+              className="w-10 h-10 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+            />
+            <div className="min-w-0">
+              <h1 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-tight truncate">Shuttle Smashers</h1>
+              <p className="text-[10px] text-slate-500 dark:text-slate-400">Tournament Manager</p>
             </div>
+          </div>
 
-            {/* User controls — show when logged in (appUser or at least Firebase user) */}
-            {isConfigured && (appUser || user) && (
-              <div className="flex items-center gap-1.5 sm:gap-2">
-                <div className="[&_button]:text-white/70 [&_button]:hover:text-white [&_button]:hover:bg-white/25 [&_.bg-red-500]:bg-red-400">
-                  <NotificationBell />
-                </div>
-                <button
-                  onClick={() => navigate('/profile')}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/12 backdrop-blur-sm border border-white/15 hover:bg-white/20 transition-colors"
-                  title="Profile"
-                >
-                  {appUser?.photoURL ? (
-                    <img src={appUser.photoURL} alt="" className="w-5 h-5 rounded-full object-cover border border-white/40" referrerPolicy="no-referrer" />
-                  ) : (
-                    <UserCircle size={16} className="text-white/80" />
-                  )}
-                  <span className="text-[11px] font-medium text-white/90 hidden sm:inline">{appUser?.displayName || user?.displayName || 'Profile'}</span>
-                  <span className="text-[10px] text-white/50">{roleInfo?.emoji}</span>
-                </button>
-                {canManageUsers && (
-                  <button
-                    onClick={() => navigate('/users')}
-                    className="p-1.5 rounded-full bg-white/12 border border-white/15 text-white/60 hover:text-white hover:bg-white/20 transition-colors"
-                    title="Manage Users"
-                  >
-                    <ShieldCheck size={13} />
-                  </button>
+          {isConfigured && (appUser || user) && (
+            <div className="flex items-center gap-1.5">
+              <NotificationBell />
+              <button
+                onClick={() => navigate('/profile')}
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors"
+                title="Profile"
+              >
+                {appUser?.photoURL ? (
+                  <img src={appUser.photoURL} alt="" className="w-5 h-5 rounded-full object-cover" referrerPolicy="no-referrer" />
+                ) : (
+                  <UserCircle size={16} className="text-slate-500 dark:text-slate-400" />
                 )}
+                <span className="text-[11px] font-medium text-slate-700 dark:text-slate-200 hidden sm:inline truncate max-w-[120px]">{appUser?.displayName || user?.displayName || 'Profile'}</span>
+              </button>
+              {canManageUsers && (
                 <button
-                  onClick={handleSignOut}
-                  className="p-1.5 rounded-full bg-white/12 border border-white/15 text-white/60 hover:text-white hover:bg-white/20 transition-colors"
-                  title="Sign out"
+                  onClick={() => navigate('/users')}
+                  className="p-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
+                  title="Manage Users"
                 >
-                  <LogOut size={13} />
+                  <ShieldCheck size={13} />
                 </button>
-              </div>
-            )}
-          </div>
-
-          {/* Hero text + tagline */}
-          <div className="px-4 sm:px-6 pt-3 pb-6 sm:pb-8 text-center">
-            <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-              Shuttle Smashers Tournament
-            </h2>
-            <p className="text-white/70 text-sm mt-1.5 tracking-wide">Smash it. Win it. Own the court.</p>
-            {isConfigured && (appUser || user) && (
-              <p className="text-[11px] text-white/40 mt-1.5">
-                Signed in as <span className="text-white/60">{appUser?.displayName || user?.displayName || appUser?.email || user?.email || 'User'}</span> {roleInfo?.emoji} {roleInfo?.label}
-              </p>
-            )}
-          </div>
+              )}
+              <button
+                onClick={handleSignOut}
+                className="p-1.5 rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
+                title="Sign out"
+              >
+                <LogOut size={13} />
+              </button>
+            </div>
+          )}
         </div>
-      </div>
+      </header>
 
-      {/* ═══ Main Content (frosted glass overlay) ═══ */}
-      <div className="relative z-10 bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm">
-      <div className="max-w-4xl mx-auto px-4 py-6 sm:py-8">
+      {/* ═══ Main content (single light flow, no dark hero) ═══ */}
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-10">
+        {/* Hero block */}
+        <div className="mb-8 sm:mb-10">
+          <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-slate-100 tracking-tight">
+            Shuttle Smashers Tournament
+          </h2>
+          <p className="text-slate-500 dark:text-slate-400 text-sm sm:text-base mt-2">Smash it. Win it. Own the court.</p>
+          {isConfigured && (appUser || user) && (
+            <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-2">
+              Signed in as <span className="text-slate-600 dark:text-slate-300 font-medium">{appUser?.displayName || user?.displayName || appUser?.email || user?.email || 'User'}</span> · {roleInfo?.label}
+            </p>
+          )}
+        </div>
+
+        <div>
         {/* Action Buttons */}
         {!showCreate && !showTemplates ? (
           <div className="flex flex-wrap justify-center gap-3 mb-6">
@@ -475,109 +462,93 @@ export function HomePage() {
         {/* No tournaments + viewer message */}
         {list.length === 0 && !canCreateTournament && !showSkeletons && (
           <Card className="text-center py-12">
-            <p className="text-lg text-slate-500 dark:text-slate-400 mb-2">🏸 No tournaments yet</p>
+            <p className="text-lg text-slate-500 dark:text-slate-400 mb-2">No tournaments yet</p>
             <p className="text-sm text-slate-400 dark:text-slate-500">
               You have <span className="font-medium">Viewer</span> access. Ask an Admin to create a tournament.
             </p>
           </Card>
         )}
-      </div>
-      </div>
+        </div>
 
-      {/* ═══ Unified Footer: About Us + Organizers + Dev Signature ═══ */}
-      <div className="relative z-10">
-        <div>
-          <div className="max-w-4xl mx-auto px-4 py-10 sm:py-14">
-            {/* Section Header */}
-            <div className="text-center mb-8">
-              <h3 className="text-sm font-bold uppercase tracking-widest text-white/50">
-                Shuttle Smashers Organizers
-              </h3>
-            </div>
+        {/* ═══ Unified Footer: Organizers + About + Dev Signature ═══ */}
+        <div className="mt-12 sm:mt-16 pt-10 border-t border-slate-200 dark:border-slate-800">
+          <div className="text-center mb-8">
+            <h3 className="text-xs font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500">
+              Shuttle Smashers Organizers
+            </h3>
+          </div>
 
-            {/* Two-column: Organizers LEFT, About Us RIGHT */}
-            <div className="flex flex-col md:flex-row gap-8 md:gap-12 items-start">
-
-              {/* LEFT: Organizer Photos + Contact Info */}
-              <div className="flex flex-col gap-6 md:w-2/5">
-                {/* Manjunath */}
-                <div className="flex items-start gap-4">
-                  <div className="relative shrink-0">
-                    <img
-                      src={organizerManjunath}
-                      alt="Manjunath K"
-                      className="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover border-2 border-white/20 shadow-lg"
-                    />
-                    <div className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-primary-500 flex items-center justify-center text-white text-[10px]">🏸</div>
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold text-white">Manjunath K</p>
-                    <p className="text-[10px] text-white/40 mb-2">Organizer</p>
-                    <div className="flex flex-col gap-1">
-                      <a href="tel:+46735162181" className="flex items-center gap-1.5 text-xs text-white/60 hover:text-emerald-300 transition-colors">
-                        <Phone size={11} className="shrink-0" />
-                        <span>+46 73 516 2181</span>
-                      </a>
-                      <a href="mailto:manjunath2608@gmail.com" className="flex items-center gap-1.5 text-xs text-white/60 hover:text-emerald-300 transition-colors">
-                        <Mail size={11} className="shrink-0" />
-                        <span>manjunath2608@gmail.com</span>
-                      </a>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Nadia */}
-                <div className="flex items-start gap-4">
-                  <div className="relative shrink-0">
-                    <img
-                      src={organizerNadia}
-                      alt="Nadia D"
-                      className="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover border-2 border-white/20 shadow-lg"
-                    />
-                    <div className="absolute -bottom-1 -right-1 w-5 h-5 rounded-full bg-primary-500 flex items-center justify-center text-white text-[10px]">🏸</div>
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold text-white">Nadia D</p>
-                    <p className="text-[10px] text-white/40 mb-2">Organizer</p>
-                    <div className="flex flex-col gap-1">
-                      <a href="tel:+46707714692" className="flex items-center gap-1.5 text-xs text-white/60 hover:text-emerald-300 transition-colors">
-                        <Phone size={11} className="shrink-0" />
-                        <span>+46 70 771 4692</span>
-                      </a>
-                    </div>
+          <div className="flex flex-col md:flex-row gap-8 md:gap-12 items-start">
+            {/* Organizer Photos + Contact */}
+            <div className="flex flex-col gap-6 md:w-2/5 w-full">
+              <div className="flex items-start gap-4">
+                <img
+                  src={organizerManjunath}
+                  alt="Manjunath K"
+                  className="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover border border-slate-200 dark:border-slate-700 shadow-sm shrink-0"
+                />
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Manjunath K</p>
+                  <p className="text-[10px] text-slate-400 dark:text-slate-500 mb-2 uppercase tracking-wider">Organizer</p>
+                  <div className="flex flex-col gap-1">
+                    <a href="tel:+46735162181" className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors">
+                      <Phone size={11} className="shrink-0" />
+                      <span>+46 73 516 2181</span>
+                    </a>
+                    <a href="mailto:manjunath2608@gmail.com" className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors">
+                      <Mail size={11} className="shrink-0" />
+                      <span className="truncate">manjunath2608@gmail.com</span>
+                    </a>
                   </div>
                 </div>
               </div>
 
-              {/* RIGHT: About Us */}
-              <div className="md:w-3/5">
-                <h4 className="text-base font-bold text-white mb-3">About Us</h4>
-                <p className="text-sm text-white/80 leading-relaxed mb-2 font-medium">
-                  Welcome to The Elite badminton Squad 💥
-                </p>
-                <p className="text-sm text-white/60 leading-relaxed italic mb-3">
-                  Play hard. Sweat more. Laugh the loudest. Repeat every week.
-                </p>
-                <p className="text-sm text-white/60 leading-relaxed mb-4">
-                  We're a community of badminton enthusiasts who show up for the rallies and stay for the vibes. Whether you're here for sharp smashes, long defensive battles, or just a great Sunday workout — you're in the right place.
-                </p>
-                <p className="text-sm text-white/50 leading-relaxed">
-                  To become a member of our group reach out to:<br />
-                  <span className="text-white/70 font-medium">Message Nadia or Manjunath</span>
-                </p>
+              <div className="flex items-start gap-4">
+                <img
+                  src={organizerNadia}
+                  alt="Nadia D"
+                  className="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover border border-slate-200 dark:border-slate-700 shadow-sm shrink-0"
+                />
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Nadia D</p>
+                  <p className="text-[10px] text-slate-400 dark:text-slate-500 mb-2 uppercase tracking-wider">Organizer</p>
+                  <div className="flex flex-col gap-1">
+                    <a href="tel:+46707714692" className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors">
+                      <Phone size={11} className="shrink-0" />
+                      <span>+46 70 771 4692</span>
+                    </a>
+                  </div>
+                </div>
               </div>
             </div>
 
-            {/* Developer Signature + Version (merged) */}
-            <div className="mt-10 pt-6 border-t border-white/10 text-center space-y-1.5">
-              <div className="flex items-center justify-center gap-2 text-xs text-white/40">
-                <Code2 size={12} />
-                <span>Designed & Developed by <span className="font-semibold text-white/55">Manjunath K</span></span>
-              </div>
-              <p className="text-[11px] text-white/25">
-                🏸 Shuttle Smashers Tournament v{APP_VERSION}
+            {/* About Us */}
+            <div className="md:w-3/5">
+              <h4 className="text-base font-bold text-slate-900 dark:text-slate-100 mb-3">About Us</h4>
+              <p className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed mb-2 font-medium">
+                Welcome to The Elite Badminton Squad
+              </p>
+              <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed italic mb-3">
+                Play hard. Sweat more. Laugh the loudest. Repeat every week.
+              </p>
+              <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed mb-4">
+                We're a community of badminton enthusiasts who show up for the rallies and stay for the vibes. Whether you're here for sharp smashes, long defensive battles, or just a great Sunday workout — you're in the right place.
+              </p>
+              <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                To join our group, reach out to <span className="text-slate-700 dark:text-slate-200 font-medium">Nadia or Manjunath</span>.
               </p>
             </div>
+          </div>
+
+          {/* Developer Signature + Version */}
+          <div className="mt-10 pt-6 border-t border-slate-200 dark:border-slate-800 text-center space-y-1.5">
+            <div className="flex items-center justify-center gap-2 text-xs text-slate-400 dark:text-slate-500">
+              <Code2 size={12} />
+              <span>Designed & Developed by <span className="font-semibold text-slate-600 dark:text-slate-300">Manjunath K</span></span>
+            </div>
+            <p className="text-[11px] text-slate-400 dark:text-slate-500">
+              Shuttle Smashers Tournament v{APP_VERSION}
+            </p>
           </div>
         </div>
       </div>

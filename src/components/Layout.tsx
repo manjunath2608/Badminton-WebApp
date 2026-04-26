@@ -12,7 +12,6 @@ import { useSyncStatus } from './FirebaseSyncProvider';
 import { useAuth } from './AuthProvider';
 import { usePermissions } from '../hooks/usePermissions';
 import { APP_VERSION } from '../version';
-import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
 import { ROLE_PERMISSIONS } from '../types/auth';
 import { useMatchNotifications } from '../hooks/useMatchNotifications';
 import { CategorySwitcher } from './CategorySwitcher';
@@ -29,6 +28,9 @@ const navItems: { to: string; label: string; icon: any; adminOnly?: boolean }[] 
   { to: 'history', label: 'History', icon: History },
   { to: 'setup', label: 'Settings', icon: Settings, adminOnly: true },
 ];
+
+const NAV_ITEM_BASE = 'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150';
+const NAV_ITEM_INACTIVE = 'text-slate-500 hover:bg-slate-50 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200';
 
 export function Layout() {
   const { id } = useParams<{ id: string }>();
@@ -112,7 +114,7 @@ export function Layout() {
         <nav className="flex-1 p-3 space-y-0.5 overflow-y-auto">
           {navItems.filter(item => !item.adminOnly || canEditSettings).map((item) => (
             <NavLink key={item.to} to={`/tournament/${id}/${item.to}`}
-              className={({ isActive }) => `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 ${isActive ? 'bg-primary-50 text-primary-700 shadow-sm shadow-primary-100/50 dark:bg-primary-900/30 dark:text-primary-400' : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200'}`}>
+              className={({ isActive }) => `${NAV_ITEM_BASE} ${isActive ? 'bg-primary-50 text-primary-700 shadow-sm shadow-primary-100/50 dark:bg-primary-900/30 dark:text-primary-400' : NAV_ITEM_INACTIVE}`}>
               <item.icon size={18} />{item.label}
             </NavLink>
           ))}
@@ -121,41 +123,45 @@ export function Layout() {
             href={`#/tournament/${id}/scoreboard`}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-slate-500 hover:bg-slate-50 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-all duration-150"
+            className={`${NAV_ITEM_BASE} ${NAV_ITEM_INACTIVE}`}
           >
             <Monitor size={18} /> Spectator View
           </a>
 
+          {/* ── Account section (extends the same nav style) ── */}
+          {isConfigured && (appUser || user) && (
+            <>
+              <div className="pt-3 pb-1 px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                Account
+              </div>
+              <button
+                onClick={() => navigate('/profile')}
+                className={`${NAV_ITEM_BASE} ${NAV_ITEM_INACTIVE} w-full text-left`}
+              >
+                {appUser?.photoURL || user?.photoURL ? (
+                  <img src={appUser?.photoURL || user?.photoURL || ''} alt="" className="w-[18px] h-[18px] rounded-full object-cover" referrerPolicy="no-referrer" />
+                ) : (
+                  <UserCircle size={18} />
+                )}
+                <span className="truncate">{appUser?.displayName || user?.displayName || 'Profile'}</span>
+                {roleInfo?.label && <span className="ml-auto text-[10px] text-slate-400 dark:text-slate-500">{roleInfo.label}</span>}
+              </button>
+              <button
+                onClick={handleSignOut}
+                className={`${NAV_ITEM_BASE} ${NAV_ITEM_INACTIVE} w-full text-left`}
+              >
+                <LogOut size={18} /> Sign out
+              </button>
+            </>
+          )}
         </nav>
 
-        <div className="p-4 border-t border-slate-100 dark:border-slate-700 space-y-3">
-          {/* User info */}
-          {isConfigured && (appUser || user) && (
-            <div className="flex items-center gap-2 p-2 rounded-xl bg-slate-50 dark:bg-slate-800">
-              <button onClick={() => navigate('/profile')} className="flex items-center gap-2 flex-1 min-w-0 hover:opacity-80 transition-opacity" title="View Profile">
-                {appUser?.photoURL || user?.photoURL ? (
-                  <img src={appUser?.photoURL || user?.photoURL || ''} alt="" className="w-7 h-7 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0" referrerPolicy="no-referrer" />
-                ) : (
-                  <div className="w-7 h-7 rounded-full bg-primary-100 dark:bg-primary-900/40 flex items-center justify-center text-xs font-bold text-primary-600 dark:text-primary-400 shrink-0">
-                    {(appUser?.displayName || user?.displayName || appUser?.email || user?.email || '?')[0].toUpperCase()}
-                  </div>
-                )}
-                <div className="flex-1 min-w-0 text-left">
-                  <p className="text-xs font-medium text-slate-700 dark:text-slate-200 truncate">{appUser?.displayName || user?.displayName || 'User'}</p>
-                  <p className="text-[10px] text-slate-400 dark:text-slate-500">{roleInfo?.emoji} {roleInfo?.label}</p>
-                </div>
-              </button>
-              <button onClick={handleSignOut} className="p-1 text-slate-400 hover:text-red-500 dark:text-slate-500 dark:hover:text-red-400 rounded-lg transition-colors" title="Sign out">
-                <LogOut size={14} />
-              </button>
-            </div>
-          )}
-
+        {/* Compact footer: theme + version (no user card, no sync card) */}
+        <div className="p-3 border-t border-slate-100 dark:border-slate-700 flex items-center justify-between gap-2">
           <ThemeToggle />
-          <SyncStatusIndicator status={syncStatus} />
-          <div className="flex items-center gap-2">
-            <img src={shuttleSmashersLogo} alt="Shuttle Smashers logo" className="w-6 h-6 rounded-full object-cover border border-slate-200 dark:border-slate-700" />
-            <div className="text-xs text-slate-400 dark:text-slate-500">🏸 Shuttle Smashers v{APP_VERSION}</div>
+          <div className="flex items-center gap-2 min-w-0">
+            <SyncStatusIndicator status={syncStatus} compact />
+            <span className="text-[10px] text-slate-400 dark:text-slate-500 truncate">v{APP_VERSION}</span>
           </div>
         </div>
       </aside>

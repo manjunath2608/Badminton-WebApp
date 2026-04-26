@@ -1,6 +1,18 @@
-export const APP_VERSION = '7.4.1';
+export const APP_VERSION = '7.4.2';
 export const BUILD_DATE = '2026-04-26';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '7.4.2',
+    date: '2026-04-26',
+    changes: [
+      'Fix: Modal not centered on screen — was anchoring to a parent containing block created by animate-fadeIn keyframes ending with transform: translateY(0)',
+      'Modal now renders via React Portal at document.body, fully escaping parent transforms/filters/will-change',
+      'CSS keyframes (fadeIn, slideIn, slideUp, scaleIn) now end with transform: none so animated parents never create containing blocks for fixed descendants',
+      'HomePage redesigned — single light flow, dropped the dark hero image, sticky transparent top bar, organizers/about footer styled to match',
+      'Sidebar cleanup — removed bottom user card and verbose sync row; account links extend the main nav menu, footer is one compact theme + sync-dot + version row',
+      'Browser tab title cleaned up (no emoji)',
+    ],
+  },
   {
     version: '7.4.1',
     date: '2026-04-26',
