@@ -5,16 +5,16 @@ import { useMatchStore } from '../stores/matchStore';
 import { usePairStore } from '../stores/pairStore';
 import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
-import { Modal } from '../components/common/Modal';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
-import { Trophy, Play, Crown, Printer, Plus, Minus, Eye } from 'lucide-react';
+import { ScoringModal } from '../components/ScoringModal';
+import { Trophy, Play, Crown, Printer, Eye } from 'lucide-react';
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useKeyboardScoring } from '../hooks/useKeyboardScoring';
 import { generateKnockoutBracket, advanceWinner } from '../utils/algorithms/bracketGenerator';
 import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
 import { calculateMatchScore } from '../utils/scoring/badmintonRules';
 import { validateMatchSets } from '../utils/scoring/matchValidation';
-import { formatMatchScoreLine, formatStageName, formatSetLabel } from '../utils/formatters';
+import { formatMatchScoreLine, formatStageName } from '../utils/formatters';
 import { KnockoutBracket, BracketSlot, SetScore, MatchStage, Match, MatchScore, TournamentSettings } from '../types';
 import { useToastStore } from '../stores/toastStore';
 import { ensureArray } from '../utils/firebaseSanitize';
@@ -273,6 +273,13 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     const canFinalizeMatch = isThirdPlaceMatch ? thirdPlaceReady : score.isComplete;
 
     if (canFinalizeMatch) {
+      const p1 = getPair(pair1Id);
+      const p2 = getPair(pair2Id);
+      if (!p1 || !p2) {
+        addToast({ type: 'error', message: 'Invalid team reference in bracket — please regenerate.' });
+        setScoringId(null);
+        return;
+      }
       if (pair1Id !== m.pair1Id || pair2Id !== m.pair2Id) {
         addMatches([{ ...m, pair1Id, pair2Id }]);
       }
@@ -516,99 +523,32 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
         </div>
       )}
 
-      {/* Scoring Modal with Kill Game support */}
-      <Modal isOpen={!!scoringId} onClose={() => setScoringId(null)} title="Enter Match Score" size="lg">
-        {scoringId && (() => {
-          const m = getMatch(scoringId);
-          if (!m) return null;
-          const slot = bracket?.slots.find(s => s.matchId === scoringId);
-          const p1Id = slot?.pair1Id || m.pair1Id;
-          const p2Id = slot?.pair2Id || m.pair2Id;
-          const p1Name = getPair(p1Id)?.teamName || 'Team 1';
-          const p2Name = getPair(p2Id)?.teamName || 'Team 2';
-          return (
-            <div>
-              <div className="flex items-center justify-between mb-6">
-                <div className="flex-1 text-center">
-                  <div className="font-bold text-slate-900 dark:text-slate-100 text-lg">{p1Name}</div>
-                </div>
-                <div className="px-4">
-                  <span className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider bg-slate-100 dark:bg-slate-700 px-3 py-1 rounded-full">vs</span>
-                </div>
-                <div className="flex-1 text-center">
-                  <div className="font-bold text-slate-900 dark:text-slate-100 text-lg">{p2Name}</div>
-                </div>
-              </div>
-              <div className="space-y-3">
-                {sets.map((set, i) => {
-                  const isKillGame = hasKillGame && i === 2;
-                  const regularSetsToShow = hasKillGame ? 2 : configuredSetCount;
-                  const shouldShow = i < regularSetsToShow || (isKillGame && showKillGame);
-                  if (!shouldShow) return null;
-
-                  return (
-                    <div key={i} className={`flex items-center gap-4 rounded-xl p-3 transition-shadow ${
-                      isKillGame
-                        ? 'bg-gradient-to-r from-red-50 dark:from-red-900/30 to-orange-50 dark:to-orange-900/20 border-2 border-orange-300 dark:border-orange-700/60'
-                        : i === activeSetIndex
-                          ? 'bg-slate-50 dark:bg-slate-700/50 ring-2 ring-primary-300 dark:ring-primary-700'
-                          : 'bg-slate-50 dark:bg-slate-700/50'
-                    }`}>
-                      <span className={`text-sm font-semibold w-24 ${
-                        isKillGame ? 'text-orange-600 dark:text-orange-400' : 'text-slate-400 dark:text-slate-500'
-                      }`}>
-                        {formatSetLabel(i, killGamePoints)}
-                      </span>
-                      <button type="button" onClick={() => incrementScore(i, 'pair1', -1)} className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-600 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-slate-300 dark:hover:bg-slate-500 transition-colors shrink-0"><Minus size={14} /></button>
-                      <input type="number" min="0" max={isKillGame ? killGamePoints : 30} value={set.pair1Points}
-                        onFocus={() => setActiveSetIndex(i)}
-                        onChange={(e) => { const n = [...sets]; n[i] = { ...n[i], pair1Points: parseInt(e.target.value) || 0 }; setSets(n); }}
-                        className={`w-16 px-2 py-2.5 border rounded-xl text-center text-lg font-bold outline-none transition-shadow ${
-                          isKillGame
-                            ? 'border-orange-300 dark:border-orange-600 focus:border-orange-500 focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/40 bg-white dark:bg-slate-800 dark:text-slate-100'
-                            : 'border-slate-200 dark:border-slate-600 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40 bg-white dark:bg-slate-800 dark:text-slate-100'
-                        }`} />
-                      <button type="button" onClick={() => incrementScore(i, 'pair1', 1)} className="w-8 h-8 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-400 flex items-center justify-center hover:bg-primary-200 dark:hover:bg-primary-800/40 transition-colors shrink-0"><Plus size={14} /></button>
-                      <span className={`font-bold ${isKillGame ? 'text-orange-300 dark:text-orange-600' : 'text-slate-300 dark:text-slate-600'}`}>—</span>
-                      <button type="button" onClick={() => incrementScore(i, 'pair2', -1)} className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-600 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-slate-300 dark:hover:bg-slate-500 transition-colors shrink-0"><Minus size={14} /></button>
-                      <input type="number" min="0" max={isKillGame ? killGamePoints : 30} value={set.pair2Points}
-                        onFocus={() => setActiveSetIndex(i)}
-                        onChange={(e) => { const n = [...sets]; n[i] = { ...n[i], pair2Points: parseInt(e.target.value) || 0 }; setSets(n); }}
-                        className={`w-16 px-2 py-2.5 border rounded-xl text-center text-lg font-bold outline-none transition-shadow ${
-                          isKillGame
-                            ? 'border-orange-300 dark:border-orange-600 focus:border-orange-500 focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/40 bg-white dark:bg-slate-800 dark:text-slate-100'
-                            : 'border-slate-200 dark:border-slate-600 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40 bg-white dark:bg-slate-800 dark:text-slate-100'
-                        }`} />
-                      <button type="button" onClick={() => incrementScore(i, 'pair2', 1)} className="w-8 h-8 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-400 flex items-center justify-center hover:bg-primary-200 dark:hover:bg-primary-800/40 transition-colors shrink-0"><Plus size={14} /></button>
-                      {isKillGame && <span className="text-xs text-orange-500 dark:text-orange-400 font-medium">First to {killGamePoints}</span>}
-                    </div>
-                  );
-                })}
-                {hasKillGame && !showKillGame && sets.length >= 2 && (
-                  <div className="text-center text-xs text-slate-400 dark:text-slate-500 py-2">
-                    🔥 Kill game appears when sets are tied 1-1
-                  </div>
-                )}
-              </div>
-              <p className="text-[10px] text-slate-400 dark:text-slate-500 text-center mt-3 hidden lg:block">
-                ⌨️ ← Team 1 +1 · → Team 2 +1 · ↑↓ Switch set · Enter Save · Shift+Arrow −1
-              </p>
-              {/* Validation errors */}
-              {scoreErrors.length > 0 && (
-                <div className="mt-3 p-3 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
-                  {scoreErrors.map((err, i) => (
-                    <p key={i} className="text-sm text-red-700 dark:text-red-400">⚠️ {err}</p>
-                  ))}
-                </div>
-              )}
-              <div className="flex gap-3 mt-6">
-                <Button onClick={saveScore} size="lg" className="flex-1">Save Score</Button>
-                <Button variant="ghost" size="lg" onClick={() => { setScoreErrors([]); setScoringId(null); }}>Cancel</Button>
-              </div>
-            </div>
-          );
-        })()}
-      </Modal>
+      {/* Scoring Modal */}
+      {(() => {
+        const m = scoringId ? getMatch(scoringId) : null;
+        const slot = scoringId ? bracket?.slots.find(s => s.matchId === scoringId) : null;
+        const p1Id = slot?.pair1Id || m?.pair1Id || '';
+        const p2Id = slot?.pair2Id || m?.pair2Id || '';
+        return (
+          <ScoringModal
+            isOpen={!!scoringId}
+            onClose={() => { setScoreErrors([]); setScoringId(null); }}
+            pair1Name={getPair(p1Id)?.teamName ?? 'Team 1'}
+            pair2Name={getPair(p2Id)?.teamName ?? 'Team 2'}
+            sets={sets}
+            setSets={setSets}
+            hasKillGame={hasKillGame}
+            killGamePoints={killGamePoints}
+            configuredSetCount={configuredSetCount}
+            showKillGame={showKillGame}
+            activeSetIndex={activeSetIndex}
+            setActiveSetIndex={setActiveSetIndex}
+            incrementScore={incrementScore}
+            onSave={saveScore}
+            scoreErrors={scoreErrors}
+          />
+        );
+      })()}
 
       {/* Confirm Dialog */}
       <ConfirmDialog

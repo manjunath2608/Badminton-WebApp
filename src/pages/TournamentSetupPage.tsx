@@ -324,9 +324,10 @@ export function TournamentSetupPage() {
               placeholder="e.g. Court 7, Court 8, Center Court"
             />
           </div>
-          <Select label="Number of Groups" value={numGroups} onChange={(e) => setNumGroups(e.target.value)}
-            options={[
-              {value:'0',label:'Auto (recommended)'},
+          <div>
+            <Select label="Number of Groups" value={numGroups} onChange={(e) => setNumGroups(e.target.value)}
+              options={[
+              {value:'0',label:'Auto (recommended — ~3 teams per group)'},
               {value:'2',label:'2 groups'},
               {value:'3',label:'3 groups'},
               {value:'4',label:'4 groups'},
@@ -339,6 +340,8 @@ export function TournamentSetupPage() {
               {value:'11',label:'11 groups'},
               {value:'12',label:'12 groups'},
             ]} />
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">More groups = fewer matches per team. Auto works best for most tournaments.</p>
+          </div>
           <div className="sm:col-span-2">
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Tournament Type</label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -442,19 +445,19 @@ export function TournamentSetupPage() {
             options={[{value:'standard',label:'Standard (2pt lead, cap 30)'},{value:'no_deuce',label:'No deuce'}]} />
         </div>
 
-        {/* Kill Game Settings */}
+        {/* Tiebreaker Settings (shown when Best of 2 is selected) */}
         {showKillGame && (
           <div className="mt-4 p-4 rounded-xl border border-orange-200 dark:border-orange-800/40 bg-orange-50/70 dark:bg-orange-900/15">
             <div className="flex items-center gap-2 mb-3">
               <span className="text-lg">🔥</span>
-              <h4 className="font-semibold text-slate-800 dark:text-slate-200">Kill Game (3rd Set Tiebreaker)</h4>
+              <h4 className="font-semibold text-slate-800 dark:text-slate-200">Tiebreaker Game (3rd Set Decider)</h4>
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
-              When sets are tied 1-1, a kill game decides the winner. First team to reach the kill game points wins!
+              When both teams win one set each, a short tiebreaker game decides the match. First team to reach the selected points wins — no deuce.
             </p>
             <div className="w-40">
-              <Select label="Kill Game Points" value={killGamePts} onChange={(e) => setKillGamePts(e.target.value)}
-                options={[{value:'3',label:'3 points'},{value:'5',label:'5 points'},{value:'7',label:'7 points'},{value:'11',label:'11 points'}]} />
+              <Select label="Tiebreaker Points" value={killGamePts} onChange={(e) => setKillGamePts(e.target.value)}
+                options={[{value:'3',label:'3 points (fastest)'},{value:'5',label:'5 points'},{value:'7',label:'7 points'},{value:'11',label:'11 points'}]} />
             </div>
           </div>
         )}
@@ -469,15 +472,18 @@ export function TournamentSetupPage() {
       <Card>
         <CardHeader title="Knockout Format" subtitle="How the knockout stage is played" />
         <div className="grid gap-4 sm:grid-cols-2">
-          <Select label="Teams Advancing Per Group" value={pairsAdvancing} onChange={(e) => {
-            const val = e.target.value;
-            setPairsAdvancing(val);
-            if (val === '2') setKnockoutFormat('bracket');
-          }}
-            options={[
-              {value:'1',label:'1 team (group winner only)'},
-              {value:'2',label:'2 teams (Top 2 per group)'},
-            ]} />
+          <div>
+            <Select label="Teams Advancing to Knockout" value={pairsAdvancing} onChange={(e) => {
+              const val = e.target.value;
+              setPairsAdvancing(val);
+              if (val === '2') setKnockoutFormat('bracket');
+            }}
+              options={[
+                {value:'1',label:'1 team per group (group winners only)'},
+                {value:'2',label:'2 teams per group (top 2 → Super 8)'},
+              ]} />
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">More teams advancing = more knockout matches and a longer tournament.</p>
+          </div>
           <Select label="Knockout Format" value={knockoutFormat} onChange={(e) => setKnockoutFormat(e.target.value as KnockoutFormat)}
             disabled={pairsAdvancing === '2'}
             options={[
@@ -510,7 +516,7 @@ export function TournamentSetupPage() {
           <Input label="Description (optional)" value={templateDesc} onChange={(e) => setTemplateDesc(e.target.value)} placeholder="Brief description of the format" />
           <div className="text-xs text-slate-500 dark:text-slate-400 p-3 bg-slate-50 dark:bg-slate-700/50 rounded-lg">
             Settings: {pts}pts · {numSets === '1' ? '1 set' : `Best of ${numSets}`} · {deuce === 'standard' ? 'Standard deuce' : 'No deuce'} · {courts} courts · {numGroups === '0' ? 'Auto groups' : `${numGroups} groups`}
-            {showKillGame && ` · Kill game ${killGamePts}pts`}
+            {showKillGame && ` · Tiebreaker ${killGamePts}pts`}
           </div>
           <div className="flex gap-3">
             <Button onClick={handleSaveTemplate} disabled={!templateName.trim()}>Save Template</Button>
