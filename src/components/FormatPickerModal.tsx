@@ -49,10 +49,10 @@ export function FormatPickerModal({ isOpen, onClose, current, onChange }: Props)
               onClick={() => { if (!disabled) { onChange(f); onClose(); } }}
               className={`group relative text-left p-4 rounded-xl border-2 transition-all ${
                 disabled
-                  ? 'border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/40 opacity-60 cursor-not-allowed'
+                  ? 'border-slate-200 dark:border-slate-600 bg-slate-50/60 dark:bg-slate-700/40 opacity-60 cursor-not-allowed'
                   : selected
-                  ? 'border-primary-500 dark:border-primary-400 bg-primary-50 dark:bg-primary-900/20'
-                  : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-primary-300 dark:hover:border-primary-600'
+                  ? 'border-primary-500 dark:border-primary-400 bg-primary-50 dark:bg-primary-900/30 ring-2 ring-primary-200 dark:ring-primary-800/50'
+                  : 'border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-700/60 hover:border-primary-300 dark:hover:border-primary-500 hover:bg-primary-50/30 dark:hover:bg-slate-700'
               }`}
             >
               {meta.recommended && !disabled && (

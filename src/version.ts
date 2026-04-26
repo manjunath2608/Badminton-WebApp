@@ -1,6 +1,13 @@
-export const APP_VERSION = '7.4.0';
+export const APP_VERSION = '7.4.1';
 export const BUILD_DATE = '2026-04-26';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '7.4.1',
+    date: '2026-04-26',
+    changes: [
+      'Fix: Format Picker cards invisible in dark mode (cards bg matched modal bg) — now use slate-700 with brighter borders + selected ring',
+    ],
+  },
   {
     version: '7.4.0',
     date: '2026-04-26',
