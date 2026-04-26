@@ -8,12 +8,14 @@ import { Button } from '../components/common/Button';
 import { Input } from '../components/common/Input';
 import { Select } from '../components/common/Select';
 import { Modal } from '../components/common/Modal';
-import { BookmarkPlus, ShieldAlert } from 'lucide-react';
+import { BookmarkPlus, ShieldAlert, Layers, Trophy, Pencil } from 'lucide-react';
 import { useState, useEffect } from 'react';
-import { KnockoutFormat, TOURNAMENT_TYPES, CategoryConfig, ALL_CATEGORIES, buildDefaultCategories } from '../types';
+import { KnockoutFormat, TOURNAMENT_TYPES, CategoryConfig, EventMode, TournamentFormat, FORMAT_META, getEventMode } from '../types';
 import { usePermissions } from '../hooks/usePermissions';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { reconcileChildTournaments, disableTournyStyleCascade } from '../utils/tournamentActions';
+import { CategoryEditor } from '../components/CategoryEditor';
+import { FormatPickerModal } from '../components/FormatPickerModal';
 
 export function TournamentSetupPage() {
   const { id } = useParams<{ id: string }>();
@@ -28,6 +30,10 @@ export function TournamentSetupPage() {
 
   const [name, setName] = useState('');
   const [date, setDate] = useState('');
+  const [startDate, setStartDate] = useState('');
+  const [startTime, setStartTime] = useState('09:00');
+  const [endDate, setEndDate] = useState('');
+  const [endTime, setEndTime] = useState('17:00');
   const [venue, setVenue] = useState('');
   const [courts, setCourts] = useState('2');
   const [pts, setPts] = useState('21');
@@ -45,14 +51,33 @@ export function TournamentSetupPage() {
   const [templateName, setTemplateName] = useState('');
   const [templateDesc, setTemplateDesc] = useState('');
 
-  // ── Tourny Style state ──
-  const [tournyStyleEnabled, setTournyStyleEnabled] = useState(false);
-  const [categories, setCategories] = useState<CategoryConfig[]>(buildDefaultCategories());
+  // ── Event mode + Tourny Style state ──
+  const [eventMode, setEventMode] = useState<EventMode>('shuttle_smashers');
+  const [categories, setCategories] = useState<CategoryConfig[]>([]);
+  const [format, setFormat] = useState<TournamentFormat>('pool_to_bracket');
+  const [showFormatPicker, setShowFormatPicker] = useState(false);
   const [showDisableTournyConfirm, setShowDisableTournyConfirm] = useState(false);
 
   useEffect(() => {
     if (!tournament) return;
     setName(tournament.name); setDate(tournament.date); setVenue(tournament.venue);
+    // Date+time fields (derive from startsAt/endsAt or fall back to legacy `date`)
+    if (tournament.startsAt) {
+      const [d, t] = tournament.startsAt.split('T');
+      setStartDate(d || tournament.date);
+      setStartTime((t || '09:00:00').slice(0, 5));
+    } else {
+      setStartDate(tournament.date);
+      setStartTime('09:00');
+    }
+    if (tournament.endsAt) {
+      const [d, t] = tournament.endsAt.split('T');
+      setEndDate(d || tournament.date);
+      setEndTime((t || '17:00:00').slice(0, 5));
+    } else {
+      setEndDate(tournament.date);
+      setEndTime('17:00');
+    }
     setCourts(String(tournament.numberOfCourts)); setPts(String(tournament.settings.pointsPerSet));
     setNumSets(String(tournament.settings.numberOfSets)); setDeuce(tournament.settings.deuceRule);
     setThirdPlace(tournament.settings.thirdPlacePlayoff);
@@ -78,10 +103,14 @@ export function TournamentSetupPage() {
         Array.from({ length: tournament.numberOfCourts }, (_, i) => `Court ${i + 1}`).join(', ')
       );
     }
-    // Tourny Style
-    setTournyStyleEnabled(!!tournament.tournyStyleEnabled);
+    // Event mode + format
+    setEventMode(getEventMode(tournament));
+    setFormat(tournament.format || 'pool_to_bracket');
+    // Categories — preserve user-named ones; legacy ones flow through unchanged
     if (tournament.tournyStyleCategories?.length) {
       setCategories(tournament.tournyStyleCategories);
+    } else {
+      setCategories([]);
     }
   }, [tournament, getCourtsByTournament]);
 
@@ -114,7 +143,21 @@ export function TournamentSetupPage() {
     const courtCount = Math.max(1, parseInt(courts) || 1);
     const targetCourtNames = buildCourtNames(courtCount);
     const resolvedType = tournamentType === 'custom' ? customType.trim() : tournamentType;
-    updateTournament(id, { name, date, venue, numberOfCourts: courtCount, tournamentType: resolvedType || undefined,
+    const startsAt = startDate ? `${startDate}T${startTime || '09:00'}:00` : undefined;
+    const endsAt = endDate ? `${endDate}T${endTime || '17:00'}:00` : undefined;
+    const tournyStyleEnabled = eventMode === 'tourny_style' && categories.some(c => c.isActive);
+    updateTournament(id, {
+      name,
+      date: startDate || date,
+      startsAt,
+      endsAt,
+      venue,
+      numberOfCourts: courtCount,
+      tournamentType: resolvedType || undefined,
+      eventMode,
+      format,
+      tournyStyleEnabled,
+      tournyStyleCategories: eventMode === 'tourny_style' ? categories : undefined,
       settings: {
         pointsPerSet: parseInt(pts),
         numberOfSets: parseInt(numSets),
@@ -143,14 +186,10 @@ export function TournamentSetupPage() {
 
     // ── Tourny Style: reconcile children (add new, remove unchecked) ──
     if (tournyStyleEnabled) {
-      // Unified path: creates missing children, deletes children whose category
-      // is no longer active, syncs settings + court records for survivors.
       reconcileChildTournaments(id, categories, targetCourtNames);
-    } else if (!tournyStyleEnabled && tournament.tournyStyleEnabled) {
-      // Tourny Style was just disabled — handled by the confirm dialog
     }
 
-    addToast({ type: 'success', message: '✅ Tournament settings saved' });
+    addToast({ type: 'success', message: 'Tournament settings saved' });
   };
 
   const handleSaveTemplate = () => {
@@ -185,11 +224,75 @@ export function TournamentSetupPage() {
     <div className="space-y-6">
       <div><h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Tournament Settings</h2>
         <p className="text-slate-500 dark:text-slate-400 mt-1">Configure your tournament details and rules</p></div>
+
+      {/* ═══ Event Mode ═══ */}
+      <Card>
+        <CardHeader title="Event Mode" subtitle="Switching mode changes which sections appear below" />
+        <div className="grid sm:grid-cols-2 gap-3">
+          {([
+            { value: 'shuttle_smashers' as const, label: 'Shuttle Smashers', icon: Trophy, desc: 'One bracket — quick weekly game' },
+            { value: 'tourny_style' as const, label: 'Tourny Style', icon: Layers, desc: 'Multi-category event with skill tiers' },
+          ]).map(opt => {
+            const selected = eventMode === opt.value;
+            const switchingFromTourny = !selected && eventMode === 'tourny_style' && (tournament.childTournamentIds?.length || 0) > 0;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => {
+                  if (switchingFromTourny) {
+                    setShowDisableTournyConfirm(true);
+                  } else {
+                    setEventMode(opt.value);
+                  }
+                }}
+                className={`text-left p-4 rounded-xl border-2 transition-all ${
+                  selected
+                    ? 'border-primary-500 dark:border-primary-400 bg-primary-50 dark:bg-primary-900/20'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600'
+                }`}
+              >
+                <div className="flex items-center gap-2.5 mb-1">
+                  <span className={`flex items-center justify-center w-9 h-9 rounded-lg ${selected ? 'bg-primary-600 text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400'}`}>
+                    <opt.icon size={18} />
+                  </span>
+                  <span className={`font-semibold text-sm ${selected ? 'text-primary-700 dark:text-primary-300' : 'text-slate-800 dark:text-slate-200'}`}>{opt.label}</span>
+                  {selected && <span className="ml-auto text-xs font-medium text-primary-600 dark:text-primary-400">Current</span>}
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 ml-11">{opt.desc}</p>
+              </button>
+            );
+          })}
+        </div>
+      </Card>
+
       <Card>
         <CardHeader title="General Information" />
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2"><Input label="Tournament Name" value={name} onChange={(e) => setName(e.target.value)} required /></div>
-          <Input label="Date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+
+          {/* Date + time fields */}
+          <div className="sm:col-span-2 grid sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Starts</label>
+              <div className="grid grid-cols-2 gap-2">
+                <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)}
+                  className="px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100" />
+                <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)}
+                  className="px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100" />
+              </div>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Ends</label>
+              <div className="grid grid-cols-2 gap-2">
+                <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)}
+                  className="px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100" />
+                <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)}
+                  className="px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100" />
+              </div>
+            </div>
+          </div>
+
           <Input label="Venue" value={venue} onChange={(e) => setVenue(e.target.value)} placeholder="e.g. City Sports Hall" />
           <Input label="Number of Courts" type="number" min="1" max="10" value={courts} onChange={(e) => setCourts(e.target.value)} />
           <div className="sm:col-span-2">
@@ -262,124 +365,36 @@ export function TournamentSetupPage() {
         </div>
       </Card>
 
-      {/* ═══ Tourny Style (Categories) ═══ */}
-      <Card>
-        <CardHeader title="Tourny Style" subtitle="Run multiple categories (e.g. Starter Men's, Beginner+ Mixed, Intermediate)" />
-        <label className="flex items-center gap-2.5 cursor-pointer mb-4">
-          <input
-            type="checkbox"
-            checked={tournyStyleEnabled}
-            onChange={(e) => {
-              if (!e.target.checked && tournament.childTournamentIds?.length) {
-                setShowDisableTournyConfirm(true);
-              } else {
-                setTournyStyleEnabled(e.target.checked);
-              }
-            }}
-            className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-primary-600 focus:ring-primary-500 dark:bg-slate-700"
+      {/* ═══ Tourny Style: Categories editor (Tourny Style mode only) ═══ */}
+      {eventMode === 'tourny_style' && (
+        <Card>
+          <CardHeader
+            title="Categories"
+            subtitle="Add the categories you want to run. Each active category runs its own complete tournament — registration → groups → knockout."
           />
-          <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Enable Tourny Style</span>
-          {tournyStyleEnabled && (
-            <span className="text-xs text-primary-500 dark:text-primary-400 font-semibold">
-              {categories.filter(c => c.isActive).length} of {categories.length} categories active
-            </span>
-          )}
-        </label>
+          <CategoryEditor categories={categories} onChange={setCategories} />
+        </Card>
+      )}
 
-        {tournyStyleEnabled && (
-          <div className="space-y-4">
-            {/* Starter Row */}
-            <div>
-              <h4 className="text-sm font-semibold text-green-600 dark:text-green-400 mb-2">🟢 Starter</h4>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                {categories.filter(c => c.skillTier === 'starter').map(cat => (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setCategories(prev => prev.map(c => c.id === cat.id ? { ...c, isActive: !c.isActive } : c))}
-                    className={`flex items-center gap-2.5 p-3 rounded-xl border-2 transition-all text-left ${
-                      cat.isActive
-                        ? 'border-green-400 dark:border-green-600 bg-green-50 dark:bg-green-900/20 ring-1 ring-green-200 dark:ring-green-800'
-                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600 opacity-60'
-                    }`}
-                  >
-                    <span className="text-lg">{cat.emoji}</span>
-                    <div className="min-w-0">
-                      <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 block truncate">
-                        {cat.eventType === 'mens_doubles' ? "Men's Doubles" : cat.eventType === 'mixed_doubles' ? "Mixed Doubles" : "Women's Doubles"}
-                      </span>
-                      <span className="text-[10px] text-slate-400 dark:text-slate-500">{cat.isActive ? '✓ Active' : 'Tap to enable'}</span>
-                    </div>
-                  </button>
-                ))}
-              </div>
+      {/* ═══ Format ═══ */}
+      <Card>
+        <CardHeader title="Format" subtitle="How teams will play each other" />
+        <button
+          type="button"
+          onClick={() => setShowFormatPicker(true)}
+          className="w-full text-left p-4 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 hover:border-primary-300 dark:hover:border-primary-600 hover:bg-primary-50/30 dark:hover:bg-primary-900/10 transition-colors group"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 font-medium mb-0.5">Selected format</div>
+              <div className="text-base font-semibold text-slate-900 dark:text-slate-100">{FORMAT_META[format]?.label || 'Pool Play → Bracket'}</div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">{FORMAT_META[format]?.description}</p>
             </div>
-
-            {/* Beginner Plus Row */}
-            <div>
-              <h4 className="text-sm font-semibold text-blue-600 dark:text-blue-400 mb-2">🔵 Beginner+</h4>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                {categories.filter(c => c.skillTier === 'beginner_plus').map(cat => (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setCategories(prev => prev.map(c => c.id === cat.id ? { ...c, isActive: !c.isActive } : c))}
-                    className={`flex items-center gap-2.5 p-3 rounded-xl border-2 transition-all text-left ${
-                      cat.isActive
-                        ? 'border-blue-400 dark:border-blue-600 bg-blue-50 dark:bg-blue-900/20 ring-1 ring-blue-200 dark:ring-blue-800'
-                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600 opacity-60'
-                    }`}
-                  >
-                    <span className="text-lg">{cat.emoji}</span>
-                    <div className="min-w-0">
-                      <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 block truncate">
-                        {cat.eventType === 'mens_doubles' ? "Men's Doubles" : cat.eventType === 'mixed_doubles' ? "Mixed Doubles" : "Women's Doubles"}
-                      </span>
-                      <span className="text-[10px] text-slate-400 dark:text-slate-500">{cat.isActive ? '✓ Active' : 'Tap to enable'}</span>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Intermediate Row */}
-            <div>
-              <h4 className="text-sm font-semibold text-amber-600 dark:text-amber-400 mb-2">🟡 Intermediate</h4>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                {categories.filter(c => c.skillTier === 'intermediate').map(cat => (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setCategories(prev => prev.map(c => c.id === cat.id ? { ...c, isActive: !c.isActive } : c))}
-                    className={`flex items-center gap-2.5 p-3 rounded-xl border-2 transition-all text-left ${
-                      cat.isActive
-                        ? 'border-amber-400 dark:border-amber-600 bg-amber-50 dark:bg-amber-900/20 ring-1 ring-amber-200 dark:ring-amber-800'
-                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600 opacity-60'
-                    }`}
-                  >
-                    <span className="text-lg">{cat.emoji}</span>
-                    <div className="min-w-0">
-                      <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 block truncate">
-                        {cat.eventType === 'mens_doubles' ? "Men's Doubles" : cat.eventType === 'mixed_doubles' ? "Mixed Doubles" : "Women's Doubles"}
-                      </span>
-                      <span className="text-[10px] text-slate-400 dark:text-slate-500">{cat.isActive ? '✓ Active' : 'Tap to enable'}</span>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {categories.filter(c => c.isActive).length === 0 && (
-              <p className="text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 p-2.5 rounded-lg">
-                Select at least one category to use Tourny Style.
-              </p>
-            )}
-
-            <div className="text-xs text-slate-400 dark:text-slate-500 p-2.5 bg-slate-50 dark:bg-slate-700/50 rounded-lg">
-              Each active category runs its own complete tournament: registration → groups → knockout → winner. All categories share the same match rules and courts.
+            <div className="shrink-0 inline-flex items-center gap-1 text-xs text-primary-600 dark:text-primary-400 font-medium">
+              <Pencil size={13} /> Change
             </div>
           </div>
-        )}
+        </button>
       </Card>
 
       <Card>
@@ -477,18 +492,25 @@ export function TournamentSetupPage() {
 
       <ConfirmDialog
         isOpen={showDisableTournyConfirm}
-        title="Disable Tourny Style?"
+        title="Switch to Shuttle Smashers?"
         message="This will delete all category sub-tournaments and their registered pairs, groups, and matches. This cannot be undone."
-        confirmLabel="Disable & Delete"
+        confirmLabel="Switch & Delete Categories"
         variant="danger"
         onConfirm={() => {
           disableTournyStyleCascade(id);
-          setTournyStyleEnabled(false);
-          setCategories(buildDefaultCategories());
+          setEventMode('shuttle_smashers');
+          setCategories([]);
           setShowDisableTournyConfirm(false);
-          addToast({ type: 'success', message: 'Tourny Style disabled — categories removed' });
+          addToast({ type: 'success', message: 'Switched to Shuttle Smashers — categories removed' });
         }}
         onCancel={() => setShowDisableTournyConfirm(false)}
+      />
+
+      <FormatPickerModal
+        isOpen={showFormatPicker}
+        onClose={() => setShowFormatPicker(false)}
+        current={format}
+        onChange={(f) => setFormat(f)}
       />
     </div>
   );

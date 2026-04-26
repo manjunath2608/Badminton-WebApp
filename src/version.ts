@@ -1,6 +1,22 @@
-export const APP_VERSION = '7.2.1';
-export const BUILD_DATE = '2026-04-21';
+export const APP_VERSION = '7.3.0';
+export const BUILD_DATE = '2026-04-26';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '7.3.0',
+    date: '2026-04-26',
+    changes: [
+      'New Create Event flow — Tourny-style picker with mode, sport, dates, and times',
+      'Event Mode chosen at creation: Shuttle Smashers (casual) or Tourny Style (multi-category)',
+      'Tourny Style categories are now user-named — drop the rigid 9-combo grid',
+      'Quick-add chips for common categories (Mens, Mixed, Womens, Open, tier-prefixed)',
+      'Skill tier (Starter / Beginner+ / Intermediate / Open) is an optional cosmetic tag',
+      'Format picker — choose Pool→Bracket, Round Robin, Pool→RR Playoffs, Single Elim, or Custom',
+      'Double Elimination & Swiss Ladder are listed as Coming Soon',
+      'Tournaments now support start date+time and end date+time, displayed on home cards',
+      'Setup page restructured — Event Mode card up top, Categories card only for Tourny Style',
+      'Backward compatible — all v7.0–v7.2 tournaments keep working with their preset categories',
+    ],
+  },
   {
     version: '7.2.1',
     date: '2026-04-21',

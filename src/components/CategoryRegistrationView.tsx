@@ -155,12 +155,21 @@ export function CategoryRegistrationView({ tournament }: Props) {
     );
   };
 
-  /** Map skill tier from category id to a color theme (tailwind utility fragments) */
+  /** Look up the parent category record for a given child's categoryId */
+  const findCategory = (categoryId?: string) => activeCategories.find(c => c.id === categoryId);
+
+  /** Map skill tier (or legacy category-id prefix) to a color theme */
   const tierTheme = (categoryId?: string) => {
-    if (!categoryId) return { grad: 'from-slate-400 to-slate-500', ring: 'ring-slate-300 dark:ring-slate-600', chip: 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200', border: 'border-slate-200 dark:border-slate-700', soft: 'bg-slate-50 dark:bg-slate-800/50' };
-    if (categoryId.startsWith('starter')) return { grad: 'from-emerald-400 to-green-600', ring: 'ring-emerald-400/50', chip: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300', border: 'border-emerald-200 dark:border-emerald-800', soft: 'bg-emerald-50/70 dark:bg-emerald-900/10' };
-    if (categoryId.startsWith('beginner_plus')) return { grad: 'from-sky-400 to-blue-600', ring: 'ring-sky-400/50', chip: 'bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300', border: 'border-sky-200 dark:border-sky-800', soft: 'bg-sky-50/70 dark:bg-sky-900/10' };
-    if (categoryId.startsWith('intermediate')) return { grad: 'from-amber-400 to-orange-500', ring: 'ring-amber-400/50', chip: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300', border: 'border-amber-200 dark:border-amber-800', soft: 'bg-amber-50/70 dark:bg-amber-900/10' };
+    const cat = findCategory(categoryId);
+    const tier = cat?.skillTier
+      // Back-compat: old categoryIds were prefixed with their tier
+      || (categoryId?.startsWith('starter') ? 'starter'
+          : categoryId?.startsWith('beginner_plus') ? 'beginner_plus'
+          : categoryId?.startsWith('intermediate') ? 'intermediate' : undefined);
+    if (tier === 'starter') return { grad: 'from-emerald-400 to-green-600', ring: 'ring-emerald-400/50', chip: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300', border: 'border-emerald-200 dark:border-emerald-800', soft: 'bg-emerald-50/70 dark:bg-emerald-900/10' };
+    if (tier === 'beginner_plus') return { grad: 'from-sky-400 to-blue-600', ring: 'ring-sky-400/50', chip: 'bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300', border: 'border-sky-200 dark:border-sky-800', soft: 'bg-sky-50/70 dark:bg-sky-900/10' };
+    if (tier === 'intermediate') return { grad: 'from-amber-400 to-orange-500', ring: 'ring-amber-400/50', chip: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300', border: 'border-amber-200 dark:border-amber-800', soft: 'bg-amber-50/70 dark:bg-amber-900/10' };
+    if (tier === 'open') return { grad: 'from-purple-400 to-violet-600', ring: 'ring-purple-400/50', chip: 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300', border: 'border-purple-200 dark:border-purple-800', soft: 'bg-purple-50/70 dark:bg-purple-900/10' };
     return { grad: 'from-slate-400 to-slate-500', ring: 'ring-slate-300 dark:ring-slate-600', chip: 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200', border: 'border-slate-200 dark:border-slate-700', soft: 'bg-slate-50 dark:bg-slate-800/50' };
   };
 

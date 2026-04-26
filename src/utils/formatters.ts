@@ -12,6 +12,35 @@ export function formatDate(dateStr: string): string {
   }
 }
 
+/** Format an ISO timestamp as "Apr 26, 2026 · 09:00". Falls back to formatDate. */
+export function formatDateTime(iso: string | undefined): string {
+  if (!iso) return '';
+  try {
+    const d = new Date(iso);
+    const date = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    const time = d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
+    return `${date} · ${time}`;
+  } catch {
+    return formatDate(iso);
+  }
+}
+
+/** Format a date range from startsAt → endsAt. Drops the end if same day, drops time if not provided. */
+export function formatDateRange(startsAt?: string, endsAt?: string, fallbackDate?: string): string {
+  if (!startsAt) return fallbackDate ? formatDate(fallbackDate) : '';
+  const sameDay = endsAt && startsAt.split('T')[0] === endsAt.split('T')[0];
+  if (sameDay) {
+    const d = formatDate(startsAt);
+    const sTime = startsAt.split('T')[1]?.slice(0, 5);
+    const eTime = endsAt!.split('T')[1]?.slice(0, 5);
+    if (sTime && eTime) return `${d} · ${sTime}–${eTime}`;
+    return d;
+  }
+  const start = formatDateTime(startsAt);
+  const end = endsAt ? formatDateTime(endsAt) : '';
+  return end ? `${start} → ${end}` : start;
+}
+
 export function formatMatchStatus(status: MatchStatus): string {
   const labels: Record<MatchStatus, string> = {
     scheduled: 'Scheduled',

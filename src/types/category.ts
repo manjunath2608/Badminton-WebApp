@@ -1,46 +1,41 @@
-export type SkillTier = 'starter' | 'beginner_plus' | 'intermediate';
+// ── Tourny Style: Categories are now user-named (free-form) ──
+// Skill tier is an optional cosmetic tag (color / badge), not a structural axis.
+
+export type SkillTier = 'starter' | 'beginner_plus' | 'intermediate' | 'open';
+
+// Legacy event-type axis kept for back-compat reads only — not used in new flow.
 export type EventType = 'mens_doubles' | 'mixed_doubles' | 'womens_doubles';
 
 export interface CategoryConfig {
-  id: string;            // e.g. "starter-mens_doubles"
-  skillTier: SkillTier;
-  eventType: EventType;
-  label: string;         // e.g. "Starter Men's Doubles"
-  emoji: string;
+  id: string;             // unique (uuid-ish or namespaced legacy id)
+  name?: string;          // user-named, e.g. "Mixed Doubles", "Men's A" (preferred)
+  skillTier?: SkillTier;  // optional cosmetic tag
   isActive: boolean;
+
+  // ── Legacy fields (read-only; v7.0–v7.2 tournaments) ──
+  eventType?: EventType;
+  label?: string;         // legacy display label
+  emoji?: string;         // legacy emoji
 }
 
-/** All 9 possible tournament categories */
-export const ALL_CATEGORIES: Omit<CategoryConfig, 'isActive'>[] = [
-  // Starter (green)
-  { id: 'starter-mens_doubles',       skillTier: 'starter',       eventType: 'mens_doubles',    label: "Starter Men's Doubles",         emoji: '🟢🚹' },
-  { id: 'starter-mixed_doubles',      skillTier: 'starter',       eventType: 'mixed_doubles',   label: "Starter Mixed Doubles",         emoji: '🟢🔀' },
-  { id: 'starter-womens_doubles',     skillTier: 'starter',       eventType: 'womens_doubles',  label: "Starter Women's Doubles",       emoji: '🟢🚺' },
-  // Beginner Plus (blue)
-  { id: 'beginner_plus-mens_doubles',   skillTier: 'beginner_plus', eventType: 'mens_doubles',  label: "Beginner+ Men's Doubles",       emoji: '🔵🚹' },
-  { id: 'beginner_plus-mixed_doubles',  skillTier: 'beginner_plus', eventType: 'mixed_doubles', label: "Beginner+ Mixed Doubles",       emoji: '🔵🔀' },
-  { id: 'beginner_plus-womens_doubles', skillTier: 'beginner_plus', eventType: 'womens_doubles',label: "Beginner+ Women's Doubles",     emoji: '🔵🚺' },
-  // Intermediate (amber)
-  { id: 'intermediate-mens_doubles',   skillTier: 'intermediate',  eventType: 'mens_doubles',   label: "Intermediate Men's Doubles",    emoji: '🟡🚹' },
-  { id: 'intermediate-mixed_doubles',  skillTier: 'intermediate',  eventType: 'mixed_doubles',  label: "Intermediate Mixed Doubles",    emoji: '🟡🔀' },
-  { id: 'intermediate-womens_doubles', skillTier: 'intermediate',  eventType: 'womens_doubles', label: "Intermediate Women's Doubles",  emoji: '🟡🚺' },
-];
-
-/** Helper: build a default categories array with all inactive */
-export function buildDefaultCategories(): CategoryConfig[] {
-  return ALL_CATEGORIES.map(c => ({ ...c, isActive: false }));
+/** Get the display label for a category — prefers user `name`, falls back to legacy `label`. */
+export function categoryDisplayName(c: CategoryConfig): string {
+  return c.name?.trim() || c.label || 'Untitled Category';
 }
 
-/** Format helpers */
-export function formatSkillTier(tier: SkillTier): string {
+/** Skill tier display label */
+export function formatSkillTier(tier?: SkillTier): string {
+  if (!tier) return '';
   const map: Record<SkillTier, string> = {
     starter: 'Starter',
     beginner_plus: 'Beginner+',
     intermediate: 'Intermediate',
+    open: 'Open',
   };
   return map[tier];
 }
 
+/** Legacy event-type display (back-compat reads only) */
 export function formatEventType(type: EventType): string {
   const map: Record<EventType, string> = {
     mens_doubles: "Men's Doubles",
@@ -49,3 +44,22 @@ export function formatEventType(type: EventType): string {
   };
   return map[type];
 }
+
+/** Stable id for a new user-named category */
+export function makeCategoryId(): string {
+  return `cat_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/** Pre-baked category templates for quick-add (Tourny Style category editor) */
+export const CATEGORY_QUICK_ADD: { name: string; skillTier?: SkillTier }[] = [
+  { name: "Men's Doubles" },
+  { name: "Mixed Doubles" },
+  { name: "Women's Doubles" },
+  { name: "Open Doubles", skillTier: 'open' },
+  { name: "Starter Men's Doubles", skillTier: 'starter' },
+  { name: "Starter Mixed Doubles", skillTier: 'starter' },
+  { name: "Beginner+ Men's Doubles", skillTier: 'beginner_plus' },
+  { name: "Beginner+ Mixed Doubles", skillTier: 'beginner_plus' },
+  { name: "Intermediate Men's Doubles", skillTier: 'intermediate' },
+  { name: "Intermediate Mixed Doubles", skillTier: 'intermediate' },
+];

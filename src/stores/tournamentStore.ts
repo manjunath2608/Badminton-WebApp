@@ -1,12 +1,24 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { v4 as uuidv4 } from 'uuid';
-import { Tournament, TournamentStatus, TournamentSettings, TournamentType, CategoryConfig } from '../types';
+import { Tournament, TournamentStatus, TournamentSettings, TournamentType, CategoryConfig, EventMode, TournamentFormat } from '../types';
+import { categoryDisplayName } from '../types/category';
 
 interface TournamentState {
   tournaments: Record<string, Tournament>;
   activeTournamentId: string | null;
-  createTournament: (data: { name: string; date: string; venue: string; numberOfCourts: number; settings: TournamentSettings; tournamentType?: TournamentType }) => string;
+  createTournament: (data: {
+    name: string;
+    date: string;
+    startsAt?: string;
+    endsAt?: string;
+    venue: string;
+    numberOfCourts: number;
+    settings: TournamentSettings;
+    tournamentType?: TournamentType;
+    eventMode?: EventMode;
+    format?: TournamentFormat;
+  }) => string;
   updateTournament: (id: string, data: Partial<Tournament>) => void;
   deleteTournament: (id: string) => void;
   setActiveTournament: (id: string | null) => void;
@@ -104,6 +116,8 @@ export const useTournamentStore = create<TournamentState>()(
           updatedAt: now,
           // Preserve Tourny Style config (categories kept, children NOT copied —
           // they'll be recreated on first save from setup page)
+          ...(source.eventMode ? { eventMode: source.eventMode } : {}),
+          ...(source.format ? { format: source.format } : {}),
           ...(source.tournyStyleEnabled ? { tournyStyleEnabled: true } : {}),
           ...(source.tournyStyleCategories ? { tournyStyleCategories: source.tournyStyleCategories.map(c => ({ ...c })) } : {}),
         };
@@ -133,20 +147,24 @@ export const useTournamentStore = create<TournamentState>()(
         for (const cat of activeCategories) {
           const childId = uuidv4();
           childIds.push(childId);
+          const label = categoryDisplayName(cat);
           newTournaments[childId] = {
             id: childId,
-            name: `${parent.name} — ${cat.label}`,
+            name: `${parent.name} — ${label}`,
             date: parent.date,
+            startsAt: parent.startsAt,
+            endsAt: parent.endsAt,
             venue: parent.venue,
             numberOfCourts: parent.numberOfCourts,
             tournamentType: parent.tournamentType,
+            format: parent.format,
             status: 'registration',
             settings: { ...parent.settings },
             createdAt: now,
             updatedAt: now,
             parentTournamentId: parentId,
             categoryId: cat.id,
-            categoryLabel: cat.label,
+            categoryLabel: label,
           };
         }
 
@@ -187,6 +205,9 @@ export const useTournamentStore = create<TournamentState>()(
                 settings: { ...parent.settings },
                 venue: parent.venue,
                 date: parent.date,
+                startsAt: parent.startsAt,
+                endsAt: parent.endsAt,
+                format: parent.format,
                 numberOfCourts: parent.numberOfCourts,
                 updatedAt: now,
               };

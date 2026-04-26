@@ -14,16 +14,16 @@ import badmintonHero from '../assets/badminton-hero.svg';
 import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
 import organizerManjunath from '../assets/organizer-manjunath.png';
 import organizerNadia from '../assets/organizer-nadia.jpg';
-import { Plus, Trash2, Search, LayoutTemplate, Archive, LogOut, UserCircle, ShieldCheck, Copy, Crown, Code2, Phone, Mail } from 'lucide-react';
+import { Plus, Trash2, Search, LayoutTemplate, Archive, LogOut, UserCircle, ShieldCheck, Copy, Crown, Code2, Phone, Mail, Layers, Trophy, Calendar, MapPin, Clock } from 'lucide-react';
 import { useState, useRef } from 'react';
-import { formatDate, formatTournamentStatus, formatTournamentType } from '../utils/formatters';
+import { formatDate, formatDateRange, formatTournamentStatus, formatTournamentType } from '../utils/formatters';
 import { deleteTournamentCascade } from '../utils/tournamentActions';
 import { useToastStore } from '../stores/toastStore';
 import { useAuth } from '../components/AuthProvider';
 import { usePermissions } from '../hooks/usePermissions';
 import { ROLE_PERMISSIONS } from '../types/auth';
 import { APP_VERSION } from '../version';
-import { TournamentStatus, TournamentTemplate } from '../types';
+import { TournamentStatus, TournamentTemplate, EventMode } from '../types';
 import { useSyncStatus } from '../components/FirebaseSyncProvider';
 
 export function HomePage() {
@@ -39,7 +39,13 @@ export function HomePage() {
   const [showCreate, setShowCreate] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
   const [name, setName] = useState('');
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [eventMode, setEventMode] = useState<EventMode>('shuttle_smashers');
+  // Split date/time fields for the Tourny-style picker
+  const today = new Date().toISOString().split('T')[0];
+  const [startDate, setStartDate] = useState(today);
+  const [startTime, setStartTime] = useState('09:00');
+  const [endDate, setEndDate] = useState(today);
+  const [endTime, setEndTime] = useState('17:00');
   const [venue, setVenue] = useState('');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<TournamentStatus | 'all'>('all');
@@ -68,11 +74,23 @@ export function HomePage() {
       ? { ...selectedTemplate.settings }
       : { pointsPerSet: 21, numberOfSets: 3, deuceRule: 'standard' as const, pairsAdvancingPerGroup: 1, thirdPlacePlayoff: true };
     const numberOfCourts = selectedTemplate?.numberOfCourts || 2;
+    const startsAt = `${startDate}T${startTime}:00`;
+    const endsAt = endDate ? `${endDate}T${endTime || '17:00'}:00` : undefined;
     const id = createTournament({
-      name: name.trim(), date, venue: venue.trim(), numberOfCourts,
+      name: name.trim(),
+      date: startDate,
+      startsAt,
+      endsAt,
+      venue: venue.trim(),
+      numberOfCourts,
       settings,
+      eventMode,
+      format: eventMode === 'tourny_style' ? 'pool_to_bracket' : undefined,
     });
-    addToast({ type: 'success', message: `✅ Tournament "${name.trim()}" created` });
+    addToast({ type: 'success', message: `Tournament "${name.trim()}" created` });
+    // Reset
+    setName(''); setVenue(''); setEventMode('shuttle_smashers');
+    setStartDate(today); setEndDate(today); setStartTime('09:00'); setEndTime('17:00');
     navigate(`/tournament/${id}/setup`);
   };
 
@@ -260,40 +278,99 @@ export function HomePage() {
           </Card>
         ) : (
           <Card className="mb-6 animate-fadeIn">
-            <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center justify-between mb-5">
               <div>
-                <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-                  {selectedTemplate ? `${selectedTemplate.icon} New Tournament from "${selectedTemplate.name}"` : '➕ New Tournament'}
-                </h2>
-                {selectedTemplate && (
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    {selectedTemplate.settings.pointsPerSet}pts · {selectedTemplate.settings.numberOfSets === 1 ? '1 set' : `Best of ${selectedTemplate.settings.numberOfSets}`} · {selectedTemplate.numberOfCourts} courts · {selectedTemplate.settings.numberOfGroups} groups
-                  </p>
-                )}
+                <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Create an event</h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  {selectedTemplate ? `From template: ${selectedTemplate.name}` : "Configure once, run smoothly"}
+                </p>
               </div>
               {selectedTemplate && (
                 <Button variant="ghost" size="sm" onClick={() => setSelectedTemplate(null)}>Clear template</Button>
               )}
             </div>
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div className="sm:col-span-3">
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Tournament Name *</label>
-                <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Spring Championship 2026"
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100" autoFocus />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Date</label>
-                <input type="date" value={date} onChange={(e) => setDate(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100" />
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Venue</label>
-                <input value={venue} onChange={(e) => setVenue(e.target.value)} placeholder="e.g. City Sports Hall"
-                  className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100" />
+
+            {/* Event name */}
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">What's the name of your event?</label>
+              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Spring Championship 2026"
+                className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100" autoFocus />
+            </div>
+
+            {/* Event mode picker */}
+            <div className="mb-5">
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">What type of event?</label>
+              <div className="grid sm:grid-cols-2 gap-3">
+                {([
+                  { value: 'shuttle_smashers' as const, label: 'Shuttle Smashers', icon: Trophy, desc: 'One bracket — quick weekly game' },
+                  { value: 'tourny_style' as const, label: 'Tourny Style', icon: Layers, desc: 'Multi-category event with skill tiers' },
+                ]).map(opt => {
+                  const selected = eventMode === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setEventMode(opt.value)}
+                      className={`text-left p-4 rounded-xl border-2 transition-all ${
+                        selected
+                          ? 'border-primary-500 dark:border-primary-400 bg-primary-50 dark:bg-primary-900/20'
+                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 mb-1">
+                        <span className={`flex items-center justify-center w-9 h-9 rounded-lg ${selected ? 'bg-primary-600 text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400'}`}>
+                          <opt.icon size={18} />
+                        </span>
+                        <span className={`font-semibold text-sm ${selected ? 'text-primary-700 dark:text-primary-300' : 'text-slate-800 dark:text-slate-200'}`}>{opt.label}</span>
+                        {selected && <span className="ml-auto text-xs font-medium text-primary-600 dark:text-primary-400">Selected</span>}
+                      </div>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 ml-11">{opt.desc}</p>
+                    </button>
+                  );
+                })}
               </div>
             </div>
-            <div className="flex gap-3 mt-5">
-              <Button onClick={handleCreate} disabled={!name.trim()}>Create & Configure</Button>
+
+            {/* Sport (locked for now) */}
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">What sport will be played?</label>
+              <div className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900/60 text-sm text-slate-700 dark:text-slate-300 flex items-center gap-2">
+                <span>🏸</span> Badminton
+                <span className="ml-auto text-[10px] text-slate-400">More sports coming soon</span>
+              </div>
+            </div>
+
+            {/* Start date + time */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+              <div>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"><Calendar size={12} className="inline mr-1" /> Starts</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)}
+                    className="px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100" />
+                  <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)}
+                    className="px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100" />
+                </div>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"><Clock size={12} className="inline mr-1" /> Ends</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)}
+                    className="px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100" />
+                  <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)}
+                    className="px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100" />
+                </div>
+              </div>
+            </div>
+
+            {/* Venue */}
+            <div className="mb-5">
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"><MapPin size={12} className="inline mr-1" /> Venue</label>
+              <input value={venue} onChange={(e) => setVenue(e.target.value)} placeholder="e.g. Kista Sports Hall"
+                className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100" />
+            </div>
+
+            <div className="flex gap-3">
+              <Button onClick={handleCreate} disabled={!name.trim()}>Create</Button>
               <Button variant="ghost" onClick={() => { setShowCreate(false); setSelectedTemplate(null); }}>Cancel</Button>
             </div>
           </Card>
@@ -347,7 +424,7 @@ export function HomePage() {
                     <div className="min-w-0">
                       <h3 className="font-semibold text-slate-900 dark:text-slate-100 truncate">{t.name}</h3>
                       <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-                        {t.venue ? `${t.venue} \u00b7 ` : ''}{formatDate(t.date)}
+                        {t.venue ? `${t.venue} \u00b7 ` : ''}{formatDateRange(t.startsAt, t.endsAt, t.date) || formatDate(t.date)}
                         {t.tournamentType && (() => { const tt = formatTournamentType(t.tournamentType); return <span className="ml-1.5 text-xs text-primary-500 dark:text-primary-400">{tt.emoji} {tt.label}</span>; })()}
                       </p>
                     </div>
