@@ -34,6 +34,12 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg,woff,woff2}'],
+        // After a deploy: drop the previous SW's precache cache so we don't
+        // serve stale chunk hashes that 404, AND have the new SW take
+        // control of any open tabs immediately (no second-tab dance).
+        cleanupOutdatedCaches: true,
+        skipWaiting: true,
+        clientsClaim: true,
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/.*firebaseio\.com\/.*/i,

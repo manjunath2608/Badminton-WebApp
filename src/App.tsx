@@ -1,28 +1,30 @@
-import { lazy, Suspense } from 'react';
+import { Suspense, useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { CardSkeleton } from './components/common/Skeleton';
+import { lazyWithRetry, clearChunkReloadFlag } from './utils/lazyWithRetry';
 
-// Lazy-loaded pages for code splitting
-const ProfilePage = lazy(() => import('./pages/ProfilePage').then(m => ({ default: m.ProfilePage })));
-const UserManagementPage = lazy(() => import('./pages/UserManagementPage').then(m => ({ default: m.UserManagementPage })));
-const Layout = lazy(() => import('./components/Layout').then(m => ({ default: m.Layout })));
-const TournamentSetupPage = lazy(() => import('./pages/TournamentSetupPage').then(m => ({ default: m.TournamentSetupPage })));
-const PairRegistrationPage = lazy(() => import('./pages/PairRegistrationPage').then(m => ({ default: m.PairRegistrationPage })));
-const GroupStagePage = lazy(() => import('./pages/GroupStagePage').then(m => ({ default: m.GroupStagePage })));
-const KnockoutPage = lazy(() => import('./pages/KnockoutPage').then(m => ({ default: m.KnockoutPage })));
-const DashboardPage = lazy(() => import('./pages/DashboardPage').then(m => ({ default: m.DashboardPage })));
-const CourtsPage = lazy(() => import('./pages/CourtsPage').then(m => ({ default: m.CourtsPage })));
-const StatsPage = lazy(() => import('./pages/StatsPage').then(m => ({ default: m.StatsPage })));
-const ScoreboardPage = lazy(() => import('./pages/ScoreboardPage').then(m => ({ default: m.ScoreboardPage })));
-const PrintBracketPage = lazy(() => import('./pages/PrintBracketPage').then(m => ({ default: m.PrintBracketPage })));
-const ScoreHistoryPage = lazy(() => import('./pages/ScoreHistoryPage').then(m => ({ default: m.ScoreHistoryPage })));
-const SharePage = lazy(() => import('./pages/SharePage').then(m => ({ default: m.SharePage })));
-const ArchivesPage = lazy(() => import('./pages/ArchivesPage').then(m => ({ default: m.ArchivesPage })));
-const LeaderboardPage = lazy(() => import('./pages/LeaderboardPage').then(m => ({ default: m.LeaderboardPage })));
-const AnnouncementsPage = lazy(() => import('./pages/AnnouncementsPage').then(m => ({ default: m.AnnouncementsPage })));
+// Lazy-loaded pages for code splitting. lazyWithRetry auto-recovers when
+// chunk hashes go stale after a deploy (one-shot hard reload).
+const ProfilePage = lazyWithRetry(() => import('./pages/ProfilePage').then(m => ({ default: m.ProfilePage })));
+const UserManagementPage = lazyWithRetry(() => import('./pages/UserManagementPage').then(m => ({ default: m.UserManagementPage })));
+const Layout = lazyWithRetry(() => import('./components/Layout').then(m => ({ default: m.Layout })));
+const TournamentSetupPage = lazyWithRetry(() => import('./pages/TournamentSetupPage').then(m => ({ default: m.TournamentSetupPage })));
+const PairRegistrationPage = lazyWithRetry(() => import('./pages/PairRegistrationPage').then(m => ({ default: m.PairRegistrationPage })));
+const GroupStagePage = lazyWithRetry(() => import('./pages/GroupStagePage').then(m => ({ default: m.GroupStagePage })));
+const KnockoutPage = lazyWithRetry(() => import('./pages/KnockoutPage').then(m => ({ default: m.KnockoutPage })));
+const DashboardPage = lazyWithRetry(() => import('./pages/DashboardPage').then(m => ({ default: m.DashboardPage })));
+const CourtsPage = lazyWithRetry(() => import('./pages/CourtsPage').then(m => ({ default: m.CourtsPage })));
+const StatsPage = lazyWithRetry(() => import('./pages/StatsPage').then(m => ({ default: m.StatsPage })));
+const ScoreboardPage = lazyWithRetry(() => import('./pages/ScoreboardPage').then(m => ({ default: m.ScoreboardPage })));
+const PrintBracketPage = lazyWithRetry(() => import('./pages/PrintBracketPage').then(m => ({ default: m.PrintBracketPage })));
+const ScoreHistoryPage = lazyWithRetry(() => import('./pages/ScoreHistoryPage').then(m => ({ default: m.ScoreHistoryPage })));
+const SharePage = lazyWithRetry(() => import('./pages/SharePage').then(m => ({ default: m.SharePage })));
+const ArchivesPage = lazyWithRetry(() => import('./pages/ArchivesPage').then(m => ({ default: m.ArchivesPage })));
+const LeaderboardPage = lazyWithRetry(() => import('./pages/LeaderboardPage').then(m => ({ default: m.LeaderboardPage })));
+const AnnouncementsPage = lazyWithRetry(() => import('./pages/AnnouncementsPage').then(m => ({ default: m.AnnouncementsPage })));
 
 function PageLoadingFallback() {
   return (
@@ -36,6 +38,10 @@ function PageLoadingFallback() {
 }
 
 export default function App() {
+  // Once we've successfully rendered, clear the reload flag so a future
+  // deploy in this same browser session can recover again.
+  useEffect(() => { clearChunkReloadFlag(); }, []);
+
   return (
     <Suspense fallback={<PageLoadingFallback />}>
       <Routes>

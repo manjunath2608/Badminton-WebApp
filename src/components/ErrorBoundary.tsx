@@ -9,6 +9,20 @@ interface State {
   error: Error | null;
 }
 
+const RELOAD_FLAG = 'chunk-reload-attempted';
+
+function isChunkLoadError(err: Error | null): boolean {
+  if (!err) return false;
+  if (err.name === 'ChunkLoadError') return true;
+  const m = err.message || '';
+  return (
+    m.includes('Failed to fetch dynamically imported module') ||
+    m.includes('Importing a module script failed') ||
+    m.includes('error loading dynamically imported module') ||
+    m.includes('Loading chunk')
+  );
+}
+
 export class ErrorBoundary extends Component<Props, State> {
   constructor(props: Props) {
     super(props);
@@ -16,6 +30,16 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   static getDerivedStateFromError(error: Error): State {
+    // For stale-chunk errors, kick off a hard reload before we even render
+    // the fallback (sessionStorage flag prevents infinite loops).
+    if (isChunkLoadError(error) && typeof window !== 'undefined') {
+      try {
+        if (!sessionStorage.getItem(RELOAD_FLAG)) {
+          sessionStorage.setItem(RELOAD_FLAG, '1');
+          window.location.reload();
+        }
+      } catch { /* ignore */ }
+    }
     return { hasError: true, error };
   }
 

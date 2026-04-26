@@ -1,6 +1,17 @@
-export const APP_VERSION = '7.5.3';
+export const APP_VERSION = '7.5.4';
 export const BUILD_DATE = '2026-04-26';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '7.5.4',
+    date: '2026-04-26',
+    changes: [
+      'Seamless deploys — no more "Failed to fetch dynamically imported module" error after pushes',
+      'New lazyWithRetry helper wraps every lazy() route — when chunk hashes go stale, the app does a one-shot hard reload to fetch fresh bundles',
+      'ErrorBoundary now detects ChunkLoadError specifically and reloads automatically as a backup',
+      'Service worker: skipWaiting + clientsClaim + cleanupOutdatedCaches so a new SW takes over open tabs immediately and drops stale precache entries',
+      'sessionStorage flag prevents reload loops — recovers exactly once per session, then falls through to the normal error UI if something else is broken',
+    ],
+  },
   {
     version: '7.5.3',
     date: '2026-04-26',
