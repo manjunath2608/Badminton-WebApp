@@ -454,7 +454,19 @@ export function HomePage() {
                 <EmptyState icon={Search} title="No tournaments found" description="Try adjusting your search or filter criteria." />
               ) : filtered.map((t) => (
                 <Card key={t.id} className="hover:border-primary-200 dark:hover:border-primary-700 transition-colors cursor-pointer" padding={false}>
-                  <div className="flex items-center justify-between p-4" onClick={() => navigate(`/tournament/${t.id}`)}>
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Open tournament ${t.name}`}
+                    className="flex items-center justify-between p-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded-2xl"
+                    onClick={() => navigate(`/tournament/${t.id}`)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        navigate(`/tournament/${t.id}`);
+                      }
+                    }}
+                  >
                     <div className="min-w-0">
                       <h3 className="font-semibold text-slate-900 dark:text-slate-100 truncate">{t.name}</h3>
                       <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">

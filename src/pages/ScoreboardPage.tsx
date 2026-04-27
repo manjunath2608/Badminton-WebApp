@@ -198,19 +198,19 @@ export function ScoreboardPage() {
             <div className="space-y-2">
               <label className="flex items-center justify-between">
                 <span className="text-sm text-slate-700 dark:text-slate-300">Push Notifications</span>
-                <button onClick={toggleNotif} className={`w-10 h-6 rounded-full transition-colors ${notifEnabled ? 'bg-primary-500' : 'bg-slate-300 dark:bg-slate-600'}`}>
+                <button type="button" role="switch" aria-checked={notifEnabled} aria-label="Toggle push notifications" onClick={toggleNotif} className={`w-10 h-6 rounded-full transition-colors ${notifEnabled ? 'bg-primary-500' : 'bg-slate-300 dark:bg-slate-600'}`}>
                   <div className={`w-4 h-4 rounded-full bg-white shadow-sm transition-transform mx-1 ${notifEnabled ? 'translate-x-4' : ''}`} />
                 </button>
               </label>
               <label className="flex items-center justify-between">
                 <span className="text-sm text-slate-700 dark:text-slate-300">Sound</span>
-                <button onClick={toggleSound} className={`w-10 h-6 rounded-full transition-colors ${soundEnabled ? 'bg-primary-500' : 'bg-slate-300 dark:bg-slate-600'}`}>
+                <button type="button" role="switch" aria-checked={soundEnabled} aria-label="Toggle sound alerts" onClick={toggleSound} className={`w-10 h-6 rounded-full transition-colors ${soundEnabled ? 'bg-primary-500' : 'bg-slate-300 dark:bg-slate-600'}`}>
                   <div className={`w-4 h-4 rounded-full bg-white shadow-sm transition-transform mx-1 ${soundEnabled ? 'translate-x-4' : ''}`} />
                 </button>
               </label>
               <label className="flex items-center justify-between">
                 <span className="text-sm text-slate-700 dark:text-slate-300">Vibration</span>
-                <button onClick={toggleVibration} className={`w-10 h-6 rounded-full transition-colors ${vibrationEnabled ? 'bg-primary-500' : 'bg-slate-300 dark:bg-slate-600'}`}>
+                <button type="button" role="switch" aria-checked={vibrationEnabled} aria-label="Toggle vibration alerts" onClick={toggleVibration} className={`w-10 h-6 rounded-full transition-colors ${vibrationEnabled ? 'bg-primary-500' : 'bg-slate-300 dark:bg-slate-600'}`}>
                   <div className={`w-4 h-4 rounded-full bg-white shadow-sm transition-transform mx-1 ${vibrationEnabled ? 'translate-x-4' : ''}`} />
                 </button>
               </label>

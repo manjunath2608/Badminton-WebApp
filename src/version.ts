@@ -1,6 +1,18 @@
-export const APP_VERSION = '7.5.4';
-export const BUILD_DATE = '2026-04-26';
+export const APP_VERSION = '7.5.5';
+export const BUILD_DATE = '2026-04-27';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '7.5.5',
+    date: '2026-04-27',
+    changes: [
+      'A11y: ScoreboardPage notification toggles now have role="switch", aria-checked, and aria-label — screen readers announce them correctly',
+      'A11y: PairRegistration edit/remove icon buttons gained per-pair aria-labels (e.g. "Edit pair Smashers"); both now use type="button" so a stray Enter doesn’t submit the surrounding form',
+      'A11y: HomePage tournament rows are now reachable by Tab and activatable with Enter/Space (role="button" + tabIndex + onKeyDown + visible focus ring)',
+      'A11y: TournamentSetup "Include 3rd place playoff" checkbox properly bound to its label via htmlFor/id',
+      'Cleanup: Removed a leftover console.log in AuthProvider that fired on every fallback profile creation',
+      '6 new tests for validateMatchSets — empty input, 2-0 sweep, tied set, deuce-margin error, kill-game skip, kill-game cap (97 total tests passing)',
+    ],
+  },
   {
     version: '7.5.4',
     date: '2026-04-26',

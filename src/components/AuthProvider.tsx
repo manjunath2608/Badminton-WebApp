@@ -98,7 +98,6 @@ async function getOrCreateUserProfile(user: User, pendingDisplayName?: string): 
     };
     try {
       await set(userRef, newUser);
-      console.log('[Auth] Created new user profile after read failure');
       return newUser;
     } catch (writeErr: any) {
       console.error('[Auth] Failed to create user profile:', writeErr?.code, writeErr?.message);

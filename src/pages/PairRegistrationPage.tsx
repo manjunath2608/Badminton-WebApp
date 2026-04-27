@@ -227,14 +227,14 @@ export function PairRegistrationPage() {
                       </Badge>
                     )}
                     {pair.seeding && pair.seeding <= 4 && <Badge variant="warning">Seed {pair.seeding}</Badge>}
-                    <button onClick={() => handleStartEdit(pair)}
+                    <button type="button" onClick={() => handleStartEdit(pair)}
                       className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-primary-500 dark:hover:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg transition-colors shrink-0"
-                      title="Edit pair">
+                      title="Edit pair" aria-label={`Edit pair ${pair.teamName}`}>
                       <Pencil size={15} />
                     </button>
-                    <button onClick={() => setDeleteConfirmId(pair.id)}
+                    <button type="button" onClick={() => setDeleteConfirmId(pair.id)}
                       className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors shrink-0"
-                      title="Remove pair">
+                      title="Remove pair" aria-label={`Remove pair ${pair.teamName}`}>
                       <Trash2 size={15} />
                     </button>
                   </div>
