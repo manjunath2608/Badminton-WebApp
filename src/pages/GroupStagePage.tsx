@@ -23,7 +23,7 @@ import { distributeIntoGroups, generateRoundRobinMatches } from '../utils/algori
 import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
 import { calculateMatchScore } from '../utils/scoring/badmintonRules';
 import { validateMatchSets } from '../utils/scoring/matchValidation';
-import { formatMatchScoreLine, formatSetLabel } from '../utils/formatters';
+import { formatMatchScoreLine } from '../utils/formatters';
 import { SetScore } from '../types';
 import { ensureArray } from '../utils/firebaseSanitize';
 import { v4 as uuidv4 } from 'uuid';

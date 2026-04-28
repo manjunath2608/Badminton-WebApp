@@ -1,9 +1,8 @@
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useScoreHistoryStore } from '../stores/scoreHistoryStore';
 import { useMatchStore } from '../stores/matchStore';
 import { usePairStore } from '../stores/pairStore';
-import { Card, CardHeader } from '../components/common/Card';
-import { Badge } from '../components/common/Badge';
+import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { formatMatchScoreLine } from '../utils/formatters';
 import { useState, useMemo } from 'react';
@@ -11,7 +10,6 @@ import { useToastStore } from '../stores/toastStore';
 
 export function ScoreHistoryPage() {
   const { id: tid } = useParams<{ id: string }>();
-  const navigate = useNavigate();
   const { getEventsByTournament } = useScoreHistoryStore();
   const { getMatch, updateMatchScore, setMatchStatus } = useMatchStore();
   const { getPair } = usePairStore();

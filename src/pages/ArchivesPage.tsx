@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { useMatchStore } from '../stores/matchStore';
 import { usePairStore } from '../stores/pairStore';
-import { Card, CardHeader } from '../components/common/Card';
+import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
 import { formatDate, formatMatchScoreLine } from '../utils/formatters';

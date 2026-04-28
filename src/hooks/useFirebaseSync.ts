@@ -298,7 +298,7 @@ export function useFirebaseSync() {
     // Initial push: if local data exists and Firebase is empty, push up
     if (!initialized.current) {
       initialized.current = true;
-      stores.forEach(({ key, getState, path }) => {
+      stores.forEach(({ key: _key, getState, path }) => {
         const localData = getState();
         if (localData && Object.keys(localData).length > 0) {
           const dbRef = ref(db, path);

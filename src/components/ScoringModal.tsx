@@ -65,6 +65,7 @@ export function ScoringModal({
             const isKillGame = hasKillGame && i === 2;
             const shouldShow = i < regularSetsToShow || (isKillGame && showKillGame);
             if (!shouldShow) return null;
+            const setLabel = formatSetLabel(i, killGamePoints);
 
             return (
               <div
@@ -76,22 +77,25 @@ export function ScoringModal({
                     ? 'bg-slate-50 dark:bg-slate-700/50 ring-2 ring-primary-300 dark:ring-primary-700'
                     : 'bg-slate-50 dark:bg-slate-700/50'
                 }`}
+                role="group"
+                aria-label={`${setLabel} score row`}
               >
                 <span
                   className={`text-sm font-semibold w-20 sm:w-24 shrink-0 ${
                     isKillGame ? 'text-orange-600 dark:text-orange-400' : 'text-slate-400 dark:text-slate-500'
                   }`}
                 >
-                  {formatSetLabel(i, killGamePoints)}
+                  {setLabel}
                 </span>
 
                 {/* Pair 1 score */}
                 <button
                   type="button"
                   onClick={() => incrementScore(i, 'pair1', -1)}
+                  aria-label={`Decrease ${pair1Name} ${setLabel} score`}
                   className="w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-slate-200 dark:bg-slate-600 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-slate-300 dark:hover:bg-slate-500 transition-colors shrink-0 active:scale-95"
                 >
-                  <Minus size={14} />
+                  <Minus size={14} aria-hidden="true" />
                 </button>
                 <input
                   type="number"
@@ -104,6 +108,7 @@ export function ScoringModal({
                     n[i] = { ...n[i], pair1Points: parseInt(e.target.value) || 0 };
                     setSets(n);
                   }}
+                  aria-label={`${pair1Name} ${setLabel} points`}
                   className={`w-14 sm:w-16 px-2 py-2.5 border rounded-xl text-center text-base sm:text-lg font-bold outline-none transition-shadow ${
                     isKillGame
                       ? 'border-orange-300 dark:border-orange-600 focus:border-orange-500 focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/40 bg-white dark:bg-slate-800 dark:text-slate-100'
@@ -113,20 +118,22 @@ export function ScoringModal({
                 <button
                   type="button"
                   onClick={() => incrementScore(i, 'pair1', 1)}
+                  aria-label={`Increase ${pair1Name} ${setLabel} score`}
                   className="w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-400 flex items-center justify-center hover:bg-primary-200 dark:hover:bg-primary-800/40 transition-colors shrink-0 active:scale-95"
                 >
-                  <Plus size={14} />
+                  <Plus size={14} aria-hidden="true" />
                 </button>
 
-                <span className={`font-bold hidden sm:block ${isKillGame ? 'text-orange-300 dark:text-orange-600' : 'text-slate-300 dark:text-slate-600'}`}>—</span>
+                <span aria-hidden="true" className={`font-bold hidden sm:block ${isKillGame ? 'text-orange-300 dark:text-orange-600' : 'text-slate-300 dark:text-slate-600'}`}>—</span>
 
                 {/* Pair 2 score */}
                 <button
                   type="button"
                   onClick={() => incrementScore(i, 'pair2', -1)}
+                  aria-label={`Decrease ${pair2Name} ${setLabel} score`}
                   className="w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-slate-200 dark:bg-slate-600 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-slate-300 dark:hover:bg-slate-500 transition-colors shrink-0 active:scale-95"
                 >
-                  <Minus size={14} />
+                  <Minus size={14} aria-hidden="true" />
                 </button>
                 <input
                   type="number"
@@ -139,6 +146,7 @@ export function ScoringModal({
                     n[i] = { ...n[i], pair2Points: parseInt(e.target.value) || 0 };
                     setSets(n);
                   }}
+                  aria-label={`${pair2Name} ${setLabel} points`}
                   className={`w-14 sm:w-16 px-2 py-2.5 border rounded-xl text-center text-base sm:text-lg font-bold outline-none transition-shadow ${
                     isKillGame
                       ? 'border-orange-300 dark:border-orange-600 focus:border-orange-500 focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/40 bg-white dark:bg-slate-800 dark:text-slate-100'
@@ -148,9 +156,10 @@ export function ScoringModal({
                 <button
                   type="button"
                   onClick={() => incrementScore(i, 'pair2', 1)}
+                  aria-label={`Increase ${pair2Name} ${setLabel} score`}
                   className="w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-400 flex items-center justify-center hover:bg-primary-200 dark:hover:bg-primary-800/40 transition-colors shrink-0 active:scale-95"
                 >
-                  <Plus size={14} />
+                  <Plus size={14} aria-hidden="true" />
                 </button>
 
                 {isKillGame && (
@@ -187,9 +196,15 @@ export function ScoringModal({
 
         {/* Validation errors */}
         {scoreErrors.length > 0 && (
-          <div className="mt-3 p-3 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800">
+          <div
+            className="mt-3 p-3 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800"
+            role="alert"
+            aria-live="polite"
+          >
             {scoreErrors.map((err, i) => (
-              <p key={i} className="text-sm text-red-700 dark:text-red-400">⚠️ {err}</p>
+              <p key={i} className="text-sm text-red-700 dark:text-red-400">
+                <span aria-hidden="true">⚠️ </span>{err}
+              </p>
             ))}
           </div>
         )}

@@ -10,7 +10,7 @@ import { Select } from '../components/common/Select';
 import { Modal } from '../components/common/Modal';
 import { BookmarkPlus, ShieldAlert, Layers, Trophy, Pencil } from 'lucide-react';
 import { useState, useEffect } from 'react';
-import { KnockoutFormat, TOURNAMENT_TYPES, CategoryConfig, EventMode, TournamentFormat, FORMAT_META, getEventMode } from '../types';
+import { KnockoutFormat, TOURNAMENT_TYPES, CategoryConfig, EventMode, TournamentFormat, FORMAT_META, getEventMode, DeuceRule } from '../types';
 import { usePermissions } from '../hooks/usePermissions';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { reconcileChildTournaments, disableTournyStyleCascade } from '../utils/tournamentActions';
@@ -169,7 +169,7 @@ export function TournamentSetupPage() {
       settings: {
         pointsPerSet: parseInt(pts),
         numberOfSets: parseInt(numSets),
-        deuceRule: deuce as any,
+        deuceRule: deuce as DeuceRule,
         pairsAdvancingPerGroup: parseInt(pairsAdvancing) || 1,
         thirdPlacePlayoff: thirdPlace,
         numberOfGroups: parseInt(numGroups) || 0,
@@ -212,7 +212,7 @@ export function TournamentSetupPage() {
       settings: {
         pointsPerSet: parseInt(pts),
         numberOfSets: parseInt(numSets),
-        deuceRule: deuce as any,
+        deuceRule: deuce as DeuceRule,
         pairsAdvancingPerGroup: parseInt(pairsAdvancing) || 1,
         thirdPlacePlayoff: thirdPlace,
         numberOfGroups: parseInt(numGroups) || 0,

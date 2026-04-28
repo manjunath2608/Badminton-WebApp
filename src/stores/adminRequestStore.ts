@@ -10,8 +10,8 @@ import { updateUserRole } from './authStore';
  */
 
 /** Strip undefined values to prevent Firebase write failures */
-function cleanForFirebase(obj: Record<string, any>): Record<string, any> {
-  const cleaned: Record<string, any> = {};
+function cleanForFirebase(obj: Record<string, unknown>): Record<string, unknown> {
+  const cleaned: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(obj)) {
     if (value !== undefined) {
       cleaned[key] = value;
@@ -49,17 +49,18 @@ export async function submitAdminRequest(user: AppUser): Promise<{ ok: boolean; 
 
     await set(ref(db, `adminRequests/${user.uid}`), request);
     return { ok: true };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('Failed to submit admin request:', err);
     // Provide a user-friendly error message based on common Firebase errors
-    const code = err?.code || '';
+    const e = err as { code?: string; message?: string } | null;
+    const code = e?.code || '';
     if (code === 'PERMISSION_DENIED' || code.includes('permission')) {
       return { ok: false, error: 'Permission denied. Please contact an admin directly.' };
     }
     if (code === 'NETWORK_ERROR' || code.includes('network')) {
       return { ok: false, error: 'Network error. Check your connection and try again.' };
     }
-    return { ok: false, error: err?.message || 'Failed to submit request. Please try again.' };
+    return { ok: false, error: e?.message || 'Failed to submit request. Please try again.' };
   }
 }
 

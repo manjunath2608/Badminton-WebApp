@@ -63,7 +63,7 @@ describe('formatMatchScoreLine', () => {
       '0': { pair1Points: 21, pair2Points: 10, isComplete: true },
       '1': { pair1Points: 21, pair2Points: 15, isComplete: true },
     };
-    expect(formatMatchScoreLine(sets as any)).toBe('21-10, 21-15');
+    expect(formatMatchScoreLine(sets)).toBe('21-10, 21-15');
   });
 });
 

@@ -1,0 +1,106 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { render, screen, cleanup, fireEvent } from '@testing-library/react';
+import { ScoringModal } from '../ScoringModal';
+import type { SetScore } from '../../types';
+
+const emptySet = (): SetScore => ({ pair1Points: 0, pair2Points: 0, isComplete: false });
+
+function makeProps(overrides: Partial<React.ComponentProps<typeof ScoringModal>> = {}) {
+  return {
+    isOpen: true,
+    onClose: vi.fn(),
+    pair1Name: 'Smashers',
+    pair2Name: 'Drop Shots',
+    sets: [emptySet(), emptySet(), emptySet()],
+    setSets: vi.fn(),
+    hasKillGame: false,
+    killGamePoints: undefined,
+    configuredSetCount: 2,
+    showKillGame: false,
+    activeSetIndex: 0,
+    setActiveSetIndex: vi.fn(),
+    incrementScore: vi.fn(),
+    onSave: vi.fn(),
+    scoreErrors: [] as string[],
+    ...overrides,
+  };
+}
+
+describe('ScoringModal', () => {
+  beforeEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('renders nothing when closed', () => {
+    render(<ScoringModal {...makeProps({ isOpen: false })} />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('renders both team names and the configured number of sets', () => {
+    render(<ScoringModal {...makeProps()} />);
+    expect(screen.getByText('Smashers')).toBeTruthy();
+    expect(screen.getByText('Drop Shots')).toBeTruthy();
+    // Two regular sets, no kill game
+    expect(screen.getByText('Set 1')).toBeTruthy();
+    expect(screen.getByText('Set 2')).toBeTruthy();
+    expect(screen.queryByText(/KILL GAME/)).toBeNull();
+  });
+
+  it('hides kill-game row when configured but not yet shown (sets not tied 1-1)', () => {
+    render(
+      <ScoringModal
+        {...makeProps({ hasKillGame: true, killGamePoints: 5, configuredSetCount: 3, showKillGame: false })}
+      />,
+    );
+    expect(screen.queryByText(/KILL GAME/)).toBeNull();
+    // Hint to user is shown instead
+    expect(screen.getByText(/Tiebreaker game appears when sets are tied/)).toBeTruthy();
+  });
+
+  it('shows kill-game row when showKillGame is true', () => {
+    render(
+      <ScoringModal
+        {...makeProps({ hasKillGame: true, killGamePoints: 5, configuredSetCount: 3, showKillGame: true })}
+      />,
+    );
+    expect(screen.getByText(/KILL GAME/)).toBeTruthy();
+    expect(screen.getByText(/First to 5/)).toBeTruthy();
+  });
+
+  it('exposes labelled +/- buttons and number inputs for screen readers', () => {
+    render(<ScoringModal {...makeProps()} />);
+    expect(screen.getByRole('button', { name: /Increase Smashers Set 1 score/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Decrease Drop Shots Set 2 score/i })).toBeTruthy();
+    expect(screen.getByRole('spinbutton', { name: /Smashers Set 1 points/i })).toBeTruthy();
+    expect(screen.getByRole('spinbutton', { name: /Drop Shots Set 2 points/i })).toBeTruthy();
+  });
+
+  it('calls incrementScore with correct args when +/- pressed', () => {
+    const incrementScore = vi.fn();
+    render(<ScoringModal {...makeProps({ incrementScore })} />);
+    fireEvent.click(screen.getByRole('button', { name: /Increase Smashers Set 1 score/i }));
+    expect(incrementScore).toHaveBeenCalledWith(0, 'pair1', 1);
+    fireEvent.click(screen.getByRole('button', { name: /Decrease Drop Shots Set 2 score/i }));
+    expect(incrementScore).toHaveBeenCalledWith(1, 'pair2', -1);
+  });
+
+  it('renders validation errors inside an alert region', () => {
+    render(<ScoringModal {...makeProps({ scoreErrors: ['Set 1 is incomplete'] })} />);
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain('Set 1 is incomplete');
+  });
+
+  it('Save and Cancel buttons fire their callbacks', () => {
+    const onSave = vi.fn();
+    const onClose = vi.fn();
+    render(<ScoringModal {...makeProps({ onSave, onClose })} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Save Score' }));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});

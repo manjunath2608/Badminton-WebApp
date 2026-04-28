@@ -1,6 +1,19 @@
-export const APP_VERSION = '7.5.7';
+export const APP_VERSION = '7.5.8';
 export const BUILD_DATE = '2026-04-28';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '7.5.8',
+    date: '2026-04-28',
+    changes: [
+      'A11y: ScoringModal +/- buttons now have descriptive aria-labels (e.g. "Increase Smashers Set 1 score") so screen readers announce which team and set the action targets — was previously just an unlabeled icon button',
+      'A11y: Score number inputs gain aria-label per team/set; decorative Plus/Minus icons and the "—" separator now aria-hidden so SR users only hear the meaningful labels',
+      'A11y: Validation errors region marked role="alert" + aria-live="polite" — score errors are announced when they appear instead of being silently rendered',
+      'QA: 8 new component tests for ScoringModal (closed/open render, set count, kill-game show/hide, button labels, increment callback wiring, alert region, Save/Cancel handlers) — 104 → 112 tests passing',
+      'Lint: 13 unused-var errors cleared (Badge/CardHeader/Match/uuidv4/slots/roleInfo/navigate/formatSetLabel/key/err) by removing dead imports/locals — touches AuthProvider, ParentDashboardView, useConflictDetection, useFirebaseSync, ArchivesPage, GroupStagePage, HomePage, KnockoutPage, ScoreHistoryPage, matchStore, doubleElimGenerator',
+      'Lint: 16 explicit-any errors removed by switching to `unknown` (firebaseSanitize, adminRequestStore, lazyWithRetry, VenueSearch, KnockoutPage normalizeBracket) or proper types (LucideIcon in BottomNav/Layout, DeuceRule in TournamentSetupPage)',
+      'Net lint count: 88 → 59 errors (−29) without changing any runtime behaviour',
+    ],
+  },
   {
     version: '7.5.7',
     date: '2026-04-28',

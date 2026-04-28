@@ -1,5 +1,5 @@
 import { useNavigate, useLocation, useParams } from 'react-router-dom';
-import { LayoutDashboard, Users, Grid3X3, Trophy, BarChart3, Timer, Settings, MoreHorizontal, Share2, History, Megaphone } from 'lucide-react';
+import { LayoutDashboard, Users, Grid3X3, Trophy, BarChart3, Timer, Settings, MoreHorizontal, Share2, History, Megaphone, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import { usePermissions } from '../hooks/usePermissions';
 
@@ -11,7 +11,7 @@ const navItems = [
   { key: 'stats', label: 'Stats', icon: BarChart3, path: '/stats' },
 ];
 
-const allMoreItems: { key: string; label: string; icon: any; path: string; adminOnly?: boolean }[] = [
+const allMoreItems: { key: string; label: string; icon: LucideIcon; path: string; adminOnly?: boolean }[] = [
   { key: 'courts', label: 'Courts', icon: Timer, path: '/courts' },
   { key: 'announcements', label: 'Announcements', icon: Megaphone, path: '/announcements' },
   { key: 'share', label: 'Share', icon: Share2, path: '/share' },
