@@ -301,6 +301,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       await firebaseSignOut(auth);
       setAppUser(null);
+      // Clear persisted tournament data from localStorage on logout
+      // so a subsequent user on the same device doesn't see private data
+      const keysToRemove = Object.keys(localStorage).filter(
+        (k) => k.startsWith('badminton-')
+      );
+      keysToRemove.forEach((k) => localStorage.removeItem(k));
     } catch (err: any) {
       setError('Sign out failed. Please try again.');
     }

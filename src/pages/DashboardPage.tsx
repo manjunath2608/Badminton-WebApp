@@ -7,7 +7,7 @@ import { useCourtStore } from '../stores/courtStore';
 import { Card, CardHeader } from '../components/common/Card';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
-import { Users, Trophy, Grid3X3, Timer, ArrowRight, Monitor, Printer, Share2, History, Download, Link as LinkIcon } from 'lucide-react';
+import { Users, Trophy, Grid3X3, Timer, ArrowRight, Monitor, Printer, Share2, History, Download, Link as LinkIcon, Megaphone } from 'lucide-react';
 import { formatMatchScoreLine, formatTournamentStatus, formatStageName, formatCourtStatus } from '../utils/formatters';
 import { useConflictDetection } from '../hooks/useConflictDetection';
 import { ConflictBanner } from '../components/ConflictBanner';
@@ -328,19 +328,72 @@ export function DashboardPage() {
 
       <Card>
         <CardHeader title="Quick Actions" />
-        <div className="flex flex-wrap gap-3">
-          {(tournament.status === 'setup' || tournament.status === 'registration') && <Button onClick={() => navigate(`/tournament/${tid}/registration`)}><Users size={16} /> Register Teams</Button>}
-          {tournament.status === 'group_stage' && <Button onClick={() => navigate(`/tournament/${tid}/groups`)}><Grid3X3 size={16} /> Group Stage</Button>}
-          {tournament.status === 'knockout' && <Button onClick={() => navigate(`/tournament/${tid}/knockout`)}><Trophy size={16} /> Knockout</Button>}
-          <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/courts`)}><Timer size={16} /> Courts</Button>
-          <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/stats`)}>Stats</Button>
-          <a href={`#/tournament/${tid}/scoreboard`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-700 dark:hover:bg-slate-600 transition-colors"><Monitor size={16} /> Scoreboard</a>
-          <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/print`)}><Printer size={16} /> Print</Button>
-          <Button variant="secondary" onClick={handleCopyLink}><LinkIcon size={16} /> Copy Spectator Link</Button>
-          <Button variant="secondary" onClick={handleShareSummary}><Share2 size={16} /> Share Results</Button>
-          <Button variant="secondary" onClick={handleExportCSV}><Download size={16} /> Export CSV</Button>
-          <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/share`)}><Share2 size={16} /> Share</Button>
-          <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/history`)}><History size={16} /> History</Button>
+
+        {/* Primary: stage-specific next action */}
+        <div className="mb-4">
+          {(tournament.status === 'setup' || tournament.status === 'registration') && (
+            <Button size="lg" className="w-full sm:w-auto" onClick={() => navigate(`/tournament/${tid}/registration`)}>
+              <Users size={16} /> Register Teams
+            </Button>
+          )}
+          {tournament.status === 'group_stage' && (
+            <Button size="lg" className="w-full sm:w-auto" onClick={() => navigate(`/tournament/${tid}/groups`)}>
+              <Grid3X3 size={16} /> Manage Group Stage
+            </Button>
+          )}
+          {tournament.status === 'knockout' && (
+            <Button size="lg" className="w-full sm:w-auto" onClick={() => navigate(`/tournament/${tid}/knockout`)}>
+              <Trophy size={16} /> Knockout Bracket
+            </Button>
+          )}
+          {tournament.status === 'completed' && (
+            <Button size="lg" variant="secondary" className="w-full sm:w-auto" onClick={handleShareSummary}>
+              <Share2 size={16} /> Share Results
+            </Button>
+          )}
+        </div>
+
+        {/* Secondary: frequently used tools */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
+          <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/courts`)}>
+            <Timer size={14} /> Courts
+          </Button>
+          <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/stats`)}>
+            <Trophy size={14} /> Stats
+          </Button>
+          <a
+            href={`#/tournament/${tid}/scoreboard`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-sm font-medium border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+          >
+            <Monitor size={14} /> Scoreboard
+          </a>
+          <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/announcements`)}>
+            <Megaphone size={14} /> Announce
+          </Button>
+        </div>
+
+        {/* Tertiary: utility actions (compact) */}
+        <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-slate-700">
+          <Button variant="ghost" size="sm" onClick={handleCopyLink}>
+            <LinkIcon size={13} /> Copy Spectator Link
+          </Button>
+          <Button variant="ghost" size="sm" onClick={handleShareSummary}>
+            <Share2 size={13} /> Share Results
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => navigate(`/tournament/${tid}/share`)}>
+            <Share2 size={13} /> Share & QR
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => navigate(`/tournament/${tid}/print`)}>
+            <Printer size={13} /> Print Bracket
+          </Button>
+          <Button variant="ghost" size="sm" onClick={handleExportCSV}>
+            <Download size={13} /> Export CSV
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => navigate(`/tournament/${tid}/history`)}>
+            <History size={13} /> Score History
+          </Button>
         </div>
       </Card>
     </div>
