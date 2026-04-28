@@ -4,7 +4,6 @@ import { usePairStore } from '../stores/pairStore';
 import { useMatchStore } from '../stores/matchStore';
 import { useGroupStore } from '../stores/groupStore';
 import { Card, CardHeader } from './common/Card';
-import { Badge } from './common/Badge';
 import { Button } from './common/Button';
 import { EmptyState } from './common/EmptyState';
 import { Tournament } from '../types';

@@ -160,8 +160,8 @@ export function VenueSearch({ value, onChange, onSelect, placeholder = 'e.g. Kis
         }
         cache.set(cacheKey, features);
         setResults(features);
-      } catch (err: any) {
-        if (err?.name !== 'AbortError') {
+      } catch (err: unknown) {
+        if ((err as { name?: string } | null)?.name !== 'AbortError') {
           console.warn('[VenueSearch] Photon error', err);
           setResults([]);
         }

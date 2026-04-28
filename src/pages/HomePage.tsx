@@ -20,7 +20,6 @@ import { deleteTournamentCascade } from '../utils/tournamentActions';
 import { useToastStore } from '../stores/toastStore';
 import { useAuth } from '../components/AuthProvider';
 import { usePermissions } from '../hooks/usePermissions';
-import { ROLE_PERMISSIONS } from '../types/auth';
 import { APP_VERSION } from '../version';
 import { TournamentStatus, TournamentTemplate, EventMode } from '../types';
 import { useSyncStatus } from '../components/FirebaseSyncProvider';
@@ -134,8 +133,6 @@ export function HomePage() {
     await signOut();
     navigate('/login');
   };
-
-  const roleInfo = appUser ? ROLE_PERMISSIONS[appUser.role] : null;
 
   const statusEmoji: Record<string, string> = {
     all: '',

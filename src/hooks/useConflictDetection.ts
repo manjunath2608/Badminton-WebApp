@@ -1,6 +1,6 @@
 import { useEffect, useRef, useCallback, useState } from 'react';
 import { useMatchStore } from '../stores/matchStore';
-import { Match, MatchScore } from '../types';
+import { MatchScore } from '../types';
 
 export interface ScoreConflict {
   matchId: string;

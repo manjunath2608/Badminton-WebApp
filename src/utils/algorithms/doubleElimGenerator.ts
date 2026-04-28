@@ -25,7 +25,6 @@ export function buildDoubleElimBracket(pairIds: string[]): DoubleElimBracket {
   while (padded.length < bracketSize) padded.push(BYE);
 
   const wbRounds = Math.log2(bracketSize); // e.g. 8 → 3
-  const slots: DESlot[] = [];
 
   // ── Step 1: Build all WB slots ─────────────────────────────
   // wbSlotsByRound[round-1] = array of slots in WB round `round`

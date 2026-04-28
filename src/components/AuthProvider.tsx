@@ -307,7 +307,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         (k) => k.startsWith('badminton-')
       );
       keysToRemove.forEach((k) => localStorage.removeItem(k));
-    } catch (err: any) {
+    } catch {
       setError('Sign out failed. Please try again.');
     }
   };

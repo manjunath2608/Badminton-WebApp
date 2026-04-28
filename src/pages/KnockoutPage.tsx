@@ -20,7 +20,6 @@ import { useToastStore } from '../stores/toastStore';
 import { ensureArray } from '../utils/firebaseSanitize';
 import { KnockoutRoundRobinView } from './KnockoutRoundRobinView';
 import { usePermissions } from '../hooks/usePermissions';
-import { Badge } from '../components/common/Badge';
 
 export function KnockoutPage() {
   const { id: tid } = useParams<{ id: string }>();
@@ -42,20 +41,21 @@ export function KnockoutPage() {
   return <BracketKnockoutView tournamentId={tid} />;
 }
 
-function normalizeBracket(raw: any, tournamentId: string): KnockoutBracket | null {
+function normalizeBracket(raw: unknown, tournamentId: string): KnockoutBracket | null {
   if (!raw || typeof raw !== 'object') return null;
+  const r = raw as { id?: string; tournamentId?: string; slots?: unknown; createdAt?: string };
 
-  const slots = Array.isArray(raw.slots)
-    ? raw.slots
-    : raw.slots && typeof raw.slots === 'object'
-      ? Object.values(raw.slots)
+  const slots = Array.isArray(r.slots)
+    ? r.slots
+    : r.slots && typeof r.slots === 'object'
+      ? Object.values(r.slots as Record<string, unknown>)
       : [];
 
   return {
-    id: raw.id || `knockout-${tournamentId}`,
-    tournamentId: raw.tournamentId || tournamentId,
+    id: r.id || `knockout-${tournamentId}`,
+    tournamentId: r.tournamentId || tournamentId,
     slots: slots as BracketSlot[],
-    createdAt: raw.createdAt || new Date().toISOString(),
+    createdAt: r.createdAt || new Date().toISOString(),
   };
 }
 
