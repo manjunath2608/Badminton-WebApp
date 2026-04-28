@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatDate, formatTournamentStatus, formatMatchScoreLine, formatStageName, formatSetLabel, formatMatchStatus, formatCourtStatus } from '../formatters';
+import { formatDate, formatDateTime, formatDateRange, formatTournamentStatus, formatMatchScoreLine, formatStageName, formatSetLabel, formatMatchStatus, formatCourtStatus } from '../formatters';
 
 describe('formatDate', () => {
   it('formats ISO date string', () => {
@@ -77,6 +77,56 @@ describe('formatStageName', () => {
 
   it('returns raw string for unknown stage', () => {
     expect(formatStageName('custom_stage')).toBe('custom_stage');
+  });
+});
+
+describe('formatDateTime', () => {
+  it('returns empty string for undefined input', () => {
+    expect(formatDateTime(undefined)).toBe('');
+  });
+
+  it('formats a timestamp into "Mon DD, YYYY · HH:MM"', () => {
+    const out = formatDateTime('2026-04-28T09:00:00');
+    expect(out).toContain('Apr');
+    expect(out).toContain('28');
+    expect(out).toContain('2026');
+    expect(out).toContain(' · ');
+    // Time uses 24h format
+    expect(out).toMatch(/\d{2}:\d{2}$/);
+  });
+});
+
+describe('formatDateRange', () => {
+  it('returns empty string when no dates provided', () => {
+    expect(formatDateRange()).toBe('');
+  });
+
+  it('falls back to formatDate when only fallbackDate is given', () => {
+    const out = formatDateRange(undefined, undefined, '2026-04-28');
+    expect(out).toContain('Apr');
+    expect(out).toContain('28');
+    expect(out).toContain('2026');
+  });
+
+  it('shows date once with start–end times when same day', () => {
+    const out = formatDateRange('2026-04-28T09:00:00', '2026-04-28T17:30:00');
+    expect(out).toContain('Apr');
+    expect(out).toContain(' · ');
+    expect(out).toContain('09:00');
+    expect(out).toContain('17:30');
+    expect(out).toContain('–');
+  });
+
+  it('shows two date-times joined with arrow when range spans days', () => {
+    const out = formatDateRange('2026-04-28T09:00:00', '2026-04-30T17:00:00');
+    expect(out).toContain('→');
+    expect(out).toContain('Apr');
+  });
+
+  it('shows only the start when end is missing', () => {
+    const out = formatDateRange('2026-04-28T09:00:00');
+    expect(out).toContain('Apr');
+    expect(out).not.toContain('→');
   });
 });
 

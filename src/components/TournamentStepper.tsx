@@ -30,7 +30,6 @@ export function TournamentStepper({ status }: TournamentStepperProps) {
         {steps.map((step, i) => {
           const isCompleted = i < currentIndex;
           const isCurrent = i === currentIndex;
-          const isFuture = i > currentIndex;
 
           return (
             <div key={step.key} className="flex items-stretch gap-3">

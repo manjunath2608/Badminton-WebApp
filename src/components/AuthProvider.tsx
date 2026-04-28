@@ -11,7 +11,7 @@ import {
 } from 'firebase/auth';
 import { ref, get, set, onValue, off } from 'firebase/database';
 import { getFirebaseAuth, getFirebaseDatabase, isFirebaseConfigured } from '../lib/firebase';
-import { AppUser, UserRole } from '../types/auth';
+import { AppUser } from '../types/auth';
 
 interface AuthContextValue {
   /** Current Firebase user (null when not logged in) */

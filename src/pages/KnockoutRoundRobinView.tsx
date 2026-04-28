@@ -17,7 +17,7 @@ import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator
 import { calculateKnockoutRRStandings } from '../utils/algorithms/standingsCalculator';
 import { calculateMatchScore } from '../utils/scoring/badmintonRules';
 import { formatMatchScoreLine } from '../utils/formatters';
-import { SetScore, Match } from '../types';
+import { SetScore } from '../types';
 import { ensureArray } from '../utils/firebaseSanitize';
 
 interface Props {

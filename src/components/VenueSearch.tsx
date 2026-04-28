@@ -208,6 +208,9 @@ export function VenueSearch({ value, onChange, onSelect, placeholder = 'e.g. Kis
     inputRef.current?.focus();
   };
 
+  const listboxId = 'venue-search-listbox';
+  const dropdownOpen = showDropdown && results.length > 0;
+
   return (
     <div ref={containerRef} className={`relative ${className}`}>
       <div className="relative">
@@ -220,30 +223,45 @@ export function VenueSearch({ value, onChange, onSelect, placeholder = 'e.g. Kis
           placeholder={placeholder}
           className="w-full pl-9 pr-9 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100"
           autoComplete="off"
+          role="combobox"
+          aria-label="Venue search"
+          aria-autocomplete="list"
+          aria-expanded={dropdownOpen}
+          aria-controls={listboxId}
+          aria-busy={loading || undefined}
         />
         {loading ? (
-          <Loader2 size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 animate-spin" />
+          <Loader2 size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 animate-spin" aria-hidden="true" />
         ) : value ? (
-          <button type="button" onClick={handleClear} aria-label="Clear" className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 rounded">
+          <button type="button" onClick={handleClear} aria-label="Clear venue" className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 rounded">
             <X size={13} />
           </button>
         ) : null}
       </div>
 
-      {showDropdown && results.length > 0 && (
-        <div className="absolute z-30 left-0 right-0 mt-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-lg max-h-72 overflow-y-auto">
+      {dropdownOpen && (
+        <div
+          id={listboxId}
+          role="listbox"
+          aria-label="Venue suggestions"
+          className="absolute z-30 left-0 right-0 mt-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-lg max-h-72 overflow-y-auto"
+        >
           {results.map((f, idx) => {
             const p = f.properties;
             const primary = primaryLabel(p);
             const secondary = secondaryLabel(p);
+            const fullLabel = secondary ? `${primary}, ${secondary}` : primary;
             return (
               <button
                 key={`${p?.osm_id}-${idx}`}
                 type="button"
+                role="option"
+                aria-selected={false}
+                aria-label={fullLabel}
                 onClick={() => handleSelect(f)}
                 className="w-full text-left px-3 py-2 hover:bg-primary-50 dark:hover:bg-primary-900/20 border-b border-slate-100 dark:border-slate-700 last:border-b-0 flex items-center gap-2"
               >
-                <MapPin size={13} className="text-slate-400 shrink-0" />
+                <MapPin size={13} className="text-slate-400 shrink-0" aria-hidden="true" />
                 <div className="min-w-0 flex-1">
                   <div className="text-sm font-medium text-slate-800 dark:text-slate-200 truncate">{primary}</div>
                   {secondary && <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{secondary}</div>}

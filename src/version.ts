@@ -1,6 +1,18 @@
-export const APP_VERSION = '7.5.5';
-export const BUILD_DATE = '2026-04-27';
+export const APP_VERSION = '7.5.6';
+export const BUILD_DATE = '2026-04-28';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '7.5.6',
+    date: '2026-04-28',
+    changes: [
+      'A11y: VenueSearch upgraded to a proper combobox/listbox — input gets aria-label, aria-autocomplete, aria-expanded, aria-controls, aria-busy; dropdown gains role="listbox" and each option role="option" with descriptive aria-label so screen readers announce "Sollentuna Rackethall, Stubbhagsvägen 6, Sollentuna" instead of just the icon',
+      'A11y: Clear button label is now "Clear venue" (was just "Clear"); decorative MapPin / Loader icons marked aria-hidden so screen readers skip them',
+      'Lint: ESLint config now respects underscore-prefixed names (`_`, `_t`, `_settings`, etc.) as intentional discards via argsIgnorePattern/varsIgnorePattern/caughtErrorsIgnorePattern/destructuredArrayIgnorePattern — eliminates 17 false-positive errors from idiomatic destructuring',
+      'Cleanup: Removed dead imports across 5 files — UserRole (AuthProvider), CategoryConfig (CategoryRegistrationView), Match (KnockoutRoundRobinView), Badge + formatTournamentStatus (CategorySwitcher), and the unused isFuture local in TournamentStepper',
+      '7 new formatter tests for formatDateTime + formatDateRange (same-day, multi-day, fallback, missing-end, undefined input) — total now 104 passing (was 97)',
+      'Net lint count: 109 → 86 errors (−23) without touching any runtime behaviour',
+    ],
+  },
   {
     version: '7.5.5',
     date: '2026-04-27',

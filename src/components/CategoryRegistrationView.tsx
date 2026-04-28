@@ -10,7 +10,7 @@ import { EmptyState } from './common/EmptyState';
 import { ConfirmDialog } from './common/ConfirmDialog';
 import { Users, Plus, Trash2, Pencil, Check, X, Phone, Trophy, Sparkles, ArrowRight } from 'lucide-react';
 import { useToastStore } from '../stores/toastStore';
-import { Tournament, Pair, SkillLevel, CategoryConfig } from '../types';
+import { Tournament, Pair, SkillLevel } from '../types';
 import { formatSkillLevel, skillLevelEmoji } from '../utils/formatters';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { usePermissions } from '../hooks/usePermissions';

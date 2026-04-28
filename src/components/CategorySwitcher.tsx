@@ -1,8 +1,6 @@
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { usePairStore } from '../stores/pairStore';
-import { Badge } from './common/Badge';
-import { formatTournamentStatus } from '../utils/formatters';
 import { Tournament } from '../types';
 
 /**
