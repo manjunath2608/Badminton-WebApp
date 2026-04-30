@@ -1,6 +1,16 @@
-export const APP_VERSION = '8.0';
+export const APP_VERSION = '8.1';
 export const BUILD_DATE = '2026-04-30';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '8.1',
+    date: '2026-04-30',
+    changes: [
+      'HomePage create-tournament flow redesigned again for better UX: wider desktop canvas, cleaner mobile stacking, stronger visual hierarchy, and a new live preview sidebar that keeps event mode, schedule, venue, and template context visible while editing',
+      'Schedule inputs on the create flow were re-laid out so native date and time controls have enough room to fully display their values instead of clipping on laptop screens',
+      'Event Mode cards were enlarged and clarified, while the unused Sport section was removed so the product stays focused on badminton-only tournament management',
+      'Firebase sync now waits for authenticated readiness and for the first remote snapshots before reporting the app as synced, fixing the bug where tournaments looked empty immediately after login until a manual refresh',
+    ],
+  },
   {
     version: '8.0',
     date: '2026-04-30',
