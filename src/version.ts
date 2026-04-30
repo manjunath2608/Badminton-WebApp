@@ -1,6 +1,15 @@
-export const APP_VERSION = '8.3';
+export const APP_VERSION = '8.3.1';
 export const BUILD_DATE = '2026-04-30';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '8.3.1',
+    date: '2026-04-30',
+    changes: [
+      'Fixed React #185 crash on knockout pages after v8.3 by removing derived array getters from Zustand selectors',
+      'Added a regression test to prevent array-producing store getters from being called inside React store selectors again',
+      'Users should no longer need to clear local data after this update to open tournaments with existing persisted data',
+    ],
+  },
   {
     version: '8.3',
     date: '2026-04-30',

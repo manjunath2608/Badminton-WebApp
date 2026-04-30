@@ -35,7 +35,8 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
   const { getGroupsByTournament } = useGroupStore();
   const { addMatches, getMatch, completeMatch, getMatchesByGroup, getMatchesByStage } = useMatchStore();
   const { getPairsByTournament, getPair } = usePairStore();
-  const courts = useCourtStore((s) => s.getCourtsByTournament(tournamentId));
+  const getCourtsByTournament = useCourtStore((s) => s.getCourtsByTournament);
+  const courts = getCourtsByTournament(tournamentId);
   const groups = getGroupsByTournament(tournamentId);
   const pairs = getPairsByTournament(tournamentId);
   const addToast = useToastStore((s) => s.addToast);

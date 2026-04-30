@@ -108,7 +108,8 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   const { getGroupsByTournament } = useGroupStore();
   const { addMatches, getMatch, completeMatch, getMatchesByGroup } = useMatchStore();
   const { getPairsByTournament, getPair } = usePairStore();
-  const courts = useCourtStore((s) => s.getCourtsByTournament(tournamentId));
+  const getCourtsByTournament = useCourtStore((s) => s.getCourtsByTournament);
+  const courts = getCourtsByTournament(tournamentId);
   const groups = getGroupsByTournament(tournamentId);
   const pairs = getPairsByTournament(tournamentId);
   const addToast = useToastStore((s) => s.addToast);
