@@ -52,6 +52,7 @@ export function HomePage() {
   const [statusFilter, setStatusFilter] = useState<TournamentStatus | 'all'>('all');
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [selectedTemplate, setSelectedTemplate] = useState<TournamentTemplate | null>(null);
+  const [showLeaveHomeConfirm, setShowLeaveHomeConfirm] = useState(false);
   const eventModes = [
     {
       value: 'shuttle_smashers' as const,
@@ -89,6 +90,50 @@ export function HomePage() {
     .sort((a, b) => (a.startsAt || a.date).localeCompare(b.startsAt || b.date))[0];
   const featured = liveTournament || nextUpcoming;
 
+  const resetCreateFlow = () => {
+    setShowCreate(false);
+    setShowTemplates(false);
+    setSelectedTemplate(null);
+    setShowLeaveHomeConfirm(false);
+    setName('');
+    setVenue('');
+    setVenueLat(undefined);
+    setVenueLon(undefined);
+    setEventMode('shuttle_smashers');
+    setStartDate(today);
+    setEndDate(today);
+    setStartTime('09:00');
+    setEndTime('17:00');
+  };
+
+  const goHomeView = () => {
+    resetCreateFlow();
+    navigate('/');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const hasInProgressHomeAction =
+    showCreate ||
+    showTemplates ||
+    !!name.trim() ||
+    !!venue.trim() ||
+    selectedTemplate !== null ||
+    venueLat !== undefined ||
+    venueLon !== undefined ||
+    eventMode !== 'shuttle_smashers' ||
+    startDate !== today ||
+    endDate !== today ||
+    startTime !== '09:00' ||
+    endTime !== '17:00';
+
+  const handleHomeBrandClick = () => {
+    if (hasInProgressHomeAction) {
+      setShowLeaveHomeConfirm(true);
+      return;
+    }
+    goHomeView();
+  };
+
   const handleCreate = () => {
     if (!name.trim()) return;
     const settings = selectedTemplate
@@ -111,9 +156,7 @@ export function HomePage() {
       format: eventMode === 'tourny_style' ? 'pool_to_bracket' : undefined,
     });
     addToast({ type: 'success', message: `Tournament "${name.trim()}" created` });
-    // Reset
-    setName(''); setVenue(''); setVenueLat(undefined); setVenueLon(undefined); setEventMode('shuttle_smashers');
-    setStartDate(today); setEndDate(today); setStartTime('09:00'); setEndTime('17:00');
+    resetCreateFlow();
     navigate(`/tournament/${id}/setup`);
   };
 
@@ -188,7 +231,11 @@ export function HomePage() {
       {/* ═══ Top bar: transparent so AppBackground image shows through top-to-bottom ═══ */}
       <header className="sticky top-0 z-30 border-b border-white/45 dark:border-slate-800/50 bg-white/36 dark:bg-slate-950/28 backdrop-blur-xl shadow-[0_8px_30px_rgba(15,23,42,0.06)] safe-area-pt">
         <div className={`${pageShellWidth} mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3`}>
-          <div className="flex items-center gap-2.5 min-w-0">
+          <button
+            onClick={handleHomeBrandClick}
+            className="flex min-w-0 items-center gap-2.5 rounded-2xl px-1.5 py-1 text-left transition-colors hover:bg-white/40 dark:hover:bg-slate-800/40 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 focus:ring-offset-white dark:focus:ring-offset-slate-900"
+            title="Go to home"
+          >
             <img
               src={shuttleSmashersLogo}
               alt="Shuttle Smashers"
@@ -198,7 +245,7 @@ export function HomePage() {
               <h1 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-tight truncate">Shuttle Smashers</h1>
               <p className="text-[10px] text-slate-500 dark:text-slate-400">Tournament Manager</p>
             </div>
-          </div>
+          </button>
 
           {isConfigured && (appUser || user) && (
             <div className="flex items-center gap-1.5">
@@ -371,7 +418,7 @@ export function HomePage() {
                     Start from a tested tournament structure, then tweak only the details that matter for this event.
                   </p>
                 </div>
-                <Button variant="ghost" size="sm" onClick={() => setShowTemplates(false)}>Cancel</Button>
+                <Button variant="ghost" size="sm" onClick={resetCreateFlow}>Cancel</Button>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
@@ -654,7 +701,7 @@ export function HomePage() {
                   </p>
                   <div className="flex flex-wrap items-center gap-3">
                     <Button onClick={handleCreate} disabled={!name.trim()}>Create Tournament</Button>
-                    <Button variant="ghost" onClick={() => { setShowCreate(false); setSelectedTemplate(null); }}>Cancel</Button>
+                    <Button variant="ghost" onClick={resetCreateFlow}>Cancel</Button>
                   </div>
                 </div>
               </div>
@@ -906,6 +953,15 @@ export function HomePage() {
         variant="danger"
         onConfirm={handleDelete}
         onCancel={() => setDeleteId(null)}
+      />
+      <ConfirmDialog
+        isOpen={showLeaveHomeConfirm}
+        title="Leave this draft?"
+        message="You have a tournament creation draft in progress. Going home will discard these unsaved changes."
+        confirmLabel="Go Home"
+        variant="warning"
+        onConfirm={goHomeView}
+        onCancel={() => setShowLeaveHomeConfirm(false)}
       />
       <ToastContainer />
     </div>

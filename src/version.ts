@@ -1,6 +1,15 @@
-export const APP_VERSION = '8.1';
+export const APP_VERSION = '8.1.1';
 export const BUILD_DATE = '2026-04-30';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '8.1.1',
+    date: '2026-04-30',
+    changes: [
+      'Header brand on HomePage is now a real home action: clicking the Shuttle Smashers logo/title returns to the main home view',
+      'If the user is in the middle of the create/template flow, a confirmation prompt now protects them from accidentally discarding their draft before going home',
+      'HomePage create-flow cancel actions now fully clear the in-progress draft instead of leaving stale form state behind',
+    ],
+  },
   {
     version: '8.1',
     date: '2026-04-30',
