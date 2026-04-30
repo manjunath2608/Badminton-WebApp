@@ -4,10 +4,12 @@ import { useMatchStore } from '../stores/matchStore';
 import { usePairStore } from '../stores/pairStore';
 import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
+import { HeaderChip, PageHeader } from '../components/common/PageHeader';
 import { generateQRCodeDataURL } from '../utils/qrCode';
 import { useMemo, useState } from 'react';
 import { formatTournamentStatus, formatDate } from '../utils/formatters';
 import { useToastStore } from '../stores/toastStore';
+import { Share2 } from 'lucide-react';
 
 export function SharePage() {
   const { id: tid } = useParams<{ id: string }>();
@@ -83,12 +85,19 @@ export function SharePage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Share Tournament</h2>
-        <p className="text-slate-500 dark:text-slate-400 mt-1">
-          Share links and QR codes for spectators and participants
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Distribution"
+        title="Share Tournament"
+        description="Create clean spectator, participant, and print-ready links with QR codes."
+        icon={Share2}
+        meta={
+          <>
+            <HeaderChip>{pairs.length} teams</HeaderChip>
+            <HeaderChip>{completedMatches.length}/{allMatches.length} matches played</HeaderChip>
+          </>
+        }
+        actions={'share' in navigator ? <Button onClick={handleNativeShare}><Share2 size={16} /> Share Tournament</Button> : undefined}
+      />
 
       {/* Tournament Info */}
       <Card>
@@ -103,13 +112,6 @@ export function SharePage() {
           </p>
         </div>
 
-        {'share' in navigator && (
-          <div className="flex justify-center mb-4">
-            <Button onClick={handleNativeShare} size="lg">
-              Share Tournament
-            </Button>
-          </div>
-        )}
       </Card>
 
       {/* Shareable Links */}

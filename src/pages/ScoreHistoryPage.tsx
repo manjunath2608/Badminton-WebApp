@@ -4,9 +4,11 @@ import { useMatchStore } from '../stores/matchStore';
 import { usePairStore } from '../stores/pairStore';
 import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
+import { HeaderChip, PageHeader } from '../components/common/PageHeader';
 import { formatMatchScoreLine } from '../utils/formatters';
 import { useState, useMemo } from 'react';
 import { useToastStore } from '../stores/toastStore';
+import { History } from 'lucide-react';
 
 export function ScoreHistoryPage() {
   const { id: tid } = useParams<{ id: string }>();
@@ -63,12 +65,13 @@ export function ScoreHistoryPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Score History</h2>
-          <p className="text-slate-500 dark:text-slate-400 mt-1">{events.length} changes recorded</p>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Audit Trail"
+        title="Score History"
+        description="Review score updates, completed matches, forfeits, and safe undo points."
+        icon={History}
+        meta={<HeaderChip>{events.length} changes recorded</HeaderChip>}
+      />
 
       {/* Filter */}
       {matchIds.length > 1 && (

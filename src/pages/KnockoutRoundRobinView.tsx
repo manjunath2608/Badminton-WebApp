@@ -9,6 +9,7 @@ import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
 import { Modal } from '../components/common/Modal';
 import { ScrollableTable } from '../components/common/ScrollableTable';
+import { HeaderChip, PageHeader } from '../components/common/PageHeader';
 import { Trophy, Play, CheckCircle, Crown, Plus, Minus, Eye } from 'lucide-react';
 import { useToastStore } from '../stores/toastStore';
 import { usePermissions } from '../hooks/usePermissions';
@@ -142,7 +143,12 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
   if (rrMatches.length === 0) {
     return (
       <div className="space-y-6 animate-fadeIn">
-        <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">🎯 Knockout Stage</h2>
+        <PageHeader
+          eyebrow="Finals"
+          title="Knockout Stage"
+          description="Generate the round-robin knockout from group winners."
+          icon={Trophy}
+        />
         <Card className="text-center py-12">
           <div className="w-16 h-16 bg-purple-100 dark:bg-purple-900/40 rounded-2xl flex items-center justify-center mx-auto mb-5">
             <Trophy size={32} className="text-purple-500 dark:text-purple-400" />
@@ -170,7 +176,13 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
 
   return (
     <div className="space-y-6 animate-fadeIn">
-      <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">🎯 Knockout Stage</h2>
+      <PageHeader
+        eyebrow="Finals"
+        title="Knockout Stage"
+        description="Track round-robin knockout standings and score final-stage matches."
+        icon={Trophy}
+        meta={<HeaderChip>{rrMatches.length} matches</HeaderChip>}
+      />
 
       {/* Winners Podium */}
       {champion && (

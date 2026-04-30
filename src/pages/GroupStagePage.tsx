@@ -10,9 +10,10 @@ import { Badge } from '../components/common/Badge';
 import { EmptyState } from '../components/common/EmptyState';
 import { ScrollableTable } from '../components/common/ScrollableTable';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
+import { HeaderChip, PageHeader } from '../components/common/PageHeader';
 import { Grid3X3, Play, CheckCircle, Users, Eye } from 'lucide-react';
 import { ScoringModal } from '../components/ScoringModal';
-import { useState, useMemo, useCallback, useRef } from 'react';
+import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import { useKeyboardScoring } from '../hooks/useKeyboardScoring';
 import { useSwipeGesture } from '../hooks/useSwipeGesture';
 import { useConflictDetection } from '../hooks/useConflictDetection';
@@ -24,9 +25,18 @@ import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator
 import { calculateMatchScore } from '../utils/scoring/badmintonRules';
 import { validateMatchSets } from '../utils/scoring/matchValidation';
 import { formatMatchScoreLine } from '../utils/formatters';
-import { SetScore } from '../types';
+import { SetScore, TournamentSettings } from '../types';
 import { ensureArray } from '../utils/firebaseSanitize';
 import { v4 as uuidv4 } from 'uuid';
+
+const DEFAULT_GROUP_SETTINGS: TournamentSettings = {
+  pointsPerSet: 21,
+  numberOfSets: 3,
+  deuceRule: 'standard',
+  pairsAdvancingPerGroup: 1,
+  thirdPlacePlayoff: true,
+  numberOfGroups: 0,
+};
 
 export function GroupStagePage() {
   const { id: tid } = useParams<{ id: string }>();
@@ -70,7 +80,7 @@ export function GroupStagePage() {
       n[setIdx] = { ...n[setIdx], [key]: Math.max(0, (n[setIdx][key] || 0) + delta) };
       return n;
     });
-  }, []);
+  }, [setSets]);
 
   // Swipe left = +1 for pair2, swipe right = +1 for pair1 on active set
   const swipeHandlers = useSwipeGesture({
@@ -94,10 +104,10 @@ export function GroupStagePage() {
     onSave: () => saveScoreRef.current(),
   });
 
-  if (!tid || !tournament) return null;
+  const baseSettings = tournament?.settings ?? DEFAULT_GROUP_SETTINGS;
 
   const getDesiredGroupCount = (pairCount: number) => {
-    const configuredGroups = tournament.settings.numberOfGroups || 0;
+    const configuredGroups = baseSettings.numberOfGroups || 0;
     const targetBySize = Math.max(2, Math.ceil(pairCount / 3)); // target ~3 pairs per group
     if (configuredGroups > 0) return Math.min(configuredGroups, targetBySize);
     return targetBySize;
@@ -110,19 +120,19 @@ export function GroupStagePage() {
 
   // If best-of-2, auto-upgrade to best-of-3 with a kill game tiebreaker (same as knockout)
   const groupScoringSettings = useMemo(() => {
-    if (tournament.settings.numberOfSets === 2) {
+    if (baseSettings.numberOfSets === 2) {
       return {
-        ...tournament.settings,
+        ...baseSettings,
         numberOfSets: 3,
-        killGamePoints: tournament.settings.killGamePoints || 3,
+        killGamePoints: baseSettings.killGamePoints || 3,
       };
     }
-    return tournament.settings;
-  }, [tournament]);
+    return baseSettings;
+  }, [baseSettings]);
   const configuredSetCount = Math.max(1, groupScoringSettings.numberOfSets || 1);
   const killGamePoints = groupScoringSettings.killGamePoints;
   const hasKillGame = configuredSetCount === 3 && !!killGamePoints && killGamePoints > 0;
-  const knockoutAdvancersPerGroup = tournament.settings.pairsAdvancingPerGroup || 1;
+  const knockoutAdvancersPerGroup = baseSettings.pairsAdvancingPerGroup || 1;
 
   const getScoringSlotCount = () => (hasKillGame ? 3 : configuredSetCount);
   const createEmptySets = () => Array.from({ length: getScoringSlotCount() }, () => emptySet());
@@ -157,6 +167,7 @@ export function GroupStagePage() {
   }, [groups, pairNames, knockoutAdvancersPerGroup, getMatchesByGroup]);
 
   const handleAutoGenerate = () => {
+    if (!tid) return;
     const ids = pairs.map(p => p.id);
     const ng = getDesiredGroupCount(ids.length);
     const dist = distributeIntoGroups(ids, ng);
@@ -206,6 +217,7 @@ export function GroupStagePage() {
   };
 
   const handleConfirmManual = () => {
+    if (!tid) return;
     // Build group distributions from assignments
     const groupPairMap = new Map<string, string[]>();
     manualGroups.forEach(g => groupPairMap.set(g.id, []));
@@ -303,7 +315,11 @@ export function GroupStagePage() {
     }
     setScoringId(null);
   };
-  saveScoreRef.current = saveScore;
+  useEffect(() => {
+    saveScoreRef.current = saveScore;
+  });
+
+  if (!tid || !tournament) return null;
 
   const allDone = groups.length > 0 && groups.every(g => {
     const ms = getMatchesByGroup(g.id);
@@ -333,10 +349,13 @@ export function GroupStagePage() {
     if (assignMode === 'manual' && manualGroups.length > 0) {
       return (
         <div className="space-y-6">
-          <div>
-            <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">📋 Manual Group Assignment</h2>
-            <p className="text-slate-500 dark:text-slate-400 mt-1">Assign each team to a group</p>
-          </div>
+          <PageHeader
+            eyebrow="Group Stage"
+            title="Manual Group Assignment"
+            description="Assign each team to a group and court before generating round-robin matches."
+            icon={Grid3X3}
+            meta={<HeaderChip>{Object.keys(assignments).length}/{pairs.length} teams assigned</HeaderChip>}
+          />
 
           <Card>
             <CardHeader title="Assign Teams to Groups" subtitle={`${Object.keys(assignments).length}/${pairs.length} teams assigned`} />
@@ -399,7 +418,13 @@ export function GroupStagePage() {
 
     return (
       <div className="space-y-6">
-        <div><h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Group Stage</h2></div>
+        <PageHeader
+          eyebrow="Group Stage"
+          title="Generate Groups"
+          description="Create balanced group-stage matches once enough pairs are registered."
+          icon={Grid3X3}
+          meta={<HeaderChip>{pairs.length} pairs ready</HeaderChip>}
+        />
         {pairs.length < 4 ? (
           <EmptyState icon={Grid3X3} title="Not enough pairs" description="You need at least 4 pairs to generate groups." />
         ) : (
@@ -438,9 +463,14 @@ export function GroupStagePage() {
       {/* Conflict Banner */}
       <ConflictBanner conflicts={conflicts} onResolve={resolveConflict} onDismiss={dismissConflict} />
 
-      <div className="flex items-start justify-between gap-4">
-        <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Group Stage</h2>
-        <div className="text-right">
+      <PageHeader
+        eyebrow="Group Stage"
+        title="Group Stage"
+        description="Manage group standings, match scoring, and court assignments."
+        icon={Grid3X3}
+        meta={<HeaderChip>{completedGroupMatches}/{totalGroupMatches} matches completed</HeaderChip>}
+        actions={
+          <div className="text-right">
           <Button
             variant="success"
             onClick={() => setConfirmAction({
@@ -458,8 +488,9 @@ export function GroupStagePage() {
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             {completedGroupMatches}/{totalGroupMatches} matches completed
           </p>
-        </div>
-      </div>
+          </div>
+        }
+      />
 
       <div className="flex gap-2 overflow-x-auto pb-2">
         <button onClick={() => setActiveTab('overview')} className={`px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${activeTab === 'overview' ? 'bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-400' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'}`}>Overview</button>

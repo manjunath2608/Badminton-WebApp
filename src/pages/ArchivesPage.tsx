@@ -5,6 +5,7 @@ import { usePairStore } from '../stores/pairStore';
 import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
+import { HeaderChip, PageHeader } from '../components/common/PageHeader';
 import { formatDate, formatMatchScoreLine } from '../utils/formatters';
 import { useMemo, useState } from 'react';
 import { Trophy, Users, BarChart3, ArrowRight, ChevronDown, ChevronUp, Copy } from 'lucide-react';
@@ -67,18 +68,24 @@ export function ArchivesPage() {
     <div className="min-h-screen relative safe-area-pt">
       <AppBackground />
       <div className="max-w-4xl mx-auto px-4 py-10">
-        <div className="flex items-center justify-between mb-8">
-          <div>
-            <h1 className="text-3xl font-black text-slate-900 dark:text-slate-100">
-              Tournament History
-            </h1>
-            <p className="text-slate-500 dark:text-slate-400 mt-1">
-              {completedTournaments.length} completed &middot; {activeTournaments.length} active
-            </p>
-          </div>
-          <Button variant="secondary" onClick={() => navigate('/')}>
-            &larr; Home
-          </Button>
+        <div className="mb-8">
+          <PageHeader
+            eyebrow="Archive"
+            title="Tournament History"
+            description="Review active tournaments, completed results, and quickly run a past format again."
+            icon={Trophy}
+            meta={
+              <>
+                <HeaderChip>{completedTournaments.length} completed</HeaderChip>
+                <HeaderChip>{activeTournaments.length} active</HeaderChip>
+              </>
+            }
+            actions={
+              <Button variant="secondary" onClick={() => navigate('/')}>
+                &larr; Home
+              </Button>
+            }
+          />
         </div>
 
         {/* Active Tournaments */}
@@ -95,15 +102,15 @@ export function ArchivesPage() {
                 const pairs = getPairsByTournament(t.id);
                 return (
                   <Card key={t.id} className="cursor-pointer hover:border-primary-200 dark:hover:border-primary-700 transition-colors" padding={false}>
-                    <div className="p-4 flex items-center justify-between" onClick={() => navigate(`/tournament/${t.id}`)}>
-                      <div>
+                    <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between" onClick={() => navigate(`/tournament/${t.id}`)}>
+                      <div className="min-w-0">
                         <h3 className="font-semibold text-slate-900 dark:text-slate-100">{t.name}</h3>
                         <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
                           {t.venue ? `${t.venue} \u00b7 ` : ''}
                           {formatDate(t.date)} &middot; {pairs.length} teams &middot; {completed}/{matches.length} matches
                         </p>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex shrink-0 items-center gap-2">
                         <Badge variant="info">{t.status.replace('_', ' ')}</Badge>
                         <ArrowRight size={16} className="text-slate-400" />
                       </div>
@@ -146,15 +153,15 @@ export function ArchivesPage() {
                       className="p-4 cursor-pointer"
                       onClick={() => setExpandedId(isExpanded ? null : t.id)}
                     >
-                      <div className="flex items-center justify-between">
-                        <div>
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="min-w-0">
                           <h3 className="font-semibold text-slate-900 dark:text-slate-100">{t.name}</h3>
                           <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
                             {t.venue ? `${t.venue} \u00b7 ` : ''}
                             {formatDate(t.date)}
                           </p>
                         </div>
-                        <div className="flex items-center gap-3">
+                        <div className="flex shrink-0 items-center gap-3">
                           {winner && (
                             <Badge variant="success">
                               <Trophy size={12} /> {winner}
@@ -164,7 +171,7 @@ export function ArchivesPage() {
                         </div>
                       </div>
 
-                      <div className="flex gap-4 mt-3 text-xs text-slate-500 dark:text-slate-400">
+                      <div className="mt-3 flex flex-wrap gap-4 text-xs text-slate-500 dark:text-slate-400">
                         <span className="flex items-center gap-1"><Users size={12} /> {pairs.length} teams</span>
                         <span className="flex items-center gap-1"><Trophy size={12} /> {matches.length} matches</span>
                         <span className="flex items-center gap-1"><BarChart3 size={12} /> {matches.filter(m => m.status === 'completed').length} completed</span>
@@ -195,8 +202,8 @@ export function ArchivesPage() {
                             </h4>
                             <div className="space-y-1.5">
                               {recentResults.map((m) => (
-                                <div key={m.id} className="flex items-center justify-between text-sm py-1.5 border-b border-slate-50 dark:border-slate-700/50">
-                                  <div>
+                                <div key={m.id} className="flex flex-col gap-1 py-1.5 text-sm sm:flex-row sm:items-center sm:justify-between border-b border-slate-50 dark:border-slate-700/50">
+                                  <div className="min-w-0">
                                     <span className={m.score.winnerId === m.pair1Id ? 'font-semibold text-green-700 dark:text-green-400' : 'text-slate-600 dark:text-slate-400'}>
                                       {getPair(m.pair1Id)?.teamName || '?'}
                                     </span>

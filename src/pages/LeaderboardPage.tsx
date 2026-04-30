@@ -2,7 +2,8 @@ import { useNavigate } from 'react-router-dom';
 import { Card } from '../components/common/Card';
 import { Badge } from '../components/common/Badge';
 import { ToastContainer } from '../components/common/Toast';
-import { ChevronLeft, Calendar, MapPin } from 'lucide-react';
+import { HeaderChip, PageHeader } from '../components/common/PageHeader';
+import { ChevronLeft, Calendar, MapPin, Trophy } from 'lucide-react';
 import { AppBackground } from '../components/AppBackground';
 
 // ─── Past Tournament Winners (Hall of Fame Data) ───
@@ -65,20 +66,24 @@ export function LeaderboardPage() {
             <ChevronLeft size={16} /> Back to Home
           </button>
 
-          {/* Page Header */}
-          <div className="text-center pt-4 pb-2">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100/80 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 text-xs font-semibold mb-3 backdrop-blur-sm">
-              Champions
-            </div>
-            <h1 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-slate-100 tracking-tight">Hall of Fame</h1>
-            <p className="text-slate-600 dark:text-slate-300 mt-2 text-sm">Shuttle Smashers monthly champions</p>
-          </div>
+          <PageHeader
+            eyebrow="Champions"
+            title="Hall of Fame"
+            description="Shuttle Smashers monthly champions, podium finishes, and upcoming events."
+            icon={Trophy}
+            meta={
+              <>
+                <HeaderChip>{completedWinners.length} completed</HeaderChip>
+                <HeaderChip>{upcomingEvents.length} upcoming</HeaderChip>
+              </>
+            }
+          />
 
           {/* Completed tournament winners */}
           <div className="space-y-5">
             {completedWinners.map((w, idx) => (
               <Card key={idx} className="overflow-hidden border-amber-200/50 dark:border-amber-800/30">
-                <div className="flex items-center justify-between mb-4">
+                <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-center gap-3">
                     <div className="w-12 h-12 rounded-xl bg-amber-500 dark:bg-amber-600 flex items-center justify-center text-white font-black text-lg shadow-sm">
                       {idx + 1}
@@ -94,13 +99,15 @@ export function LeaderboardPage() {
                       </div>
                     </div>
                   </div>
-                  <Badge variant="default">
-                    {w.typeEmoji} {w.tournamentType}
-                  </Badge>
+                  <div className="shrink-0">
+                    <Badge variant="default">
+                      {w.typeEmoji} {w.tournamentType}
+                    </Badge>
+                  </div>
                 </div>
 
                 {/* Podium */}
-                <div className="grid grid-cols-3 gap-3">
+                <div className="grid gap-3 sm:grid-cols-3">
                   <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/40 text-center">
                     <div className="text-3xl mb-1">🥇</div>
                     <div className="text-[10px] uppercase tracking-wider text-amber-600 dark:text-amber-400 font-bold mb-1">Champion</div>
@@ -127,7 +134,7 @@ export function LeaderboardPage() {
               <h3 className="text-sm font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Upcoming</h3>
               {upcomingEvents.map((w, idx) => (
                 <Card key={idx} className="border-dashed border-2 border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/30">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex items-center gap-3">
                       <div className="w-10 h-10 rounded-lg bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-slate-400 dark:text-slate-500">
                         <Calendar size={18} />
@@ -137,9 +144,11 @@ export function LeaderboardPage() {
                         <div className="text-xs text-slate-400 dark:text-slate-500">{w.venue}</div>
                       </div>
                     </div>
-                    <Badge variant="default">
-                      {w.typeEmoji} {w.tournamentType}
-                    </Badge>
+                    <div className="shrink-0">
+                      <Badge variant="default">
+                        {w.typeEmoji} {w.tournamentType}
+                      </Badge>
+                    </div>
                   </div>
                 </Card>
               ))}

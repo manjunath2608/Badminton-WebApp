@@ -1,6 +1,17 @@
-export const APP_VERSION = '8.1.2';
+export const APP_VERSION = '8.2';
 export const BUILD_DATE = '2026-04-30';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '8.2',
+    date: '2026-04-30',
+    changes: [
+      'App-wide UI consistency pass: shared glass card/header/input styling now carries through the main tournament management flow',
+      'Tourny Style category navigation redesigned: desktop sidebar now uses a clean vertical category list and mobile gets compact horizontal chips',
+      'Multi-category registration category cards and active category summary were restyled to remove the loud gradient/emoji treatment and improve scanability',
+      'Date and time controls now reserve enough width so values are not clipped on setup and tournament creation screens',
+      'Dashboard, registration, group stage, knockout, courts, stats, announcements, share, score history, and user management pages now use a consistent professional page header treatment',
+    ],
+  },
   {
     version: '8.1.2',
     date: '2026-04-30',

@@ -8,6 +8,7 @@ import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
 import { EmptyState } from '../components/common/EmptyState';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
+import { HeaderChip, PageHeader } from '../components/common/PageHeader';
 import { Timer, Play, Pause, Wrench, RefreshCw } from 'lucide-react';
 import { useToastStore } from '../stores/toastStore';
 import { formatCourtStatus, formatMatchScoreLine } from '../utils/formatters';
@@ -28,19 +29,25 @@ export function CourtsPage() {
 
   if (courts.length === 0) return (
     <div className="space-y-6">
-      <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Court Management</h2>
+      <PageHeader
+        eyebrow="Operations"
+        title="Court Management"
+        description="Track court availability, release live assignments, and keep match flow moving."
+        icon={Timer}
+      />
       <EmptyState icon={Timer} title="No courts configured" description="Set up courts in Tournament Settings first." />
     </div>
   );
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between gap-3 flex-wrap">
-        <div>
-          <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Court Management</h2>
-          <p className="text-slate-500 dark:text-slate-400 mt-1">{courts.filter(c=>c.status==='available').length} of {courts.length} courts available</p>
-        </div>
-        {canManageCourts && courts.some(c => c.status !== 'available') && (
+      <PageHeader
+        eyebrow="Operations"
+        title="Court Management"
+        description="Track court availability, release live assignments, and keep match flow moving."
+        icon={Timer}
+        meta={<HeaderChip>{courts.filter(c=>c.status==='available').length} of {courts.length} available</HeaderChip>}
+        actions={canManageCourts && courts.some(c => c.status !== 'available') ? (
           <Button
             variant="secondary"
             size="sm"
@@ -63,8 +70,8 @@ export function CourtsPage() {
           >
             <RefreshCw size={14} /> Mark all available
           </Button>
-        )}
-      </div>
+        ) : undefined}
+      />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {courts.map(court => {
           const cm = court.currentMatchId ? getMatch(court.currentMatchId) : null;

@@ -8,6 +8,7 @@ import { Input } from '../components/common/Input';
 import { EmptyState } from '../components/common/EmptyState';
 import { Badge } from '../components/common/Badge';
 import { Select } from '../components/common/Select';
+import { HeaderChip, PageHeader } from '../components/common/PageHeader';
 import { Users, Plus, Trash2, ArrowUpDown, Pencil, Check, X } from 'lucide-react';
 import { useState } from 'react';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
@@ -142,11 +143,14 @@ export function PairRegistrationPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between">
-        <div><h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Team Registration</h2>
-          <p className="text-slate-500 dark:text-slate-400 mt-1">{pairs.length} pair{pairs.length !== 1 ? 's' : ''} registered</p></div>
-        <Button onClick={() => setShowForm(true)}><Plus size={16} /> Add Pair</Button>
-      </div>
+      <PageHeader
+        eyebrow="Registration"
+        title="Team Registration"
+        description="Add teams, manage contact details, and keep seeding tidy before group creation."
+        icon={Users}
+        meta={<HeaderChip>{pairs.length} pair{pairs.length !== 1 ? 's' : ''} registered</HeaderChip>}
+        actions={<Button onClick={() => setShowForm(true)}><Plus size={16} /> Add Pair</Button>}
+      />
 
       {showForm && (
         <Card className="animate-fadeIn">

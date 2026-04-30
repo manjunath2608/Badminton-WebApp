@@ -110,7 +110,7 @@ export function Layout() {
         </div>
 
         {/* Category Switcher for Tourny Style tournaments */}
-        <CategorySwitcher />
+        <CategorySwitcher variant="sidebar" />
 
         <nav className="flex-1 p-3 space-y-0.5 overflow-y-auto">
           {navItems.filter(item => !item.adminOnly || canEditSettings).map((item) => (
@@ -170,7 +170,7 @@ export function Layout() {
       <main className="lg:ml-64 lg:pt-0 lg:pb-0 min-h-screen safe-main-offset">
         {/* Mobile Category Switcher (hidden on desktop since it's in sidebar) */}
         <div className="lg:hidden border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
-          <CategorySwitcher />
+          <CategorySwitcher variant="mobile" />
         </div>
         <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto animate-fadeIn"><Outlet /></div>
       </main>

@@ -7,6 +7,7 @@ import { Button } from '../components/common/Button';
 import { EmptyState } from '../components/common/EmptyState';
 import { Badge } from '../components/common/Badge';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
+import { HeaderChip, PageHeader } from '../components/common/PageHeader';
 import { Megaphone, Pin, PinOff, Trash2, Send } from 'lucide-react';
 import { useState } from 'react';
 import { formatDistanceToNow } from 'date-fns';
@@ -55,7 +56,13 @@ export function AnnouncementsPage() {
 
   return (
     <div className="space-y-6">
-      <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">📢 Announcements</h2>
+      <PageHeader
+        eyebrow="Broadcasts"
+        title="Announcements"
+        description="Post match-day updates, pin important notes, and keep participants aligned."
+        icon={Megaphone}
+        meta={<HeaderChip>{announcements.length} announcement{announcements.length === 1 ? '' : 's'}</HeaderChip>}
+      />
 
       {/* Post form — admin only */}
       {isAdmin && (
@@ -67,7 +74,7 @@ export function AnnouncementsPage() {
               onChange={(e) => setMessage(e.target.value)}
               placeholder="Type your announcement..."
               rows={2}
-              className="flex-1 px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100 resize-none"
+              className="min-h-24 flex-1 resize-none rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none transition-all focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-primary-900/40"
             />
             <Button onClick={handlePost} disabled={!message.trim()} className="self-end">
               <Send size={16} /> Post

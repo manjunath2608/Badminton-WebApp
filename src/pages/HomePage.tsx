@@ -520,11 +520,11 @@ export function HomePage() {
                         <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(150px,0.8fr)]">
                           <div>
                             <label className="mb-1.5 block text-xs font-medium uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">Date</label>
-                            <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className={createInputClass} />
+                            <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className={`${createInputClass} min-w-[9rem]`} />
                           </div>
                           <div>
                             <label className="mb-1.5 block text-xs font-medium uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">Time</label>
-                            <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} className={createInputClass} />
+                            <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} className={`${createInputClass} min-w-[7.25rem]`} />
                           </div>
                         </div>
                       </div>
@@ -537,11 +537,11 @@ export function HomePage() {
                         <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(150px,0.8fr)]">
                           <div>
                             <label className="mb-1.5 block text-xs font-medium uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">Date</label>
-                            <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className={createInputClass} />
+                            <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className={`${createInputClass} min-w-[9rem]`} />
                           </div>
                           <div>
                             <label className="mb-1.5 block text-xs font-medium uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">Time</label>
-                            <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} className={createInputClass} />
+                            <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} className={`${createInputClass} min-w-[7.25rem]`} />
                           </div>
                         </div>
                       </div>

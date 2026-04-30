@@ -190,9 +190,23 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   input[type="number"] {
     font-size: 16px; /* Prevents zoom on iOS */
   }
+  input[type="date"],
+  input[type="time"] {
+    font-size: 16px;
+  }
   select {
     font-size: 16px;
   }
+}
+
+input[type="date"],
+input[type="time"] {
+  min-width: 8.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+input[type="time"] {
+  min-width: 7.25rem;
 }
 
 /* ─── Print ─── */

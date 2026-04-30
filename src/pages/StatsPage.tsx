@@ -6,6 +6,7 @@ import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
 import { EmptyState } from '../components/common/EmptyState';
 import { ScrollableTable } from '../components/common/ScrollableTable';
+import { HeaderChip, PageHeader } from '../components/common/PageHeader';
 import { BarChart3, Trophy, Download, Share2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { formatStageName, formatMatchScoreLine } from '../utils/formatters';
@@ -44,7 +45,13 @@ export function StatsPage() {
   if (!tid) return null;
   const done = allM.filter(m => m.status==='completed'||m.status==='forfeit');
   if (done.length === 0) return (
-    <div className="space-y-6"><h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Statistics</h2>
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Insights"
+        title="Statistics"
+        description="Performance tables and head-to-head comparisons will appear once matches are completed."
+        icon={BarChart3}
+      />
       <EmptyState icon={BarChart3} title="No stats yet" description="Statistics will appear once matches have been completed." /></div>
   );
 
@@ -68,20 +75,23 @@ export function StatsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between">
-        <div>
-          <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Statistics</h2>
-          <p className="text-slate-500 dark:text-slate-400 mt-1">{done.length} matches completed across {pairs.length} pairs</p>
-        </div>
-        <div className="flex gap-2">
+      <PageHeader
+        eyebrow="Insights"
+        title="Statistics"
+        description="Compare form, points, sets, and head-to-head results across the tournament."
+        icon={BarChart3}
+        meta={<HeaderChip>{done.length} matches completed across {pairs.length} pairs</HeaderChip>}
+        actions={
+          <>
           <Button variant="ghost" size="sm" onClick={handleShareResults}>
             <Share2 size={16} /> Share
           </Button>
           <Button variant="ghost" size="sm" onClick={handleExportCSV}>
             <Download size={16} /> CSV
           </Button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {stats.length > 0 && stats[0].played > 0 && (
         <div className="grid gap-4 sm:grid-cols-3">

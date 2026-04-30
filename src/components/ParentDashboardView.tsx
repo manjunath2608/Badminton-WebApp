@@ -6,6 +6,7 @@ import { useGroupStore } from '../stores/groupStore';
 import { Card, CardHeader } from './common/Card';
 import { Button } from './common/Button';
 import { EmptyState } from './common/EmptyState';
+import { HeaderChip, PageHeader } from './common/PageHeader';
 import { Tournament } from '../types';
 import { formatTournamentStatus } from '../utils/formatters';
 import { Users, Grid3X3, Trophy, ArrowRight, LayoutDashboard } from 'lucide-react';
@@ -22,8 +23,6 @@ export function ParentDashboardView({ tournament }: Props) {
   const { getGroupsByTournament } = useGroupStore();
 
   const children = getChildTournaments(tournament.id);
-  const activeCategories = tournament.tournyStyleCategories?.filter(c => c.isActive) || [];
-
   // Aggregate stats
   const totalPairs = children.reduce((sum, c) => sum + getPairsByTournament(c.id).length, 0);
   const totalMatches = children.reduce((sum, c) => sum + getMatchesByTournament(c.id).length, 0);
@@ -35,10 +34,13 @@ export function ParentDashboardView({ tournament }: Props) {
   if (children.length === 0) {
     return (
       <div className="space-y-6">
-        <div>
-          <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{tournament.name}</h2>
-          <p className="text-slate-500 dark:text-slate-400 mt-1">{tournament.venue} &middot; Tourny Style</p>
-        </div>
+        <PageHeader
+          eyebrow="Tourny Style"
+          title={tournament.name}
+          description="Create categories in Settings to unlock category-specific registration, groups, and knockout management."
+          icon={LayoutDashboard}
+          meta={tournament.venue ? <HeaderChip>{tournament.venue}</HeaderChip> : undefined}
+        />
         <EmptyState
           icon={LayoutDashboard}
           title="No categories configured"
@@ -59,12 +61,19 @@ export function ParentDashboardView({ tournament }: Props) {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{tournament.name}</h2>
-        <p className="text-slate-500 dark:text-slate-400 mt-1">
-          {tournament.venue}{tournament.venue ? ' \u00b7 ' : ''}Tourny Style &middot; {children.length} categor{children.length === 1 ? 'y' : 'ies'}
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Tourny Style"
+        title={tournament.name}
+        description="A command center for all category lanes in this multi-category event."
+        icon={LayoutDashboard}
+        meta={
+          <>
+            {tournament.venue && <HeaderChip>{tournament.venue}</HeaderChip>}
+            <HeaderChip>{children.length} categor{children.length === 1 ? 'y' : 'ies'}</HeaderChip>
+            <HeaderChip>{totalPairs} teams</HeaderChip>
+          </>
+        }
+      />
 
       {/* Aggregate progress */}
       {totalMatches > 0 && (
@@ -112,7 +121,6 @@ export function ParentDashboardView({ tournament }: Props) {
         <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100 mb-3">Category Overview</h3>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {children.map(child => {
-            const cat = activeCategories.find(c => c.id === child.categoryId);
             const childPairs = getPairsByTournament(child.id).length;
             const childMatches = getMatchesByTournament(child.id);
             const childTotal = childMatches.length;
@@ -122,10 +130,12 @@ export function ParentDashboardView({ tournament }: Props) {
 
             return (
               <div key={child.id} className="cursor-pointer group" onClick={() => navigate(`/tournament/${child.id}/dashboard`)}>
-              <Card className="hover:shadow-md transition-shadow">
+              <Card className="transition-all hover:-translate-y-0.5 hover:border-primary-200">
                 <div className="flex items-center justify-between mb-3">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-lg">{cat?.emoji || '🏸'}</span>
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-600 dark:bg-primary-900/25 dark:text-primary-300">
+                      <LayoutDashboard size={16} />
+                    </span>
                     <span className="font-semibold text-sm text-slate-900 dark:text-slate-100 truncate">{child.categoryLabel}</span>
                   </div>
                   <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${statusColorMap[child.status] || ''}`}>

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { usePairStore } from '../stores/pairStore';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { Card, CardHeader } from './common/Card';
@@ -8,6 +8,7 @@ import { Select } from './common/Select';
 import { Badge } from './common/Badge';
 import { EmptyState } from './common/EmptyState';
 import { ConfirmDialog } from './common/ConfirmDialog';
+import { HeaderChip, PageHeader } from './common/PageHeader';
 import { Users, Plus, Trash2, Pencil, Check, X, Phone, Trophy, Sparkles, ArrowRight } from 'lucide-react';
 import { useToastStore } from '../stores/toastStore';
 import { Tournament, Pair, SkillLevel } from '../types';
@@ -35,14 +36,7 @@ export function CategoryRegistrationView({ tournament }: Props) {
   // Tab state — which category is selected (pre-select via ?category= query param if provided)
   const presetChild = presetCategoryId ? children.find(c => c.categoryId === presetCategoryId) : undefined;
   const [activeTab, setActiveTab] = useState<string>(presetChild?.id || children[0]?.id || '');
-  const activeChild = children.find(c => c.id === activeTab);
-
-  // Reset tab if current one no longer exists (category toggled off)
-  useEffect(() => {
-    if (children.length > 0 && !children.find(c => c.id === activeTab)) {
-      setActiveTab(children[0].id);
-    }
-  }, [children, activeTab]);
+  const activeChild = children.find(c => c.id === activeTab) || children[0];
 
   // Add form state
   const [showForm, setShowForm] = useState(false);
@@ -193,28 +187,23 @@ export function CategoryRegistrationView({ tournament }: Props) {
 
   return (
     <div className="space-y-6">
-      {/* ═══ Hero stats banner ═══ */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary-600 to-indigo-700 dark:from-primary-700 dark:to-indigo-800 p-6 shadow-md">
-        <div className="absolute -right-8 -top-8 w-40 h-40 rounded-full bg-white/10 blur-2xl" />
-        <div className="absolute -left-4 -bottom-12 w-48 h-48 rounded-full bg-white/10 blur-3xl" />
-        <div className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 text-white/80 text-xs font-semibold uppercase tracking-wider mb-1">
-              <Sparkles size={14} /> Team Registration
-            </div>
-            <h2 className="text-3xl font-bold text-white">{totalPairs} Pair{totalPairs !== 1 ? 's' : ''} Registered</h2>
-            <p className="text-white/80 mt-1 text-sm">
-              Across {children.length} categor{children.length === 1 ? 'y' : 'ies'}
-              {readyCategories > 0 && <span className="ml-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/20 text-white text-xs font-medium"><Trophy size={12} /> {readyCategories} ready for groups</span>}
-            </p>
-          </div>
-          {canManageTeams && (
-            <button onClick={() => { if (activeChild) setSelectedCategoryIds([activeChild.id]); setShowForm(true); }} className="flex items-center gap-2 px-5 py-3 rounded-xl bg-white text-primary-700 font-semibold shadow-lg hover:shadow-xl hover:-translate-y-0.5 transition-all">
-              <Plus size={18} /> Add Pair
-            </button>
-          )}
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Team Registration"
+        title={`${totalPairs} Pair${totalPairs !== 1 ? 's' : ''} Registered`}
+        description={`Manage team entries across ${children.length} categor${children.length === 1 ? 'y' : 'ies'} without losing the active category context.`}
+        icon={Sparkles}
+        meta={
+          <>
+            <HeaderChip>{children.length} categor{children.length === 1 ? 'y' : 'ies'}</HeaderChip>
+            {readyCategories > 0 && <HeaderChip><Trophy size={13} /> {readyCategories} ready for groups</HeaderChip>}
+          </>
+        }
+        actions={canManageTeams ? (
+          <Button onClick={() => { if (activeChild) setSelectedCategoryIds([activeChild.id]); setShowForm(true); }}>
+            <Plus size={16} /> Add Pair
+          </Button>
+        ) : undefined}
+      />
 
       {/* ═══ Add Pair Form (multi-category) ═══ */}
       {showForm && (
@@ -283,38 +272,41 @@ export function CategoryRegistrationView({ tournament }: Props) {
         {children.map(child => {
           const cat = activeCategories.find(c => c.id === child.categoryId);
           const childPairCount = getPairsByTournament(child.id).length;
-          const isActive = activeTab === child.id;
+          const isActive = activeChild?.id === child.id;
           const theme = tierTheme(child.categoryId);
           const ready = childPairCount >= 4;
           return (
             <button
               key={child.id}
               onClick={() => setActiveTab(child.id)}
-              className={`group relative overflow-hidden rounded-2xl p-4 text-left transition-all border-2 ${
+              className={`group relative overflow-hidden rounded-2xl p-4 text-left transition-all border ${
                 isActive
-                  ? `${theme.border} shadow-lg scale-[1.02] bg-white dark:bg-slate-800`
-                  : 'border-slate-200 dark:border-slate-700 bg-white/70 dark:bg-slate-800/60 hover:border-slate-300 dark:hover:border-slate-600 hover:-translate-y-0.5'
+                  ? `${theme.border} bg-white shadow-[0_18px_42px_rgba(15,23,42,0.10)] ring-2 ring-primary-100 dark:bg-slate-800 dark:ring-primary-900/30`
+                  : 'border-slate-200 bg-white/78 hover:border-slate-300 hover:bg-white dark:border-slate-700 dark:bg-slate-800/70 dark:hover:border-slate-600'
               }`}
             >
               {isActive && (
-                <div className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${theme.grad}`} />
+                <div className="absolute inset-x-0 top-0 h-1 bg-primary-500" />
               )}
-              <div className="flex items-start justify-between mb-3">
-                <div className={`flex items-center justify-center w-12 h-12 rounded-xl bg-gradient-to-br ${theme.grad} text-white text-xl shadow-md`}>
-                  {cat?.emoji || '🏸'}
+              <div className="mb-3 flex items-start justify-between gap-3">
+                <div className={`flex h-11 w-11 items-center justify-center rounded-xl border ${theme.border} ${theme.soft} text-primary-700 dark:text-primary-300`}>
+                  <Users size={19} />
                 </div>
                 {ready && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-400 text-[10px] font-semibold">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400">
                     <Check size={10} /> Ready
                   </span>
                 )}
               </div>
-              <div className={`text-sm font-semibold mb-1 ${isActive ? 'text-slate-900 dark:text-slate-100' : 'text-slate-700 dark:text-slate-300'}`}>
+              <div className={`mb-1 text-sm font-semibold ${isActive ? 'text-slate-900 dark:text-slate-100' : 'text-slate-700 dark:text-slate-300'}`}>
                 {child.categoryLabel}
               </div>
-              <div className="flex items-baseline gap-1.5">
-                <span className={`text-2xl font-bold ${isActive ? 'text-slate-900 dark:text-slate-100' : 'text-slate-600 dark:text-slate-400'}`}>{childPairCount}</span>
-                <span className="text-xs text-slate-500 dark:text-slate-400">pair{childPairCount !== 1 ? 's' : ''}</span>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-baseline gap-1.5">
+                  <span className={`text-2xl font-bold ${isActive ? 'text-slate-900 dark:text-slate-100' : 'text-slate-600 dark:text-slate-400'}`}>{childPairCount}</span>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">pair{childPairCount !== 1 ? 's' : ''}</span>
+                </div>
+                {cat?.skillTier && <span className={theme.chip}>{cat.skillTier === 'beginner_plus' ? 'Beginner+' : cat.skillTier}</span>}
               </div>
             </button>
           );
@@ -325,12 +317,12 @@ export function CategoryRegistrationView({ tournament }: Props) {
       {activeChild && (
         <div className="space-y-4">
           {/* Section header with category banner */}
-          <div className={`flex items-center gap-3 p-4 rounded-xl ${activeTheme.soft} border ${activeTheme.border}`}>
-            <div className={`flex items-center justify-center w-12 h-12 rounded-xl bg-gradient-to-br ${activeTheme.grad} text-white text-xl shadow-md shrink-0`}>
-              {activeCategories.find(c => c.id === activeChild.categoryId)?.emoji || '🏸'}
+          <div className={`flex items-center gap-3 rounded-[1.5rem] border ${activeTheme.border} ${activeTheme.soft} p-4 shadow-sm`}>
+            <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border ${activeTheme.border} bg-white text-primary-700 shadow-sm dark:bg-slate-800 dark:text-primary-300`}>
+              <Users size={21} />
             </div>
             <div className="flex-1 min-w-0">
-              <div className="text-lg font-bold text-slate-900 dark:text-slate-100 truncate">{activeChild.categoryLabel}</div>
+              <div className="truncate text-lg font-bold text-slate-900 dark:text-slate-100">{activeChild.categoryLabel}</div>
               <div className="text-xs text-slate-600 dark:text-slate-400">
                 {pairs.length} pair{pairs.length !== 1 ? 's' : ''} registered
                 {pairs.length >= 4 ? ' · Ready for groups' : pairs.length > 0 ? ` · ${4 - pairs.length} more for minimum` : ''}

@@ -7,7 +7,8 @@ import { useCourtStore } from '../stores/courtStore';
 import { Card, CardHeader } from '../components/common/Card';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
-import { Users, Trophy, Grid3X3, Timer, ArrowRight, Monitor, Printer, Share2, History, Download, Link as LinkIcon, Megaphone } from 'lucide-react';
+import { HeaderChip, PageHeader } from '../components/common/PageHeader';
+import { Users, Trophy, Grid3X3, Timer, ArrowRight, Monitor, Printer, Share2, History, Download, Link as LinkIcon, Megaphone, LayoutDashboard } from 'lucide-react';
 import { formatMatchScoreLine, formatTournamentStatus, formatStageName, formatCourtStatus } from '../utils/formatters';
 import { useConflictDetection } from '../hooks/useConflictDetection';
 import { ConflictBanner } from '../components/ConflictBanner';
@@ -156,10 +157,18 @@ export function DashboardPage() {
       {/* Announcement Banner */}
       <AnnouncementBanner tournamentId={tid} />
 
-      <div>
-        <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">{tournament.name}</h2>
-        <p className="text-slate-500 dark:text-slate-400 mt-1">{tournament.venue}{tournament.venue ? ' \u00b7 ' : ''}{formatTournamentStatus(tournament.status)}</p>
-      </div>
+      <PageHeader
+        eyebrow="Tournament Dashboard"
+        title={tournament.name}
+        description="Monitor registrations, courts, matches, and next actions from one place."
+        icon={LayoutDashboard}
+        meta={
+          <>
+            {tournament.venue && <HeaderChip>{tournament.venue}</HeaderChip>}
+            <HeaderChip>{formatTournamentStatus(tournament.status)}</HeaderChip>
+          </>
+        }
+      />
 
       {tournament.venueLat !== undefined && tournament.venueLon !== undefined && (
         <VenueMap lat={tournament.venueLat} lon={tournament.venueLon} name={tournament.venue} />

@@ -6,6 +6,7 @@ import { usePairStore } from '../stores/pairStore';
 import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
+import { HeaderChip, PageHeader } from '../components/common/PageHeader';
 import { ScoringModal } from '../components/ScoringModal';
 import { Trophy, Play, Crown, Printer, Eye } from 'lucide-react';
 import { useState, useMemo, useEffect, useCallback } from 'react';
@@ -225,7 +226,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
         setGenerating(false);
       }
     }, 50);
-  }, [tournamentId, tournament, groups, pairNames, getMatchesByGroup, addMatches, addToast, updateTournament]);
+  }, [tournamentId, tournament, groups, pairNames, knockoutAdvancersPerGroup, getMatchesByGroup, addMatches, addToast, updateTournament]);
 
   const openScoring = (mid: string) => {
     const m = getMatch(mid);
@@ -352,7 +353,12 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   if (!bracket) {
     return (
       <div className="space-y-6 animate-fadeIn">
-        <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">⚔️ Knockout Stage</h2>
+        <PageHeader
+          eyebrow="Finals"
+          title="Knockout Stage"
+          description="Generate the elimination bracket from group standings when the field is ready."
+          icon={Trophy}
+        />
         <Card className="text-center py-12">
           <div className="w-16 h-16 bg-purple-100 dark:bg-purple-900/40 rounded-2xl flex items-center justify-center mx-auto mb-5">
             <Trophy size={32} className="text-purple-500 dark:text-purple-400" />
@@ -402,12 +408,18 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
 
   return (
     <div className="space-y-6 animate-fadeIn">
-      <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">⚔️ Knockout Stage</h2>
-        <Button variant="ghost" size="sm" onClick={() => window.print()} data-print-hide>
-          <Printer size={16} /> Print
-        </Button>
-      </div>
+      <PageHeader
+        eyebrow="Finals"
+        title="Knockout Stage"
+        description="Score elimination matches and follow teams through each round."
+        icon={Trophy}
+        meta={<HeaderChip>{mainStages.length} active round{mainStages.length === 1 ? '' : 's'}</HeaderChip>}
+        actions={
+          <Button variant="ghost" size="sm" onClick={() => window.print()} data-print-hide>
+            <Printer size={16} /> Print
+          </Button>
+        }
+      />
 
       {champion && showCelebration && (
         <Card className="relative overflow-hidden border border-amber-200 dark:border-amber-700/50 bg-amber-50 dark:bg-amber-900/20 animate-scaleIn">

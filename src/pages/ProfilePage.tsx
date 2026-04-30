@@ -4,6 +4,7 @@ import { Card, CardHeader } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
 import { ToastContainer } from '../components/common/Toast';
+import { HeaderChip, PageHeader } from '../components/common/PageHeader';
 import { ROLE_PERMISSIONS, AdminRequest } from '../types/auth';
 import { useNavigate } from 'react-router-dom';
 import { LogOut, Shield, Mail, Clock, User, ChevronLeft, Phone, Save, ShieldCheck, AlertTriangle } from 'lucide-react';
@@ -18,17 +19,10 @@ export function ProfilePage() {
   const navigate = useNavigate();
   const addToast = useToastStore((s) => s.addToast);
 
-  const [phone, setPhone] = useState(appUser?.phoneNumber || '');
+  const [phone, setPhone] = useState<string | undefined>(undefined);
   const [savingPhone, setSavingPhone] = useState(false);
   const [adminReq, setAdminReq] = useState<AdminRequest | null>(null);
   const [submittingReq, setSubmittingReq] = useState(false);
-
-  // Sync phone field when appUser loads later (e.g. RTDB profile arrives after initial render)
-  useEffect(() => {
-    if (appUser?.phoneNumber && !phone) {
-      setPhone(appUser.phoneNumber);
-    }
-  }, [appUser?.phoneNumber]);
 
   useEffect(() => {
     const uid = appUser?.uid || user?.uid;
@@ -48,6 +42,7 @@ export function ProfilePage() {
   const displayRole = appUser?.role || null;
   const roleInfo = displayRole ? ROLE_PERMISSIONS[displayRole] : null;
   const hasProfile = !!appUser;
+  const phoneValue = phone ?? appUser?.phoneNumber ?? '';
 
   const handleSignOut = async () => {
     await signOut();
@@ -80,7 +75,7 @@ export function ProfilePage() {
   const handleSavePhone = async () => {
     const uid = appUser?.uid || user.uid;
     setSavingPhone(true);
-    const ok = await updateUserPhone(uid, phone.trim());
+    const ok = await updateUserPhone(uid, phoneValue.trim());
     if (ok) {
       addToast({ type: 'success', message: 'Phone number saved' });
     } else {
@@ -100,6 +95,24 @@ export function ProfilePage() {
           >
             <ChevronLeft size={16} /> Back to Home
           </button>
+
+          <PageHeader
+            eyebrow="Account"
+            title={displayName}
+            description={displayEmail || 'Manage your Shuttle Smashers profile, contact details, and tournament permissions.'}
+            icon={User}
+            meta={
+              <>
+                <HeaderChip>{roleInfo ? roleInfo.label : 'Viewer'}</HeaderChip>
+                <HeaderChip>{hasProfile ? 'Profile synced' : 'Profile syncing'}</HeaderChip>
+              </>
+            }
+            actions={
+              <Button variant="danger" onClick={handleSignOut}>
+                <LogOut size={16} /> Sign Out
+              </Button>
+            }
+          />
 
           {/* Profile not synced warning */}
           {!hasProfile && (
@@ -179,13 +192,13 @@ export function ProfilePage() {
 
           {/* Phone Number Card */}
           <Card>
-            <CardHeader title="📞 Contact Info" subtitle="Add your phone number so tournament admins can reach you" />
+            <CardHeader title="Contact Info" subtitle="Add your phone number so tournament admins can reach you" />
             <div className="flex gap-3">
               <div className="flex-1 relative">
                 <Phone size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   type="tel"
-                  value={phone}
+                  value={phoneValue}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="+46 70 123 4567"
                   className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40 outline-none bg-white dark:bg-slate-900 dark:text-slate-100 placeholder:text-slate-400"
@@ -195,7 +208,7 @@ export function ProfilePage() {
                 size="md"
                 onClick={handleSavePhone}
                 loading={savingPhone}
-                disabled={savingPhone || phone.trim() === (appUser?.phoneNumber || '')}
+                disabled={savingPhone || phoneValue.trim() === (appUser?.phoneNumber || '')}
               >
                 <Save size={16} /> Save
               </Button>
@@ -205,7 +218,7 @@ export function ProfilePage() {
           {/* Permissions Card — only show when we have role info */}
           {roleInfo && (
             <Card>
-              <CardHeader title="🔑 Your Permissions" subtitle={`What you can do as ${roleInfo.emoji} ${roleInfo.label}`} />
+              <CardHeader title="Your Permissions" subtitle={`What you can do as ${roleInfo.emoji} ${roleInfo.label}`} />
               <div className="grid grid-cols-2 gap-2">
                 {[
                   { label: 'Create tournaments', value: roleInfo.canCreateTournament },
@@ -232,7 +245,7 @@ export function ProfilePage() {
           {/* Request Admin Access — show for non-admin users (or when profile not synced) */}
           {displayRole !== 'admin' && (
             <Card>
-              <CardHeader title="🛡️ Admin Access" subtitle="Request elevated permissions to manage tournaments and users" />
+              <CardHeader title="Admin Access" subtitle="Request elevated permissions to manage tournaments and users" />
               {!adminReq || adminReq.status === 'denied' ? (
                 <div className="space-y-3">
                   {adminReq?.status === 'denied' && (
@@ -265,12 +278,6 @@ export function ProfilePage() {
             </Card>
           )}
 
-          {/* Sign Out */}
-          <div className="text-center">
-            <Button variant="danger" onClick={handleSignOut}>
-              <LogOut size={16} /> Sign Out
-            </Button>
-          </div>
         </div>
       </div>
       <ToastContainer />

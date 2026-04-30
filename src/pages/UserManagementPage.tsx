@@ -5,6 +5,7 @@ import { Card, CardHeader } from '../components/common/Card';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
 import { ToastContainer } from '../components/common/Toast';
+import { HeaderChip, PageHeader } from '../components/common/PageHeader';
 import { AppUser, AdminRequest, UserRole, ROLE_PERMISSIONS } from '../types/auth';
 import { getAllUsers, updateUserRole } from '../stores/authStore';
 import { subscribeToPendingRequests, approveAdminRequest, denyAdminRequest } from '../stores/adminRequestStore';
@@ -190,6 +191,25 @@ export function UserManagementPage() {
         </button>
       )}
 
+      <PageHeader
+        eyebrow="Administration"
+        title="User Management"
+        description="Review access, contact details, and recent activity for everyone using the tournament app."
+        icon={Users}
+        meta={
+          <>
+            <HeaderChip>{users.length} users</HeaderChip>
+            <HeaderChip>{activeLast30Days} active in 30 days</HeaderChip>
+            <HeaderChip>{emailCount} emails · {phoneCount} phones</HeaderChip>
+          </>
+        }
+        actions={
+          <Button variant="ghost" size="sm" onClick={loadUsers} disabled={loading}>
+            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
+          </Button>
+        }
+      />
+
       {/* Pending Admin Requests */}
       {pendingRequests.length > 0 && (
         <Card className="border-amber-200 dark:border-amber-700 bg-gradient-to-br from-amber-50 dark:from-amber-900/20 to-white dark:to-slate-800">
@@ -245,11 +265,6 @@ export function UserManagementPage() {
         <CardHeader
           title="👥 User Management"
           subtitle={`${users.length} registered user${users.length === 1 ? '' : 's'}${users.length > 0 ? ` · ${activeLast30Days} active in the last 30 days` : ''}`}
-          action={
-            <Button variant="ghost" size="sm" onClick={loadUsers} disabled={loading}>
-              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
-            </Button>
-          }
         />
 
         {/* Role Legend */}
