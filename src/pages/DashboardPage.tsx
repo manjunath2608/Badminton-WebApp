@@ -19,6 +19,7 @@ import { ParentDashboardView } from '../components/ParentDashboardView';
 import { VenueMap } from '../components/VenueMap';
 import { WinnerPodium } from '../components/WinnerPodium';
 import { getDisplayableTournamentMatches, getTournamentPlacementSummary } from '../utils/tournamentPlacements';
+import { deriveTournamentStatus } from '../utils/tournamentProgress';
 
 export function DashboardPage() {
   const { id: tid } = useParams<{ id: string }>();
@@ -87,20 +88,21 @@ export function DashboardPage() {
     allTournamentMatches.filter((m) => activeMatchIdSet.has(m.id))
   );
   const placementSummary = getTournamentPlacementSummary(tournament, allTournamentMatches, pairNames);
+  const displayStatus = deriveTournamentStatus(tournament, groups, allTournamentMatches, pairs);
   const totalMatches = allM.length;
   const completedMatches = allM.filter((m) => m.status === 'completed' || m.status === 'forfeit').length;
   const checkedInCount = pairs.filter((pair) => pair.checkedIn).length;
   const unscheduledMatches = allM.filter((m) => m.status === 'scheduled' && (!m.scheduledTime || !m.courtId)).length;
   const scheduledUpcomingCount = allM.filter((m) => m.status === 'scheduled' && m.scheduledTime && m.courtId).length;
-  const shownCompletedMatches = tournament.status === 'completed' ? totalMatches : completedMatches;
-  const pct = tournament.status === 'completed'
+  const shownCompletedMatches = displayStatus === 'completed' ? totalMatches : completedMatches;
+  const pct = displayStatus === 'completed'
     ? 100
     : totalMatches > 0 ? Math.round((completedMatches / totalMatches) * 100) : 0;
 
-  const liveMatches = tournament.status === 'completed'
+  const liveMatches = displayStatus === 'completed'
     ? []
     : allM.filter((m) => m.status === 'in_progress');
-  const upcoming = tournament.status === 'completed'
+  const upcoming = displayStatus === 'completed'
     ? []
     : allM
         .filter((m) => m.status === 'scheduled' || m.status === 'in_progress')
@@ -194,7 +196,7 @@ export function DashboardPage() {
         meta={
           <>
             {tournament.venue && <HeaderChip>{tournament.venue}</HeaderChip>}
-            <HeaderChip>{formatTournamentStatus(tournament.status)}</HeaderChip>
+            <HeaderChip>{formatTournamentStatus(displayStatus)}</HeaderChip>
           </>
         }
       />
@@ -204,7 +206,7 @@ export function DashboardPage() {
       )}
 
       {/* Registration progress banner */}
-      {(tournament.status === 'setup' || tournament.status === 'registration') && (
+      {(displayStatus === 'setup' || displayStatus === 'registration') && (
         <Card className="border-primary-200 bg-primary-50/40 dark:border-primary-800/50 dark:bg-primary-900/15">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-primary-100 dark:bg-primary-900/40 text-primary-600 dark:text-primary-400 flex items-center justify-center shrink-0">
@@ -287,7 +289,7 @@ export function DashboardPage() {
       </div>
 
       {/* Court Status Control Center */}
-      {courts.length > 0 && (tournament.status === 'group_stage' || tournament.status === 'knockout') && (
+      {courts.length > 0 && (displayStatus === 'group_stage' || displayStatus === 'knockout') && (
         <Card>
           <CardHeader title="Court Status" />
           <div className={`grid gap-4 ${courts.length >= 4 ? 'sm:grid-cols-2 lg:grid-cols-4' : courts.length === 3 ? 'sm:grid-cols-3' : courts.length === 2 ? 'sm:grid-cols-2' : ''}`}>
@@ -421,22 +423,22 @@ export function DashboardPage() {
 
         {/* Primary: stage-specific next action */}
         <div className="mb-4">
-          {(tournament.status === 'setup' || tournament.status === 'registration') && (
+          {(displayStatus === 'setup' || displayStatus === 'registration') && (
             <Button size="lg" className="w-full sm:w-auto" onClick={() => navigate(`/tournament/${tid}/registration`)}>
               <Users size={16} /> Register Teams
             </Button>
           )}
-          {tournament.status === 'group_stage' && (
+          {displayStatus === 'group_stage' && (
             <Button size="lg" className="w-full sm:w-auto" onClick={() => navigate(`/tournament/${tid}/groups`)}>
               <Grid3X3 size={16} /> Manage Group Stage
             </Button>
           )}
-          {tournament.status === 'knockout' && (
+          {displayStatus === 'knockout' && (
             <Button size="lg" className="w-full sm:w-auto" onClick={() => navigate(`/tournament/${tid}/knockout`)}>
               <Trophy size={16} /> Knockout Bracket
             </Button>
           )}
-          {tournament.status === 'completed' && (
+          {displayStatus === 'completed' && (
             <Button size="lg" variant="secondary" className="w-full sm:w-auto" onClick={handleShareSummary}>
               <Share2 size={16} /> Share Results
             </Button>

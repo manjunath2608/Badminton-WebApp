@@ -1,6 +1,16 @@
-export const APP_VERSION = '8.3.3';
+export const APP_VERSION = '8.3.4';
 export const BUILD_DATE = '2026-04-30';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '8.3.4',
+    date: '2026-04-30',
+    changes: [
+      'Sidebar status badge and tournament stepper now derive progress from the selected category lane instead of trusting stale stored status',
+      'Child categories with unplayed group matches can no longer appear as Completed while their own group stage is still 0/n',
+      'Dashboard actions, progress, and parent category cards now use the same derived per-category status for consistent navigation cues',
+      'Added regression tests for stale completed categories, group-stage readiness, knockout advancement, and resolved bracket completion',
+    ],
+  },
   {
     version: '8.3.3',
     date: '2026-04-30',

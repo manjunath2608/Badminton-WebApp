@@ -12,6 +12,7 @@ import { formatTournamentStatus } from '../utils/formatters';
 import { Users, Grid3X3, Trophy, ArrowRight, LayoutDashboard } from 'lucide-react';
 import { WinnerPodium } from './WinnerPodium';
 import { getDisplayableTournamentMatches, getTournamentPlacementSummary } from '../utils/tournamentPlacements';
+import { deriveTournamentStatus } from '../utils/tournamentProgress';
 
 interface Props {
   tournament: Tournament; // Parent tournament
@@ -28,19 +29,22 @@ export function ParentDashboardView({ tournament }: Props) {
   const categorySummaries = children.map((child) => {
     const childPairs = getPairsByTournament(child.id);
     const childMatches = getMatchesByTournament(child.id);
+    const childGroups = getGroupsByTournament(child.id);
     const displayableMatches = getDisplayableTournamentMatches(child, childMatches);
     const pairNames = new Map(childPairs.map((pair) => [pair.id, pair.teamName]));
     const placementSummary = getTournamentPlacementSummary(child, childMatches, pairNames);
     const completedMatches = displayableMatches.filter(m => m.status === 'completed' || m.status === 'forfeit').length;
     const totalMatches = displayableMatches.length;
+    const displayStatus = deriveTournamentStatus(child, childGroups, childMatches, childPairs);
 
     return {
       child,
       pairs: childPairs,
       totalMatches,
       completedMatches,
-      groups: getGroupsByTournament(child.id),
+      groups: childGroups,
       placementSummary,
+      displayStatus,
       progress: totalMatches > 0 ? Math.round((completedMatches / totalMatches) * 100) : 0,
     };
   });
@@ -171,7 +175,7 @@ export function ParentDashboardView({ tournament }: Props) {
       <div>
         <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100 mb-3">Category Overview</h3>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {categorySummaries.map(({ child, pairs, totalMatches: childTotal, completedMatches: childCompleted, groups, progress, placementSummary }) => {
+          {categorySummaries.map(({ child, pairs, totalMatches: childTotal, completedMatches: childCompleted, groups, progress, placementSummary, displayStatus }) => {
             const champion = placementSummary.placements.find((entry) => entry.place === 1);
 
             return (
@@ -184,8 +188,8 @@ export function ParentDashboardView({ tournament }: Props) {
                     </span>
                     <span className="font-semibold text-sm text-slate-900 dark:text-slate-100 truncate">{child.categoryLabel}</span>
                   </div>
-                  <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${statusColorMap[child.status] || ''}`}>
-                    {formatTournamentStatus(child.status)}
+                  <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${statusColorMap[displayStatus] || ''}`}>
+                    {formatTournamentStatus(displayStatus)}
                   </span>
                 </div>
 

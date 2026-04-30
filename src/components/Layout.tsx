@@ -1,5 +1,9 @@
 import { Outlet, NavLink, useParams, useNavigate } from 'react-router-dom';
+import { useEffect } from 'react';
 import { useTournamentStore } from '../stores/tournamentStore';
+import { useGroupStore } from '../stores/groupStore';
+import { useMatchStore } from '../stores/matchStore';
+import { usePairStore } from '../stores/pairStore';
 import { LayoutDashboard, Users, Grid3X3, Trophy, Timer, BarChart3, Settings, ChevronLeft, Share2, History, Monitor, LogOut, Megaphone, UserCircle, type LucideIcon } from 'lucide-react';
 import { formatTournamentStatus } from '../utils/formatters';
 import { TournamentStepper } from './TournamentStepper';
@@ -15,6 +19,7 @@ import { ROLE_PERMISSIONS } from '../types/auth';
 import { useMatchNotifications } from '../hooks/useMatchNotifications';
 import { CategorySwitcher } from './CategorySwitcher';
 import { AppBackground } from './AppBackground';
+import { deriveTournamentStatus, shouldSyncDerivedTournamentStatus } from '../utils/tournamentProgress';
 
 const navItems: { to: string; label: string; icon: LucideIcon; adminOnly?: boolean }[] = [
   { to: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -36,12 +41,36 @@ export function Layout() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const tournament = useTournamentStore((s) => (id ? s.tournaments[id] : undefined));
+  const setTournamentStatus = useTournamentStore((s) => s.setTournamentStatus);
+  const groupsRecord = useGroupStore((s) => s.groups);
+  const matchesRecord = useMatchStore((s) => s.matches);
+  const pairsRecord = usePairStore((s) => s.pairs);
   const syncStatus = useSyncStatus();
   const { user, appUser, signOut, isConfigured } = useAuth();
   const { canEditSettings } = usePermissions();
 
   // Auto-trigger match notifications for admin/editor users
   useMatchNotifications(id || '');
+
+  const groups = tournament
+    ? Object.values(groupsRecord).filter((group) => group.tournamentId === tournament.id)
+    : [];
+  const matches = tournament
+    ? Object.values(matchesRecord).filter((match) => match.tournamentId === tournament.id)
+    : [];
+  const pairs = tournament
+    ? Object.values(pairsRecord).filter((pair) => pair.tournamentId === tournament.id && pair.isActive)
+    : [];
+  const displayStatus = tournament
+    ? deriveTournamentStatus(tournament, groups, matches, pairs)
+    : undefined;
+
+  useEffect(() => {
+    if (!tournament || !displayStatus) return;
+    if (shouldSyncDerivedTournamentStatus(tournament, displayStatus)) {
+      setTournamentStatus(tournament.id, displayStatus);
+    }
+  }, [displayStatus, setTournamentStatus, tournament]);
 
   if (!tournament) {
     return (
@@ -84,8 +113,8 @@ export function Layout() {
             <UserCircle size={18} />
           )}
         </button>
-        <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ml-1 ${statusColors[tournament.status] || ''}`}>
-          {formatTournamentStatus(tournament.status)}
+        <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ml-1 ${statusColors[displayStatus || tournament.status] || ''}`}>
+          {formatTournamentStatus(displayStatus || tournament.status)}
         </span>
       </div>
 
@@ -99,15 +128,15 @@ export function Layout() {
             <h1 className="font-bold text-slate-900 dark:text-slate-100 truncate">{tournament.name}</h1>
             <NotificationBell />
           </div>
-          <span className={`inline-block text-xs px-2 py-0.5 rounded-full font-medium mt-1 ${statusColors[tournament.status] || ''}`}>
-            {formatTournamentStatus(tournament.status)}
+          <span className={`inline-block text-xs px-2 py-0.5 rounded-full font-medium mt-1 ${statusColors[displayStatus || tournament.status] || ''}`}>
+            {formatTournamentStatus(displayStatus || tournament.status)}
           </span>
         </div>
 
         {/* Tournament Progress Stepper */}
         <div className="border-b border-slate-100 dark:border-slate-700">
           <TournamentStepper
-            status={tournament.status}
+            status={displayStatus || tournament.status}
             tournamentId={tournament.id}
             parentTournamentId={tournament.parentTournamentId}
             categoryId={tournament.categoryId}
