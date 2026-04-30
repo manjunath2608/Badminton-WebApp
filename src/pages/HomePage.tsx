@@ -14,7 +14,7 @@ import { AppBackground } from '../components/AppBackground';
 import organizerManjunath from '../assets/organizer-manjunath.png';
 import organizerNadia from '../assets/organizer-nadia.jpg';
 import { Plus, Trash2, Search, LayoutTemplate, Archive, LogOut, UserCircle, ShieldCheck, Copy, Crown, Code2, Phone, Mail, Layers, Trophy, Calendar, MapPin, Clock, Activity, ArrowRight } from 'lucide-react';
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import { formatDate, formatDateRange, formatTournamentStatus, formatTournamentType } from '../utils/formatters';
 import { deleteTournamentCascade } from '../utils/tournamentActions';
 import { useToastStore } from '../stores/toastStore';
@@ -52,11 +52,8 @@ export function HomePage() {
   const [statusFilter, setStatusFilter] = useState<TournamentStatus | 'all'>('all');
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [selectedTemplate, setSelectedTemplate] = useState<TournamentTemplate | null>(null);
-
-  // Track if we've ever had data (for skeleton display)
-  const hasLoadedData = useRef(Object.keys(tournaments).length > 0);
-  if (Object.keys(tournaments).length > 0) hasLoadedData.current = true;
-  const showSkeletons = !hasLoadedData.current && syncStatus === 'syncing';
+  const tournamentCount = Object.keys(tournaments).length;
+  const showSkeletons = tournamentCount === 0 && syncStatus === 'syncing';
 
   const list = Object.values(tournaments)
     .filter(t => !t.parentTournamentId) // Hide child sub-tournaments (Tourny Style)
@@ -152,6 +149,8 @@ export function HomePage() {
     { key: 'completed', label: `${statusEmoji.completed} Completed` },
   ];
 
+  const featuredType = featured?.tournamentType ? formatTournamentType(featured.tournamentType) : null;
+
   return (
     <div className="min-h-screen relative overflow-x-hidden">
       {/* App-wide themed background (photo + tone-down overlay) */}
@@ -238,7 +237,7 @@ export function HomePage() {
             className="w-full text-left mb-8 group"
           >
             <div className="relative overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-primary-300 dark:hover:border-primary-600 hover:shadow-md transition-all p-5">
-              <div className="flex items-start gap-4">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
                 <div className={`shrink-0 w-12 h-12 rounded-xl flex items-center justify-center ${liveTournament ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-400' : 'bg-primary-100 text-primary-600 dark:bg-primary-900/40 dark:text-primary-400'}`}>
                   {liveTournament ? <Activity size={22} /> : <Calendar size={22} />}
                 </div>
@@ -251,12 +250,27 @@ export function HomePage() {
                       {formatTournamentStatus(featured.status)}
                     </Badge>
                   </div>
-                  <h3 className="font-bold text-base text-slate-900 dark:text-slate-100 truncate">{featured.name}</h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 truncate">
-                    {featured.venue ? `${featured.venue} · ` : ''}{formatDateRange(featured.startsAt, featured.endsAt, featured.date) || formatDate(featured.date)}
-                  </p>
+                  <h3 className="font-bold text-base text-slate-900 dark:text-slate-100 break-words sm:truncate">{featured.name}</h3>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {featured.venue && (
+                      <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-1 text-[11px] text-slate-600 dark:text-slate-300">
+                        <MapPin size={12} className="shrink-0 text-primary-500" />
+                        <span className="min-w-0 break-words">{featured.venue}</span>
+                      </span>
+                    )}
+                    <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-1 text-[11px] text-slate-600 dark:text-slate-300">
+                      <Calendar size={12} className="shrink-0 text-primary-500" />
+                      <span className="min-w-0 break-words">{formatDateRange(featured.startsAt, featured.endsAt, featured.date) || formatDate(featured.date)}</span>
+                    </span>
+                    {featuredType && (
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-50 dark:bg-primary-900/20 px-2.5 py-1 text-[11px] text-primary-700 dark:text-primary-300">
+                        <span>{featuredType.emoji}</span>
+                        <span>{featuredType.label}</span>
+                      </span>
+                    )}
+                  </div>
                 </div>
-                <ArrowRight size={18} className="shrink-0 text-slate-400 group-hover:text-primary-500 group-hover:translate-x-0.5 transition-all" />
+                <ArrowRight size={18} className="self-end shrink-0 text-slate-400 group-hover:text-primary-500 group-hover:translate-x-0.5 transition-all sm:self-center" />
               </div>
             </div>
           </button>
@@ -455,7 +469,7 @@ export function HomePage() {
                     role="button"
                     tabIndex={0}
                     aria-label={`Open tournament ${t.name}`}
-                    className="flex items-center justify-between p-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded-2xl"
+                    className="p-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded-2xl"
                     onClick={() => navigate(`/tournament/${t.id}`)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
@@ -464,34 +478,60 @@ export function HomePage() {
                       }
                     }}
                   >
-                    <div className="min-w-0">
-                      <h3 className="font-semibold text-slate-900 dark:text-slate-100 truncate">{t.name}</h3>
-                      <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-                        {t.venue ? `${t.venue} \u00b7 ` : ''}{formatDateRange(t.startsAt, t.endsAt, t.date) || formatDate(t.date)}
-                        {t.tournamentType && (() => { const tt = formatTournamentType(t.tournamentType); return <span className="ml-1.5 text-xs text-primary-500 dark:text-primary-400">{tt.emoji} {tt.label}</span>; })()}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      {t.tournyStyleEnabled && (
-                        <Badge variant="purple">
-                          🏸 {t.tournyStyleCategories?.filter(c => c.isActive).length || 0} Categories
-                        </Badge>
-                      )}
-                      <Badge variant={t.status === 'completed' ? 'success' : t.status === 'group_stage' ? 'warning' : t.status === 'knockout' ? 'purple' : 'info'}>
-                        {statusEmoji[t.status] || ''} {formatTournamentStatus(t.status)}
-                      </Badge>
-                      {canCreateTournament && (
-                        <button onClick={(e) => handleDuplicate(e, t.id)}
-                          className="p-1.5 text-slate-400 hover:text-primary-500 hover:bg-primary-50 dark:text-slate-500 dark:hover:text-primary-400 dark:hover:bg-primary-900/20 rounded-lg transition-colors"
-                          title="Duplicate tournament">
-                          <Copy size={16} />
-                        </button>
-                      )}
-                      {canDeleteTournament && (
-                        <button onClick={(e) => { e.stopPropagation(); setDeleteId(t.id); }}
-                          className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:text-slate-500 dark:hover:text-red-400 dark:hover:bg-red-900/20 rounded-lg transition-colors">
-                          <Trash2 size={16} />
-                        </button>
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge variant={t.status === 'completed' ? 'success' : t.status === 'group_stage' ? 'warning' : t.status === 'knockout' ? 'purple' : 'info'}>
+                            {statusEmoji[t.status] || ''} {formatTournamentStatus(t.status)}
+                          </Badge>
+                          {t.tournyStyleEnabled && (
+                            <Badge variant="purple">
+                              🏸 {t.tournyStyleCategories?.filter(c => c.isActive).length || 0} Categories
+                            </Badge>
+                          )}
+                        </div>
+
+                        <h3 className="mt-2 font-semibold text-slate-900 dark:text-slate-100 break-words sm:truncate">{t.name}</h3>
+
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          {t.venue && (
+                            <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-[11px] text-slate-600 dark:text-slate-300">
+                              <MapPin size={12} className="shrink-0 text-primary-500" />
+                              <span className="min-w-0 break-words">{t.venue}</span>
+                            </span>
+                          )}
+                          <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-[11px] text-slate-600 dark:text-slate-300">
+                            <Calendar size={12} className="shrink-0 text-primary-500" />
+                            <span className="min-w-0 break-words">{formatDateRange(t.startsAt, t.endsAt, t.date) || formatDate(t.date)}</span>
+                          </span>
+                          {t.tournamentType && (() => {
+                            const tt = formatTournamentType(t.tournamentType);
+                            return (
+                              <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-50 dark:bg-primary-900/20 px-2.5 py-1 text-[11px] text-primary-700 dark:text-primary-300">
+                                <span>{tt.emoji}</span>
+                                <span>{tt.label}</span>
+                              </span>
+                            );
+                          })()}
+                        </div>
+                      </div>
+
+                      {(canCreateTournament || canDeleteTournament) && (
+                        <div className="flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-700/70 pt-3 sm:border-0 sm:pt-0 sm:pl-3 shrink-0">
+                          {canCreateTournament && (
+                            <button onClick={(e) => handleDuplicate(e, t.id)}
+                              className="p-1.5 text-slate-400 hover:text-primary-500 hover:bg-primary-50 dark:text-slate-500 dark:hover:text-primary-400 dark:hover:bg-primary-900/20 rounded-lg transition-colors"
+                              title="Duplicate tournament">
+                              <Copy size={16} />
+                            </button>
+                          )}
+                          {canDeleteTournament && (
+                            <button onClick={(e) => { e.stopPropagation(); setDeleteId(t.id); }}
+                              className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:text-slate-500 dark:hover:text-red-400 dark:hover:bg-red-900/20 rounded-lg transition-colors">
+                              <Trash2 size={16} />
+                            </button>
+                          )}
+                        </div>
                       )}
                     </div>
                   </div>

@@ -1,6 +1,16 @@
-export const APP_VERSION = '7.5.8';
-export const BUILD_DATE = '2026-04-28';
+export const APP_VERSION = '7.5.9';
+export const BUILD_DATE = '2026-04-30';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '7.5.9',
+    date: '2026-04-30',
+    changes: [
+      'User Management now shows each user’s last login time plus joined date, with a quick summary of how many users were active in the last 30 days',
+      'HomePage tournament cards were redesigned for mobile so status, venue, date, type, and actions no longer fight for the same narrow row',
+      'Featured tournament card now uses wrap-friendly info chips for venue, date, and format, making the main screen easier to scan on phones',
+      'HomePage cleanup: removed ref-based skeleton state tracking in favor of a simpler initial-sync check',
+    ],
+  },
   {
     version: '7.5.8',
     date: '2026-04-28',

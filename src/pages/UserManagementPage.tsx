@@ -9,8 +9,21 @@ import { AppUser, AdminRequest, UserRole, ROLE_PERMISSIONS } from '../types/auth
 import { getAllUsers, updateUserRole } from '../stores/authStore';
 import { subscribeToPendingRequests, approveAdminRequest, denyAdminRequest } from '../stores/adminRequestStore';
 import { useToastStore } from '../stores/toastStore';
-import { Shield, Users, Crown, ChevronLeft, Mail, Phone, Copy, RefreshCw, ShieldCheck, X as XIcon } from 'lucide-react';
+import { formatDistanceToNow } from 'date-fns';
+import { Shield, Users, Crown, ChevronLeft, Mail, Phone, Copy, RefreshCw, ShieldCheck, CalendarDays, Clock3, X as XIcon } from 'lucide-react';
 import { AppBackground } from '../components/AppBackground';
+import { formatDate, formatDateTime } from '../utils/formatters';
+
+function parseIsoDate(value?: string | null): Date | null {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function formatRelativeTimestamp(value?: string | null): string | null {
+  const date = parseIsoDate(value);
+  return date ? formatDistanceToNow(date, { addSuffix: true }) : null;
+}
 
 export function UserManagementPage() {
   const { appUser } = useAuth();
@@ -22,12 +35,33 @@ export function UserManagementPage() {
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [pendingRequests, setPendingRequests] = useState<AdminRequest[]>([]);
   const [processingReqUid, setProcessingReqUid] = useState<string | null>(null);
+  const [activeCutoff] = useState(() => Date.now() - 30 * 24 * 60 * 60 * 1000);
 
   // Whether this is rendered as a standalone page (not inside tournament layout)
   const isStandalone = !tournamentId;
 
+  async function loadUsers() {
+    setLoading(true);
+    const all = await getAllUsers();
+    setUsers(all.sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
+    setLoading(false);
+  }
+
   useEffect(() => {
-    loadUsers();
+    let cancelled = false;
+
+    async function loadInitialUsers() {
+      const all = await getAllUsers();
+      if (cancelled) return;
+      setUsers(all.sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
+      setLoading(false);
+    }
+
+    void loadInitialUsers();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Subscribe to pending admin requests
@@ -60,13 +94,6 @@ export function UserManagementPage() {
       addToast({ type: 'error', message: 'Failed to deny request' });
     }
     setProcessingReqUid(null);
-  };
-
-  const loadUsers = async () => {
-    setLoading(true);
-    const all = await getAllUsers();
-    setUsers(all.sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
-    setLoading(false);
   };
 
   const handleRoleChange = async (uid: string, newRole: UserRole) => {
@@ -146,6 +173,10 @@ export function UserManagementPage() {
 
   const emailCount = users.filter((u) => u.email).length;
   const phoneCount = users.filter((u) => u.phoneNumber).length;
+  const activeLast30Days = users.filter((u) => {
+    const lastLogin = parseIsoDate(u.lastLoginAt);
+    return lastLogin ? lastLogin.getTime() >= activeCutoff : false;
+  }).length;
 
   const content = (
     <div className="max-w-4xl mx-auto space-y-6">
@@ -213,7 +244,7 @@ export function UserManagementPage() {
       <Card>
         <CardHeader
           title="👥 User Management"
-          subtitle={`${users.length} registered user${users.length === 1 ? '' : 's'}`}
+          subtitle={`${users.length} registered user${users.length === 1 ? '' : 's'}${users.length > 0 ? ` · ${activeLast30Days} active in the last 30 days` : ''}`}
           action={
             <Button variant="ghost" size="sm" onClick={loadUsers} disabled={loading}>
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
@@ -241,6 +272,9 @@ export function UserManagementPage() {
             {users.map((u) => {
               const roleInfo = ROLE_PERMISSIONS[u.role];
               const isMe = u.uid === appUser.uid;
+              const memberSince = u.createdAt ? formatDate(u.createdAt) : null;
+              const lastLogin = u.lastLoginAt ? formatDateTime(u.lastLoginAt) : null;
+              const lastLoginRelative = formatRelativeTimestamp(u.lastLoginAt);
               return (
                 <div
                   key={u.uid}
@@ -308,6 +342,20 @@ export function UserManagementPage() {
                         <span>No phone added</span>
                       </div>
                     )}
+                  </div>
+
+                  <div className="mt-2 ml-[52px] flex flex-wrap gap-2">
+                    <div className="flex max-w-full items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-[11px] text-slate-600 dark:text-slate-300">
+                      <CalendarDays size={12} className="text-primary-500 shrink-0" />
+                      <span className="min-w-0 break-words">Joined {memberSince || 'Unknown'}</span>
+                    </div>
+                    <div className="flex max-w-full items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-[11px] text-slate-600 dark:text-slate-300">
+                      <Clock3 size={12} className="text-primary-500 shrink-0" />
+                      <span className="min-w-0 break-words">
+                        Last login {lastLogin || 'Unknown'}
+                        {lastLoginRelative ? ` (${lastLoginRelative})` : ''}
+                      </span>
+                    </div>
                   </div>
                 </div>
               );
