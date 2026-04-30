@@ -150,6 +150,8 @@ export function HomePage() {
   ];
 
   const featuredType = featured?.tournamentType ? formatTournamentType(featured.tournamentType) : null;
+  const listSummary = `${filtered.length} tournament${filtered.length === 1 ? '' : 's'} shown`;
+  const heroActionBase = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 focus:ring-offset-white active:scale-[0.98]';
 
   return (
     <div className="min-h-screen relative overflow-x-hidden">
@@ -157,7 +159,7 @@ export function HomePage() {
       <AppBackground />
 
       {/* ═══ Top bar: transparent so AppBackground image shows through top-to-bottom ═══ */}
-      <header className="sticky top-0 z-30 backdrop-blur-md border-b border-slate-200/40 dark:border-slate-800/40 safe-area-pt">
+      <header className="sticky top-0 z-30 border-b border-white/45 dark:border-slate-800/50 bg-white/36 dark:bg-slate-950/28 backdrop-blur-xl shadow-[0_8px_30px_rgba(15,23,42,0.06)] safe-area-pt">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <img
@@ -208,78 +210,130 @@ export function HomePage() {
       </header>
 
       {/* ═══ Main content (single light flow over photo bg) ═══ */}
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-10 relative">
-        {/* Hero block — centered title + primary actions */}
-        <div className="text-center mb-6 sm:mb-8">
-          <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-slate-100 tracking-tight">
-            Tournament Manager
-          </h2>
-        </div>
-
-        {/* Action buttons — moved up, consistent secondary styling, primary CTA only on Create */}
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10 relative">
         {!showCreate && !showTemplates && (
-          <div className="flex flex-wrap justify-center gap-2 sm:gap-3 mb-8">
-            {canCreateTournament && (
-              <>
-                <Button onClick={() => setShowCreate(true)} size="md"><Plus size={16} /> Create Tournament</Button>
-                <Button variant="secondary" onClick={() => setShowTemplates(true)} size="md"><LayoutTemplate size={16} /> Use Template</Button>
-              </>
-            )}
-            <Button variant="secondary" onClick={() => navigate('/leaderboard')} size="md"><Crown size={16} className="text-amber-500" /> Hall of Fame</Button>
-            <Button variant="secondary" onClick={() => navigate('/archives')} size="md"><Archive size={16} /> History</Button>
-          </div>
-        )}
+          <section className="relative mb-10 overflow-hidden rounded-[2rem] border border-white/60 dark:border-slate-700/70 bg-white/72 dark:bg-slate-900/72 p-5 sm:p-8 shadow-[0_24px_70px_rgba(15,23,42,0.12)] backdrop-blur-xl">
+            <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-r from-primary-100/90 via-white/10 to-amber-100/80 dark:from-primary-900/30 dark:via-slate-900/0 dark:to-amber-900/20" />
+            <div className="absolute -right-12 top-6 h-44 w-44 rounded-full bg-primary-300/20 blur-3xl" />
+            <div className="absolute -left-12 bottom-0 h-40 w-40 rounded-full bg-amber-200/25 blur-3xl" />
+            <div
+              className="absolute inset-0 opacity-[0.06] dark:opacity-[0.08]"
+              style={{
+                backgroundImage: 'linear-gradient(135deg, rgba(37,99,235,0.18) 0%, transparent 30%), radial-gradient(circle at 20% 20%, rgba(245,158,11,0.22) 0, transparent 28%)',
+              }}
+            />
 
-        {/* Featured tournament card */}
-        {featured && !showCreate && !showTemplates && (
-          <button
-            onClick={() => navigate(`/tournament/${featured.id}`)}
-            className="w-full text-left mb-8 group"
-          >
-            <div className="relative overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-primary-300 dark:hover:border-primary-600 hover:shadow-md transition-all p-5">
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-                <div className={`shrink-0 w-12 h-12 rounded-xl flex items-center justify-center ${liveTournament ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-400' : 'bg-primary-100 text-primary-600 dark:bg-primary-900/40 dark:text-primary-400'}`}>
-                  {liveTournament ? <Activity size={22} /> : <Calendar size={22} />}
+            <div className="relative grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(300px,0.9fr)] lg:items-end">
+              <div className="lg:pr-4">
+                <div className="inline-flex items-center gap-2 rounded-full border border-primary-200/80 dark:border-primary-800/60 bg-primary-50/85 dark:bg-primary-900/25 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.24em] text-primary-700 dark:text-primary-300">
+                  <Trophy size={12} />
+                  Shuttle Smashers Club
                 </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap mb-1">
-                    <span className={`text-[10px] font-bold uppercase tracking-wider ${liveTournament ? 'text-emerald-600 dark:text-emerald-400' : 'text-primary-600 dark:text-primary-400'}`}>
-                      {liveTournament ? 'Happening now' : 'Up next'}
-                    </span>
-                    <Badge variant={featured.status === 'group_stage' ? 'warning' : featured.status === 'knockout' ? 'purple' : 'info'} size="sm">
-                      {formatTournamentStatus(featured.status)}
-                    </Badge>
-                  </div>
-                  <h3 className="font-bold text-base text-slate-900 dark:text-slate-100 break-words sm:truncate">{featured.name}</h3>
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    {featured.venue && (
-                      <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-1 text-[11px] text-slate-600 dark:text-slate-300">
-                        <MapPin size={12} className="shrink-0 text-primary-500" />
-                        <span className="min-w-0 break-words">{featured.venue}</span>
-                      </span>
-                    )}
-                    <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-1 text-[11px] text-slate-600 dark:text-slate-300">
-                      <Calendar size={12} className="shrink-0 text-primary-500" />
-                      <span className="min-w-0 break-words">{formatDateRange(featured.startsAt, featured.endsAt, featured.date) || formatDate(featured.date)}</span>
-                    </span>
-                    {featuredType && (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-50 dark:bg-primary-900/20 px-2.5 py-1 text-[11px] text-primary-700 dark:text-primary-300">
-                        <span>{featuredType.emoji}</span>
-                        <span>{featuredType.label}</span>
-                      </span>
-                    )}
-                  </div>
+                <h2 className="mt-4 text-4xl sm:text-5xl font-black tracking-tight leading-none bg-gradient-to-r from-slate-950 via-primary-800 to-slate-700 dark:from-white dark:via-primary-200 dark:to-slate-200 bg-clip-text text-transparent">
+                  Tournament Manager
+                </h2>
+                <p className="mt-4 max-w-2xl text-sm sm:text-base leading-relaxed text-slate-600 dark:text-slate-300">
+                  Run registrations, track match day momentum, and keep every tournament looking organized from first sign-up to final podium.
+                </p>
+
+                <div className="mt-6 flex flex-wrap gap-3">
+                  {canCreateTournament && (
+                    <>
+                      <button
+                        onClick={() => setShowCreate(true)}
+                        className={`${heroActionBase} bg-slate-900 text-white hover:bg-slate-950 shadow-[0_18px_30px_rgba(15,23,42,0.18)]`}
+                      >
+                        <Plus size={16} /> Create Tournament
+                      </button>
+                      <button
+                        onClick={() => setShowTemplates(true)}
+                        className={`${heroActionBase} border border-white/70 dark:border-slate-700/70 bg-white/72 dark:bg-slate-800/72 text-slate-700 dark:text-slate-200 hover:bg-white hover:border-slate-200 shadow-sm shadow-slate-900/5`}
+                      >
+                        <LayoutTemplate size={16} /> Use Template
+                      </button>
+                    </>
+                  )}
+                  <button
+                    onClick={() => navigate('/leaderboard')}
+                    className={`${heroActionBase} border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/88 dark:bg-amber-900/22 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/30 shadow-sm shadow-amber-200/25`}
+                  >
+                    <Crown size={16} /> Hall of Fame
+                  </button>
+                  <button
+                    onClick={() => navigate('/archives')}
+                    className={`${heroActionBase} border border-slate-200/80 dark:border-slate-700/70 bg-slate-50/88 dark:bg-slate-800/72 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/80 shadow-sm shadow-slate-900/5`}
+                  >
+                    <Archive size={16} /> History
+                  </button>
                 </div>
-                <ArrowRight size={18} className="self-end shrink-0 text-slate-400 group-hover:text-primary-500 group-hover:translate-x-0.5 transition-all sm:self-center" />
               </div>
+
+              {featured ? (
+                <button
+                  onClick={() => navigate(`/tournament/${featured.id}`)}
+                  className="w-full text-left group"
+                >
+                  <div className="relative overflow-hidden rounded-[1.75rem] border border-slate-900/10 dark:border-white/10 bg-slate-950/92 dark:bg-slate-900/92 p-5 shadow-[0_28px_60px_rgba(15,23,42,0.28)] transition-all group-hover:-translate-y-0.5 group-hover:shadow-[0_32px_70px_rgba(15,23,42,0.32)]">
+                    <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-r from-primary-500/30 via-sky-400/15 to-amber-300/25" />
+                    <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-primary-400/20 blur-3xl" />
+                    <div className="relative flex flex-col gap-4">
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className={`text-[10px] font-bold uppercase tracking-[0.24em] ${liveTournament ? 'text-emerald-300' : 'text-sky-300'}`}>
+                            {liveTournament ? 'Happening now' : 'Up next'}
+                          </span>
+                          <Badge variant={featured.status === 'group_stage' ? 'warning' : featured.status === 'knockout' ? 'purple' : 'info'} size="sm">
+                            {formatTournamentStatus(featured.status)}
+                          </Badge>
+                        </div>
+                        <ArrowRight size={18} className="shrink-0 text-white/50 group-hover:text-white group-hover:translate-x-0.5 transition-all" />
+                      </div>
+                      <div>
+                        <h3 className="text-xl font-bold text-white break-words">{featured.name}</h3>
+                        <p className="mt-2 text-sm leading-relaxed text-slate-300">
+                          {liveTournament ? 'The current spotlight event. Jump back in and keep the tournament moving.' : 'The next event on deck. Open it to review setup, scheduling, and registrations.'}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {featured.venue && (
+                          <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] text-slate-200">
+                            <MapPin size={12} className="shrink-0 text-sky-300" />
+                            <span className="min-w-0 break-words">{featured.venue}</span>
+                          </span>
+                        )}
+                        <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] text-slate-200">
+                          <Calendar size={12} className="shrink-0 text-sky-300" />
+                          <span className="min-w-0 break-words">{formatDateRange(featured.startsAt, featured.endsAt, featured.date) || formatDate(featured.date)}</span>
+                        </span>
+                        {featuredType && (
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-400/14 px-2.5 py-1 text-[11px] text-primary-100">
+                            <span>{featuredType.emoji}</span>
+                            <span>{featuredType.label}</span>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </button>
+              ) : (
+                <div className="rounded-[1.75rem] border border-dashed border-slate-300/80 dark:border-slate-700/80 bg-white/55 dark:bg-slate-900/55 p-5">
+                  <div className="w-11 h-11 rounded-2xl bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-300 flex items-center justify-center">
+                    <Calendar size={20} />
+                  </div>
+                  <h3 className="mt-4 text-lg font-semibold text-slate-900 dark:text-slate-100">No spotlight tournament yet</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
+                    Once you create or schedule a tournament, it will be highlighted here for quick access on match day.
+                  </p>
+                </div>
+              )}
             </div>
-          </button>
+          </section>
         )}
 
         <div>
         {/* Templates picker / Create form (action buttons live up top now) */}
         {!showCreate && !showTemplates ? null : showTemplates ? (
-          <Card className="mb-6 animate-fadeIn">
+          <Card className="mb-6 animate-fadeIn shadow-[0_20px_60px_rgba(15,23,42,0.10)] border-white/70">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">📋 Choose a Template</h2>
               <Button variant="ghost" size="sm" onClick={() => setShowTemplates(false)}>Cancel</Button>
@@ -313,7 +367,7 @@ export function HomePage() {
             </div>
           </Card>
         ) : (
-          <Card className="mb-6 animate-fadeIn">
+          <Card className="mb-6 animate-fadeIn shadow-[0_20px_60px_rgba(15,23,42,0.10)] border-white/70">
             <div className="flex items-center justify-between mb-5">
               <div>
                 <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Create an event</h2>
@@ -431,32 +485,42 @@ export function HomePage() {
         )}
 
         {list.length > 0 && (
-          <div>
-            <h2 className="text-lg font-semibold text-slate-800 dark:text-slate-200 mb-4">Your Tournaments</h2>
-
-            {/* Search & Filter */}
-            <div className="flex flex-col sm:flex-row gap-3 mb-4">
-              <div className="relative flex-1">
-                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
-                <input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search tournaments..."
-                  className="w-full pl-9 pr-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100"
-                />
+          <section className="rounded-[2rem] border border-white/60 dark:border-slate-700/70 bg-white/70 dark:bg-slate-900/68 p-4 sm:p-6 shadow-[0_24px_70px_rgba(15,23,42,0.10)] backdrop-blur-xl">
+            <div className="flex flex-col gap-4 mb-5">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-slate-400 dark:text-slate-500">Tournament Library</p>
+                  <h2 className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">Your Tournaments</h2>
+                  <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{listSummary}</p>
+                </div>
               </div>
-              <div className="flex gap-1.5 overflow-x-auto">
-                {statusFilters.map(f => (
-                  <button
-                    key={f.key}
-                    onClick={() => setStatusFilter(f.key)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
-                      statusFilter === f.key ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/40 dark:text-primary-400' : 'bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-400 dark:hover:bg-slate-600'
-                    }`}
-                  >
-                    {f.label}
-                  </button>
-                ))}
+              <div className="rounded-[1.5rem] border border-white/70 dark:border-slate-700/70 bg-white/78 dark:bg-slate-800/70 p-3 shadow-sm shadow-slate-900/5">
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <div className="relative flex-1">
+                    <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
+                    <input
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      placeholder="Search tournaments..."
+                      className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white/95 dark:bg-slate-900 dark:text-slate-100"
+                    />
+                  </div>
+                  <div className="flex gap-1.5 overflow-x-auto">
+                    {statusFilters.map(f => (
+                      <button
+                        key={f.key}
+                        onClick={() => setStatusFilter(f.key)}
+                        className={`px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap transition-all ${
+                          statusFilter === f.key
+                            ? 'bg-slate-900 text-white shadow-sm'
+                            : 'bg-slate-100/90 text-slate-600 hover:bg-slate-200 dark:bg-slate-700/80 dark:text-slate-300 dark:hover:bg-slate-600/90'
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -464,7 +528,7 @@ export function HomePage() {
               {filtered.length === 0 ? (
                 <EmptyState icon={Search} title="No tournaments found" description="Try adjusting your search or filter criteria." />
               ) : filtered.map((t) => (
-                <Card key={t.id} className="hover:border-primary-200 dark:hover:border-primary-700 transition-colors cursor-pointer" padding={false}>
+                <Card key={t.id} className="group hover:border-primary-300 dark:hover:border-primary-700 hover:shadow-[0_18px_38px_rgba(15,23,42,0.08)] transition-all cursor-pointer" padding={false}>
                   <div
                     role="button"
                     tabIndex={0}
@@ -479,40 +543,52 @@ export function HomePage() {
                     }}
                   >
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Badge variant={t.status === 'completed' ? 'success' : t.status === 'group_stage' ? 'warning' : t.status === 'knockout' ? 'purple' : 'info'}>
-                            {statusEmoji[t.status] || ''} {formatTournamentStatus(t.status)}
-                          </Badge>
-                          {t.tournyStyleEnabled && (
-                            <Badge variant="purple">
-                              🏸 {t.tournyStyleCategories?.filter(c => c.isActive).length || 0} Categories
-                            </Badge>
-                          )}
+                      <div className="min-w-0 flex flex-1 items-start gap-3">
+                        <div className={`mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${
+                          t.status === 'completed'
+                            ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-300'
+                            : t.status === 'group_stage' || t.status === 'knockout'
+                              ? 'bg-primary-100 text-primary-600 dark:bg-primary-900/30 dark:text-primary-300'
+                              : 'bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-300'
+                        }`}>
+                          {t.status === 'completed' ? <Trophy size={18} /> : t.status === 'group_stage' || t.status === 'knockout' ? <Activity size={18} /> : <Calendar size={18} />}
                         </div>
 
-                        <h3 className="mt-2 font-semibold text-slate-900 dark:text-slate-100 break-words sm:truncate">{t.name}</h3>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Badge variant={t.status === 'completed' ? 'success' : t.status === 'group_stage' ? 'warning' : t.status === 'knockout' ? 'purple' : 'info'}>
+                              {statusEmoji[t.status] || ''} {formatTournamentStatus(t.status)}
+                            </Badge>
+                            {t.tournyStyleEnabled && (
+                              <Badge variant="purple">
+                                🏸 {t.tournyStyleCategories?.filter(c => c.isActive).length || 0} Categories
+                              </Badge>
+                            )}
+                          </div>
 
-                        <div className="mt-3 flex flex-wrap gap-2">
-                          {t.venue && (
-                            <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-[11px] text-slate-600 dark:text-slate-300">
-                              <MapPin size={12} className="shrink-0 text-primary-500" />
-                              <span className="min-w-0 break-words">{t.venue}</span>
-                            </span>
-                          )}
-                          <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-[11px] text-slate-600 dark:text-slate-300">
-                            <Calendar size={12} className="shrink-0 text-primary-500" />
-                            <span className="min-w-0 break-words">{formatDateRange(t.startsAt, t.endsAt, t.date) || formatDate(t.date)}</span>
-                          </span>
-                          {t.tournamentType && (() => {
-                            const tt = formatTournamentType(t.tournamentType);
-                            return (
-                              <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-50 dark:bg-primary-900/20 px-2.5 py-1 text-[11px] text-primary-700 dark:text-primary-300">
-                                <span>{tt.emoji}</span>
-                                <span>{tt.label}</span>
+                          <h3 className="mt-2 font-semibold text-slate-900 dark:text-slate-100 break-words sm:truncate">{t.name}</h3>
+
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            {t.venue && (
+                              <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-[11px] text-slate-600 dark:text-slate-300">
+                                <MapPin size={12} className="shrink-0 text-primary-500" />
+                                <span className="min-w-0 break-words">{t.venue}</span>
                               </span>
-                            );
-                          })()}
+                            )}
+                            <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-[11px] text-slate-600 dark:text-slate-300">
+                              <Calendar size={12} className="shrink-0 text-primary-500" />
+                              <span className="min-w-0 break-words">{formatDateRange(t.startsAt, t.endsAt, t.date) || formatDate(t.date)}</span>
+                            </span>
+                            {t.tournamentType && (() => {
+                              const tt = formatTournamentType(t.tournamentType);
+                              return (
+                                <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-50 dark:bg-primary-900/20 px-2.5 py-1 text-[11px] text-primary-700 dark:text-primary-300">
+                                  <span>{tt.emoji}</span>
+                                  <span>{tt.label}</span>
+                                </span>
+                              );
+                            })()}
+                          </div>
                         </div>
                       </div>
 
@@ -538,7 +614,7 @@ export function HomePage() {
                 </Card>
               ))}
             </div>
-          </div>
+          </section>
         )}
 
         {/* No tournaments + viewer message */}

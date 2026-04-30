@@ -1,6 +1,16 @@
-export const APP_VERSION = '7.5.9';
+export const APP_VERSION = '7.5.10';
 export const BUILD_DATE = '2026-04-30';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '7.5.10',
+    date: '2026-04-30',
+    changes: [
+      'HomePage visual design pass — new glass hero, richer spotlight card, calmer header treatment, and stronger button hierarchy for a more premium first impression',
+      'Primary actions on HomePage were restyled with clearer color roles: Create is high-contrast dark, Hall of Fame gets a warm amber accent, and supporting actions sit on softer frosted surfaces',
+      'Tournament Library now sits in a dedicated frosted panel with cleaner search/filter controls and more scannable tournament cards',
+      'Tournament rows gained status icon tiles and softer depth so the page feels more intentional on both mobile and desktop',
+    ],
+  },
   {
     version: '7.5.9',
     date: '2026-04-30',
