@@ -106,7 +106,13 @@ export function Layout() {
 
         {/* Tournament Progress Stepper */}
         <div className="border-b border-slate-100 dark:border-slate-700">
-          <TournamentStepper status={tournament.status} />
+          <TournamentStepper
+            status={tournament.status}
+            tournamentId={tournament.id}
+            parentTournamentId={tournament.parentTournamentId}
+            categoryId={tournament.categoryId}
+            canEditSettings={canEditSettings}
+          />
         </div>
 
         {/* Category Switcher for Tourny Style tournaments */}
