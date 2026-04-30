@@ -1,6 +1,16 @@
-export const APP_VERSION = '8.3.2';
+export const APP_VERSION = '8.3.3';
 export const BUILD_DATE = '2026-04-30';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '8.3.3',
+    date: '2026-04-30',
+    changes: [
+      'Finished category dashboards now replace the empty Upcoming Matches panel with a polished winners podium',
+      'Tourny Style parent dashboard now shows completed category podiums and champion callouts per category',
+      'Dashboard match counts and recent results now ignore automatic BYE matches so rows like "Team vs ?" do not appear',
+      'Added shared placement helpers and regression tests for bracket, round-robin playoff, and displayable match summaries',
+    ],
+  },
   {
     version: '8.3.2',
     date: '2026-04-30',

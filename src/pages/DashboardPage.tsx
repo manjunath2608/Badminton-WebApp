@@ -17,6 +17,8 @@ import { exportTournamentSummaryText, exportResultsCSV, exportScheduleCSV, share
 import { useToastStore } from '../stores/toastStore';
 import { ParentDashboardView } from '../components/ParentDashboardView';
 import { VenueMap } from '../components/VenueMap';
+import { WinnerPodium } from '../components/WinnerPodium';
+import { getDisplayableTournamentMatches, getTournamentPlacementSummary } from '../utils/tournamentPlacements';
 
 export function DashboardPage() {
   const { id: tid } = useParams<{ id: string }>();
@@ -41,6 +43,7 @@ export function DashboardPage() {
   const courts = getCourtsByTournament(tid);
   const pairs = getPairsByTournament(tid);
   const allTournamentMatches = getMatchesByTournament(tid);
+  const pairNames = new Map(pairs.map((pair) => [pair.id, pair.teamName]));
 
   const groupIdSet = new Set(groups.map((g) => g.id));
   const groupMatchIdSet = new Set<string>();
@@ -79,7 +82,11 @@ export function DashboardPage() {
     ...Array.from(activeKnockoutMatchIdSet),
   ]);
 
-  const allM = allTournamentMatches.filter((m) => activeMatchIdSet.has(m.id));
+  const allM = getDisplayableTournamentMatches(
+    tournament,
+    allTournamentMatches.filter((m) => activeMatchIdSet.has(m.id))
+  );
+  const placementSummary = getTournamentPlacementSummary(tournament, allTournamentMatches, pairNames);
   const totalMatches = allM.length;
   const completedMatches = allM.filter((m) => m.status === 'completed' || m.status === 'forfeit').length;
   const checkedInCount = pairs.filter((pair) => pair.checkedIn).length;
@@ -99,6 +106,9 @@ export function DashboardPage() {
         .filter((m) => m.status === 'scheduled' || m.status === 'in_progress')
         .sort((a, b) => (a.scheduledTime || '').localeCompare(b.scheduledTime || '') || (a.round || 0) - (b.round || 0))
         .slice(0, 10);
+  const showWinnerSummary = upcoming.length === 0
+    && placementSummary.complete
+    && placementSummary.placements.length > 0;
   const recent = allM
     .filter((m) => m.status === 'completed' || m.status === 'forfeit')
     .sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''))
@@ -362,8 +372,18 @@ export function DashboardPage() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
-          <CardHeader title="Upcoming Matches" action={<Button variant="ghost" size="sm" onClick={() => navigate(`/tournament/${tid}/groups`)}>View All <ArrowRight size={14} /></Button>} />
-          {upcoming.length === 0 ? <p className="text-sm text-slate-500 dark:text-slate-400 py-4 text-center">No upcoming matches</p> : (
+          <CardHeader
+            title={showWinnerSummary ? 'Winners' : 'Upcoming Matches'}
+            subtitle={showWinnerSummary ? `${tournament.categoryLabel || tournament.name} is complete` : undefined}
+            action={!showWinnerSummary && <Button variant="ghost" size="sm" onClick={() => navigate(`/tournament/${tid}/groups`)}>View All <ArrowRight size={14} /></Button>}
+          />
+          {showWinnerSummary ? (
+            <WinnerPodium
+              placements={placementSummary.placements}
+              compact
+              subtitle="Final podium"
+            />
+          ) : upcoming.length === 0 ? <p className="text-sm text-slate-500 dark:text-slate-400 py-4 text-center">No upcoming matches</p> : (
             <div className="space-y-2">{upcoming.map(m => (
               <div key={m.id} className="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 dark:bg-slate-700/30">
                 <div className="text-sm"><span className="font-medium dark:text-slate-200">{getPair(m.pair1Id)?.teamName || '?'}</span><span className="text-slate-400 dark:text-slate-500 mx-2">vs</span><span className="font-medium dark:text-slate-200">{getPair(m.pair2Id)?.teamName || '?'}</span></div>

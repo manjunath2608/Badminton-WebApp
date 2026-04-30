@@ -10,6 +10,8 @@ import { HeaderChip, PageHeader } from './common/PageHeader';
 import { Tournament } from '../types';
 import { formatTournamentStatus } from '../utils/formatters';
 import { Users, Grid3X3, Trophy, ArrowRight, LayoutDashboard } from 'lucide-react';
+import { WinnerPodium } from './WinnerPodium';
+import { getDisplayableTournamentMatches, getTournamentPlacementSummary } from '../utils/tournamentPlacements';
 
 interface Props {
   tournament: Tournament; // Parent tournament
@@ -23,12 +25,32 @@ export function ParentDashboardView({ tournament }: Props) {
   const { getGroupsByTournament } = useGroupStore();
 
   const children = getChildTournaments(tournament.id);
-  // Aggregate stats
-  const totalPairs = children.reduce((sum, c) => sum + getPairsByTournament(c.id).length, 0);
-  const totalMatches = children.reduce((sum, c) => sum + getMatchesByTournament(c.id).length, 0);
-  const completedMatches = children.reduce((sum, c) =>
-    sum + getMatchesByTournament(c.id).filter(m => m.status === 'completed' || m.status === 'forfeit').length, 0);
-  const totalGroups = children.reduce((sum, c) => sum + getGroupsByTournament(c.id).length, 0);
+  const categorySummaries = children.map((child) => {
+    const childPairs = getPairsByTournament(child.id);
+    const childMatches = getMatchesByTournament(child.id);
+    const displayableMatches = getDisplayableTournamentMatches(child, childMatches);
+    const pairNames = new Map(childPairs.map((pair) => [pair.id, pair.teamName]));
+    const placementSummary = getTournamentPlacementSummary(child, childMatches, pairNames);
+    const completedMatches = displayableMatches.filter(m => m.status === 'completed' || m.status === 'forfeit').length;
+    const totalMatches = displayableMatches.length;
+
+    return {
+      child,
+      pairs: childPairs,
+      totalMatches,
+      completedMatches,
+      groups: getGroupsByTournament(child.id),
+      placementSummary,
+      progress: totalMatches > 0 ? Math.round((completedMatches / totalMatches) * 100) : 0,
+    };
+  });
+  const completedCategorySummaries = categorySummaries.filter(
+    (summary) => summary.placementSummary.complete && summary.placementSummary.placements.length > 0
+  );
+  const totalPairs = categorySummaries.reduce((sum, summary) => sum + summary.pairs.length, 0);
+  const totalMatches = categorySummaries.reduce((sum, summary) => sum + summary.totalMatches, 0);
+  const completedMatches = categorySummaries.reduce((sum, summary) => sum + summary.completedMatches, 0);
+  const totalGroups = categorySummaries.reduce((sum, summary) => sum + summary.groups.length, 0);
   const pct = totalMatches > 0 ? Math.round((completedMatches / totalMatches) * 100) : 0;
 
   if (children.length === 0) {
@@ -116,17 +138,41 @@ export function ParentDashboardView({ tournament }: Props) {
         </Card>
       </div>
 
+      {completedCategorySummaries.length > 0 && (
+        <div>
+          <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Category Winners</h3>
+              <p className="text-sm text-slate-500 dark:text-slate-400">
+                Completed categories are shown with their final podium.
+              </p>
+            </div>
+            <span className="text-xs font-semibold uppercase tracking-[0.16em] text-amber-700 dark:text-amber-300">
+              {completedCategorySummaries.length}/{children.length} complete
+            </span>
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            {completedCategorySummaries.map(({ child, placementSummary }) => (
+              <button key={child.id} type="button" className="w-full text-left" onClick={() => navigate(`/tournament/${child.id}/dashboard`)}>
+                <WinnerPodium
+                  placements={placementSummary.placements}
+                  title={child.categoryLabel || child.name}
+                  subtitle={child.categoryLabel || child.name}
+                  compact
+                  className="cursor-pointer transition-transform hover:-translate-y-0.5"
+                />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Category cards */}
       <div>
         <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100 mb-3">Category Overview</h3>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {children.map(child => {
-            const childPairs = getPairsByTournament(child.id).length;
-            const childMatches = getMatchesByTournament(child.id);
-            const childTotal = childMatches.length;
-            const childCompleted = childMatches.filter(m => m.status === 'completed' || m.status === 'forfeit').length;
-            const childGroups = getGroupsByTournament(child.id).length;
-            const childPct = childTotal > 0 ? Math.round((childCompleted / childTotal) * 100) : 0;
+          {categorySummaries.map(({ child, pairs, totalMatches: childTotal, completedMatches: childCompleted, groups, progress, placementSummary }) => {
+            const champion = placementSummary.placements.find((entry) => entry.place === 1);
 
             return (
               <div key={child.id} className="cursor-pointer group" onClick={() => navigate(`/tournament/${child.id}/dashboard`)}>
@@ -145,11 +191,11 @@ export function ParentDashboardView({ tournament }: Props) {
 
                 <div className="grid grid-cols-3 gap-2 text-center mb-3">
                   <div>
-                    <div className="text-lg font-bold text-slate-900 dark:text-slate-100">{childPairs}</div>
+                    <div className="text-lg font-bold text-slate-900 dark:text-slate-100">{pairs.length}</div>
                     <div className="text-[10px] text-slate-400 dark:text-slate-500">Teams</div>
                   </div>
                   <div>
-                    <div className="text-lg font-bold text-slate-900 dark:text-slate-100">{childGroups}</div>
+                    <div className="text-lg font-bold text-slate-900 dark:text-slate-100">{groups.length}</div>
                     <div className="text-[10px] text-slate-400 dark:text-slate-500">Groups</div>
                   </div>
                   <div>
@@ -160,7 +206,14 @@ export function ParentDashboardView({ tournament }: Props) {
 
                 {childTotal > 0 && (
                   <div className="h-1.5 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
-                    <div className="h-full bg-gradient-to-r from-primary-500 to-primary-400 rounded-full transition-all duration-700" style={{ width: `${childPct}%` }} />
+                    <div className="h-full bg-gradient-to-r from-primary-500 to-primary-400 rounded-full transition-all duration-700" style={{ width: `${progress}%` }} />
+                  </div>
+                )}
+
+                {champion && (
+                  <div className="mt-3 rounded-xl border border-amber-200/80 bg-amber-50/70 p-2.5 dark:border-amber-700/60 dark:bg-amber-900/20">
+                    <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-amber-700 dark:text-amber-300">Champion</div>
+                    <div className="truncate text-sm font-extrabold text-amber-950 dark:text-amber-100">{champion.teamName}</div>
                   </div>
                 )}
 
