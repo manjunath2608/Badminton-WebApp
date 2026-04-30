@@ -162,17 +162,17 @@ export function TournamentSetupPage() {
 
       if (activeCategories.length === 0) {
         addToast({ type: 'error', message: 'Add at least one active category before saving' });
-        return;
+        return false;
       }
 
       if (categoryNames.some(name => !name)) {
         addToast({ type: 'error', message: 'Name every category before saving' });
-        return;
+        return false;
       }
 
       if (duplicateCategoryName) {
         addToast({ type: 'error', message: `Rename duplicate category "${duplicateCategoryName}" before saving` });
-        return;
+        return false;
       }
     }
 
@@ -229,6 +229,13 @@ export function TournamentSetupPage() {
     }
 
     addToast({ type: 'success', message: 'Tournament settings saved' });
+    return true;
+  };
+
+  const handleSaveAndGoToRegistration = () => {
+    if (handleSave()) {
+      navigate(`/tournament/${id}/registration`);
+    }
   };
 
   const handleSaveTemplate = () => {
@@ -616,7 +623,7 @@ export function TournamentSetupPage() {
       <div className="rounded-[1.75rem] border border-white/70 dark:border-slate-700/70 bg-white/78 dark:bg-slate-900/76 p-4 shadow-[0_20px_60px_rgba(15,23,42,0.10)] backdrop-blur-xl">
         <div className="flex items-center gap-4 flex-wrap">
           <Button onClick={handleSave}>Save Settings</Button>
-          <Button variant="secondary" onClick={() => navigate(`/tournament/${id}/registration`)}>Go to Registration →</Button>
+          <Button variant="secondary" onClick={handleSaveAndGoToRegistration}>Go to Registration →</Button>
           <Button variant="ghost" onClick={() => setShowSaveTemplate(true)}>
             <BookmarkPlus size={16} /> Save as Template
           </Button>
