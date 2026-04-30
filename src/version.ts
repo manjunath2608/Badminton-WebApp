@@ -1,6 +1,16 @@
-export const APP_VERSION = '7.5.10';
+export const APP_VERSION = '8.0';
 export const BUILD_DATE = '2026-04-30';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '8.0',
+    date: '2026-04-30',
+    changes: [
+      'HomePage hero title spacing adjusted so descenders like the "g" in "Manager" no longer clip',
+      'Create Tournament flow on HomePage redesigned with richer glass panels, clearer section grouping, and stronger visual hierarchy for template selection, event mode, scheduling, and venue setup',
+      'Tournament Setup page received the same design language with a premium setup hero, softer surfaced cards, cleaner grouped controls, and a more polished save/action area',
+      'Tournament creation now feels visually consistent from landing page entry to full setup editing, making this a full visual refresh release',
+    ],
+  },
   {
     version: '7.5.10',
     date: '2026-04-30',

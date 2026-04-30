@@ -152,6 +152,9 @@ export function HomePage() {
   const featuredType = featured?.tournamentType ? formatTournamentType(featured.tournamentType) : null;
   const listSummary = `${filtered.length} tournament${filtered.length === 1 ? '' : 's'} shown`;
   const heroActionBase = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 focus:ring-offset-white active:scale-[0.98]';
+  const floatingFormCard = 'relative overflow-hidden rounded-[2rem] border border-white/70 dark:border-slate-700/70 bg-white/76 dark:bg-slate-900/76 shadow-[0_24px_70px_rgba(15,23,42,0.12)] backdrop-blur-xl';
+  const formPanel = 'rounded-[1.4rem] border border-white/80 dark:border-slate-700/70 bg-white/82 dark:bg-slate-800/78 p-4 shadow-sm shadow-slate-900/5';
+  const sectionEyebrow = 'text-[11px] font-semibold uppercase tracking-[0.24em] text-slate-400 dark:text-slate-500';
 
   return (
     <div className="min-h-screen relative overflow-x-hidden">
@@ -229,7 +232,7 @@ export function HomePage() {
                   <Trophy size={12} />
                   Shuttle Smashers Club
                 </div>
-                <h2 className="mt-4 text-4xl sm:text-5xl font-black tracking-tight leading-none bg-gradient-to-r from-slate-950 via-primary-800 to-slate-700 dark:from-white dark:via-primary-200 dark:to-slate-200 bg-clip-text text-transparent">
+                <h2 className="mt-4 pb-1 text-4xl sm:text-5xl font-black tracking-tight leading-[0.94] bg-gradient-to-r from-slate-950 via-primary-800 to-slate-700 dark:from-white dark:via-primary-200 dark:to-slate-200 bg-clip-text text-transparent">
                   Tournament Manager
                 </h2>
                 <p className="mt-4 max-w-2xl text-sm sm:text-base leading-relaxed text-slate-600 dark:text-slate-300">
@@ -333,144 +336,191 @@ export function HomePage() {
         <div>
         {/* Templates picker / Create form (action buttons live up top now) */}
         {!showCreate && !showTemplates ? null : showTemplates ? (
-          <Card className="mb-6 animate-fadeIn shadow-[0_20px_60px_rgba(15,23,42,0.10)] border-white/70">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">📋 Choose a Template</h2>
-              <Button variant="ghost" size="sm" onClick={() => setShowTemplates(false)}>Cancel</Button>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {templates.map(t => (
-                <button key={t.id} onClick={() => handleUseTemplate(t)}
-                  className="text-left p-4 rounded-xl border-2 border-slate-200 dark:border-slate-700 hover:border-primary-300 dark:hover:border-primary-600 bg-white dark:bg-slate-800 hover:bg-primary-50/50 dark:hover:bg-primary-900/20 transition-all group">
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <span className="text-xl">{t.icon}</span>
-                    <span className="font-semibold text-slate-900 dark:text-slate-100 group-hover:text-primary-700 dark:group-hover:text-primary-400">{t.name}</span>
-                    {t.isBuiltIn && <Badge variant="default" size="sm">Built-in</Badge>}
-                  </div>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">{t.description}</p>
-                  <div className="mt-2 flex gap-2 text-xs text-slate-400 dark:text-slate-500">
-                    <span>{t.settings.pointsPerSet}pts</span>
-                    <span>·</span>
-                    <span>{t.settings.numberOfSets === 1 ? '1 set' : `Best of ${t.settings.numberOfSets}`}</span>
-                    <span>·</span>
-                    <span>{t.numberOfCourts} courts</span>
-                    <span>·</span>
-                    <span>{t.settings.numberOfGroups} groups</span>
-                  </div>
-                </button>
-              ))}
-            </div>
-            <div className="mt-4 text-center">
-              <Button variant="ghost" onClick={() => { setShowTemplates(false); setShowCreate(true); }}>
-                Or create from scratch →
-              </Button>
+          <Card className={`${floatingFormCard} mb-6 animate-fadeIn`} padding={false}>
+            <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-r from-primary-100/90 via-white/10 to-amber-100/75 dark:from-primary-900/30 dark:via-slate-900/0 dark:to-amber-900/20" />
+            <div className="relative p-5 sm:p-6">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between mb-6">
+                <div>
+                  <p className={sectionEyebrow}>Quick Start</p>
+                  <h2 className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">Choose a Template</h2>
+                  <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                    Start from a tested tournament structure, then tweak only the details that matter for this event.
+                  </p>
+                </div>
+                <Button variant="ghost" size="sm" onClick={() => setShowTemplates(false)}>Cancel</Button>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                {templates.map(t => (
+                  <button
+                    key={t.id}
+                    onClick={() => handleUseTemplate(t)}
+                    className={`${formPanel} text-left transition-all hover:-translate-y-0.5 hover:border-primary-300 dark:hover:border-primary-600 hover:bg-primary-50/40 dark:hover:bg-primary-900/16 group`}
+                  >
+                    <div className="flex items-start gap-3">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary-100 dark:bg-primary-900/30 text-xl">
+                        {t.icon}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-slate-900 dark:text-slate-100 group-hover:text-primary-700 dark:group-hover:text-primary-300">{t.name}</span>
+                          {t.isBuiltIn && <Badge variant="default" size="sm">Built-in</Badge>}
+                        </div>
+                        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400 leading-relaxed">{t.description}</p>
+                      </div>
+                    </div>
+                    <div className="mt-4 flex flex-wrap gap-2 text-[11px]">
+                      <span className="rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">{t.settings.pointsPerSet} pts</span>
+                      <span className="rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">{t.settings.numberOfSets === 1 ? '1 set' : `Best of ${t.settings.numberOfSets}`}</span>
+                      <span className="rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">{t.numberOfCourts} courts</span>
+                      <span className="rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">{t.settings.numberOfGroups} groups</span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+
+              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/70 dark:border-slate-700/60 pt-4">
+                <p className="text-sm text-slate-500 dark:text-slate-400">Prefer full control? Start blank and shape the event from scratch.</p>
+                <Button variant="ghost" onClick={() => { setShowTemplates(false); setShowCreate(true); }}>
+                  Or create from scratch →
+                </Button>
+              </div>
             </div>
           </Card>
         ) : (
-          <Card className="mb-6 animate-fadeIn shadow-[0_20px_60px_rgba(15,23,42,0.10)] border-white/70">
-            <div className="flex items-center justify-between mb-5">
-              <div>
-                <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Create an event</h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  {selectedTemplate ? `From template: ${selectedTemplate.name}` : "Configure once, run smoothly"}
-                </p>
+          <Card className={`${floatingFormCard} mb-6 animate-fadeIn`} padding={false}>
+            <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-r from-primary-100/95 via-white/10 to-amber-100/80 dark:from-primary-900/30 dark:via-slate-900/0 dark:to-amber-900/20" />
+            <div className="relative p-5 sm:p-6">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between mb-6">
+                <div>
+                  <p className={sectionEyebrow}>Create Tournament</p>
+                  <h2 className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">Create an event</h2>
+                  <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                    {selectedTemplate ? `Starting from ${selectedTemplate.name}. You can still adjust everything before saving.` : 'Set the format, timing, and venue once, then move straight into registration.'}
+                  </p>
+                </div>
+                {selectedTemplate && (
+                  <Button variant="ghost" size="sm" onClick={() => setSelectedTemplate(null)}>Clear template</Button>
+                )}
               </div>
-              {selectedTemplate && (
-                <Button variant="ghost" size="sm" onClick={() => setSelectedTemplate(null)}>Clear template</Button>
-              )}
-            </div>
 
-            {/* Event name */}
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">What's the name of your event?</label>
-              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Spring Championship 2026"
-                className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100" autoFocus />
-            </div>
+              <div className="grid gap-4 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
+                <div className="space-y-4">
+                  <div className={formPanel}>
+                    <p className={sectionEyebrow}>Identity</p>
+                    <label className="mt-3 block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">What's the name of your event?</label>
+                    <input
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="e.g. Spring Championship 2026"
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100"
+                      autoFocus
+                    />
+                  </div>
 
-            {/* Event mode picker */}
-            <div className="mb-5">
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">What type of event?</label>
-              <div className="grid sm:grid-cols-2 gap-3">
-                {([
-                  { value: 'shuttle_smashers' as const, label: 'Shuttle Smashers', icon: Trophy, desc: 'One bracket — quick weekly game' },
-                  { value: 'tourny_style' as const, label: 'Tourny Style', icon: Layers, desc: 'Multi-category event with skill tiers' },
-                ]).map(opt => {
-                  const selected = eventMode === opt.value;
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => setEventMode(opt.value)}
-                      className={`text-left p-4 rounded-xl border-2 transition-all ${
-                        selected
-                          ? 'border-primary-500 dark:border-primary-400 bg-primary-50 dark:bg-primary-900/20'
-                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5 mb-1">
-                        <span className={`flex items-center justify-center w-9 h-9 rounded-lg ${selected ? 'bg-primary-600 text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400'}`}>
-                          <opt.icon size={18} />
-                        </span>
-                        <span className={`font-semibold text-sm ${selected ? 'text-primary-700 dark:text-primary-300' : 'text-slate-800 dark:text-slate-200'}`}>{opt.label}</span>
-                        {selected && <span className="ml-auto text-xs font-medium text-primary-600 dark:text-primary-400">Selected</span>}
+                  <div className={formPanel}>
+                    <p className={sectionEyebrow}>Event Mode</p>
+                    <label className="mt-3 block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">What type of event?</label>
+                    <div className="grid sm:grid-cols-2 gap-3">
+                      {([
+                        { value: 'shuttle_smashers' as const, label: 'Shuttle Smashers', icon: Trophy, desc: 'One bracket — quick weekly game' },
+                        { value: 'tourny_style' as const, label: 'Tourny Style', icon: Layers, desc: 'Multi-category event with skill tiers' },
+                      ]).map(opt => {
+                        const selected = eventMode === opt.value;
+                        return (
+                          <button
+                            key={opt.value}
+                            type="button"
+                            onClick={() => setEventMode(opt.value)}
+                            className={`text-left p-4 rounded-[1.2rem] border-2 transition-all ${
+                              selected
+                                ? 'border-primary-500 dark:border-primary-400 bg-primary-50 dark:bg-primary-900/20 shadow-sm shadow-primary-200/40'
+                                : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5 mb-1">
+                              <span className={`flex items-center justify-center w-10 h-10 rounded-2xl ${selected ? 'bg-primary-600 text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400'}`}>
+                                <opt.icon size={18} />
+                              </span>
+                              <span className={`font-semibold text-sm ${selected ? 'text-primary-700 dark:text-primary-300' : 'text-slate-800 dark:text-slate-200'}`}>{opt.label}</span>
+                              {selected && <span className="ml-auto text-xs font-medium text-primary-600 dark:text-primary-400">Selected</span>}
+                            </div>
+                            <p className="text-xs text-slate-500 dark:text-slate-400 ml-12">{opt.desc}</p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className={formPanel}>
+                    <p className={sectionEyebrow}>Sport</p>
+                    <label className="mt-3 block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">What sport will be played?</label>
+                    <div className="w-full px-3.5 py-3 rounded-xl border border-slate-200 dark:border-slate-600 bg-slate-50/90 dark:bg-slate-900/60 text-sm text-slate-700 dark:text-slate-300 flex items-center gap-2">
+                      <span>🏸</span> Badminton
+                      <span className="ml-auto text-[10px] text-slate-400">More sports coming soon</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  <div className={formPanel}>
+                    <p className={sectionEyebrow}>Schedule</p>
+                    <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"><Calendar size={12} className="inline mr-1" /> Starts</label>
+                        <div className="grid grid-cols-2 gap-2">
+                          <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)}
+                            className="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100" />
+                          <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)}
+                            className="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100" />
+                        </div>
                       </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 ml-11">{opt.desc}</p>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+                      <div>
+                        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"><Clock size={12} className="inline mr-1" /> Ends</label>
+                        <div className="grid grid-cols-2 gap-2">
+                          <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)}
+                            className="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100" />
+                          <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)}
+                            className="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100" />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
 
-            {/* Sport (locked for now) */}
-            <div className="mb-4">
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">What sport will be played?</label>
-              <div className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-900/60 text-sm text-slate-700 dark:text-slate-300 flex items-center gap-2">
-                <span>🏸</span> Badminton
-                <span className="ml-auto text-[10px] text-slate-400">More sports coming soon</span>
-              </div>
-            </div>
+                  <div className={formPanel}>
+                    <p className={sectionEyebrow}>Venue</p>
+                    <label className="mt-3 block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"><MapPin size={12} className="inline mr-1" /> Where will it be played?</label>
+                    <VenueSearch
+                      value={venue}
+                      onChange={(v) => { setVenue(v); setVenueLat(undefined); setVenueLon(undefined); }}
+                      onSelect={(s) => { setVenue(s.name); setVenueLat(s.lat); setVenueLon(s.lon); }}
+                      placeholder="Type to search a venue (or just type freely)"
+                    />
+                    {venueLat !== undefined && venueLon !== undefined && (
+                      <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-2">
+                        Pinned · {venueLat.toFixed(4)}, {venueLon.toFixed(4)}
+                      </p>
+                    )}
+                  </div>
 
-            {/* Start date + time */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
-              <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"><Calendar size={12} className="inline mr-1" /> Starts</label>
-                <div className="grid grid-cols-2 gap-2">
-                  <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)}
-                    className="px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100" />
-                  <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)}
-                    className="px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100" />
+                  {selectedTemplate && (
+                    <div className="rounded-[1.4rem] border border-primary-200/70 dark:border-primary-800/50 bg-primary-50/78 dark:bg-primary-900/18 p-4">
+                      <p className={sectionEyebrow}>Template Summary</p>
+                      <div className="mt-3 flex flex-wrap gap-2 text-[11px]">
+                        <span className="rounded-full bg-white/80 dark:bg-slate-800/80 px-2.5 py-1 text-primary-700 dark:text-primary-200">{selectedTemplate.name}</span>
+                        <span className="rounded-full bg-white/80 dark:bg-slate-800/80 px-2.5 py-1 text-slate-600 dark:text-slate-300">{selectedTemplate.numberOfCourts} courts</span>
+                        <span className="rounded-full bg-white/80 dark:bg-slate-800/80 px-2.5 py-1 text-slate-600 dark:text-slate-300">{selectedTemplate.settings.pointsPerSet} pts</span>
+                        <span className="rounded-full bg-white/80 dark:bg-slate-800/80 px-2.5 py-1 text-slate-600 dark:text-slate-300">{selectedTemplate.settings.numberOfSets === 1 ? '1 set' : `Best of ${selectedTemplate.settings.numberOfSets}`}</span>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
-              <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"><Clock size={12} className="inline mr-1" /> Ends</label>
-                <div className="grid grid-cols-2 gap-2">
-                  <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)}
-                    className="px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100" />
-                  <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)}
-                    className="px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100" />
-                </div>
+
+              <div className="mt-6 flex flex-wrap items-center gap-3 border-t border-white/70 dark:border-slate-700/60 pt-5">
+                <Button onClick={handleCreate} disabled={!name.trim()}>Create Tournament</Button>
+                <Button variant="ghost" onClick={() => { setShowCreate(false); setSelectedTemplate(null); }}>Cancel</Button>
               </div>
-            </div>
-
-            {/* Venue (with OSM autocomplete) */}
-            <div className="mb-5">
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"><MapPin size={12} className="inline mr-1" /> Venue</label>
-              <VenueSearch
-                value={venue}
-                onChange={(v) => { setVenue(v); setVenueLat(undefined); setVenueLon(undefined); }}
-                onSelect={(s) => { setVenue(s.name); setVenueLat(s.lat); setVenueLon(s.lon); }}
-                placeholder="Type to search a venue (or just type freely)"
-              />
-              {venueLat !== undefined && venueLon !== undefined && (
-                <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-1">
-                  Pinned · {venueLat.toFixed(4)}, {venueLon.toFixed(4)}
-                </p>
-              )}
-            </div>
-
-            <div className="flex gap-3">
-              <Button onClick={handleCreate} disabled={!name.trim()}>Create</Button>
-              <Button variant="ghost" onClick={() => { setShowCreate(false); setSelectedTemplate(null); }}>Cancel</Button>
             </div>
           </Card>
         )}

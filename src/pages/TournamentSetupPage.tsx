@@ -8,7 +8,7 @@ import { Button } from '../components/common/Button';
 import { Input } from '../components/common/Input';
 import { Select } from '../components/common/Select';
 import { Modal } from '../components/common/Modal';
-import { BookmarkPlus, ShieldAlert, Layers, Trophy, Pencil } from 'lucide-react';
+import { BookmarkPlus, ShieldAlert, Layers, Trophy, Pencil, Calendar, Clock, MapPin } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { KnockoutFormat, TOURNAMENT_TYPES, CategoryConfig, EventMode, TournamentFormat, FORMAT_META, getEventMode, DeuceRule } from '../types';
 import { usePermissions } from '../hooks/usePermissions';
@@ -64,60 +64,65 @@ export function TournamentSetupPage() {
 
   useEffect(() => {
     if (!tournament) return;
-    setName(tournament.name); setDate(tournament.date); setVenue(tournament.venue);
-    setVenueLat(tournament.venueLat);
-    setVenueLon(tournament.venueLon);
-    // Date+time fields (derive from startsAt/endsAt or fall back to legacy `date`)
-    if (tournament.startsAt) {
-      const [d, t] = tournament.startsAt.split('T');
-      setStartDate(d || tournament.date);
-      setStartTime((t || '09:00:00').slice(0, 5));
-    } else {
-      setStartDate(tournament.date);
-      setStartTime('09:00');
-    }
-    if (tournament.endsAt) {
-      const [d, t] = tournament.endsAt.split('T');
-      setEndDate(d || tournament.date);
-      setEndTime((t || '17:00:00').slice(0, 5));
-    } else {
-      setEndDate(tournament.date);
-      setEndTime('17:00');
-    }
-    setCourts(String(tournament.numberOfCourts)); setPts(String(tournament.settings.pointsPerSet));
-    setNumSets(String(tournament.settings.numberOfSets)); setDeuce(tournament.settings.deuceRule);
-    setThirdPlace(tournament.settings.thirdPlacePlayoff);
-    setNumGroups(String(tournament.settings.numberOfGroups || 0));
-    setPairsAdvancing(String(tournament.settings.pairsAdvancingPerGroup || 1));
-    setKillGamePts(String(tournament.settings.killGamePoints || 3));
-    setKnockoutFormat(tournament.settings.knockoutFormat || 'bracket');
-    // Tournament type
-    const tt = tournament.tournamentType || '';
-    const isBuiltIn = TOURNAMENT_TYPES.some(t => t.value === tt);
-    if (isBuiltIn || !tt) {
-      setTournamentType(tt);
-      setCustomType('');
-    } else {
-      setTournamentType('custom');
-      setCustomType(tt);
-    }
-    const existingCourts = getCourtsByTournament(tournament.id);
-    if (existingCourts.length > 0) {
-      setCourtNamesInput(existingCourts.map((c) => c.name).join(', '));
-    } else {
-      setCourtNamesInput(
-        Array.from({ length: tournament.numberOfCourts }, (_, i) => `Court ${i + 1}`).join(', ')
-      );
-    }
-    // Event mode + format
-    setEventMode(getEventMode(tournament));
-    setFormat(tournament.format || 'pool_to_bracket');
-    // Categories — preserve user-named ones; legacy ones flow through unchanged
-    if (tournament.tournyStyleCategories?.length) {
-      setCategories(tournament.tournyStyleCategories);
-    } else {
-      setCategories([]);
-    }
+
+    const syncFromTournament = () => {
+      setName(tournament.name); setDate(tournament.date); setVenue(tournament.venue);
+      setVenueLat(tournament.venueLat);
+      setVenueLon(tournament.venueLon);
+      // Date+time fields (derive from startsAt/endsAt or fall back to legacy `date`)
+      if (tournament.startsAt) {
+        const [d, t] = tournament.startsAt.split('T');
+        setStartDate(d || tournament.date);
+        setStartTime((t || '09:00:00').slice(0, 5));
+      } else {
+        setStartDate(tournament.date);
+        setStartTime('09:00');
+      }
+      if (tournament.endsAt) {
+        const [d, t] = tournament.endsAt.split('T');
+        setEndDate(d || tournament.date);
+        setEndTime((t || '17:00:00').slice(0, 5));
+      } else {
+        setEndDate(tournament.date);
+        setEndTime('17:00');
+      }
+      setCourts(String(tournament.numberOfCourts)); setPts(String(tournament.settings.pointsPerSet));
+      setNumSets(String(tournament.settings.numberOfSets)); setDeuce(tournament.settings.deuceRule);
+      setThirdPlace(tournament.settings.thirdPlacePlayoff);
+      setNumGroups(String(tournament.settings.numberOfGroups || 0));
+      setPairsAdvancing(String(tournament.settings.pairsAdvancingPerGroup || 1));
+      setKillGamePts(String(tournament.settings.killGamePoints || 3));
+      setKnockoutFormat(tournament.settings.knockoutFormat || 'bracket');
+      // Tournament type
+      const tt = tournament.tournamentType || '';
+      const isBuiltIn = TOURNAMENT_TYPES.some(t => t.value === tt);
+      if (isBuiltIn || !tt) {
+        setTournamentType(tt);
+        setCustomType('');
+      } else {
+        setTournamentType('custom');
+        setCustomType(tt);
+      }
+      const existingCourts = getCourtsByTournament(tournament.id);
+      if (existingCourts.length > 0) {
+        setCourtNamesInput(existingCourts.map((c) => c.name).join(', '));
+      } else {
+        setCourtNamesInput(
+          Array.from({ length: tournament.numberOfCourts }, (_, i) => `Court ${i + 1}`).join(', ')
+        );
+      }
+      // Event mode + format
+      setEventMode(getEventMode(tournament));
+      setFormat(tournament.format || 'pool_to_bracket');
+      // Categories — preserve user-named ones; legacy ones flow through unchanged
+      if (tournament.tournyStyleCategories?.length) {
+        setCategories(tournament.tournyStyleCategories);
+      } else {
+        setCategories([]);
+      }
+    };
+
+    syncFromTournament();
   }, [tournament, getCourtsByTournament]);
 
   if (!tournament || !id) return null;
@@ -135,6 +140,10 @@ export function TournamentSetupPage() {
   }
 
   const showKillGame = numSets === '2';
+  const surfaceCard = 'border-white/70 dark:border-slate-700/70 bg-white/78 dark:bg-slate-800/78 shadow-[0_20px_60px_rgba(15,23,42,0.10)] backdrop-blur-xl';
+  const insetPanel = 'rounded-[1.5rem] border border-white/80 dark:border-slate-700/70 bg-slate-50/88 dark:bg-slate-900/40 p-4 shadow-sm shadow-slate-900/5';
+  const sectionEyebrow = 'text-[11px] font-semibold uppercase tracking-[0.24em] text-slate-400 dark:text-slate-500';
+  const currentFormatMeta = FORMAT_META[format];
 
   const buildCourtNames = (count: number) => {
     const parsed = courtNamesInput
@@ -229,12 +238,46 @@ export function TournamentSetupPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div><h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Tournament Settings</h2>
-        <p className="text-slate-500 dark:text-slate-400 mt-1">Configure your tournament details and rules</p></div>
+    <div className="space-y-6 pb-8">
+      <section className="relative overflow-hidden rounded-[2rem] border border-white/70 dark:border-slate-700/70 bg-white/76 dark:bg-slate-900/76 p-5 sm:p-7 shadow-[0_24px_70px_rgba(15,23,42,0.12)] backdrop-blur-xl">
+        <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-r from-primary-100/90 via-white/10 to-amber-100/75 dark:from-primary-900/28 dark:via-slate-900/0 dark:to-amber-900/18" />
+        <div className="absolute -right-10 top-4 h-36 w-36 rounded-full bg-primary-300/20 blur-3xl" />
+        <div className="absolute -left-10 bottom-0 h-32 w-32 rounded-full bg-amber-200/20 blur-3xl" />
+
+        <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-2xl">
+            <p className={sectionEyebrow}>Tournament Setup</p>
+            <h2 className="mt-2 text-3xl sm:text-4xl font-black tracking-tight leading-[0.96] text-slate-900 dark:text-slate-100">
+              {name || tournament.name}
+            </h2>
+            <p className="mt-3 text-sm sm:text-base leading-relaxed text-slate-600 dark:text-slate-300">
+              Shape the event details, rules, categories, and knockout flow before match day so registration and scoring stay smooth later.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 sm:min-w-[320px]">
+            <div className="rounded-2xl border border-white/80 dark:border-slate-700/70 bg-white/82 dark:bg-slate-800/78 p-3 shadow-sm shadow-slate-900/5">
+              <p className={sectionEyebrow}>Mode</p>
+              <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100">{eventMode === 'tourny_style' ? 'Tourny Style' : 'Shuttle Smashers'}</p>
+            </div>
+            <div className="rounded-2xl border border-white/80 dark:border-slate-700/70 bg-white/82 dark:bg-slate-800/78 p-3 shadow-sm shadow-slate-900/5">
+              <p className={sectionEyebrow}>Format</p>
+              <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100">{currentFormatMeta?.label || 'Pool Play → Bracket'}</p>
+            </div>
+            <div className="rounded-2xl border border-white/80 dark:border-slate-700/70 bg-white/82 dark:bg-slate-800/78 p-3 shadow-sm shadow-slate-900/5">
+              <p className={sectionEyebrow}>Courts</p>
+              <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100">{courts} configured</p>
+            </div>
+            <div className="rounded-2xl border border-white/80 dark:border-slate-700/70 bg-white/82 dark:bg-slate-800/78 p-3 shadow-sm shadow-slate-900/5">
+              <p className={sectionEyebrow}>Venue</p>
+              <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">{venue || 'Not set yet'}</p>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* ═══ Event Mode ═══ */}
-      <Card>
+      <Card className={surfaceCard}>
         <CardHeader title="Event Mode" subtitle="Switching mode changes which sections appear below" />
         <div className="grid sm:grid-cols-2 gap-3">
           {([
@@ -254,103 +297,121 @@ export function TournamentSetupPage() {
                     setEventMode(opt.value);
                   }
                 }}
-                className={`text-left p-4 rounded-xl border-2 transition-all ${
+                className={`text-left p-4 rounded-[1.3rem] border-2 transition-all ${
                   selected
-                    ? 'border-primary-500 dark:border-primary-400 bg-primary-50 dark:bg-primary-900/20'
-                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600'
+                    ? 'border-primary-500 dark:border-primary-400 bg-primary-50 dark:bg-primary-900/20 shadow-sm shadow-primary-200/40'
+                    : 'border-slate-200 dark:border-slate-700 bg-white/85 dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600'
                 }`}
               >
                 <div className="flex items-center gap-2.5 mb-1">
-                  <span className={`flex items-center justify-center w-9 h-9 rounded-lg ${selected ? 'bg-primary-600 text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400'}`}>
+                  <span className={`flex items-center justify-center w-10 h-10 rounded-2xl ${selected ? 'bg-primary-600 text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400'}`}>
                     <opt.icon size={18} />
                   </span>
                   <span className={`font-semibold text-sm ${selected ? 'text-primary-700 dark:text-primary-300' : 'text-slate-800 dark:text-slate-200'}`}>{opt.label}</span>
                   {selected && <span className="ml-auto text-xs font-medium text-primary-600 dark:text-primary-400">Current</span>}
                 </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 ml-11">{opt.desc}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400 ml-12">{opt.desc}</p>
               </button>
             );
           })}
         </div>
       </Card>
 
-      <Card>
+      <Card className={surfaceCard}>
         <CardHeader title="General Information" />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="sm:col-span-2"><Input label="Tournament Name" value={name} onChange={(e) => setName(e.target.value)} required /></div>
-
-          {/* Date + time fields */}
-          <div className="sm:col-span-2 grid sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Starts</label>
-              <div className="grid grid-cols-2 gap-2">
-                <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)}
-                  className="px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100" />
-                <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)}
-                  className="px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100" />
+        <div className="grid gap-4">
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className={insetPanel}>
+              <p className={sectionEyebrow}>Event Details</p>
+              <div className="mt-3 space-y-4">
+                <Input label="Tournament Name" value={name} onChange={(e) => setName(e.target.value)} required />
               </div>
             </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Ends</label>
-              <div className="grid grid-cols-2 gap-2">
-                <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)}
-                  className="px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100" />
-                <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)}
-                  className="px-3 py-2.5 rounded-lg border border-slate-300 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100" />
+
+            <div className={insetPanel}>
+              <p className={sectionEyebrow}>Schedule & Venue</p>
+              <div className="mt-3 space-y-4">
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"><Calendar size={12} className="inline mr-1" /> Starts</label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)}
+                        className="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100" />
+                      <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)}
+                        className="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100" />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"><Clock size={12} className="inline mr-1" /> Ends</label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)}
+                        className="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100" />
+                      <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)}
+                        className="px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100" />
+                    </div>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"><MapPin size={12} className="inline mr-1" /> Venue</label>
+                  <VenueSearch
+                    value={venue}
+                    onChange={(v) => { setVenue(v); setVenueLat(undefined); setVenueLon(undefined); }}
+                    onSelect={(s) => { setVenue(s.name); setVenueLat(s.lat); setVenueLon(s.lon); }}
+                    placeholder="e.g. City Sports Hall"
+                  />
+                  {venueLat !== undefined && venueLon !== undefined && (
+                    <div className="mt-3">
+                      <VenueMap lat={venueLat} lon={venueLon} name={venue} />
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           </div>
 
-          <div className="sm:col-span-2">
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">Venue</label>
-            <VenueSearch
-              value={venue}
-              onChange={(v) => { setVenue(v); setVenueLat(undefined); setVenueLon(undefined); }}
-              onSelect={(s) => { setVenue(s.name); setVenueLat(s.lat); setVenueLon(s.lon); }}
-              placeholder="e.g. City Sports Hall"
-            />
-            {venueLat !== undefined && venueLon !== undefined && (
-              <div className="mt-3">
-                <VenueMap lat={venueLat} lon={venueLon} name={venue} />
+          <div className={insetPanel}>
+            <p className={sectionEyebrow}>Operations</p>
+            <div className="mt-3 grid gap-4 sm:grid-cols-2">
+              <Input label="Number of Courts" type="number" min="1" max="10" value={courts} onChange={(e) => setCourts(e.target.value)} />
+              <div>
+                <Select label="Number of Groups" value={numGroups} onChange={(e) => setNumGroups(e.target.value)}
+                  options={[
+                  {value:'0',label:'Auto (recommended — ~3 teams per group)'},
+                  {value:'2',label:'2 groups'},
+                  {value:'3',label:'3 groups'},
+                  {value:'4',label:'4 groups'},
+                  {value:'5',label:'5 groups'},
+                  {value:'6',label:'6 groups'},
+                  {value:'7',label:'7 groups'},
+                  {value:'8',label:'8 groups'},
+                  {value:'9',label:'9 groups'},
+                  {value:'10',label:'10 groups'},
+                  {value:'11',label:'11 groups'},
+                  {value:'12',label:'12 groups'},
+                ]} />
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">More groups = fewer matches per team. Auto works best for most tournaments.</p>
               </div>
-            )}
+              <div className="sm:col-span-2">
+                <Input
+                  label="Court Names (comma separated)"
+                  value={courtNamesInput}
+                  onChange={(e) => setCourtNamesInput(e.target.value)}
+                  placeholder="e.g. Court 7, Court 8, Center Court"
+                />
+              </div>
+            </div>
           </div>
-          <Input label="Number of Courts" type="number" min="1" max="10" value={courts} onChange={(e) => setCourts(e.target.value)} />
-          <div className="sm:col-span-2">
-            <Input
-              label="Court Names (comma separated)"
-              value={courtNamesInput}
-              onChange={(e) => setCourtNamesInput(e.target.value)}
-              placeholder="e.g. Court 7, Court 8, Center Court"
-            />
-          </div>
-          <div>
-            <Select label="Number of Groups" value={numGroups} onChange={(e) => setNumGroups(e.target.value)}
-              options={[
-              {value:'0',label:'Auto (recommended — ~3 teams per group)'},
-              {value:'2',label:'2 groups'},
-              {value:'3',label:'3 groups'},
-              {value:'4',label:'4 groups'},
-              {value:'5',label:'5 groups'},
-              {value:'6',label:'6 groups'},
-              {value:'7',label:'7 groups'},
-              {value:'8',label:'8 groups'},
-              {value:'9',label:'9 groups'},
-              {value:'10',label:'10 groups'},
-              {value:'11',label:'11 groups'},
-              {value:'12',label:'12 groups'},
-            ]} />
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">More groups = fewer matches per team. Auto works best for most tournaments.</p>
-          </div>
-          <div className="sm:col-span-2">
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Tournament Type</label>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+
+          <div className={insetPanel}>
+            <p className={sectionEyebrow}>Tournament Type</p>
+            <div className="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-2">
               {TOURNAMENT_TYPES.map(tt => (
                 <button
                   key={tt.value}
                   type="button"
                   onClick={() => { setTournamentType(tt.value); setCustomType(''); }}
-                  className={`flex flex-col items-center gap-1 p-3 rounded-xl border-2 transition-all text-center ${
+                  className={`flex flex-col items-center gap-1 p-3 rounded-[1.2rem] border-2 transition-all text-center ${
                     tournamentType === tt.value
                       ? 'border-primary-400 dark:border-primary-500 bg-primary-50 dark:bg-primary-900/30 ring-2 ring-primary-200 dark:ring-primary-800'
                       : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600'
@@ -364,7 +425,7 @@ export function TournamentSetupPage() {
               <button
                 type="button"
                 onClick={() => setTournamentType('custom')}
-                className={`flex flex-col items-center gap-1 p-3 rounded-xl border-2 transition-all text-center ${
+                className={`flex flex-col items-center gap-1 p-3 rounded-[1.2rem] border-2 transition-all text-center ${
                   tournamentType === 'custom'
                     ? 'border-primary-400 dark:border-primary-500 bg-primary-50 dark:bg-primary-900/30 ring-2 ring-primary-200 dark:ring-primary-800'
                     : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600'
@@ -391,22 +452,24 @@ export function TournamentSetupPage() {
 
       {/* ═══ Tourny Style: Categories editor (Tourny Style mode only) ═══ */}
       {eventMode === 'tourny_style' && (
-        <Card>
+        <Card className={surfaceCard}>
           <CardHeader
             title="Categories"
             subtitle="Add the categories you want to run. Each active category runs its own complete tournament — registration → groups → knockout."
           />
-          <CategoryEditor categories={categories} onChange={setCategories} />
+          <div className={insetPanel}>
+            <CategoryEditor categories={categories} onChange={setCategories} />
+          </div>
         </Card>
       )}
 
       {/* ═══ Format ═══ */}
-      <Card>
+      <Card className={surfaceCard}>
         <CardHeader title="Format" subtitle="How teams will play each other" />
         <button
           type="button"
           onClick={() => setShowFormatPicker(true)}
-          className="w-full text-left p-4 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 hover:border-primary-300 dark:hover:border-primary-600 hover:bg-primary-50/30 dark:hover:bg-primary-900/10 transition-colors group"
+          className="w-full text-left p-4 rounded-[1.4rem] border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 hover:border-primary-300 dark:hover:border-primary-600 hover:bg-primary-50/30 dark:hover:bg-primary-900/10 transition-colors group"
         >
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
@@ -423,91 +486,97 @@ export function TournamentSetupPage() {
           </div>
         </button>
         {FORMAT_META[format]?.beta && (
-          <div className="mt-3 p-3 rounded-lg border border-amber-200 dark:border-amber-800/50 bg-amber-50/70 dark:bg-amber-900/15 text-xs text-amber-800 dark:text-amber-200">
+          <div className="mt-3 p-3 rounded-xl border border-amber-200 dark:border-amber-800/50 bg-amber-50/70 dark:bg-amber-900/15 text-xs text-amber-800 dark:text-amber-200">
             <strong>Beta format.</strong> The pairing engine is unit-tested and stable, but the play-time UX (bracket view + integrated score entry) is finishing up in the next release. For your live tournament, use <em>Pool Play → Bracket</em> until then.
           </div>
         )}
       </Card>
 
-      <Card>
+      <Card className={surfaceCard}>
         <CardHeader title="Match Rules" subtitle="Configure scoring and game format" />
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Select label="Points per Set" value={pts} onChange={(e) => setPts(e.target.value)}
-            options={[{value:'11',label:'11 points'},{value:'15',label:'15 points'},{value:'21',label:'21 points'}]} />
-          <Select label="Sets per Match" value={numSets} onChange={(e) => setNumSets(e.target.value)}
-            options={[
-              { value: '1', label: 'Single set' },
-              { value: '2', label: 'Best of 2 games' },
-              { value: '3', label: 'Best of 3' },
-              { value: '5', label: 'Best of 5' },
-            ]} />
-          <Select label="Deuce Rule" value={deuce} onChange={(e) => setDeuce(e.target.value)}
-            options={[{value:'standard',label:'Standard (2pt lead, cap 30)'},{value:'no_deuce',label:'No deuce'}]} />
-        </div>
-
-        {/* Tiebreaker Settings (shown when Best of 2 is selected) */}
-        {showKillGame && (
-          <div className="mt-4 p-4 rounded-xl border border-orange-200 dark:border-orange-800/40 bg-orange-50/70 dark:bg-orange-900/15">
-            <div className="flex items-center gap-2 mb-3">
-              <span className="text-lg">🔥</span>
-              <h4 className="font-semibold text-slate-800 dark:text-slate-200">Tiebreaker Game (3rd Set Decider)</h4>
-            </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
-              When both teams win one set each, a short tiebreaker game decides the match. First team to reach the selected points wins — no deuce.
-            </p>
-            <div className="w-40">
-              <Select label="Tiebreaker Points" value={killGamePts} onChange={(e) => setKillGamePts(e.target.value)}
-                options={[{value:'3',label:'3 points (fastest)'},{value:'5',label:'5 points'},{value:'7',label:'7 points'},{value:'11',label:'11 points'}]} />
-            </div>
-          </div>
-        )}
-
-        <label htmlFor="thirdPlacePlayoff" className="flex items-center gap-2.5 mt-4 cursor-pointer">
-          <input id="thirdPlacePlayoff" type="checkbox" checked={thirdPlace} onChange={(e) => setThirdPlace(e.target.checked)}
-            className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-primary-600 focus:ring-primary-500 dark:bg-slate-700" />
-          <span className="text-sm text-slate-700 dark:text-slate-300">Include 3rd place playoff</span>
-        </label>
-      </Card>
-
-      <Card>
-        <CardHeader title="Knockout Format" subtitle="How the knockout stage is played" />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <Select label="Teams Advancing to Knockout" value={pairsAdvancing} onChange={(e) => {
-              const val = e.target.value;
-              setPairsAdvancing(val);
-              if (val === '2') setKnockoutFormat('bracket');
-            }}
+        <div className={insetPanel}>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Select label="Points per Set" value={pts} onChange={(e) => setPts(e.target.value)}
+              options={[{value:'11',label:'11 points'},{value:'15',label:'15 points'},{value:'21',label:'21 points'}]} />
+            <Select label="Sets per Match" value={numSets} onChange={(e) => setNumSets(e.target.value)}
               options={[
-                {value:'1',label:'1 team per group (group winners only)'},
-                {value:'2',label:'2 teams per group (top 2 → Super 8)'},
+                { value: '1', label: 'Single set' },
+                { value: '2', label: 'Best of 2 games' },
+                { value: '3', label: 'Best of 3' },
+                { value: '5', label: 'Best of 5' },
               ]} />
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">More teams advancing = more knockout matches and a longer tournament.</p>
+            <Select label="Deuce Rule" value={deuce} onChange={(e) => setDeuce(e.target.value)}
+              options={[{value:'standard',label:'Standard (2pt lead, cap 30)'},{value:'no_deuce',label:'No deuce'}]} />
           </div>
-          <Select label="Knockout Format" value={knockoutFormat} onChange={(e) => setKnockoutFormat(e.target.value as KnockoutFormat)}
-            disabled={pairsAdvancing === '2'}
-            options={[
-              {value:'bracket',label: pairsAdvancing === '2' ? 'Super 8 Bracket (QF → SF → Final)' : 'Bracket (Semis + Final)'},
-              {value:'round_robin_points',label:'Round-Robin (Total Points)'},
-            ]} />
-        </div>
-        <div className="mt-3 p-3 rounded-lg bg-slate-50 dark:bg-slate-700/50 text-xs text-slate-500 dark:text-slate-400">
-          {pairsAdvancing === '2' ? (
-            <span>🏆 <strong>Super 8 format:</strong> Top 2 from each group advance. Quarter-finals → Semi-finals → Final. Group winners face runners-up from different groups.</span>
-          ) : knockoutFormat === 'bracket' ? (
-            <span>⚔️ <strong>Bracket mode:</strong> Group winners play in a bracket (semis → final). With 4 groups: Court A vs Court C, Court B vs Court D.</span>
-          ) : (
-            <span>🎯 <strong>Round-Robin mode:</strong> All group winners play each other once. Team with the highest total points scored wins the tournament!</span>
+
+          {/* Tiebreaker Settings (shown when Best of 2 is selected) */}
+          {showKillGame && (
+            <div className="mt-4 p-4 rounded-xl border border-orange-200 dark:border-orange-800/40 bg-orange-50/70 dark:bg-orange-900/15">
+              <div className="flex items-center gap-2 mb-3">
+                <span className="text-lg">🔥</span>
+                <h4 className="font-semibold text-slate-800 dark:text-slate-200">Tiebreaker Game (3rd Set Decider)</h4>
+              </div>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
+                When both teams win one set each, a short tiebreaker game decides the match. First team to reach the selected points wins — no deuce.
+              </p>
+              <div className="w-40">
+                <Select label="Tiebreaker Points" value={killGamePts} onChange={(e) => setKillGamePts(e.target.value)}
+                  options={[{value:'3',label:'3 points (fastest)'},{value:'5',label:'5 points'},{value:'7',label:'7 points'},{value:'11',label:'11 points'}]} />
+              </div>
+            </div>
           )}
+
+          <label htmlFor="thirdPlacePlayoff" className="flex items-center gap-2.5 mt-4 cursor-pointer">
+            <input id="thirdPlacePlayoff" type="checkbox" checked={thirdPlace} onChange={(e) => setThirdPlace(e.target.checked)}
+              className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-primary-600 focus:ring-primary-500 dark:bg-slate-700" />
+            <span className="text-sm text-slate-700 dark:text-slate-300">Include 3rd place playoff</span>
+          </label>
         </div>
       </Card>
 
-      <div className="flex items-center gap-4 flex-wrap">
-        <Button onClick={handleSave}>Save Settings</Button>
-        <Button variant="secondary" onClick={() => navigate(`/tournament/${id}/registration`)}>Go to Registration →</Button>
-        <Button variant="ghost" onClick={() => setShowSaveTemplate(true)}>
-          <BookmarkPlus size={16} /> Save as Template
-        </Button>
+      <Card className={surfaceCard}>
+        <CardHeader title="Knockout Format" subtitle="How the knockout stage is played" />
+        <div className={insetPanel}>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <Select label="Teams Advancing to Knockout" value={pairsAdvancing} onChange={(e) => {
+                const val = e.target.value;
+                setPairsAdvancing(val);
+                if (val === '2') setKnockoutFormat('bracket');
+              }}
+                options={[
+                  {value:'1',label:'1 team per group (group winners only)'},
+                  {value:'2',label:'2 teams per group (top 2 → Super 8)'},
+                ]} />
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">More teams advancing = more knockout matches and a longer tournament.</p>
+            </div>
+            <Select label="Knockout Format" value={knockoutFormat} onChange={(e) => setKnockoutFormat(e.target.value as KnockoutFormat)}
+              disabled={pairsAdvancing === '2'}
+              options={[
+                {value:'bracket',label: pairsAdvancing === '2' ? 'Super 8 Bracket (QF → SF → Final)' : 'Bracket (Semis + Final)'},
+                {value:'round_robin_points',label:'Round-Robin (Total Points)'},
+              ]} />
+          </div>
+          <div className="mt-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-700/50 text-xs text-slate-500 dark:text-slate-400">
+            {pairsAdvancing === '2' ? (
+              <span>🏆 <strong>Super 8 format:</strong> Top 2 from each group advance. Quarter-finals → Semi-finals → Final. Group winners face runners-up from different groups.</span>
+            ) : knockoutFormat === 'bracket' ? (
+              <span>⚔️ <strong>Bracket mode:</strong> Group winners play in a bracket (semis → final). With 4 groups: Court A vs Court C, Court B vs Court D.</span>
+            ) : (
+              <span>🎯 <strong>Round-Robin mode:</strong> All group winners play each other once. Team with the highest total points scored wins the tournament!</span>
+            )}
+          </div>
+        </div>
+      </Card>
+
+      <div className="rounded-[1.75rem] border border-white/70 dark:border-slate-700/70 bg-white/78 dark:bg-slate-900/76 p-4 shadow-[0_20px_60px_rgba(15,23,42,0.10)] backdrop-blur-xl">
+        <div className="flex items-center gap-4 flex-wrap">
+          <Button onClick={handleSave}>Save Settings</Button>
+          <Button variant="secondary" onClick={() => navigate(`/tournament/${id}/registration`)}>Go to Registration →</Button>
+          <Button variant="ghost" onClick={() => setShowSaveTemplate(true)}>
+            <BookmarkPlus size={16} /> Save as Template
+          </Button>
+        </div>
       </div>
 
       <Modal isOpen={showSaveTemplate} onClose={() => setShowSaveTemplate(false)} title="📋 Save as Template" size="sm">
