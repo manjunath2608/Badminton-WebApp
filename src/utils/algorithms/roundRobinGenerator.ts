@@ -66,3 +66,16 @@ export function distributeIntoGroups(pairIds: string[], numberOfGroups: number):
 
   return groups;
 }
+
+export function getBalancedGroupCount(pairCount: number, requestedGroupCount = 0): number {
+  if (pairCount <= 0) return 0;
+  if (pairCount < 6) return 1;
+
+  const maxGroupsWithoutSmallGroups = Math.max(1, Math.floor(pairCount / 3));
+
+  if (requestedGroupCount > 0) {
+    return Math.min(requestedGroupCount, maxGroupsWithoutSmallGroups);
+  }
+
+  return maxGroupsWithoutSmallGroups;
+}

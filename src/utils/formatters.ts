@@ -80,8 +80,9 @@ export function formatMatchScoreLine(sets: SetScore[] | Record<string, SetScore>
   if (!sets) return 'vs';
   // Safety: Firebase may convert arrays to objects with numeric keys
   const setsArray = Array.isArray(sets) ? sets : Object.values(sets);
-  if (setsArray.length === 0) return 'vs';
-  return setsArray.map(formatSetScore).join(', ');
+  const playedSets = setsArray.filter((set) => set.isComplete || set.pair1Points > 0 || set.pair2Points > 0);
+  if (playedSets.length === 0) return 'vs';
+  return playedSets.map(formatSetScore).join(', ');
 }
 
 export function formatTournamentType(type?: TournamentType): { label: string; emoji: string } {

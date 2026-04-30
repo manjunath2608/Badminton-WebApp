@@ -11,7 +11,7 @@ const BUILT_IN_TEMPLATES: TournamentTemplate[] = [
     icon: '🏸',
     settings: {
       pointsPerSet: 15,
-      numberOfSets: 3,
+      numberOfSets: 2,
       deuceRule: 'no_deuce',
       pairsAdvancingPerGroup: 1,
       thirdPlacePlayoff: true,

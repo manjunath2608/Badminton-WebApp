@@ -58,6 +58,15 @@ describe('formatMatchScoreLine', () => {
     expect(formatMatchScoreLine([])).toBe('vs');
   });
 
+  it('does not show unplayed trailing sets', () => {
+    const sets = [
+      { pair1Points: 15, pair2Points: 10, isComplete: true },
+      { pair1Points: 15, pair2Points: 12, isComplete: true },
+      { pair1Points: 0, pair2Points: 0, isComplete: false },
+    ];
+    expect(formatMatchScoreLine(sets)).toBe('15-10, 15-12');
+  });
+
   it('handles Firebase-style object', () => {
     const sets = {
       '0': { pair1Points: 21, pair2Points: 10, isComplete: true },

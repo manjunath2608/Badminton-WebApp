@@ -15,6 +15,7 @@ import { generateKnockoutBracket, advanceWinner } from '../utils/algorithms/brac
 import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
 import { calculateMatchScore } from '../utils/scoring/badmintonRules';
 import { validateMatchSets } from '../utils/scoring/matchValidation';
+import { incompleteMatchMessage } from '../utils/scoring/scoreMessages';
 import { formatMatchScoreLine, formatStageName } from '../utils/formatters';
 import { KnockoutBracket, BracketSlot, SetScore, MatchStage, Match, MatchScore, TournamentSettings } from '../types';
 import { useToastStore } from '../stores/toastStore';
@@ -25,14 +26,20 @@ import { usePermissions } from '../hooks/usePermissions';
 export function KnockoutPage() {
   const { id: tid } = useParams<{ id: string }>();
   const tournament = useTournamentStore((s) => tid ? s.tournaments[tid] : undefined);
+  const parentTournament = useTournamentStore((s) => tournament?.parentTournamentId ? s.tournaments[tournament.parentTournamentId] : undefined);
   const getGroupsByTournament = useGroupStore((s) => s.getGroupsByTournament);
   const groups = getGroupsByTournament(tid || '');
 
   if (!tid || !tournament) return null;
 
   // Use round-robin knockout only when there are exactly 3 group winners (3 groups on 3 courts) and 1 team advances
-  const pairsAdvancingPerGroup = tournament.settings.pairsAdvancingPerGroup || 1;
-  const useRoundRobinKnockout = tournament.numberOfCourts === 3 && groups.length === 3
+  const effectiveSettings = parentTournament?.settings ?? tournament.settings;
+  const effectiveNumberOfCourts = parentTournament?.numberOfCourts ?? tournament.numberOfCourts;
+  const configuredAdvancersPerGroup = effectiveSettings.pairsAdvancingPerGroup || 1;
+  const pairsAdvancingPerGroup = groups.length === 1
+    ? Math.max(2, configuredAdvancersPerGroup)
+    : configuredAdvancersPerGroup;
+  const useRoundRobinKnockout = effectiveNumberOfCourts === 3 && groups.length === 3
     && pairsAdvancingPerGroup === 1;
   if (useRoundRobinKnockout) {
     return <KnockoutRoundRobinView tournamentId={tid} />;
@@ -94,10 +101,11 @@ function getThirdPlaceWinnerId(score: MatchScore, pair1Id: string, pair2Id: stri
 
 function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   const tournament = useTournamentStore((s) => s.tournaments[tournamentId]);
+  const parentTournament = useTournamentStore((s) => tournament?.parentTournamentId ? s.tournaments[tournament.parentTournamentId] : undefined);
   const setTournamentStatus = useTournamentStore((s) => s.setTournamentStatus);
   const updateTournament = useTournamentStore((s) => s.updateTournament);
   const { getGroupsByTournament } = useGroupStore();
-  const { addMatches, getMatch, completeMatch, updateMatchScore, startMatch, getMatchesByGroup } = useMatchStore();
+  const { addMatches, getMatch, completeMatch, getMatchesByGroup } = useMatchStore();
   const { getPairsByTournament, getPair } = usePairStore();
   const groups = getGroupsByTournament(tournamentId);
   const pairs = getPairsByTournament(tournamentId);
@@ -112,7 +120,11 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   const es = (): SetScore => ({ pair1Points: 0, pair2Points: 0, isComplete: false });
   const [sets, setSets] = useState<SetScore[]>([es(), es(), es()]);
   const [activeSetIndex, setActiveSetIndex] = useState(0);
-  const knockoutAdvancersPerGroup = tournament.settings.pairsAdvancingPerGroup || 1;
+  const baseSettings = parentTournament?.settings ?? tournament.settings;
+  const configuredAdvancersPerGroup = baseSettings.pairsAdvancingPerGroup || 1;
+  const knockoutAdvancersPerGroup = groups.length === 1
+    ? Math.max(2, configuredAdvancersPerGroup)
+    : configuredAdvancersPerGroup;
 
   const incrementScore = useCallback((setIdx: number, pairSide: 'pair1' | 'pair2', delta: number) => {
     setSets((prev) => {
@@ -133,15 +145,15 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
       };
     }
     // Knockout tie-breaker rule: if base format is best-of-2, use a 3-point kill game as set 3.
-    if (tournament.settings.numberOfSets === 2) {
+    if (baseSettings.numberOfSets === 2) {
       return {
-        ...tournament.settings,
+        ...baseSettings,
         numberOfSets: 3,
-        killGamePoints: tournament.settings.killGamePoints || 3,
+        killGamePoints: baseSettings.killGamePoints || 3,
       };
     }
-    return tournament.settings;
-  }, [tournament]);
+    return baseSettings;
+  }, [baseSettings, tournament]);
   const configuredSetCount = Math.max(1, knockoutScoringSettings.numberOfSets || 1);
   const killGamePoints = knockoutScoringSettings.killGamePoints;
   const hasKillGame = configuredSetCount === 3 && !!killGamePoints && killGamePoints > 0;
@@ -213,7 +225,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
           gn.push(g.name);
         });
         gn.sort();
-        const { bracket: nb, matches } = generateKnockoutBracket(tournamentId, sbg, gn, tournament.settings.thirdPlacePlayoff, knockoutAdvancersPerGroup);
+        const { bracket: nb, matches } = generateKnockoutBracket(tournamentId, sbg, gn, baseSettings.thirdPlacePlayoff, knockoutAdvancersPerGroup);
         addMatches(matches);
         setBracket(nb);
         updateTournament(tournamentId, { knockoutBracket: nb });
@@ -226,7 +238,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
         setGenerating(false);
       }
     }, 50);
-  }, [tournamentId, tournament, groups, pairNames, knockoutAdvancersPerGroup, getMatchesByGroup, addMatches, addToast, updateTournament]);
+  }, [tournamentId, tournament, groups, pairNames, knockoutAdvancersPerGroup, getMatchesByGroup, addMatches, addToast, updateTournament, baseSettings.thirdPlacePlayoff]);
 
   const openScoring = (mid: string) => {
     const m = getMatch(mid);
@@ -273,56 +285,52 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
         : score;
     const canFinalizeMatch = isThirdPlaceMatch ? thirdPlaceReady : score.isComplete;
 
-    if (canFinalizeMatch) {
-      const p1 = getPair(pair1Id);
-      const p2 = getPair(pair2Id);
-      if (!p1 || !p2) {
-        addToast({ type: 'error', message: 'Invalid team reference in bracket — please regenerate.' });
-        setScoringId(null);
-        return;
-      }
-      if (pair1Id !== m.pair1Id || pair2Id !== m.pair2Id) {
-        addMatches([{ ...m, pair1Id, pair2Id }]);
-      }
-      completeMatch(scoringId, finalScore);
-
-      if (finalScore.winnerId) {
-        const loserId = finalScore.winnerId === pair1Id ? pair2Id : pair1Id;
-        const allM = bracket.slots
-          .map(s => {
-            if (!s.matchId) return null;
-            const match = getMatch(s.matchId);
-            if (!match) return null;
-            const slot = bracket.slots.find(sl => sl.matchId === s.matchId);
-            return {
-              ...match,
-              pair1Id: slot?.pair1Id || match.pair1Id,
-              pair2Id: slot?.pair2Id || match.pair2Id,
-            };
-          })
-          .filter((x): x is Match => !!x);
-        const { updatedBracket, updatedMatches } = advanceWinner(bracket, scoringId, finalScore.winnerId, loserId, allM);
-        setBracket(updatedBracket);
-        updateTournament(tournamentId, { knockoutBracket: updatedBracket });
-        try { localStorage.setItem(`badminton-bracket-${tournamentId}`, JSON.stringify(updatedBracket)); } catch (e) { console.warn('localStorage full, bracket already in tournament record', e); }
-
-        const matchesToSync = updatedMatches.filter(um => um.id !== scoringId);
-        if (matchesToSync.length > 0) {
-          addMatches(matchesToSync);
-        }
-
-        const fin = updatedBracket.slots.find(s => s.stage === 'final');
-        if (fin?.winnerId) setTournamentStatus(tournamentId, 'completed');
-      }
-      addToast({ type: 'success', message: 'Match result saved!' });
-    } else {
-      if (pair1Id !== m.pair1Id || pair2Id !== m.pair2Id) {
-        addMatches([{ ...m, pair1Id, pair2Id }]);
-      }
-      startMatch(scoringId);
-      updateMatchScore(scoringId, finalScore);
-      addToast({ type: 'info', message: 'Score updated' });
+    if (!canFinalizeMatch) {
+      setScoreErrors([incompleteMatchMessage(knockoutScoringSettings)]);
+      return;
     }
+
+    const p1 = getPair(pair1Id);
+    const p2 = getPair(pair2Id);
+    if (!p1 || !p2) {
+      addToast({ type: 'error', message: 'Invalid team reference in bracket — please regenerate.' });
+      setScoringId(null);
+      return;
+    }
+    if (pair1Id !== m.pair1Id || pair2Id !== m.pair2Id) {
+      addMatches([{ ...m, pair1Id, pair2Id }]);
+    }
+    completeMatch(scoringId, finalScore);
+
+    if (finalScore.winnerId) {
+      const loserId = finalScore.winnerId === pair1Id ? pair2Id : pair1Id;
+      const allM = bracket.slots
+        .map(s => {
+          if (!s.matchId) return null;
+          const match = getMatch(s.matchId);
+          if (!match) return null;
+          const slot = bracket.slots.find(sl => sl.matchId === s.matchId);
+          return {
+            ...match,
+            pair1Id: slot?.pair1Id || match.pair1Id,
+            pair2Id: slot?.pair2Id || match.pair2Id,
+          };
+        })
+        .filter((x): x is Match => !!x);
+      const { updatedBracket, updatedMatches } = advanceWinner(bracket, scoringId, finalScore.winnerId, loserId, allM);
+      setBracket(updatedBracket);
+      updateTournament(tournamentId, { knockoutBracket: updatedBracket });
+      try { localStorage.setItem(`badminton-bracket-${tournamentId}`, JSON.stringify(updatedBracket)); } catch (e) { console.warn('localStorage full, bracket already in tournament record', e); }
+
+      const matchesToSync = updatedMatches.filter(um => um.id !== scoringId);
+      if (matchesToSync.length > 0) {
+        addMatches(matchesToSync);
+      }
+
+      const fin = updatedBracket.slots.find(s => s.stage === 'final');
+      if (fin?.winnerId) setTournamentStatus(tournamentId, 'completed');
+    }
+    addToast({ type: 'success', message: 'Match result saved!' });
     setScoringId(null);
   };
 

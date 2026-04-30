@@ -1,0 +1,20 @@
+import { TournamentSettings } from '../../types';
+
+export function describeScoringFormat(settings: TournamentSettings): string {
+  const points = `${settings.pointsPerSet} pts`;
+  const isBestOfTwoWithTiebreaker = settings.numberOfSets === 3 && !!settings.killGamePoints && settings.killGamePoints > 0;
+
+  if (isBestOfTwoWithTiebreaker) {
+    return `${points}, best of 2 games + ${settings.killGamePoints}-point tiebreaker`;
+  }
+
+  if (settings.numberOfSets === 1) {
+    return `${points}, single set`;
+  }
+
+  return `${points}, best of ${settings.numberOfSets}`;
+}
+
+export function incompleteMatchMessage(settings: TournamentSettings): string {
+  return `This score does not complete the match under the current rules (${describeScoringFormat(settings)}). Complete the required set scores before saving. If the tournament should use different scoring, update Setup first.`;
+}

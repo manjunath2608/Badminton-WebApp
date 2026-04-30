@@ -97,6 +97,28 @@ describe('calculateMatchScore', () => {
     expect(result.winnerId).toBe('p1');
     expect(result.setsWonByPair1).toBe(2);
     expect(result.setsWonByPair2).toBe(0);
+    expect(result.sets).toHaveLength(2);
+  });
+
+  it('ignores extra sets after a best-of-3 match is already decided', () => {
+    const fifteenPointSettings: TournamentSettings = {
+      ...defaultSettings,
+      pointsPerSet: 15,
+      deuceRule: 'no_deuce',
+    };
+    const sets = [
+      { pair1Points: 10, pair2Points: 15, isComplete: false },
+      { pair1Points: 12, pair2Points: 15, isComplete: false },
+      { pair1Points: 12, pair2Points: 15, isComplete: false },
+    ];
+
+    const result = calculateMatchScore(sets, 'p1', 'p2', fifteenPointSettings);
+
+    expect(result.isComplete).toBe(true);
+    expect(result.winnerId).toBe('p2');
+    expect(result.setsWonByPair1).toBe(0);
+    expect(result.setsWonByPair2).toBe(2);
+    expect(result.sets).toHaveLength(2);
   });
 
   it('calculates match with split sets', () => {

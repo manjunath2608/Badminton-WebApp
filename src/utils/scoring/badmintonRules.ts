@@ -141,14 +141,17 @@ export function calculateMatchScore(
   let totalPointsPair1 = 0;
   let totalPointsPair2 = 0;
   let completedSetCount = 0;
+  const completeSets: SetScore[] = [];
 
-  const completeSets = evaluatedSets.map((set, index) => {
+  for (let index = 0; index < evaluatedSets.length; index++) {
+    const set = evaluatedSets[index];
     const isKillGame = isKillGameSet(index, settings);
+    const hasPoints = set.pair1Points > 0 || set.pair2Points > 0;
 
     // Kill game activates whenever first two sets are split 1-1
     const shouldUseKillGame = setsWonByPair1 === 1 && setsWonByPair2 === 1;
     if (isKillGame && !shouldUseKillGame) {
-      return { ...set, isComplete: false, isKillGame };
+      continue;
     }
 
     const strictComplete = isSetComplete(set, settings, index);
@@ -164,13 +167,22 @@ export function calculateMatchScore(
     totalPointsPair1 += set.pair1Points;
     totalPointsPair2 += set.pair2Points;
 
-    return {
-      ...set,
-      isComplete: complete,
-      winnerId: winner === 'pair1' ? pair1Id : winner === 'pair2' ? pair2Id : undefined,
-      isKillGame,
-    };
-  });
+    if (hasPoints || complete) {
+      completeSets.push({
+        ...set,
+        isComplete: complete,
+        winnerId: winner === 'pair1' ? pair1Id : winner === 'pair2' ? pair2Id : undefined,
+        isKillGame,
+      });
+    }
+
+    const setsToWinNow = Math.floor(configuredSetCount / 2) + 1;
+    if (killGameFormat) {
+      if (setsWonByPair1 >= 2 || setsWonByPair2 >= 2) break;
+    } else if (configuredSetCount % 2 === 1 && (setsWonByPair1 >= setsToWinNow || setsWonByPair2 >= setsToWinNow)) {
+      break;
+    }
+  }
 
   const hasEvenNumberOfSets = configuredSetCount % 2 === 0;
   const setsToWin = Math.floor(configuredSetCount / 2) + 1;

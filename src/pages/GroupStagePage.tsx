@@ -20,10 +20,11 @@ import { useConflictDetection } from '../hooks/useConflictDetection';
 import { ConflictBanner } from '../components/ConflictBanner';
 import { useToastStore } from '../stores/toastStore';
 import { usePermissions } from '../hooks/usePermissions';
-import { distributeIntoGroups, generateRoundRobinMatches } from '../utils/algorithms/roundRobinGenerator';
+import { distributeIntoGroups, generateRoundRobinMatches, getBalancedGroupCount } from '../utils/algorithms/roundRobinGenerator';
 import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
 import { calculateMatchScore } from '../utils/scoring/badmintonRules';
 import { validateMatchSets } from '../utils/scoring/matchValidation';
+import { incompleteMatchMessage } from '../utils/scoring/scoreMessages';
 import { formatMatchScoreLine } from '../utils/formatters';
 import { SetScore, TournamentSettings } from '../types';
 import { ensureArray } from '../utils/firebaseSanitize';
@@ -42,10 +43,11 @@ export function GroupStagePage() {
   const { id: tid } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const tournament = useTournamentStore((s) => tid ? s.tournaments[tid] : undefined);
+  const parentTournament = useTournamentStore((s) => tournament?.parentTournamentId ? s.tournaments[tournament.parentTournamentId] : undefined);
   const setStatus = useTournamentStore((s) => s.setTournamentStatus);
   const { getGroupsByTournament, createGroups, updateGroupCourt } = useGroupStore();
   const addGroups = useGroupStore((s) => s.addGroups);
-  const { addMatches, getMatchesByGroup, completeMatch, updateMatchScore, getMatch, startMatch, assignCourt } = useMatchStore();
+  const { addMatches, getMatchesByGroup, completeMatch, getMatch, assignCourt } = useMatchStore();
   const { getPairsByTournament, getPair } = usePairStore();
   const getCourtsByTournament = useCourtStore((s) => s.getCourtsByTournament);
   const groups = getGroupsByTournament(tid || '');
@@ -72,6 +74,7 @@ export function GroupStagePage() {
 
   // Active set index for swipe scoring (0-based)
   const [activeSetIndex, setActiveSetIndex] = useState(0);
+  const rawSettings = parentTournament?.settings ?? tournament?.settings;
 
   const incrementScore = useCallback((setIdx: number, pairSide: 'pair1' | 'pair2', delta: number) => {
     setSets((prev) => {
@@ -89,9 +92,9 @@ export function GroupStagePage() {
   });
 
   // Compute maxSets safely for the keyboard hook (tournament may be undefined)
-  const _kbRawSets = tournament?.settings?.numberOfSets || 1;
+  const _kbRawSets = rawSettings?.numberOfSets || 1;
   const _kbSetCount = Math.max(1, _kbRawSets === 2 ? 3 : _kbRawSets);
-  const _kbKillGamePts = _kbRawSets === 2 ? (tournament?.settings?.killGamePoints || 3) : (tournament?.settings?.killGamePoints ?? 0);
+  const _kbKillGamePts = _kbRawSets === 2 ? (rawSettings?.killGamePoints || 3) : (rawSettings?.killGamePoints ?? 0);
   const _kbHasKillGame = _kbSetCount === 3 && _kbKillGamePts > 0;
 
   // Keyboard shortcuts for desktop scoring (must be called before any early returns)
@@ -104,13 +107,11 @@ export function GroupStagePage() {
     onSave: () => saveScoreRef.current(),
   });
 
-  const baseSettings = tournament?.settings ?? DEFAULT_GROUP_SETTINGS;
+  const baseSettings = rawSettings ?? DEFAULT_GROUP_SETTINGS;
+  const effectiveSettings = parentTournament?.settings ?? baseSettings;
 
   const getDesiredGroupCount = (pairCount: number) => {
-    const configuredGroups = baseSettings.numberOfGroups || 0;
-    const targetBySize = Math.max(2, Math.ceil(pairCount / 3)); // target ~3 pairs per group
-    if (configuredGroups > 0) return Math.min(configuredGroups, targetBySize);
-    return targetBySize;
+    return getBalancedGroupCount(pairCount, effectiveSettings.numberOfGroups || 0);
   };
 
   const getDefaultCourtId = (groupIndex: number) => {
@@ -120,19 +121,22 @@ export function GroupStagePage() {
 
   // If best-of-2, auto-upgrade to best-of-3 with a kill game tiebreaker (same as knockout)
   const groupScoringSettings = useMemo(() => {
-    if (baseSettings.numberOfSets === 2) {
+    if (effectiveSettings.numberOfSets === 2) {
       return {
-        ...baseSettings,
+        ...effectiveSettings,
         numberOfSets: 3,
-        killGamePoints: baseSettings.killGamePoints || 3,
+        killGamePoints: effectiveSettings.killGamePoints || 3,
       };
     }
-    return baseSettings;
-  }, [baseSettings]);
+    return effectiveSettings;
+  }, [effectiveSettings]);
   const configuredSetCount = Math.max(1, groupScoringSettings.numberOfSets || 1);
   const killGamePoints = groupScoringSettings.killGamePoints;
   const hasKillGame = configuredSetCount === 3 && !!killGamePoints && killGamePoints > 0;
-  const knockoutAdvancersPerGroup = baseSettings.pairsAdvancingPerGroup || 1;
+  const configuredAdvancersPerGroup = effectiveSettings.pairsAdvancingPerGroup || 1;
+  const knockoutAdvancersPerGroup = groups.length === 1
+    ? Math.max(2, configuredAdvancersPerGroup)
+    : configuredAdvancersPerGroup;
 
   const getScoringSlotCount = () => (hasKillGame ? 3 : configuredSetCount);
   const createEmptySets = () => Array.from({ length: getScoringSlotCount() }, () => emptySet());
@@ -226,6 +230,17 @@ export function GroupStagePage() {
     });
 
     const groupDistribution = manualGroups.map(g => groupPairMap.get(g.id) || []);
+    const undersizedGroups = groupDistribution
+      .map((pairIds, idx) => ({ name: manualGroups[idx]?.name || String.fromCharCode(65 + idx), count: pairIds.length }))
+      .filter((group) => group.count < 3);
+    if (manualGroups.length > 1 && undersizedGroups.length > 0) {
+      addToast({
+        type: 'error',
+        message: `Avoid 2-team groups: Group ${undersizedGroups[0].name} has ${undersizedGroups[0].count} team${undersizedGroups[0].count === 1 ? '' : 's'}`,
+      });
+      return;
+    }
+
     const groupNames = manualGroups.map(g => g.name);
     const createdGroups = createGroups(tid, groupDistribution, groupNames);
 
@@ -302,17 +317,16 @@ export function GroupStagePage() {
     setScoreErrors([]);
 
     const score = calculateMatchScore(sets, m.pair1Id, m.pair2Id, groupScoringSettings);
+    if (!score.isComplete) {
+      setScoreErrors([incompleteMatchMessage(groupScoringSettings)]);
+      return;
+    }
+
     // Clear editing BEFORE store update so the subscription doesn't false-flag our own save
     clearEditing(scoringId);
-    if (score.isComplete) {
-      completeMatch(scoringId, score);
-      addToast({ type: 'success', message: 'Match completed' });
-      // Notification handled by useMatchNotifications hook (avoids duplicates)
-    } else {
-      startMatch(scoringId);
-      updateMatchScore(scoringId, score);
-      addToast({ type: 'info', message: 'Score saved' });
-    }
+    completeMatch(scoringId, score);
+    addToast({ type: 'success', message: 'Match completed' });
+    // Notification handled by useMatchNotifications hook (avoids duplicates)
     setScoringId(null);
   };
   useEffect(() => {
@@ -325,6 +339,8 @@ export function GroupStagePage() {
     const ms = getMatchesByGroup(g.id);
     return ms.length > 0 && ms.every(m => m.status === 'completed' || m.status === 'forfeit');
   });
+  const qualifiedPairCount = groups.reduce((sum, group) => sum + Math.min(knockoutAdvancersPerGroup, group.pairIds.length), 0);
+  const canGenerateKnockout = allDone && qualifiedPairCount >= 2;
 
   const totalGroupMatches = groups.reduce((sum, g) => sum + getMatchesByGroup(g.id).length, 0);
   const completedGroupMatches = groups.reduce(
@@ -430,12 +446,14 @@ export function GroupStagePage() {
         ) : (
           <Card className="text-center py-10">
             <p className="text-slate-600 dark:text-slate-400 mb-2">{pairs.length} pairs ready to be divided into groups</p>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">Using {getDesiredGroupCount(pairs.length)} groups (about 3 pairs per group)</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
+              Using {getDesiredGroupCount(pairs.length)} balanced group{getDesiredGroupCount(pairs.length) === 1 ? '' : 's'} with no 2-team groups where possible
+            </p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <Button onClick={() => setConfirmAction({
                 action: handleAutoGenerate,
                 title: 'Auto Generate Groups',
-                message: `This will randomly distribute ${pairs.length} pairs into ${getDesiredGroupCount(pairs.length)} groups and generate all round-robin matches. Continue?`,
+                message: `This will randomly distribute ${pairs.length} pairs into ${getDesiredGroupCount(pairs.length)} group${getDesiredGroupCount(pairs.length) === 1 ? '' : 's'} and generate all round-robin matches. Continue?`,
               })} size="lg"><Grid3X3 size={18} /> Auto Generate Groups</Button>
               <Button onClick={handleStartManual} size="lg" variant="secondary"><Users size={18} /> Manual Assignment</Button>
             </div>
@@ -481,12 +499,14 @@ export function GroupStagePage() {
               title: 'Advance to Knockout Stage',
               message: 'This will move the tournament to the knockout stage. Group stage results will be locked. Continue?',
             })}
-            disabled={!allDone}
+            disabled={!canGenerateKnockout}
           >
             Generate Knockout Rounds →
           </Button>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            {completedGroupMatches}/{totalGroupMatches} matches completed
+            {qualifiedPairCount < 2
+              ? 'Need at least 2 qualified teams. Increase teams advancing in Setup.'
+              : `${completedGroupMatches}/${totalGroupMatches} matches completed`}
           </p>
           </div>
         }

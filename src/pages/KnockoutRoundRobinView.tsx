@@ -17,6 +17,8 @@ import { generateKnockoutRoundRobin } from '../utils/algorithms/knockoutRoundRob
 import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
 import { calculateKnockoutRRStandings } from '../utils/algorithms/standingsCalculator';
 import { calculateMatchScore } from '../utils/scoring/badmintonRules';
+import { validateMatchSets } from '../utils/scoring/matchValidation';
+import { incompleteMatchMessage } from '../utils/scoring/scoreMessages';
 import { formatMatchScoreLine } from '../utils/formatters';
 import { SetScore } from '../types';
 import { ensureArray } from '../utils/firebaseSanitize';
@@ -27,9 +29,10 @@ interface Props {
 
 export function KnockoutRoundRobinView({ tournamentId }: Props) {
   const tournament = useTournamentStore((s) => s.tournaments[tournamentId]);
+  const parentTournament = useTournamentStore((s) => tournament?.parentTournamentId ? s.tournaments[tournament.parentTournamentId] : undefined);
   const setTournamentStatus = useTournamentStore((s) => s.setTournamentStatus);
   const { getGroupsByTournament } = useGroupStore();
-  const { addMatches, getMatch, completeMatch, updateMatchScore, startMatch, getMatchesByGroup, getMatchesByStage } = useMatchStore();
+  const { addMatches, getMatch, completeMatch, getMatchesByGroup, getMatchesByStage } = useMatchStore();
   const { getPairsByTournament, getPair } = usePairStore();
   const groups = getGroupsByTournament(tournamentId);
   const pairs = getPairsByTournament(tournamentId);
@@ -38,10 +41,12 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
 
   const [scoringId, setScoringId] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
+  const [scoreErrors, setScoreErrors] = useState<string[]>([]);
   const es = (): SetScore => ({ pair1Points: 0, pair2Points: 0, isComplete: false });
   const [sets, setSets] = useState<SetScore[]>([es()]);
   const [activeSetIndex] = useState(0); // always 0 for single-set RR
-  const knockoutAdvancersPerGroup = tournament.settings.pairsAdvancingPerGroup || 1;
+  const effectiveSettings = parentTournament?.settings ?? tournament.settings;
+  const knockoutAdvancersPerGroup = effectiveSettings.pairsAdvancingPerGroup || 1;
 
   const incrementScore = useCallback((setIdx: number, pairSide: 'pair1' | 'pair2', delta: number) => {
     setSets((prev) => {
@@ -91,6 +96,7 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
     const safeSets = m ? ensureArray(m.score.sets) : [];
     if (m && safeSets.length > 0) setSets(safeSets.map(s => ({ ...s })));
     else setSets([es()]);
+    setScoreErrors([]);
     setScoringId(mid);
   };
 
@@ -101,28 +107,33 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
 
     // For knockout RR, use single-set scoring (no kill game)
     const rrSettings = {
-      ...tournament.settings,
+      ...effectiveSettings,
       numberOfSets: 1,
       killGamePoints: undefined,
     };
-    const score = calculateMatchScore(sets, m.pair1Id, m.pair2Id, rrSettings);
-    if (score.isComplete) {
-      completeMatch(scoringId, score);
-      addToast({ type: 'success', message: 'Match result saved!' });
+    const validation = validateMatchSets(sets, rrSettings);
+    if (!validation.valid) {
+      setScoreErrors(validation.errors);
+      return;
+    }
 
-      // Check if all matches are done
-      const updatedMatches = getMatchesByStage(tournamentId, 'knockout_round_robin');
-      const allDone = updatedMatches.every(m2 =>
-        m2.id === scoringId || m2.status === 'completed' || m2.status === 'forfeit'
-      );
-      if (allDone) {
-        setTournamentStatus(tournamentId, 'completed');
-        addToast({ type: 'success', message: '🏆 Tournament complete!' });
-      }
-    } else {
-      startMatch(scoringId);
-      updateMatchScore(scoringId, score);
-      addToast({ type: 'info', message: 'Score updated' });
+    const score = calculateMatchScore(sets, m.pair1Id, m.pair2Id, rrSettings);
+    if (!score.isComplete) {
+      setScoreErrors([incompleteMatchMessage(rrSettings)]);
+      return;
+    }
+
+    completeMatch(scoringId, score);
+    addToast({ type: 'success', message: 'Match result saved!' });
+
+    // Check if all matches are done
+    const updatedMatches = getMatchesByStage(tournamentId, 'knockout_round_robin');
+    const allDone = updatedMatches.every(m2 =>
+      m2.id === scoringId || m2.status === 'completed' || m2.status === 'forfeit'
+    );
+    if (allDone) {
+      setTournamentStatus(tournamentId, 'completed');
+      addToast({ type: 'success', message: '🏆 Tournament complete!' });
     }
     setScoringId(null);
   };
@@ -155,7 +166,7 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
           </div>
           <h3 className="text-lg font-semibold text-slate-800 dark:text-slate-200 mb-2">Round-Robin Knockout</h3>
           <p className="text-slate-500 dark:text-slate-400 mb-6 max-w-md mx-auto text-sm">
-            Group winners will play each other in a round-robin. Each match is a single game to {tournament.settings.pointsPerSet} points.
+            Group winners will play each other in a round-robin. Each match is a single game to {effectiveSettings.pointsPerSet} points.
             The team with the highest total points scored wins! 🏆
           </p>
           <Button onClick={handleGenerate} size="lg" loading={generating}>
@@ -271,7 +282,7 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
 
       {/* Match Cards */}
       <Card>
-        <CardHeader title="⚔️ Knockout Matches" subtitle={`Single game to ${tournament.settings.pointsPerSet} points`} />
+        <CardHeader title="⚔️ Knockout Matches" subtitle={`Single game to ${effectiveSettings.pointsPerSet} points`} />
         <div className="space-y-3">
           {rrMatches.map(match => {
             const p1 = getPair(match.pair1Id);
@@ -317,7 +328,7 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
       </Card>
 
       {/* Scoring Modal — single set */}
-      <Modal isOpen={!!scoringId} onClose={() => setScoringId(null)} title="Enter Score" size="lg">
+      <Modal isOpen={!!scoringId} onClose={() => { setScoreErrors([]); setScoringId(null); }} title="Enter Score" size="lg">
         {scoringMatch && (() => {
           const p1Name = getPair(scoringMatch.pair1Id)?.teamName || 'Team 1';
           const p2Name = getPair(scoringMatch.pair2Id)?.teamName || 'Team 2';
@@ -337,7 +348,7 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
               <div className="space-y-3">
                 <div className="flex items-center gap-4 bg-slate-50 dark:bg-slate-700/50 ring-2 ring-primary-300 dark:ring-primary-700 rounded-xl p-3">
                   <span className="text-sm font-semibold text-slate-400 dark:text-slate-500 w-24">
-                    Game (to {tournament.settings.pointsPerSet})
+                    Game (to {effectiveSettings.pointsPerSet})
                   </span>
                   <button type="button" onClick={() => incrementScore(0, 'pair1', -1)} className="w-8 h-8 rounded-full bg-slate-200 dark:bg-slate-600 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-slate-300 dark:hover:bg-slate-500 transition-colors shrink-0"><Minus size={14} /></button>
                   <input type="number" min="0" max="30" value={sets[0]?.pair1Points || 0}
@@ -355,9 +366,16 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
               <p className="text-[10px] text-slate-400 dark:text-slate-500 text-center mt-3 hidden lg:block">
                 ⌨️ ← Team 1 +1 · → Team 2 +1 · Enter Save · Shift+Arrow −1
               </p>
+              {scoreErrors.length > 0 && (
+                <div className="mt-3 rounded-xl border border-red-200 bg-red-50 p-3 dark:border-red-800 dark:bg-red-900/20">
+                  {scoreErrors.map((error, idx) => (
+                    <p key={idx} className="text-sm text-red-700 dark:text-red-400">{error}</p>
+                  ))}
+                </div>
+              )}
               <div className="flex gap-3 mt-6">
                 <Button onClick={saveScore} size="lg" className="flex-1">Save Score</Button>
-                <Button variant="ghost" size="lg" onClick={() => setScoringId(null)}>Cancel</Button>
+                <Button variant="ghost" size="lg" onClick={() => { setScoreErrors([]); setScoringId(null); }}>Cancel</Button>
               </div>
             </div>
           );
