@@ -22,6 +22,14 @@ export function PrintBracketPage() {
   const knockoutMatches = allMatches.filter(
     (m) => m.stage !== 'group' && m.stage !== 'knockout_round_robin'
   );
+  const bracketSlots = tournament?.knockoutBracket?.slots || [];
+  const printableKnockoutMatches = knockoutMatches.filter((match) => {
+    if (match.stage !== 'third_place') return true;
+    const slot = bracketSlots.find((s) => s.matchId === match.id);
+    const pair1Id = slot?.pair1Id || match.pair1Id;
+    const pair2Id = slot?.pair2Id || match.pair2Id;
+    return !!match.score.winnerId || !!(pair1Id && pair2Id);
+  });
   const rrKnockoutMatches = getMatchesByStage(tid || '', 'knockout_round_robin');
 
   const pairNames = new Map<string, string>();
@@ -163,11 +171,11 @@ export function PrintBracketPage() {
         )}
 
         {/* Knockout Bracket */}
-        {knockoutMatches.length > 0 && (
+        {printableKnockoutMatches.length > 0 && (
           <div className="mb-8 page-break-before">
             <h2 className="text-xl font-bold mb-4">Knockout Bracket</h2>
             <div className="space-y-3">
-              {knockoutMatches
+              {printableKnockoutMatches
                 .sort((a, b) => {
                   const stageOrder = ['round_of_16', 'quarterfinal', 'semifinal', 'final', 'third_place'];
                   return stageOrder.indexOf(a.stage) - stageOrder.indexOf(b.stage);

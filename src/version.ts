@@ -1,6 +1,16 @@
-export const APP_VERSION = '8.3.1';
+export const APP_VERSION = '8.3.2';
 export const BUILD_DATE = '2026-04-30';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '8.3.2',
+    date: '2026-04-30',
+    changes: [
+      'Fixed knockout completion rules so a final score no longer marks the tournament complete while a required 3rd place playoff is still pending',
+      '3-team knockout brackets now auto-resolve 3rd place to the semifinal loser instead of creating an impossible one-sided playoff',
+      'Legacy brackets with stale one-sided 3rd place placeholders are now ignored/self-healed in placement status and print output',
+      'Added regression tests for 2-team finals, 3-team bye brackets, 4-team third-place playoffs, and legacy 3rd-place placeholders',
+    ],
+  },
   {
     version: '8.3.1',
     date: '2026-04-30',

@@ -1,6 +1,16 @@
 import { v4 as uuidv4 } from 'uuid';
 import { BracketSlot, KnockoutBracket, GroupStanding, Match, MatchStage } from '../../types';
 
+export interface BracketPlacementStatus {
+  championId?: string;
+  runnerUpId?: string;
+  thirdPlaceId?: string;
+  finalComplete: boolean;
+  thirdPlaceMatchRequired: boolean;
+  thirdPlacePending: boolean;
+  complete: boolean;
+}
+
 function createEmptyMatch(tournamentId: string, stage: MatchStage): Match {
   return {
     id: uuidv4(),
@@ -272,7 +282,7 @@ export function generateKnockoutBracket(
   if (thirdPlacePlayoff && totalRounds >= 2) {
     // Find the semifinal round
     const sfRound = allRounds.find(r => r.length > 0 && r[0].stage === 'semifinal');
-    if (sfRound && sfRound.length === 2) {
+    if (sfRound && sfRound.length === 2 && sfRound.every(sf => !sf.isBye)) {
       const thirdMatch = createEmptyMatch(tournamentId, 'third_place');
       matches.push(thirdMatch);
       slots.push({
@@ -289,6 +299,101 @@ export function generateKnockoutBracket(
   return {
     bracket: { id: uuidv4(), tournamentId, slots, createdAt: new Date().toISOString() },
     matches,
+  };
+}
+
+function getMatchForSlot(slot: BracketSlot | undefined, matchesById: Map<string, Match>): Match | undefined {
+  return slot?.matchId ? matchesById.get(slot.matchId) : undefined;
+}
+
+function getSlotPairIds(slot: BracketSlot | undefined, match: Match | undefined) {
+  return {
+    pair1Id: slot?.pair1Id || match?.pair1Id || undefined,
+    pair2Id: slot?.pair2Id || match?.pair2Id || undefined,
+  };
+}
+
+function getCompletedWinner(slot: BracketSlot | undefined, match: Match | undefined): string | undefined {
+  if (slot?.winnerId) return slot.winnerId;
+  if ((match?.status === 'completed' || match?.status === 'forfeit') && match.score.winnerId) {
+    return match.score.winnerId;
+  }
+  return undefined;
+}
+
+function getLoser(slot: BracketSlot, matchesById: Map<string, Match>): string | undefined {
+  const match = getMatchForSlot(slot, matchesById);
+  const winnerId = getCompletedWinner(slot, match);
+  if (!winnerId) return undefined;
+
+  const { pair1Id, pair2Id } = getSlotPairIds(slot, match);
+  if (winnerId === pair1Id) return pair2Id;
+  if (winnerId === pair2Id) return pair1Id;
+  return undefined;
+}
+
+function isPlayableSlot(slot: BracketSlot, matchesById: Map<string, Match>): boolean {
+  const match = getMatchForSlot(slot, matchesById);
+  const { pair1Id, pair2Id } = getSlotPairIds(slot, match);
+  return !!(pair1Id && pair2Id);
+}
+
+function isResolvedByeSlot(slot: BracketSlot, matchesById: Map<string, Match>): boolean {
+  const match = getMatchForSlot(slot, matchesById);
+  const winnerId = getCompletedWinner(slot, match);
+  const { pair1Id, pair2Id } = getSlotPairIds(slot, match);
+  return !!winnerId && !!(pair1Id || pair2Id) && !(pair1Id && pair2Id);
+}
+
+export function getBracketPlacementStatus(
+  bracket: KnockoutBracket | null | undefined,
+  matches: Match[]
+): BracketPlacementStatus {
+  const empty: BracketPlacementStatus = {
+    finalComplete: false,
+    thirdPlaceMatchRequired: false,
+    thirdPlacePending: false,
+    complete: false,
+  };
+  if (!bracket) return empty;
+
+  const matchesById = new Map(matches.map(match => [match.id, match]));
+  const finalSlot = bracket.slots.find(slot => slot.stage === 'final');
+  const finalMatch = getMatchForSlot(finalSlot, matchesById);
+  const championId = getCompletedWinner(finalSlot, finalMatch);
+  const finalPairIds = getSlotPairIds(finalSlot, finalMatch);
+  const runnerUpId = championId === finalPairIds.pair1Id ? finalPairIds.pair2Id
+    : championId === finalPairIds.pair2Id ? finalPairIds.pair1Id
+    : undefined;
+  const finalComplete = !!(championId && runnerUpId);
+
+  const semifinalSlots = bracket.slots.filter(slot => slot.stage === 'semifinal');
+  const playableSemifinals = semifinalSlots.filter(slot => isPlayableSlot(slot, matchesById));
+  const resolvedByeSemifinals = semifinalSlots.filter(slot => isResolvedByeSlot(slot, matchesById));
+  const autoThirdPlaceId = playableSemifinals.length === 1 && resolvedByeSemifinals.length === 1
+    ? getLoser(playableSemifinals[0], matchesById)
+    : undefined;
+
+  const thirdPlaceSlot = bracket.slots.find(slot => slot.stage === 'third_place');
+  const thirdPlaceMatch = getMatchForSlot(thirdPlaceSlot, matchesById);
+  const thirdPlacePairIds = getSlotPairIds(thirdPlaceSlot, thirdPlaceMatch);
+  const hasPlayableThirdPlace = !!(thirdPlacePairIds.pair1Id && thirdPlacePairIds.pair2Id);
+  const hasTwoPlayableSemifinals = semifinalSlots.length === 2 && playableSemifinals.length === 2;
+  const thirdPlaceMatchRequired = !!thirdPlaceSlot && (hasPlayableThirdPlace || hasTwoPlayableSemifinals);
+  const playedThirdPlaceId = thirdPlaceMatchRequired
+    ? getCompletedWinner(thirdPlaceSlot, thirdPlaceMatch)
+    : undefined;
+  const thirdPlaceId = playedThirdPlaceId || autoThirdPlaceId;
+  const thirdPlacePending = finalComplete && thirdPlaceMatchRequired && !playedThirdPlaceId;
+
+  return {
+    championId,
+    runnerUpId,
+    thirdPlaceId,
+    finalComplete,
+    thirdPlaceMatchRequired,
+    thirdPlacePending,
+    complete: finalComplete && !thirdPlacePending,
   };
 }
 

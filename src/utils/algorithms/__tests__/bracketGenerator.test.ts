@@ -1,0 +1,281 @@
+import { describe, expect, it } from 'vitest';
+import {
+  advanceWinner,
+  generateKnockoutBracket,
+  getBracketPlacementStatus,
+} from '../bracketGenerator';
+import { BracketSlot, GroupStanding, KnockoutBracket, Match, MatchStage } from '../../../types';
+
+function standing(pairId: string, rank: number): GroupStanding {
+  return {
+    pairId,
+    teamName: pairId,
+    played: 1,
+    wins: 1,
+    losses: 0,
+    setsWon: 2,
+    setsLost: 0,
+    setDifference: 2,
+    pointsFor: 30,
+    pointsAgainst: 15,
+    pointDifference: 15,
+    rank,
+    qualified: true,
+  };
+}
+
+function standingsByGroup(groups: Record<string, string[]>): Map<string, GroupStanding[]> {
+  return new Map(
+    Object.entries(groups).map(([groupName, pairIds]) => [
+      groupName,
+      pairIds.map((pairId, idx) => standing(pairId, idx + 1)),
+    ])
+  );
+}
+
+function emptyMatch(id: string, tournamentId: string, stage: MatchStage): Match {
+  return {
+    id,
+    tournamentId,
+    pair1Id: '',
+    pair2Id: '',
+    score: {
+      sets: [],
+      setsWonByPair1: 0,
+      setsWonByPair2: 0,
+      totalPointsPair1: 0,
+      totalPointsPair2: 0,
+      isComplete: false,
+    },
+    status: 'scheduled',
+    stage,
+    createdAt: '2026-04-30T00:00:00.000Z',
+  };
+}
+
+function scoreMatch(match: Match, winnerId: string): Match {
+  const pair1Wins = match.pair1Id === winnerId;
+  return {
+    ...match,
+    status: 'completed',
+    score: {
+      sets: [
+        {
+          pair1Points: pair1Wins ? 15 : 11,
+          pair2Points: pair1Wins ? 11 : 15,
+          isComplete: true,
+          winnerId,
+        },
+        {
+          pair1Points: pair1Wins ? 15 : 12,
+          pair2Points: pair1Wins ? 12 : 15,
+          isComplete: true,
+          winnerId,
+        },
+      ],
+      setsWonByPair1: pair1Wins ? 2 : 0,
+      setsWonByPair2: pair1Wins ? 0 : 2,
+      totalPointsPair1: pair1Wins ? 30 : 23,
+      totalPointsPair2: pair1Wins ? 23 : 30,
+      winnerId,
+      isComplete: true,
+    },
+    completedAt: '2026-04-30T00:05:00.000Z',
+  };
+}
+
+function getMatch(slot: BracketSlot | undefined, matches: Match[]): Match {
+  const match = slot?.matchId ? matches.find((m) => m.id === slot.matchId) : undefined;
+  if (!match) throw new Error(`Missing match for ${slot?.stage || 'unknown'} slot`);
+  return match;
+}
+
+function getLoser(match: Match, winnerId: string): string {
+  return winnerId === match.pair1Id ? match.pair2Id : match.pair1Id;
+}
+
+function completeAndAdvance(
+  bracket: KnockoutBracket,
+  matches: Match[],
+  match: Match,
+  winnerId: string
+): { bracket: KnockoutBracket; matches: Match[] } {
+  const completedMatch = scoreMatch(match, winnerId);
+  const matchesWithScore = matches.map((m) => (m.id === match.id ? completedMatch : m));
+  const loserId = getLoser(completedMatch, winnerId);
+  const { updatedBracket, updatedMatches } = advanceWinner(
+    bracket,
+    match.id,
+    winnerId,
+    loserId,
+    matchesWithScore
+  );
+
+  return { bracket: updatedBracket, matches: updatedMatches };
+}
+
+describe('generateKnockoutBracket placement rules', () => {
+  it('completes a 2-team final without any third-place expectation', () => {
+    const state = generateKnockoutBracket(
+      't1',
+      standingsByGroup({ A: ['a1', 'a2'] }),
+      ['A'],
+      true,
+      2
+    );
+    const finalSlot = state.bracket.slots.find((slot) => slot.stage === 'final');
+    const thirdPlaceSlot = state.bracket.slots.find((slot) => slot.stage === 'third_place');
+
+    expect(finalSlot).toBeDefined();
+    expect(thirdPlaceSlot).toBeUndefined();
+
+    const finalMatch = getMatch(finalSlot, state.matches);
+    const completed = completeAndAdvance(state.bracket, state.matches, finalMatch, finalMatch.pair1Id);
+    const placement = getBracketPlacementStatus(completed.bracket, completed.matches);
+
+    expect(placement).toMatchObject({
+      championId: finalMatch.pair1Id,
+      runnerUpId: finalMatch.pair2Id,
+      thirdPlaceId: undefined,
+      finalComplete: true,
+      thirdPlaceMatchRequired: false,
+      thirdPlacePending: false,
+      complete: true,
+    });
+  });
+
+  it('auto-resolves third place in a 3-team bracket instead of creating an impossible playoff', () => {
+    const state = generateKnockoutBracket(
+      't1',
+      standingsByGroup({ A: ['a1'], B: ['b1'], C: ['c1'] }),
+      ['A', 'B', 'C'],
+      true,
+      1
+    );
+    const semifinalSlots = state.bracket.slots.filter((slot) => slot.stage === 'semifinal');
+    const playableSemifinal = semifinalSlots.find((slot) => slot.pair1Id && slot.pair2Id);
+    const byeSemifinal = semifinalSlots.find((slot) => slot.winnerId && !(slot.pair1Id && slot.pair2Id));
+
+    expect(state.bracket.slots.some((slot) => slot.stage === 'third_place')).toBe(false);
+    expect(playableSemifinal).toBeDefined();
+    expect(byeSemifinal).toBeDefined();
+
+    const semifinalMatch = getMatch(playableSemifinal, state.matches);
+    const semifinalLoserId = semifinalMatch.pair2Id;
+    const afterSemifinal = completeAndAdvance(
+      state.bracket,
+      state.matches,
+      semifinalMatch,
+      semifinalMatch.pair1Id
+    );
+    const finalSlot = afterSemifinal.bracket.slots.find((slot) => slot.stage === 'final');
+    const finalMatch = getMatch(finalSlot, afterSemifinal.matches);
+    const completed = completeAndAdvance(
+      afterSemifinal.bracket,
+      afterSemifinal.matches,
+      finalMatch,
+      finalMatch.pair1Id
+    );
+    const placement = getBracketPlacementStatus(completed.bracket, completed.matches);
+
+    expect(placement.thirdPlaceId).toBe(semifinalLoserId);
+    expect(placement.thirdPlaceMatchRequired).toBe(false);
+    expect(placement.thirdPlacePending).toBe(false);
+    expect(placement.complete).toBe(true);
+  });
+
+  it('does not let a 4-team final close the tournament until the third-place playoff is scored', () => {
+    const state = generateKnockoutBracket(
+      't1',
+      standingsByGroup({ A: ['a1'], B: ['b1'], C: ['c1'], D: ['d1'] }),
+      ['A', 'B', 'C', 'D'],
+      true,
+      1
+    );
+
+    expect(state.bracket.slots.some((slot) => slot.stage === 'third_place')).toBe(true);
+
+    let bracket = state.bracket;
+    let matches = state.matches;
+    const initialSemifinalSlots = bracket.slots.filter((slot) => slot.stage === 'semifinal');
+
+    initialSemifinalSlots.forEach((slot) => {
+      const match = getMatch(slot, matches);
+      const result = completeAndAdvance(bracket, matches, match, match.pair1Id);
+      bracket = result.bracket;
+      matches = result.matches;
+    });
+
+    const beforeFinal = getBracketPlacementStatus(bracket, matches);
+    expect(beforeFinal.finalComplete).toBe(false);
+    expect(beforeFinal.thirdPlaceMatchRequired).toBe(true);
+    expect(beforeFinal.thirdPlacePending).toBe(false);
+    expect(beforeFinal.complete).toBe(false);
+
+    const finalSlot = bracket.slots.find((slot) => slot.stage === 'final');
+    const finalMatch = getMatch(finalSlot, matches);
+    ({ bracket, matches } = completeAndAdvance(bracket, matches, finalMatch, finalMatch.pair1Id));
+
+    const beforeThirdPlace = getBracketPlacementStatus(bracket, matches);
+    expect(beforeThirdPlace.finalComplete).toBe(true);
+    expect(beforeThirdPlace.thirdPlaceMatchRequired).toBe(true);
+    expect(beforeThirdPlace.thirdPlacePending).toBe(true);
+    expect(beforeThirdPlace.complete).toBe(false);
+
+    const thirdPlaceSlot = bracket.slots.find((slot) => slot.stage === 'third_place');
+    const thirdPlaceMatch = getMatch(thirdPlaceSlot, matches);
+    ({ bracket, matches } = completeAndAdvance(bracket, matches, thirdPlaceMatch, thirdPlaceMatch.pair1Id));
+
+    const completed = getBracketPlacementStatus(bracket, matches);
+    expect(completed.thirdPlaceId).toBe(thirdPlaceMatch.pair1Id);
+    expect(completed.thirdPlacePending).toBe(false);
+    expect(completed.complete).toBe(true);
+  });
+
+  it('self-heals legacy 3-team brackets that already contain a one-sided third-place placeholder', () => {
+    const state = generateKnockoutBracket(
+      't1',
+      standingsByGroup({ A: ['a1'], B: ['b1'], C: ['c1'] }),
+      ['A', 'B', 'C'],
+      false,
+      1
+    );
+    const legacyThirdPlaceMatch = emptyMatch('legacy-third', 't1', 'third_place');
+    const legacyBracket: KnockoutBracket = {
+      ...state.bracket,
+      slots: [
+        ...state.bracket.slots,
+        {
+          id: 'legacy-third-slot',
+          stage: 'third_place',
+          position: 0,
+          matchId: legacyThirdPlaceMatch.id,
+          pair1Source: { stage: 'semifinal', position: 0, result: 'loser' },
+          pair2Source: { stage: 'semifinal', position: 1, result: 'loser' },
+        },
+      ],
+    };
+    const legacyMatches = [...state.matches, legacyThirdPlaceMatch];
+    const playableSemifinal = legacyBracket.slots.find(
+      (slot) => slot.stage === 'semifinal' && slot.pair1Id && slot.pair2Id
+    );
+    const semifinalMatch = getMatch(playableSemifinal, legacyMatches);
+    const semifinalLoserId = semifinalMatch.pair2Id;
+
+    let result = completeAndAdvance(
+      legacyBracket,
+      legacyMatches,
+      semifinalMatch,
+      semifinalMatch.pair1Id
+    );
+    const finalSlot = result.bracket.slots.find((slot) => slot.stage === 'final');
+    const finalMatch = getMatch(finalSlot, result.matches);
+    result = completeAndAdvance(result.bracket, result.matches, finalMatch, finalMatch.pair1Id);
+
+    const placement = getBracketPlacementStatus(result.bracket, result.matches);
+    expect(placement.thirdPlaceId).toBe(semifinalLoserId);
+    expect(placement.thirdPlaceMatchRequired).toBe(false);
+    expect(placement.thirdPlacePending).toBe(false);
+    expect(placement.complete).toBe(true);
+  });
+});
