@@ -25,6 +25,21 @@ export function formatDateTime(iso: string | undefined): string {
   }
 }
 
+export function formatTime(iso: string | undefined): string {
+  if (!iso) return '';
+  try {
+    return new Date(iso).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
+  } catch {
+    return iso;
+  }
+}
+
+export function formatMatchSchedule(scheduledTime?: string, courtName?: string): string {
+  const time = formatTime(scheduledTime);
+  if (time && courtName) return `${time} · ${courtName}`;
+  return time || courtName || '';
+}
+
 /** Format a date range from startsAt → endsAt. Drops the end if same day, drops time if not provided. */
 export function formatDateRange(startsAt?: string, endsAt?: string, fallbackDate?: string): string {
   if (!startsAt) return fallbackDate ? formatDate(fallbackDate) : '';

@@ -1,6 +1,11 @@
 /**
  * Export standings data as CSV and trigger download
  */
+function csvCell(value: string | number | undefined): string {
+  const text = String(value ?? '');
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
 export function exportStandingsCSV(
   stats: Array<{
     teamName: string;
@@ -122,6 +127,33 @@ export function exportResultsCSV(
 
   const csv = [header, ...rows].join('\n');
   downloadFile(csv, filename, 'text/csv');
+}
+
+/**
+ * Export the match schedule as CSV for court marshals, WhatsApp, or spreadsheets.
+ */
+export function exportScheduleCSV(
+  matches: Array<{
+    scheduledTime: string;
+    courtName: string;
+    pair1Name: string;
+    pair2Name: string;
+    stage: string;
+    status: string;
+  }>,
+  filename: string = 'match-schedule.csv'
+): void {
+  const header = 'Time,Court,Team 1,Team 2,Stage,Status';
+  const rows = matches.map((match) => [
+    csvCell(match.scheduledTime || 'TBD'),
+    csvCell(match.courtName || 'TBD'),
+    csvCell(match.pair1Name),
+    csvCell(match.pair2Name),
+    csvCell(match.stage),
+    csvCell(match.status),
+  ].join(','));
+
+  downloadFile([header, ...rows].join('\n'), filename, 'text/csv');
 }
 
 /**

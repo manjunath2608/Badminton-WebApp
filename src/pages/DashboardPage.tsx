@@ -8,12 +8,12 @@ import { Card, CardHeader } from '../components/common/Card';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
-import { Users, Trophy, Grid3X3, Timer, ArrowRight, Monitor, Printer, Share2, History, Download, Link as LinkIcon, Megaphone, LayoutDashboard } from 'lucide-react';
-import { formatMatchScoreLine, formatTournamentStatus, formatStageName, formatCourtStatus } from '../utils/formatters';
+import { Users, Trophy, Grid3X3, Timer, ArrowRight, Monitor, Printer, Share2, History, Download, Link as LinkIcon, Megaphone, LayoutDashboard, CalendarClock } from 'lucide-react';
+import { formatMatchSchedule, formatMatchScoreLine, formatTournamentStatus, formatStageName, formatCourtStatus, formatMatchStatus } from '../utils/formatters';
 import { useConflictDetection } from '../hooks/useConflictDetection';
 import { ConflictBanner } from '../components/ConflictBanner';
 import { AnnouncementBanner } from '../components/AnnouncementBanner';
-import { exportTournamentSummaryText, exportResultsCSV, shareText } from '../utils/printExport';
+import { exportTournamentSummaryText, exportResultsCSV, exportScheduleCSV, shareText } from '../utils/printExport';
 import { useToastStore } from '../stores/toastStore';
 import { ParentDashboardView } from '../components/ParentDashboardView';
 import { VenueMap } from '../components/VenueMap';
@@ -82,6 +82,9 @@ export function DashboardPage() {
   const allM = allTournamentMatches.filter((m) => activeMatchIdSet.has(m.id));
   const totalMatches = allM.length;
   const completedMatches = allM.filter((m) => m.status === 'completed' || m.status === 'forfeit').length;
+  const checkedInCount = pairs.filter((pair) => pair.checkedIn).length;
+  const unscheduledMatches = allM.filter((m) => m.status === 'scheduled' && (!m.scheduledTime || !m.courtId)).length;
+  const scheduledUpcomingCount = allM.filter((m) => m.status === 'scheduled' && m.scheduledTime && m.courtId).length;
   const shownCompletedMatches = tournament.status === 'completed' ? totalMatches : completedMatches;
   const pct = tournament.status === 'completed'
     ? 100
@@ -94,7 +97,7 @@ export function DashboardPage() {
     ? []
     : allM
         .filter((m) => m.status === 'scheduled' || m.status === 'in_progress')
-        .sort((a, b) => (a.round || 0) - (b.round || 0))
+        .sort((a, b) => (a.scheduledTime || '').localeCompare(b.scheduledTime || '') || (a.round || 0) - (b.round || 0))
         .slice(0, 10);
   const recent = allM
     .filter((m) => m.status === 'completed' || m.status === 'forfeit')
@@ -147,6 +150,22 @@ export function DashboardPage() {
     }));
     exportResultsCSV(rows, `${tournament.name.replace(/\s+/g, '-')}-results.csv`);
     addToast({ type: 'success', message: 'Match results exported to CSV' });
+  };
+
+  const handleExportSchedule = () => {
+    const rows = allM
+      .filter(m => m.status === 'scheduled' || m.status === 'in_progress')
+      .sort((a, b) => (a.scheduledTime || '').localeCompare(b.scheduledTime || '') || (a.round || 0) - (b.round || 0))
+      .map(m => ({
+        scheduledTime: formatMatchSchedule(m.scheduledTime),
+        courtName: m.courtId ? courts.find(c => c.id === m.courtId)?.name || '' : '',
+        pair1Name: getPair(m.pair1Id)?.teamName || '?',
+        pair2Name: getPair(m.pair2Id)?.teamName || '?',
+        stage: formatStageName(m.stage),
+        status: formatMatchStatus(m.status),
+      }));
+    exportScheduleCSV(rows, `${tournament.name.replace(/\s+/g, '-')}-schedule.csv`);
+    addToast({ type: 'success', message: 'Match schedule exported to CSV' });
   };
 
   return (
@@ -204,6 +223,44 @@ export function DashboardPage() {
           </div>
           <div className="h-2.5 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
             <div className="h-full bg-gradient-to-r from-primary-500 to-primary-400 rounded-full transition-all duration-700 ease-out" style={{ width: `${pct}%` }} />
+          </div>
+        </Card>
+      )}
+
+      {(pairs.length > 0 || allM.length > 0 || courts.length > 0) && (
+        <Card>
+          <CardHeader title="Tournament Readiness" subtitle="Quick checks that prevent avoidable delays once matches start." />
+          <div className="grid gap-3 md:grid-cols-3">
+            <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4 dark:border-slate-700 dark:bg-slate-900/30">
+              <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
+                <Users size={16} className="text-primary-600 dark:text-primary-400" />
+                Check-ins
+              </div>
+              <div className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">{checkedInCount}/{pairs.length}</div>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                {pairs.length === 0 ? 'No teams registered yet' : checkedInCount === pairs.length ? 'All registered teams confirmed' : `${pairs.length - checkedInCount} team${pairs.length - checkedInCount === 1 ? '' : 's'} not confirmed`}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4 dark:border-slate-700 dark:bg-slate-900/30">
+              <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
+                <CalendarClock size={16} className="text-primary-600 dark:text-primary-400" />
+                Schedule
+              </div>
+              <div className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">{scheduledUpcomingCount}</div>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                {unscheduledMatches === 0 ? 'No unscheduled upcoming matches' : `${unscheduledMatches} upcoming match${unscheduledMatches === 1 ? '' : 'es'} need time or court`}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4 dark:border-slate-700 dark:bg-slate-900/30">
+              <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
+                <Timer size={16} className="text-primary-600 dark:text-primary-400" />
+                Courts
+              </div>
+              <div className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">{courts.filter(c => c.status !== 'maintenance').length}/{courts.length}</div>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                {courts.some(c => c.status === 'maintenance') ? 'Maintenance courts are skipped by auto schedule' : 'All configured courts available for scheduling'}
+              </p>
+            </div>
           </div>
         </Card>
       )}
@@ -311,7 +368,11 @@ export function DashboardPage() {
               <div key={m.id} className="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 dark:bg-slate-700/30">
                 <div className="text-sm"><span className="font-medium dark:text-slate-200">{getPair(m.pair1Id)?.teamName || '?'}</span><span className="text-slate-400 dark:text-slate-500 mx-2">vs</span><span className="font-medium dark:text-slate-200">{getPair(m.pair2Id)?.teamName || '?'}</span></div>
                 <div className="flex items-center gap-2 shrink-0">
-                  {m.courtId && courts.find(c => c.id === m.courtId) && <span className="text-[10px] text-slate-400 dark:text-slate-500">{courts.find(c => c.id === m.courtId)!.name}</span>}
+                  {formatMatchSchedule(m.scheduledTime, m.courtId ? courts.find(c => c.id === m.courtId)?.name : undefined) && (
+                    <span className="text-[10px] text-slate-400 dark:text-slate-500">
+                      {formatMatchSchedule(m.scheduledTime, m.courtId ? courts.find(c => c.id === m.courtId)?.name : undefined)}
+                    </span>
+                  )}
                   <Badge variant={m.status === 'in_progress' ? 'live' : 'default'}>{m.status === 'in_progress' ? 'Live' : formatStageName(m.stage)}</Badge>
                 </div>
               </div>
@@ -396,6 +457,9 @@ export function DashboardPage() {
           </Button>
           <Button variant="ghost" size="sm" onClick={() => navigate(`/tournament/${tid}/print`)}>
             <Printer size={13} /> Print Bracket
+          </Button>
+          <Button variant="ghost" size="sm" onClick={handleExportSchedule}>
+            <CalendarClock size={13} /> Export Schedule
           </Button>
           <Button variant="ghost" size="sm" onClick={handleExportCSV}>
             <Download size={13} /> Export CSV

@@ -4,7 +4,7 @@ import { useMatchStore } from '../stores/matchStore';
 import { usePairStore } from '../stores/pairStore';
 import { useGroupStore } from '../stores/groupStore';
 import { useCourtStore } from '../stores/courtStore';
-import { formatMatchScoreLine, formatStageName, formatTournamentStatus, formatSkillLevel, skillLevelEmoji } from '../utils/formatters';
+import { formatMatchSchedule, formatMatchScoreLine, formatStageName, formatTournamentStatus, formatSkillLevel, skillLevelEmoji } from '../utils/formatters';
 import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
 import { useEffect, useState, useMemo } from 'react';
 import { useNotificationStore } from '../stores/notificationStore';
@@ -91,7 +91,7 @@ export function ScoreboardPage() {
     .sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''));
   const scheduledMatches = allMatches
     .filter((m) => m.status === 'scheduled')
-    .sort((a, b) => (a.round || 0) - (b.round || 0));
+    .sort((a, b) => (a.scheduledTime || '').localeCompare(b.scheduledTime || '') || (a.round || 0) - (b.round || 0));
 
   const handleRefresh = () => {
     setRefreshing(true);
@@ -400,6 +400,7 @@ export function ScoreboardPage() {
             ) : (
               scheduledMatches.map((m) => {
                 const courtName = m.courtId ? getCourt(m.courtId)?.name : undefined;
+                const scheduleLabel = formatMatchSchedule(m.scheduledTime, courtName);
                 return (
                   <div
                     key={m.id}
@@ -409,9 +410,9 @@ export function ScoreboardPage() {
                       <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
                         {formatStageName(m.stage)} {m.round ? `· R${m.round}` : ''}
                       </span>
-                      {courtName && (
+                      {scheduleLabel && (
                         <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">
-                          {courtName}
+                          {scheduleLabel}
                         </span>
                       )}
                     </div>

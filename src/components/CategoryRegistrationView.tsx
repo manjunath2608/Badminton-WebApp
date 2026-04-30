@@ -24,7 +24,7 @@ export function CategoryRegistrationView({ tournament }: Props) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const presetCategoryId = searchParams.get('category') || '';
-  const { addPair, updatePair, deletePair, getPairsByTournament } = usePairStore();
+  const { addPair, updatePair, deletePair, getPairsByTournament, setPairCheckIn, bulkSetCheckIn } = usePairStore();
   const getChildTournaments = useTournamentStore((s) => s.getChildTournaments);
   const setStatus = useTournamentStore((s) => s.setTournamentStatus);
   const addToast = useToastStore((s) => s.addToast);
@@ -62,6 +62,7 @@ export function CategoryRegistrationView({ tournament }: Props) {
 
   // Total pairs across all children
   const totalPairs = children.reduce((sum, child) => sum + getPairsByTournament(child.id).length, 0);
+  const totalCheckedIn = children.reduce((sum, child) => sum + getPairsByTournament(child.id).filter(pair => pair.checkedIn).length, 0);
 
   const handleAdd = () => {
     const errors: Record<string, string> = {};
@@ -195,13 +196,21 @@ export function CategoryRegistrationView({ tournament }: Props) {
         meta={
           <>
             <HeaderChip>{children.length} categor{children.length === 1 ? 'y' : 'ies'}</HeaderChip>
+            {totalPairs > 0 && <HeaderChip>{totalCheckedIn}/{totalPairs} checked in</HeaderChip>}
             {readyCategories > 0 && <HeaderChip><Trophy size={13} /> {readyCategories} ready for groups</HeaderChip>}
           </>
         }
         actions={canManageTeams ? (
-          <Button onClick={() => { if (activeChild) setSelectedCategoryIds([activeChild.id]); setShowForm(true); }}>
-            <Plus size={16} /> Add Pair
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {activeChild && pairs.length > 0 && (
+              <Button variant="secondary" onClick={() => bulkSetCheckIn(activeChild.id, true)}>
+                <Check size={16} /> Check in all
+              </Button>
+            )}
+            <Button onClick={() => { if (activeChild) setSelectedCategoryIds([activeChild.id]); setShowForm(true); }}>
+              <Plus size={16} /> Add Pair
+            </Button>
+          </div>
         ) : undefined}
       />
 
@@ -325,6 +334,7 @@ export function CategoryRegistrationView({ tournament }: Props) {
               <div className="truncate text-lg font-bold text-slate-900 dark:text-slate-100">{activeChild.categoryLabel}</div>
               <div className="text-xs text-slate-600 dark:text-slate-400">
                 {pairs.length} pair{pairs.length !== 1 ? 's' : ''} registered
+                {pairs.length > 0 ? ` · ${pairs.filter(pair => pair.checkedIn).length}/${pairs.length} checked in` : ''}
                 {pairs.length >= 4 ? ' · Ready for groups' : pairs.length > 0 ? ` · ${4 - pairs.length} more for minimum` : ''}
               </div>
             </div>
@@ -381,6 +391,9 @@ export function CategoryRegistrationView({ tournament }: Props) {
                                 {skillLevelEmoji(pair.skillLevel)} {formatSkillLevel(pair.skillLevel)}
                               </Badge>
                             )}
+                            <Badge variant={pair.checkedIn ? 'success' : 'default'} size="sm">
+                              {pair.checkedIn ? 'Checked in' : 'Not checked in'}
+                            </Badge>
                           </div>
                           <div className="text-xs text-slate-500 dark:text-slate-400 mb-3">Pair #{pair.seeding || i + 1}</div>
 
@@ -405,7 +418,11 @@ export function CategoryRegistrationView({ tournament }: Props) {
                         </div>
 
                         {canManageTeams && (
-                          <div className="flex flex-col gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <div className="flex flex-col gap-1 shrink-0 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100">
+                            <button onClick={() => setPairCheckIn(pair.id, !pair.checkedIn)}
+                              className="p-2 text-slate-400 dark:text-slate-500 hover:text-green-600 dark:hover:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/20 rounded-lg transition-colors" title={pair.checkedIn ? 'Undo check-in' : 'Check in pair'}>
+                              <Check size={15} />
+                            </button>
                             <button onClick={() => handleStartEdit(pair)}
                               className="p-2 text-slate-400 dark:text-slate-500 hover:text-primary-500 dark:hover:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg transition-colors" title="Edit pair">
                               <Pencil size={15} />

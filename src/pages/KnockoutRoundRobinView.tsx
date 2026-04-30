@@ -4,6 +4,7 @@ import { useTournamentStore } from '../stores/tournamentStore';
 import { useGroupStore } from '../stores/groupStore';
 import { useMatchStore } from '../stores/matchStore';
 import { usePairStore } from '../stores/pairStore';
+import { useCourtStore } from '../stores/courtStore';
 import { Card, CardHeader } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
@@ -19,7 +20,7 @@ import { calculateKnockoutRRStandings } from '../utils/algorithms/standingsCalcu
 import { calculateMatchScore } from '../utils/scoring/badmintonRules';
 import { validateMatchSets } from '../utils/scoring/matchValidation';
 import { incompleteMatchMessage } from '../utils/scoring/scoreMessages';
-import { formatMatchScoreLine } from '../utils/formatters';
+import { formatMatchSchedule, formatMatchScoreLine } from '../utils/formatters';
 import { SetScore } from '../types';
 import { ensureArray } from '../utils/firebaseSanitize';
 
@@ -34,6 +35,7 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
   const { getGroupsByTournament } = useGroupStore();
   const { addMatches, getMatch, completeMatch, getMatchesByGroup, getMatchesByStage } = useMatchStore();
   const { getPairsByTournament, getPair } = usePairStore();
+  const courts = useCourtStore((s) => s.getCourtsByTournament(tournamentId));
   const groups = getGroupsByTournament(tournamentId);
   const pairs = getPairsByTournament(tournamentId);
   const addToast = useToastStore((s) => s.addToast);
@@ -62,9 +64,15 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
     pairs.forEach(p => m.set(p.id, p.teamName));
     return m;
   }, [pairs]);
+  const courtNames = useMemo(() => {
+    const m = new Map<string, string>();
+    courts.forEach(court => m.set(court.id, court.name));
+    return m;
+  }, [courts]);
 
   // Get knockout round-robin matches
-  const rrMatches = getMatchesByStage(tournamentId, 'knockout_round_robin');
+  const rrMatches = getMatchesByStage(tournamentId, 'knockout_round_robin')
+    .sort((a, b) => (a.scheduledTime || '').localeCompare(b.scheduledTime || '') || (a.round || 0) - (b.round || 0));
 
   const handleGenerate = () => {
     if (!tournament) return;
@@ -288,6 +296,7 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
             const p1 = getPair(match.pair1Id);
             const p2 = getPair(match.pair2Id);
             const done = match.status === 'completed';
+            const scheduleLabel = formatMatchSchedule(match.scheduledTime, match.courtId ? courtNames.get(match.courtId) : undefined);
             return (
               <div key={match.id} className={`flex items-center gap-3 p-4 rounded-xl border-2 transition-all ${
                 done
@@ -301,6 +310,7 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
                   <div className={`text-sm font-medium ${match.score.winnerId === match.pair2Id ? 'text-green-700 dark:text-green-400 font-bold' : 'text-slate-900 dark:text-slate-100'}`}>
                     {p2?.teamName || '?'}
                   </div>
+                  {scheduleLabel && <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{scheduleLabel}</div>}
                 </div>
                 {done ? (
                   <div className="text-right">

@@ -3,6 +3,7 @@ import { useTournamentStore } from '../stores/tournamentStore';
 import { useGroupStore } from '../stores/groupStore';
 import { useMatchStore } from '../stores/matchStore';
 import { usePairStore } from '../stores/pairStore';
+import { useCourtStore } from '../stores/courtStore';
 import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
@@ -16,7 +17,7 @@ import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator
 import { calculateMatchScore } from '../utils/scoring/badmintonRules';
 import { validateMatchSets } from '../utils/scoring/matchValidation';
 import { incompleteMatchMessage } from '../utils/scoring/scoreMessages';
-import { formatMatchScoreLine, formatStageName } from '../utils/formatters';
+import { formatMatchSchedule, formatMatchScoreLine, formatStageName } from '../utils/formatters';
 import { KnockoutBracket, BracketSlot, SetScore, MatchStage, Match, MatchScore, TournamentSettings } from '../types';
 import { useToastStore } from '../stores/toastStore';
 import { ensureArray } from '../utils/firebaseSanitize';
@@ -107,6 +108,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   const { getGroupsByTournament } = useGroupStore();
   const { addMatches, getMatch, completeMatch, getMatchesByGroup } = useMatchStore();
   const { getPairsByTournament, getPair } = usePairStore();
+  const courts = useCourtStore((s) => s.getCourtsByTournament(tournamentId));
   const groups = getGroupsByTournament(tournamentId);
   const pairs = getPairsByTournament(tournamentId);
   const addToast = useToastStore((s) => s.addToast);
@@ -179,6 +181,11 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     pairs.forEach(p => m.set(p.id, p.teamName));
     return m;
   }, [pairs]);
+  const courtNames = useMemo(() => {
+    const m = new Map<string, string>();
+    courts.forEach(court => m.set(court.id, court.name));
+    return m;
+  }, [courts]);
   const finalWinnerId = bracket?.slots.find((slot) => slot.stage === 'final')?.winnerId;
 
   useEffect(() => {
@@ -512,6 +519,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
                           slot={slot}
                           getMatch={getMatch}
                           pairNames={pairNames}
+                          courtNames={courtNames}
                           onScore={openScoring}
                           canEditScores={canEditScores}
                         />
@@ -536,6 +544,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
               slot={thirdPlaceSlot}
               getMatch={getMatch}
               pairNames={pairNames}
+              courtNames={courtNames}
               onScore={openScoring}
               canEditScores={canEditScores}
             />
@@ -589,12 +598,14 @@ function MatchCard({
   slot,
   getMatch,
   pairNames,
+  courtNames,
   onScore,
   canEditScores = true,
 }: {
   slot: BracketSlot;
   getMatch: (id: string) => Match | undefined;
   pairNames: Map<string, string>;
+  courtNames: Map<string, string>;
   onScore: (matchId: string) => void;
   canEditScores?: boolean;
 }) {
@@ -604,6 +615,7 @@ function MatchCard({
   const ready = !!(slot.pair1Id && slot.pair2Id);
   const done = match?.status === 'completed';
   const isLive = match?.status === 'in_progress';
+  const scheduleLabel = formatMatchSchedule(match?.scheduledTime, match?.courtId ? courtNames.get(match.courtId) : undefined);
 
   return (
     <div className={`
@@ -658,6 +670,12 @@ function MatchCard({
           </span>
         )}
       </div>
+
+      {scheduleLabel && (
+        <div className="px-3.5 pb-2 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+          {scheduleLabel}
+        </div>
+      )}
 
       {/* Footer: score detail or action button */}
       {done && match?.score?.sets?.length > 0 ? (

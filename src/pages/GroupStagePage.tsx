@@ -25,7 +25,7 @@ import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator
 import { calculateMatchScore } from '../utils/scoring/badmintonRules';
 import { validateMatchSets } from '../utils/scoring/matchValidation';
 import { incompleteMatchMessage } from '../utils/scoring/scoreMessages';
-import { formatMatchScoreLine } from '../utils/formatters';
+import { formatMatchSchedule, formatMatchScoreLine } from '../utils/formatters';
 import { SetScore, TournamentSettings } from '../types';
 import { ensureArray } from '../utils/firebaseSanitize';
 import { v4 as uuidv4 } from 'uuid';
@@ -598,11 +598,13 @@ export function GroupStagePage() {
                   <div className="space-y-2">
                     {ms.filter(m => (m.round || 1) === round).map(match => {
                       const a = getPair(match.pair1Id); const b = getPair(match.pair2Id);
+                      const scheduleLabel = formatMatchSchedule(match.scheduledTime, match.courtId ? courts.find(court => court.id === match.courtId)?.name : undefined);
                       return (
                         <div key={match.id} className="flex items-center gap-3 p-3 rounded-lg border border-slate-100 dark:border-slate-700 hover:border-slate-200 dark:hover:border-slate-600">
                           <div className="flex-1 min-w-0">
                             <div className={`text-sm font-medium ${match.score.winnerId === match.pair1Id ? 'text-green-700 dark:text-green-400' : 'text-slate-900 dark:text-slate-100'}`}>{a?.teamName || '?'}</div>
                             <div className={`text-sm font-medium ${match.score.winnerId === match.pair2Id ? 'text-green-700 dark:text-green-400' : 'text-slate-900 dark:text-slate-100'}`}>{b?.teamName || '?'}</div>
+                            {scheduleLabel && <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{scheduleLabel}</div>}
                           </div>
                           {match.status === 'completed' ? (
                             <div className="text-right">

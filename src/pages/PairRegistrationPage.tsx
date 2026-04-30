@@ -20,7 +20,7 @@ import { CategoryRegistrationView } from '../components/CategoryRegistrationView
 export function PairRegistrationPage() {
   const { id: tid } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { addPair, updatePair, deletePair, getPairsByTournament, bulkSetSeeding } = usePairStore();
+  const { addPair, updatePair, deletePair, getPairsByTournament, bulkSetSeeding, setPairCheckIn, bulkSetCheckIn } = usePairStore();
   const tournament = useTournamentStore((s) => tid ? s.tournaments[tid] : undefined);
   const setStatus = useTournamentStore((s) => s.setTournamentStatus);
   const pairs = getPairsByTournament(tid || '');
@@ -56,6 +56,8 @@ export function PairRegistrationPage() {
   if (tournament.tournyStyleEnabled && tournament.childTournamentIds?.length) {
     return <CategoryRegistrationView tournament={tournament} />;
   }
+
+  const checkedInCount = pairs.filter((pair) => pair.checkedIn).length;
 
   const handleAdd = () => {
     const errors: Record<string, string> = {};
@@ -146,10 +148,24 @@ export function PairRegistrationPage() {
       <PageHeader
         eyebrow="Registration"
         title="Team Registration"
-        description="Add teams, manage contact details, and keep seeding tidy before group creation."
+        description="Add teams, manage contact details, confirm arrivals, and keep seeding tidy before group creation."
         icon={Users}
-        meta={<HeaderChip>{pairs.length} pair{pairs.length !== 1 ? 's' : ''} registered</HeaderChip>}
-        actions={<Button onClick={() => setShowForm(true)}><Plus size={16} /> Add Pair</Button>}
+        meta={
+          <>
+            <HeaderChip>{pairs.length} pair{pairs.length !== 1 ? 's' : ''} registered</HeaderChip>
+            {pairs.length > 0 && <HeaderChip>{checkedInCount}/{pairs.length} checked in</HeaderChip>}
+          </>
+        }
+        actions={
+          <div className="flex flex-wrap gap-2">
+            {pairs.length > 0 && (
+              <Button variant="secondary" onClick={() => bulkSetCheckIn(tid, true)}>
+                <Check size={16} /> Check in all
+              </Button>
+            )}
+            <Button onClick={() => setShowForm(true)}><Plus size={16} /> Add Pair</Button>
+          </div>
+        }
       />
 
       {showForm && (
@@ -217,7 +233,7 @@ export function PairRegistrationPage() {
                   </div>
                 ) : (
                   /* ── Normal Display Row ── */
-                  <div key={pair.id} className="flex items-center gap-3 p-3 rounded-lg border border-slate-100 dark:border-slate-700 hover:border-slate-200 dark:hover:border-slate-600 transition-colors">
+                  <div key={pair.id} className="flex flex-col gap-3 p-3 rounded-lg border border-slate-100 dark:border-slate-700 hover:border-slate-200 dark:hover:border-slate-600 transition-colors sm:flex-row sm:items-center">
                     <div className="w-8 h-8 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-400 flex items-center justify-center text-sm font-bold shrink-0">
                       {pair.seeding || i + 1}
                     </div>
@@ -230,6 +246,14 @@ export function PairRegistrationPage() {
                         {skillLevelEmoji(pair.skillLevel)} {formatSkillLevel(pair.skillLevel)}
                       </Badge>
                     )}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={pair.checkedIn ? 'success' : 'secondary'}
+                      onClick={() => setPairCheckIn(pair.id, !pair.checkedIn)}
+                    >
+                      <Check size={13} /> {pair.checkedIn ? 'Checked in' : 'Check in'}
+                    </Button>
                     {pair.seeding && pair.seeding <= 4 && <Badge variant="warning">Seed {pair.seeding}</Badge>}
                     <button type="button" onClick={() => handleStartEdit(pair)}
                       className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-primary-500 dark:hover:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg transition-colors shrink-0"
@@ -249,7 +273,7 @@ export function PairRegistrationPage() {
           {pairs.length >= 4 && (
             <div className="flex items-center gap-4">
               <Button onClick={handleProceed} size="lg">Proceed to Group Stage →</Button>
-              <span className="text-sm text-slate-500 dark:text-slate-400">{pairs.length} pairs ready</span>
+              <span className="text-sm text-slate-500 dark:text-slate-400">{checkedInCount}/{pairs.length} pairs checked in</span>
             </div>
           )}
         </>

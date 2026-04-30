@@ -1,6 +1,17 @@
-export const APP_VERSION = '8.2';
+export const APP_VERSION = '8.3';
 export const BUILD_DATE = '2026-04-30';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '8.3',
+    date: '2026-04-30',
+    changes: [
+      'Tournament-day operations upgrade: conflict-aware auto scheduling now assigns upcoming matches to active courts and start times from Court Management',
+      'Team check-in tracking added to standard and multi-category registration so admins can see who has actually arrived before starting groups',
+      'Dashboard readiness panel now highlights check-ins, unscheduled matches, and active courts before they become tournament-day blockers',
+      'Schedule times and court assignments now surface across dashboard, group stage, knockout, public scoreboard, and print views',
+      'Schedule CSV export added, backed by regression tests for scheduler slot conflicts, check-ins, and schedule formatting',
+    ],
+  },
   {
     version: '8.2',
     date: '2026-04-30',

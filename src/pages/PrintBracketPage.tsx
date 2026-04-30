@@ -3,7 +3,8 @@ import { useTournamentStore } from '../stores/tournamentStore';
 import { useMatchStore } from '../stores/matchStore';
 import { usePairStore } from '../stores/pairStore';
 import { useGroupStore } from '../stores/groupStore';
-import { formatMatchScoreLine, formatStageName, formatDate } from '../utils/formatters';
+import { useCourtStore } from '../stores/courtStore';
+import { formatMatchSchedule, formatMatchScoreLine, formatStageName, formatDate } from '../utils/formatters';
 import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
 import { generateQRCodeDataURL } from '../utils/qrCode';
 import { useMemo } from 'react';
@@ -14,6 +15,7 @@ export function PrintBracketPage() {
   const { getMatchesByTournament, getMatchesByGroup, getMatchesByStage } = useMatchStore();
   const { getPair } = usePairStore();
   const { getGroupsByTournament } = useGroupStore();
+  const getCourt = useCourtStore((s) => s.getCourt);
 
   const groups = getGroupsByTournament(tid || '');
   const allMatches = getMatchesByTournament(tid || '');
@@ -22,16 +24,13 @@ export function PrintBracketPage() {
   );
   const rrKnockoutMatches = getMatchesByStage(tid || '', 'knockout_round_robin');
 
-  const pairNames = useMemo(() => {
-    const m = new Map<string, string>();
-    allMatches.forEach((match) => {
-      const p1 = getPair(match.pair1Id);
-      const p2 = getPair(match.pair2Id);
-      if (p1) m.set(p1.id, p1.teamName);
-      if (p2) m.set(p2.id, p2.teamName);
-    });
-    return m;
-  }, [allMatches, getPair]);
+  const pairNames = new Map<string, string>();
+  allMatches.forEach((match) => {
+    const p1 = getPair(match.pair1Id);
+    const p2 = getPair(match.pair2Id);
+    if (p1) pairNames.set(p1.id, p1.teamName);
+    if (p2) pairNames.set(p2.id, p2.teamName);
+  });
 
   const shareUrl = typeof window !== 'undefined' ? window.location.origin + window.location.pathname + `#/tournament/${tid}/scoreboard` : '';
   const qrDataUrl = useMemo(() => (shareUrl ? generateQRCodeDataURL(shareUrl, 4) : ''), [shareUrl]);
@@ -144,6 +143,11 @@ export function PrintBracketPage() {
                               <span className={m.score.winnerId === m.pair2Id ? 'font-bold' : ''}>
                                 {getPair(m.pair2Id)?.teamName || '?'}
                               </span>
+                              {formatMatchSchedule(m.scheduledTime, m.courtId ? getCourt(m.courtId)?.name : undefined) && (
+                                <div className="text-[11px] text-slate-400">
+                                  {formatMatchSchedule(m.scheduledTime, m.courtId ? getCourt(m.courtId)?.name : undefined)}
+                                </div>
+                              )}
                             </div>
                             <span className="font-mono text-xs text-slate-500">
                               {m.status === 'completed' ? formatMatchScoreLine(m.score.sets) : '–'}
@@ -171,6 +175,11 @@ export function PrintBracketPage() {
                 .map((m) => (
                   <div key={m.id} className="border rounded-lg p-3 no-page-break">
                     <div className="text-xs text-slate-500 mb-1 font-semibold">{formatStageName(m.stage)}</div>
+                    {formatMatchSchedule(m.scheduledTime, m.courtId ? getCourt(m.courtId)?.name : undefined) && (
+                      <div className="text-[11px] text-slate-400 mb-1">
+                        {formatMatchSchedule(m.scheduledTime, m.courtId ? getCourt(m.courtId)?.name : undefined)}
+                      </div>
+                    )}
                     <div className="flex items-center justify-between">
                       <div>
                         <span className={`font-medium ${m.score.winnerId === m.pair1Id ? 'text-green-700 font-bold' : ''}`}>
@@ -206,6 +215,11 @@ export function PrintBracketPage() {
                     <span className={m.score.winnerId === m.pair2Id ? 'font-bold text-green-700' : ''}>
                       {getPair(m.pair2Id)?.teamName || 'TBD'}
                     </span>
+                    {formatMatchSchedule(m.scheduledTime, m.courtId ? getCourt(m.courtId)?.name : undefined) && (
+                      <div className="text-[11px] text-slate-400">
+                        {formatMatchSchedule(m.scheduledTime, m.courtId ? getCourt(m.courtId)?.name : undefined)}
+                      </div>
+                    )}
                   </div>
                   <span className="font-mono text-sm text-slate-600">
                     {m.status === 'completed' ? formatMatchScoreLine(m.score.sets) : '–'}

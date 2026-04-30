@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatDate, formatDateTime, formatDateRange, formatTournamentStatus, formatMatchScoreLine, formatStageName, formatSetLabel, formatMatchStatus, formatCourtStatus } from '../formatters';
+import { formatDate, formatDateTime, formatDateRange, formatTournamentStatus, formatMatchScoreLine, formatStageName, formatSetLabel, formatMatchStatus, formatCourtStatus, formatMatchSchedule, formatTime } from '../formatters';
 
 describe('formatDate', () => {
   it('formats ISO date string', () => {
@@ -136,6 +136,23 @@ describe('formatDateRange', () => {
     const out = formatDateRange('2026-04-28T09:00:00');
     expect(out).toContain('Apr');
     expect(out).not.toContain('→');
+  });
+});
+
+describe('formatTime and formatMatchSchedule', () => {
+  it('formats a local timestamp as HH:MM', () => {
+    expect(formatTime('2026-04-30T09:05:00')).toMatch(/\d{2}:05/);
+  });
+
+  it('combines scheduled time and court name', () => {
+    const out = formatMatchSchedule('2026-04-30T09:05:00', 'Court 2');
+    expect(out).toContain('Court 2');
+    expect(out).toContain(' · ');
+  });
+
+  it('falls back to the available schedule detail', () => {
+    expect(formatMatchSchedule(undefined, 'Court 3')).toBe('Court 3');
+    expect(formatMatchSchedule(undefined, undefined)).toBe('');
   });
 });
 

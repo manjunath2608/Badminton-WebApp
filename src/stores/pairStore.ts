@@ -10,6 +10,8 @@ interface PairState {
   deletePair: (id: string) => void;
   setSeeding: (id: string, seeding: number) => void;
   bulkSetSeeding: (seedingMap: Record<string, number>) => void;
+  setPairCheckIn: (id: string, checkedIn: boolean) => void;
+  bulkSetCheckIn: (tournamentId: string, checkedIn: boolean) => void;
   getPairsByTournament: (tournamentId: string) => Pair[];
   getPair: (id: string) => Pair | undefined;
   deactivatePair: (id: string) => void;
@@ -31,6 +33,7 @@ export const usePairStore = create<PairState>()(
           ...(data.skillLevel ? { skillLevel: data.skillLevel } : {}),
           tournamentId: data.tournamentId,
           isActive: true,
+          checkedIn: false,
           createdAt: new Date().toISOString(),
         };
         set((state) => ({
@@ -72,6 +75,39 @@ export const usePairStore = create<PairState>()(
           Object.entries(seedingMap).forEach(([id, seeding]) => {
             if (updated[id]) {
               updated[id] = { ...updated[id], seeding };
+            }
+          });
+          return { pairs: updated };
+        });
+      },
+
+      setPairCheckIn: (id, checkedIn) => {
+        set((state) => {
+          const existing = state.pairs[id];
+          if (!existing) return state;
+          return {
+            pairs: {
+              ...state.pairs,
+              [id]: {
+                ...existing,
+                checkedIn,
+                checkedInAt: checkedIn ? new Date().toISOString() : undefined,
+              },
+            },
+          };
+        });
+      },
+
+      bulkSetCheckIn: (tournamentId, checkedIn) => {
+        set((state) => {
+          const updated = { ...state.pairs };
+          Object.values(updated).forEach((pair) => {
+            if (pair.tournamentId === tournamentId && pair.isActive) {
+              updated[pair.id] = {
+                ...pair,
+                checkedIn,
+                checkedInAt: checkedIn ? new Date().toISOString() : undefined,
+              };
             }
           });
           return { pairs: updated };

@@ -92,6 +92,23 @@ describe('matchStore', () => {
     expect(t1Matches.length).toBe(2);
   });
 
+  it('bulk schedules only scheduled matches with court and time', () => {
+    useMatchStore.getState().addMatches([
+      createTestMatch({ id: 'm1', status: 'scheduled' }),
+      createTestMatch({ id: 'm2', status: 'completed' }),
+    ]);
+
+    useMatchStore.getState().scheduleMatches([
+      { matchId: 'm1', courtId: 'c1', scheduledTime: '2026-04-30T09:00:00' },
+      { matchId: 'm2', courtId: 'c2', scheduledTime: '2026-04-30T09:25:00' },
+    ]);
+
+    expect(useMatchStore.getState().matches.m1.courtId).toBe('c1');
+    expect(useMatchStore.getState().matches.m1.scheduledTime).toBe('2026-04-30T09:00:00');
+    expect(useMatchStore.getState().matches.m2.courtId).toBeUndefined();
+    expect(useMatchStore.getState().matches.m2.scheduledTime).toBeUndefined();
+  });
+
   it('gets matches by group', () => {
     useMatchStore.getState().addMatches([
       createTestMatch({ id: 'm1', groupId: 'g1' }),

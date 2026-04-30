@@ -11,5 +11,7 @@ export interface Pair {
   skillLevel?: SkillLevel;
   tournamentId: string;
   isActive: boolean;
+  checkedIn?: boolean;
+  checkedInAt?: string;
   createdAt: string;
 }

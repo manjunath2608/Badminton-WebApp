@@ -13,6 +13,7 @@ interface MatchState {
   startMatch: (id: string) => void;
   completeMatch: (id: string, score: MatchScore) => void;
   forfeitMatch: (id: string, winnerId: string, setsToWin?: number) => void;
+  scheduleMatches: (updates: Array<{ matchId: string; courtId: string; scheduledTime: string }>) => void;
   getMatch: (id: string) => Match | undefined;
   getMatchesByTournament: (tournamentId: string) => Match[];
   getMatchesByGroup: (groupId: string) => Match[];
@@ -166,6 +167,22 @@ export const useMatchStore = create<MatchState>()(
         }
       },
 
+      scheduleMatches: (updates) => {
+        set((state) => {
+          const nextMatches = { ...state.matches };
+          updates.forEach(({ matchId, courtId, scheduledTime }) => {
+            const existing = nextMatches[matchId];
+            if (!existing || existing.status !== 'scheduled') return;
+            nextMatches[matchId] = {
+              ...existing,
+              courtId,
+              scheduledTime,
+            };
+          });
+          return { matches: nextMatches };
+        });
+      },
+
       getMatch: (id) => get().matches[id],
 
       getMatchesByTournament: (tournamentId) =>
@@ -183,7 +200,7 @@ export const useMatchStore = create<MatchState>()(
       getUpcomingMatches: (tournamentId, limit = 5) =>
         Object.values(get().matches)
           .filter((m) => m.tournamentId === tournamentId && (m.status === 'scheduled' || m.status === 'in_progress'))
-          .sort((a, b) => (a.round || 0) - (b.round || 0))
+          .sort((a, b) => (a.scheduledTime || '').localeCompare(b.scheduledTime || '') || (a.round || 0) - (b.round || 0))
           .slice(0, limit),
 
       getRecentResults: (tournamentId, limit = 10) =>
