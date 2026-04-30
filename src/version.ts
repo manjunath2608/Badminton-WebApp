@@ -1,6 +1,15 @@
-export const APP_VERSION = '8.1.1';
+export const APP_VERSION = '8.1.2';
 export const BUILD_DATE = '2026-04-30';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '8.1.2',
+    date: '2026-04-30',
+    changes: [
+      'Tournament Setup category builder redesigned with quick bundles, live status counts, richer category cards, tier controls, and reorder actions',
+      'Tourny Style saving now validates active categories, required names, and duplicate category names before creating child tournaments',
+      'Setup summary now reflects active category count for multi-category events',
+    ],
+  },
   {
     version: '8.1.1',
     date: '2026-04-30',

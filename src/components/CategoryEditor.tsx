@@ -1,160 +1,517 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import {
+  AlertTriangle,
+  ArrowDown,
+  ArrowUp,
+  Check,
+  ChevronRight,
+  Circle,
+  Layers,
+  Plus,
+  Sparkles,
+  Tag,
+  Trash2,
+  Trophy,
+  UsersRound,
+  type LucideIcon,
+} from 'lucide-react';
 import { CategoryConfig, SkillTier } from '../types';
-import { categoryDisplayName, makeCategoryId, formatSkillTier, CATEGORY_QUICK_ADD } from '../types/category';
-import { Plus, Trash2, GripVertical, Sparkles, Tag } from 'lucide-react';
+import { CATEGORY_QUICK_ADD, formatSkillTier, makeCategoryId } from '../types/category';
 
 interface Props {
   categories: CategoryConfig[];
   onChange: (next: CategoryConfig[]) => void;
 }
 
-const TIERS: { value: SkillTier | ''; label: string }[] = [
-  { value: '', label: 'No tier' },
-  { value: 'starter', label: 'Starter' },
-  { value: 'beginner_plus', label: 'Beginner+' },
-  { value: 'intermediate', label: 'Intermediate' },
-  { value: 'open', label: 'Open' },
+type TierOption = {
+  value: SkillTier | '';
+  label: string;
+  shortLabel: string;
+  Icon: LucideIcon;
+  chipClass: string;
+  buttonClass: string;
+  selectedClass: string;
+  accentClass: string;
+  indicatorClass: string;
+};
+
+const TIERS: TierOption[] = [
+  {
+    value: '',
+    label: 'No tier',
+    shortLabel: 'None',
+    Icon: Circle,
+    chipClass: 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-700/70 dark:text-slate-300 dark:border-slate-600/60',
+    buttonClass: 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-slate-600',
+    selectedClass: 'border-slate-400 bg-slate-100 text-slate-900 ring-2 ring-slate-200 dark:border-slate-400 dark:bg-slate-700 dark:text-slate-100 dark:ring-slate-600/50',
+    accentClass: 'bg-slate-400',
+    indicatorClass: 'bg-slate-400',
+  },
+  {
+    value: 'starter',
+    label: 'Starter',
+    shortLabel: 'Starter',
+    Icon: Tag,
+    chipClass: 'bg-emerald-100 text-emerald-700 border-emerald-200 dark:bg-emerald-900/35 dark:text-emerald-300 dark:border-emerald-700/50',
+    buttonClass: 'border-emerald-200 bg-emerald-50/70 text-emerald-700 hover:border-emerald-300 hover:bg-emerald-100/80 dark:border-emerald-800/60 dark:bg-emerald-900/15 dark:text-emerald-300',
+    selectedClass: 'border-emerald-500 bg-emerald-100 text-emerald-900 ring-2 ring-emerald-200 dark:border-emerald-400 dark:bg-emerald-900/40 dark:text-emerald-100 dark:ring-emerald-800/60',
+    accentClass: 'bg-emerald-500',
+    indicatorClass: 'bg-emerald-500',
+  },
+  {
+    value: 'beginner_plus',
+    label: 'Beginner+',
+    shortLabel: 'Beginner+',
+    Icon: Sparkles,
+    chipClass: 'bg-sky-100 text-sky-700 border-sky-200 dark:bg-sky-900/35 dark:text-sky-300 dark:border-sky-700/50',
+    buttonClass: 'border-sky-200 bg-sky-50/70 text-sky-700 hover:border-sky-300 hover:bg-sky-100/80 dark:border-sky-800/60 dark:bg-sky-900/15 dark:text-sky-300',
+    selectedClass: 'border-sky-500 bg-sky-100 text-sky-900 ring-2 ring-sky-200 dark:border-sky-400 dark:bg-sky-900/40 dark:text-sky-100 dark:ring-sky-800/60',
+    accentClass: 'bg-sky-500',
+    indicatorClass: 'bg-sky-500',
+  },
+  {
+    value: 'intermediate',
+    label: 'Intermediate',
+    shortLabel: 'Mid',
+    Icon: Layers,
+    chipClass: 'bg-amber-100 text-amber-700 border-amber-200 dark:bg-amber-900/35 dark:text-amber-300 dark:border-amber-700/50',
+    buttonClass: 'border-amber-200 bg-amber-50/70 text-amber-700 hover:border-amber-300 hover:bg-amber-100/80 dark:border-amber-800/60 dark:bg-amber-900/15 dark:text-amber-300',
+    selectedClass: 'border-amber-500 bg-amber-100 text-amber-900 ring-2 ring-amber-200 dark:border-amber-400 dark:bg-amber-900/40 dark:text-amber-100 dark:ring-amber-800/60',
+    accentClass: 'bg-amber-500',
+    indicatorClass: 'bg-amber-500',
+  },
+  {
+    value: 'open',
+    label: 'Open',
+    shortLabel: 'Open',
+    Icon: Trophy,
+    chipClass: 'bg-fuchsia-100 text-fuchsia-700 border-fuchsia-200 dark:bg-fuchsia-900/35 dark:text-fuchsia-300 dark:border-fuchsia-700/50',
+    buttonClass: 'border-fuchsia-200 bg-fuchsia-50/70 text-fuchsia-700 hover:border-fuchsia-300 hover:bg-fuchsia-100/80 dark:border-fuchsia-800/60 dark:bg-fuchsia-900/15 dark:text-fuchsia-300',
+    selectedClass: 'border-fuchsia-500 bg-fuchsia-100 text-fuchsia-900 ring-2 ring-fuchsia-200 dark:border-fuchsia-400 dark:bg-fuchsia-900/40 dark:text-fuchsia-100 dark:ring-fuchsia-800/60',
+    accentClass: 'bg-fuchsia-500',
+    indicatorClass: 'bg-fuchsia-500',
+  },
 ];
 
-/** Tier-themed color tokens */
-const tierColors = (tier?: SkillTier) => {
-  switch (tier) {
-    case 'starter':       return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-700/50';
-    case 'beginner_plus': return 'bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300 border-sky-200 dark:border-sky-700/50';
-    case 'intermediate':  return 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300 border-amber-200 dark:border-amber-700/50';
-    case 'open':          return 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300 border-purple-200 dark:border-purple-700/50';
-    default:              return 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-600/50';
-  }
-};
+const CATEGORY_BUNDLES: { label: string; categories: { name: string; skillTier?: SkillTier }[] }[] = [
+  {
+    label: 'Classic doubles',
+    categories: [
+      { name: "Men's Doubles" },
+      { name: "Women's Doubles" },
+      { name: 'Mixed Doubles' },
+    ],
+  },
+  {
+    label: 'Skill ladder',
+    categories: [
+      { name: 'Starter Doubles', skillTier: 'starter' },
+      { name: 'Beginner+ Doubles', skillTier: 'beginner_plus' },
+      { name: 'Intermediate Doubles', skillTier: 'intermediate' },
+      { name: 'Open Doubles', skillTier: 'open' },
+    ],
+  },
+];
+
+const normalizeName = (name: string) => name.trim().toLowerCase();
+
+const editableCategoryName = (category: CategoryConfig) => (category.name ?? category.label ?? '').trim();
+
+const getTier = (tier?: SkillTier) => TIERS.find(option => option.value === (tier || '')) || TIERS[0];
 
 export function CategoryEditor({ categories, onChange }: Props) {
   const [newName, setNewName] = useState('');
   const [newTier, setNewTier] = useState<SkillTier | ''>('');
+  const [addMessage, setAddMessage] = useState('');
+
+  const names = useMemo(() => categories.map(category => normalizeName(editableCategoryName(category))), [categories]);
+  const nameCounts = useMemo(
+    () => names.reduce<Record<string, number>>((acc, name) => {
+      if (name) acc[name] = (acc[name] || 0) + 1;
+      return acc;
+    }, {}),
+    [names]
+  );
+  const activeCount = categories.filter(category => category.isActive).length;
+  const inactiveCount = categories.length - activeCount;
+  const hasDuplicateNames = Object.values(nameCounts).some(count => count > 1);
+  const hasEmptyNames = categories.some(category => !editableCategoryName(category));
+  const newNameNormalized = normalizeName(newName);
+  const newNameExists = !!newNameNormalized && names.includes(newNameNormalized);
+
+  const appendCategories = (items: { name: string; skillTier?: SkillTier }[]) => {
+    const existing = new Set(names);
+    const nextItems = items
+      .map(item => ({ ...item, name: item.name.trim() }))
+      .filter(item => item.name && !existing.has(normalizeName(item.name)))
+      .map(item => {
+        existing.add(normalizeName(item.name));
+        return {
+          id: makeCategoryId(),
+          name: item.name,
+          isActive: true,
+          ...(item.skillTier ? { skillTier: item.skillTier } : {}),
+        };
+      });
+
+    if (nextItems.length === 0) {
+      setAddMessage('Those categories are already in the list.');
+      return;
+    }
+
+    onChange([...categories, ...nextItems]);
+    setAddMessage('');
+  };
 
   const handleAdd = (name?: string, tier?: SkillTier | '') => {
     const finalName = (name ?? newName).trim();
-    if (!finalName) return;
-    if (categories.some(c => categoryDisplayName(c).toLowerCase() === finalName.toLowerCase())) return;
+    const resolvedTier = tier ?? newTier;
+
+    if (!finalName) {
+      setAddMessage('Add a category name first.');
+      return;
+    }
+
+    if (names.includes(normalizeName(finalName))) {
+      setAddMessage(`${finalName} is already added.`);
+      return;
+    }
+
     const cat: CategoryConfig = {
       id: makeCategoryId(),
       name: finalName,
       isActive: true,
-      ...(tier ?? newTier ? { skillTier: (tier ?? newTier) as SkillTier } : {}),
+      ...(resolvedTier ? { skillTier: resolvedTier as SkillTier } : {}),
     };
+
     onChange([...categories, cat]);
-    setNewName(''); setNewTier('');
+    setNewName('');
+    setNewTier('');
+    setAddMessage('');
   };
 
-  const handleRemove = (id: string) => onChange(categories.filter(c => c.id !== id));
-  const handleRename = (id: string, name: string) => onChange(categories.map(c => c.id === id ? { ...c, name } : c));
-  const handleTier = (id: string, tier: SkillTier | '') => onChange(categories.map(c => c.id === id ? { ...c, skillTier: tier ? (tier as SkillTier) : undefined } : c));
-  const handleToggle = (id: string) => onChange(categories.map(c => c.id === id ? { ...c, isActive: !c.isActive } : c));
-
-  const activeCount = categories.filter(c => c.isActive).length;
+  const handleRemove = (id: string) => onChange(categories.filter(category => category.id !== id));
+  const handleRename = (id: string, name: string) => onChange(categories.map(category => category.id === id ? { ...category, name } : category));
+  const handleTier = (id: string, tier: SkillTier | '') => onChange(categories.map(category => category.id === id ? { ...category, skillTier: tier ? (tier as SkillTier) : undefined } : category));
+  const handleToggle = (id: string) => onChange(categories.map(category => category.id === id ? { ...category, isActive: !category.isActive } : category));
+  const handleMove = (index: number, direction: -1 | 1) => {
+    const nextIndex = index + direction;
+    if (nextIndex < 0 || nextIndex >= categories.length) return;
+    const next = [...categories];
+    const [item] = next.splice(index, 1);
+    next.splice(nextIndex, 0, item);
+    onChange(next);
+  };
 
   return (
-    <div className="space-y-4">
-      {/* Existing categories list */}
-      {categories.length > 0 && (
-        <div className="space-y-2">
-          {categories.map(cat => (
-            <div key={cat.id} className={`flex items-center gap-2 p-2.5 rounded-lg border transition-colors ${cat.isActive ? 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700' : 'bg-slate-50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700 opacity-60'}`}>
-              <button
-                type="button"
-                onClick={() => handleToggle(cat.id)}
-                className={`shrink-0 w-5 h-5 rounded border-2 flex items-center justify-center transition-colors ${cat.isActive ? 'bg-primary-600 border-primary-600' : 'bg-white dark:bg-slate-700 border-slate-300 dark:border-slate-500'}`}
-                title={cat.isActive ? 'Active — click to disable' : 'Disabled — click to activate'}
-              >
-                {cat.isActive && <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="3"><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>}
-              </button>
-              <GripVertical size={14} className="text-slate-300 dark:text-slate-600 shrink-0" />
-              <input
-                value={cat.name ?? cat.label ?? ''}
-                onChange={(e) => handleRename(cat.id, e.target.value)}
-                placeholder="Category name"
-                className="flex-1 min-w-0 px-2.5 py-1.5 rounded-md border border-transparent hover:border-slate-200 dark:hover:border-slate-600 focus:border-primary-400 dark:focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/30 outline-none bg-transparent text-sm font-medium text-slate-800 dark:text-slate-200"
-              />
-              <select
-                value={cat.skillTier || ''}
-                onChange={(e) => handleTier(cat.id, e.target.value as SkillTier | '')}
-                className={`shrink-0 text-xs font-medium px-2 py-1 rounded-md border ${tierColors(cat.skillTier)} cursor-pointer`}
-              >
-                {TIERS.map(t => <option key={t.value} value={t.value}>{t.label || 'No tier'}</option>)}
-              </select>
-              <button
-                type="button"
-                onClick={() => handleRemove(cat.id)}
-                className="shrink-0 p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-md transition-colors"
-                title="Remove category"
-              >
-                <Trash2 size={14} />
-              </button>
+    <div className="space-y-5">
+      <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(280px,0.72fr)]">
+        <section className="rounded-2xl border border-slate-200/80 bg-white/88 p-4 shadow-sm shadow-slate-900/5 dark:border-slate-700/70 dark:bg-slate-900/45">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">Build Categories</p>
+              <h4 className="mt-1 text-base font-semibold text-slate-950 dark:text-slate-100">Add the event lanes</h4>
             </div>
-          ))}
-        </div>
-      )}
+            <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-primary-100 text-primary-700 dark:bg-primary-900/35 dark:text-primary-300">
+              <Layers size={18} />
+            </span>
+          </div>
 
-      {/* Add new */}
-      <div className="flex flex-col sm:flex-row gap-2">
-        <input
-          value={newName}
-          onChange={(e) => setNewName(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleAdd(); } }}
-          placeholder="e.g. Mixed Doubles, Men's A"
-          className="flex-1 px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100"
-        />
-        <select
-          value={newTier}
-          onChange={(e) => setNewTier(e.target.value as SkillTier | '')}
-          className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-sm bg-white dark:bg-slate-900 dark:text-slate-100 sm:w-44"
-        >
-          {TIERS.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
-        </select>
-        <button
-          type="button"
-          onClick={() => handleAdd()}
-          disabled={!newName.trim()}
-          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-primary-600 hover:bg-primary-700 disabled:bg-slate-300 dark:disabled:bg-slate-600 text-white text-sm font-medium transition-colors disabled:cursor-not-allowed"
-        >
-          <Plus size={16} /> Add
-        </button>
-      </div>
-
-      {/* Quick add suggestions */}
-      <div>
-        <div className="flex items-center gap-1.5 mb-2 text-xs text-slate-500 dark:text-slate-400">
-          <Sparkles size={12} /> Quick add
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {CATEGORY_QUICK_ADD.filter(q => !categories.some(c => categoryDisplayName(c).toLowerCase() === q.name.toLowerCase())).map(q => (
-            <button
-              key={q.name}
-              type="button"
-              onClick={() => handleAdd(q.name, q.skillTier ?? '')}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-primary-50 dark:hover:bg-primary-900/20 hover:border-primary-300 dark:hover:border-primary-600 text-xs text-slate-600 dark:text-slate-300 transition-colors"
+          <div className="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_150px_auto]">
+            <input
+              value={newName}
+              onChange={(e) => {
+                setNewName(e.target.value);
+                setAddMessage('');
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleAdd();
+                }
+              }}
+              placeholder="Mixed Doubles, Men's A, Junior Open"
+              className={`min-h-11 rounded-xl border px-3.5 py-2.5 text-sm font-medium text-slate-900 outline-none transition-all placeholder:text-slate-400 hover:border-slate-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:bg-slate-950/70 dark:text-slate-100 dark:placeholder:text-slate-500 dark:hover:border-slate-500 dark:focus:ring-primary-900/40 ${
+                newNameExists
+                  ? 'border-amber-300 bg-amber-50/80 dark:border-amber-700 dark:bg-amber-900/15'
+                  : 'border-slate-200 bg-white dark:border-slate-700'
+              }`}
+              aria-label="New category name"
+            />
+            <select
+              value={newTier}
+              onChange={(e) => setNewTier(e.target.value as SkillTier | '')}
+              className="min-h-11 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-medium text-slate-700 outline-none transition-all hover:border-slate-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:border-slate-700 dark:bg-slate-950/70 dark:text-slate-200 dark:hover:border-slate-500 dark:focus:ring-primary-900/40"
+              aria-label="New category tier"
             >
-              <Plus size={11} /> {q.name}
-              {q.skillTier && <span className="ml-1 text-[10px] text-slate-400">{formatSkillTier(q.skillTier)}</span>}
+              {TIERS.map(tier => <option key={tier.value || 'none'} value={tier.value}>{tier.label}</option>)}
+            </select>
+            <button
+              type="button"
+              onClick={() => handleAdd()}
+              disabled={!newName.trim() || newNameExists}
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-primary-900/10 transition-all hover:bg-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none dark:focus:ring-offset-slate-900 dark:disabled:bg-slate-700"
+            >
+              <Plus size={16} />
+              Add
             </button>
-          ))}
-        </div>
+          </div>
+
+          {addMessage && (
+            <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-amber-600 dark:text-amber-300">
+              <AlertTriangle size={13} />
+              {addMessage}
+            </p>
+          )}
+
+          <div className="mt-4 grid gap-2 sm:grid-cols-2">
+            {CATEGORY_BUNDLES.map(bundle => (
+              <button
+                key={bundle.label}
+                type="button"
+                onClick={() => appendCategories(bundle.categories)}
+                className="group flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/75 px-3.5 py-3 text-left transition-all hover:border-primary-300 hover:bg-primary-50/60 dark:border-slate-700 dark:bg-slate-800/55 dark:hover:border-primary-700 dark:hover:bg-primary-900/20"
+              >
+                <span>
+                  <span className="block text-sm font-semibold text-slate-800 dark:text-slate-100">{bundle.label}</span>
+                  <span className="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">{bundle.categories.length} categories</span>
+                </span>
+                <ChevronRight size={16} className="text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-primary-500" />
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-slate-200/80 bg-slate-50/85 p-4 dark:border-slate-700/70 dark:bg-slate-900/30">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">Status</p>
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            <div className="rounded-xl border border-white bg-white px-3 py-3 dark:border-slate-700 dark:bg-slate-800/80">
+              <div className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-300">
+                <Check size={14} />
+                <span className="text-xs font-semibold">Active</span>
+              </div>
+              <p className="mt-1 text-2xl font-black text-slate-950 dark:text-slate-100">{activeCount}</p>
+            </div>
+            <div className="rounded-xl border border-white bg-white px-3 py-3 dark:border-slate-700 dark:bg-slate-800/80">
+              <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-300">
+                <Circle size={14} />
+                <span className="text-xs font-semibold">Paused</span>
+              </div>
+              <p className="mt-1 text-2xl font-black text-slate-950 dark:text-slate-100">{inactiveCount}</p>
+            </div>
+            <div className="rounded-xl border border-white bg-white px-3 py-3 dark:border-slate-700 dark:bg-slate-800/80">
+              <div className="flex items-center gap-1.5 text-sky-600 dark:text-sky-300">
+                <UsersRound size={14} />
+                <span className="text-xs font-semibold">Total</span>
+              </div>
+              <p className="mt-1 text-2xl font-black text-slate-950 dark:text-slate-100">{categories.length}</p>
+            </div>
+          </div>
+
+          <div className={`mt-3 rounded-xl border px-3 py-2.5 text-xs font-medium ${
+            categories.length === 0
+              ? 'border-slate-200 bg-white text-slate-500 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-400'
+              : activeCount === 0 || hasDuplicateNames || hasEmptyNames
+                ? 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800/60 dark:bg-amber-900/20 dark:text-amber-200'
+                : 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-900/20 dark:text-emerald-200'
+          }`}>
+            {categories.length === 0
+              ? 'Add at least one category to unlock the Tourny Style flow.'
+              : activeCount === 0
+                ? 'Turn on one category before saving.'
+                : hasDuplicateNames
+                  ? 'Rename duplicate categories before match day.'
+                  : hasEmptyNames
+                    ? 'Name every category before saving.'
+                    : `${activeCount} active ${activeCount === 1 ? 'category is' : 'categories are'} ready.`}
+          </div>
+        </section>
       </div>
 
-      {/* Status hint */}
-      {categories.length === 0 ? (
-        <div className="flex items-start gap-2 p-3 rounded-lg bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 text-xs text-slate-500 dark:text-slate-400">
-          <Tag size={14} className="shrink-0 mt-0.5" />
-          <span>Add at least one category to start (e.g. <em>Men's Doubles</em>, <em>Mixed Doubles</em>). Each category runs its own complete tournament — registration, groups, knockout.</span>
+      <section>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">Configured Categories</p>
+            <h4 className="mt-1 text-base font-semibold text-slate-950 dark:text-slate-100">
+              {categories.length === 0 ? 'No categories yet' : `${categories.length} category ${categories.length === 1 ? 'lane' : 'lanes'}`}
+            </h4>
+          </div>
+          {categories.length > 0 && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300">
+              <Check size={13} className="text-emerald-500" />
+              {activeCount} live
+            </span>
+          )}
         </div>
-      ) : activeCount === 0 ? (
-        <p className="text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 p-2.5 rounded-lg">
-          At least one category needs to be active. Tap the checkbox on the left of a row to enable.
-        </p>
-      ) : (
-        <p className="text-xs text-slate-500 dark:text-slate-400">
-          {activeCount} active {activeCount === 1 ? 'category' : 'categories'} · Each runs its own complete flow.
-        </p>
-      )}
+
+        {categories.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/80 p-6 text-center dark:border-slate-700 dark:bg-slate-900/30">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-primary-600 shadow-sm dark:bg-slate-800 dark:text-primary-300">
+              <Layers size={22} />
+            </div>
+            <h4 className="mt-3 text-sm font-semibold text-slate-900 dark:text-slate-100">Start with a template or create your first lane</h4>
+            <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              Each active lane becomes a separate registration, group stage, and knockout tournament.
+            </p>
+          </div>
+        ) : (
+          <div className="grid gap-3 lg:grid-cols-2">
+            {categories.map((cat, index) => {
+              const rawName = editableCategoryName(cat);
+              const name = rawName || `Category ${index + 1}`;
+              const normalized = normalizeName(rawName);
+              const duplicate = !!normalized && nameCounts[normalized] > 1;
+              const tier = getTier(cat.skillTier);
+
+              return (
+                <article
+                  key={cat.id}
+                  className={`relative overflow-hidden rounded-2xl border bg-white p-4 shadow-sm transition-all dark:bg-slate-900/75 ${
+                    cat.isActive
+                      ? 'border-slate-200 shadow-slate-900/5 dark:border-slate-700'
+                      : 'border-slate-200/70 opacity-70 dark:border-slate-800'
+                  }`}
+                >
+                  <span className={`absolute inset-y-0 left-0 w-1 ${tier.accentClass}`} />
+                  <div className="flex items-start gap-3 pl-1">
+                    <button
+                      type="button"
+                      onClick={() => handleToggle(cat.id)}
+                      title={cat.isActive ? 'Pause category' : 'Activate category'}
+                      aria-label={cat.isActive ? `Pause ${name}` : `Activate ${name}`}
+                      className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-all focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-slate-900 ${
+                        cat.isActive
+                          ? 'border-emerald-500 bg-emerald-500 text-white shadow-sm shadow-emerald-900/20'
+                          : 'border-slate-300 bg-white text-slate-400 hover:border-emerald-300 hover:text-emerald-600 dark:border-slate-700 dark:bg-slate-800'
+                      }`}
+                    >
+                      {cat.isActive ? <Check size={17} /> : <Circle size={17} />}
+                    </button>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex h-7 min-w-7 items-center justify-center rounded-lg bg-slate-100 px-2 text-xs font-black text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+                          {index + 1}
+                        </span>
+                        <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[11px] font-bold ${tier.chipClass}`}>
+                          <span className={`h-1.5 w-1.5 rounded-full ${tier.indicatorClass}`} />
+                          {formatSkillTier(cat.skillTier) || 'No tier'}
+                        </span>
+                        <span className={`rounded-full px-2 py-1 text-[11px] font-bold ${
+                          cat.isActive
+                            ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/25 dark:text-emerald-300'
+                            : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                        }`}>
+                          {cat.isActive ? 'Active' : 'Paused'}
+                        </span>
+                      </div>
+
+                      <input
+                        value={cat.name ?? cat.label ?? ''}
+                        onChange={(e) => handleRename(cat.id, e.target.value)}
+                        placeholder="Category name"
+                        className={`mt-3 w-full rounded-xl border px-3 py-2.5 text-base font-semibold text-slate-950 outline-none transition-all placeholder:text-slate-400 hover:border-slate-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:text-slate-100 dark:placeholder:text-slate-500 dark:hover:border-slate-500 dark:focus:ring-primary-900/40 ${
+                          duplicate || !rawName
+                            ? 'border-amber-300 bg-amber-50/80 dark:border-amber-700 dark:bg-amber-900/15'
+                            : 'border-slate-200 bg-slate-50/80 dark:border-slate-700 dark:bg-slate-950/60'
+                        }`}
+                        aria-label={`Category ${index + 1} name`}
+                      />
+                      {(duplicate || !rawName) && (
+                        <p className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-amber-600 dark:text-amber-300">
+                          <AlertTriangle size={13} />
+                          {duplicate ? 'This name is already used.' : 'Category name is required.'}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => handleMove(index, -1)}
+                        disabled={index === 0}
+                        title="Move up"
+                        aria-label={`Move ${name} up`}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                      >
+                        <ArrowUp size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleMove(index, 1)}
+                        disabled={index === categories.length - 1}
+                        title="Move down"
+                        aria-label={`Move ${name} down`}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                      >
+                        <ArrowDown size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRemove(cat.id)}
+                        title="Remove category"
+                        aria-label={`Remove ${name}`}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-300"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
+                    {TIERS.map(option => {
+                      const selected = (cat.skillTier || '') === option.value;
+                      const Icon = option.Icon;
+                      return (
+                        <button
+                          key={option.value || 'none'}
+                          type="button"
+                          onClick={() => handleTier(cat.id, option.value)}
+                          className={`flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-bold transition-all ${
+                            selected ? option.selectedClass : option.buttonClass
+                          }`}
+                        >
+                          <Icon size={13} />
+                          <span className="truncate">{option.shortLabel}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <section>
+        <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
+          <Sparkles size={13} />
+          Quick Add
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {CATEGORY_QUICK_ADD.filter(q => !names.includes(normalizeName(q.name))).map(q => {
+            const tier = getTier(q.skillTier);
+            return (
+              <button
+                key={q.name}
+                type="button"
+                onClick={() => handleAdd(q.name, q.skillTier ?? '')}
+                className={`inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-semibold transition-all hover:-translate-y-0.5 hover:shadow-sm ${tier.chipClass}`}
+              >
+                <Plus size={12} />
+                {q.name}
+              </button>
+            );
+          })}
+          {CATEGORY_QUICK_ADD.every(q => names.includes(normalizeName(q.name))) && (
+            <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
+              <Check size={13} className="text-emerald-500" />
+              All quick adds are in use
+            </span>
+          )}
+        </div>
+      </section>
     </div>
   );
 }

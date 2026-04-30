@@ -144,6 +144,7 @@ export function TournamentSetupPage() {
   const insetPanel = 'rounded-[1.5rem] border border-white/80 dark:border-slate-700/70 bg-slate-50/88 dark:bg-slate-900/40 p-4 shadow-sm shadow-slate-900/5';
   const sectionEyebrow = 'text-[11px] font-semibold uppercase tracking-[0.24em] text-slate-400 dark:text-slate-500';
   const currentFormatMeta = FORMAT_META[format];
+  const activeCategoryCount = categories.filter(c => c.isActive).length;
 
   const buildCourtNames = (count: number) => {
     const parsed = courtNamesInput
@@ -154,6 +155,27 @@ export function TournamentSetupPage() {
   };
 
   const handleSave = () => {
+    if (eventMode === 'tourny_style') {
+      const activeCategories = categories.filter(c => c.isActive);
+      const categoryNames = categories.map(c => (c.name ?? c.label ?? '').trim());
+      const duplicateCategoryName = categoryNames.find((name, index) => name && categoryNames.findIndex(other => other.toLowerCase() === name.toLowerCase()) !== index);
+
+      if (activeCategories.length === 0) {
+        addToast({ type: 'error', message: 'Add at least one active category before saving' });
+        return;
+      }
+
+      if (categoryNames.some(name => !name)) {
+        addToast({ type: 'error', message: 'Name every category before saving' });
+        return;
+      }
+
+      if (duplicateCategoryName) {
+        addToast({ type: 'error', message: `Rename duplicate category "${duplicateCategoryName}" before saving` });
+        return;
+      }
+    }
+
     const killGamePoints = showKillGame ? parseInt(killGamePts) || 3 : undefined;
     const courtCount = Math.max(1, parseInt(courts) || 1);
     const targetCourtNames = buildCourtNames(courtCount);
@@ -265,8 +287,10 @@ export function TournamentSetupPage() {
               <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100">{currentFormatMeta?.label || 'Pool Play → Bracket'}</p>
             </div>
             <div className="rounded-2xl border border-white/80 dark:border-slate-700/70 bg-white/82 dark:bg-slate-800/78 p-3 shadow-sm shadow-slate-900/5">
-              <p className={sectionEyebrow}>Courts</p>
-              <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100">{courts} configured</p>
+              <p className={sectionEyebrow}>{eventMode === 'tourny_style' ? 'Categories' : 'Courts'}</p>
+              <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100">
+                {eventMode === 'tourny_style' ? `${activeCategoryCount} active` : `${courts} configured`}
+              </p>
             </div>
             <div className="rounded-2xl border border-white/80 dark:border-slate-700/70 bg-white/82 dark:bg-slate-800/78 p-3 shadow-sm shadow-slate-900/5">
               <p className={sectionEyebrow}>Venue</p>
@@ -452,12 +476,32 @@ export function TournamentSetupPage() {
 
       {/* ═══ Tourny Style: Categories editor (Tourny Style mode only) ═══ */}
       {eventMode === 'tourny_style' && (
-        <Card className={surfaceCard}>
-          <CardHeader
-            title="Categories"
-            subtitle="Add the categories you want to run. Each active category runs its own complete tournament — registration → groups → knockout."
-          />
-          <div className={insetPanel}>
+        <Card className={`${surfaceCard} overflow-hidden`} padding={false}>
+          <div className="border-b border-slate-200/70 bg-slate-50/80 p-5 dark:border-slate-700/70 dark:bg-slate-900/35 sm:p-6">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex items-start gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary-100 text-primary-700 dark:bg-primary-900/35 dark:text-primary-300">
+                  <Layers size={20} />
+                </span>
+                <div>
+                  <p className={sectionEyebrow}>Tourny Style</p>
+                  <h3 className="mt-1 text-xl font-bold text-slate-950 dark:text-slate-100">Category Builder</h3>
+                  <p className="mt-1 max-w-2xl text-sm leading-relaxed text-slate-500 dark:text-slate-400">
+                    Create clean lanes for registration, group play, and knockout management.
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <span className="inline-flex items-center rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                  {categories.length} total
+                </span>
+                <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-900/25 dark:text-emerald-300">
+                  {activeCategoryCount} active
+                </span>
+              </div>
+            </div>
+          </div>
+          <div className="p-4 sm:p-6">
             <CategoryEditor categories={categories} onChange={setCategories} />
           </div>
         </Card>
