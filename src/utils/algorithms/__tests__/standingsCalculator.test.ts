@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { calculateGroupStandings } from '../standingsCalculator';
-import { Match } from '../../../types';
+import { calculateMatchScore } from '../../scoring/badmintonRules';
+import { Match, TournamentSettings } from '../../../types';
 
 function makeMatch(overrides: Partial<Match> = {}): Match {
   return {
@@ -26,6 +27,14 @@ function makeMatch(overrides: Partial<Match> = {}): Match {
 
 describe('calculateGroupStandings', () => {
   const pairNames = new Map([['a', 'Team A'], ['b', 'Team B'], ['c', 'Team C']]);
+  const shuttleSettings: TournamentSettings = {
+    pointsPerSet: 15,
+    numberOfSets: 3,
+    deuceRule: 'no_deuce',
+    pairsAdvancingPerGroup: 1,
+    thirdPlacePlayoff: true,
+    killGamePoints: 3,
+  };
 
   it('ranks by wins (descending)', () => {
     const matches: Match[] = [
@@ -78,5 +87,72 @@ describe('calculateGroupStandings', () => {
     const objectPairIds = { '0': 'a', '1': 'b' } as unknown as string[];
     const standings = calculateGroupStandings(objectPairIds, [], pairNames, 1);
     expect(standings.length).toBe(2);
+  });
+
+  it('updates standings from a completed 15-point Shuttle Smashers group score', () => {
+    const score = calculateMatchScore(
+      [
+        { pair1Points: 10, pair2Points: 15, isComplete: false },
+        { pair1Points: 12, pair2Points: 15, isComplete: false },
+        { pair1Points: 12, pair2Points: 15, isComplete: false },
+      ],
+      'a',
+      'b',
+      shuttleSettings
+    );
+    expect(score.isComplete).toBe(true);
+
+    const standings = calculateGroupStandings(
+      ['a', 'b', 'c'],
+      [makeMatch({ id: 'm-shuttle', pair1Id: 'a', pair2Id: 'b', score })],
+      pairNames,
+      1
+    );
+
+    const teamA = standings.find((standing) => standing.pairId === 'a');
+    const teamB = standings.find((standing) => standing.pairId === 'b');
+
+    expect(teamA).toMatchObject({
+      played: 1,
+      wins: 0,
+      losses: 1,
+      setsWon: 0,
+      setsLost: 2,
+      pointDifference: -8,
+    });
+    expect(teamB).toMatchObject({
+      played: 1,
+      wins: 1,
+      losses: 0,
+      setsWon: 2,
+      setsLost: 0,
+      pointDifference: 8,
+    });
+  });
+
+  it('does not count saved partial scores until the match is completed', () => {
+    const inProgressScore = calculateMatchScore(
+      [
+        { pair1Points: 10, pair2Points: 15, isComplete: false },
+        { pair1Points: 12, pair2Points: 10, isComplete: false },
+      ],
+      'a',
+      'b',
+      shuttleSettings
+    );
+    expect(inProgressScore.isComplete).toBe(false);
+
+    const standings = calculateGroupStandings(
+      ['a', 'b'],
+      [makeMatch({ id: 'm-live', pair1Id: 'a', pair2Id: 'b', status: 'in_progress', score: inProgressScore })],
+      pairNames,
+      1
+    );
+
+    standings.forEach((standing) => {
+      expect(standing.played).toBe(0);
+      expect(standing.wins).toBe(0);
+      expect(standing.losses).toBe(0);
+    });
   });
 });

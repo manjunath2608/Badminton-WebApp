@@ -18,6 +18,15 @@ const killGameSettings: TournamentSettings = {
   killGamePoints: 3,
 };
 
+const shuttleSettings: TournamentSettings = {
+  pointsPerSet: 15,
+  numberOfSets: 3,
+  deuceRule: 'no_deuce',
+  pairsAdvancingPerGroup: 1,
+  thirdPlacePlayoff: true,
+  killGamePoints: 3,
+};
+
 describe('validateSetScore', () => {
   it('rejects negative points', () => {
     expect(validateSetScore(-1, 10, defaultSettings).valid).toBe(false);
@@ -101,24 +110,47 @@ describe('calculateMatchScore', () => {
   });
 
   it('ignores extra sets after a best-of-3 match is already decided', () => {
-    const fifteenPointSettings: TournamentSettings = {
-      ...defaultSettings,
-      pointsPerSet: 15,
-      deuceRule: 'no_deuce',
-    };
     const sets = [
       { pair1Points: 10, pair2Points: 15, isComplete: false },
       { pair1Points: 12, pair2Points: 15, isComplete: false },
       { pair1Points: 12, pair2Points: 15, isComplete: false },
     ];
 
-    const result = calculateMatchScore(sets, 'p1', 'p2', fifteenPointSettings);
+    const result = calculateMatchScore(sets, 'p1', 'p2', shuttleSettings);
 
     expect(result.isComplete).toBe(true);
     expect(result.winnerId).toBe('p2');
     expect(result.setsWonByPair1).toBe(0);
     expect(result.setsWonByPair2).toBe(2);
     expect(result.sets).toHaveLength(2);
+  });
+
+  it('requires the kill game when 15-point games are split 1-1', () => {
+    const withoutKillGame = calculateMatchScore(
+      [
+        { pair1Points: 15, pair2Points: 10, isComplete: false },
+        { pair1Points: 12, pair2Points: 15, isComplete: false },
+        { pair1Points: 0, pair2Points: 0, isComplete: false },
+      ],
+      'p1',
+      'p2',
+      shuttleSettings
+    );
+    expect(withoutKillGame.isComplete).toBe(false);
+
+    const withKillGame = calculateMatchScore(
+      [
+        { pair1Points: 15, pair2Points: 10, isComplete: false },
+        { pair1Points: 12, pair2Points: 15, isComplete: false },
+        { pair1Points: 3, pair2Points: 1, isComplete: false },
+      ],
+      'p1',
+      'p2',
+      shuttleSettings
+    );
+    expect(withKillGame.isComplete).toBe(true);
+    expect(withKillGame.winnerId).toBe('p1');
+    expect(withKillGame.sets).toHaveLength(3);
   });
 
   it('calculates match with split sets', () => {
