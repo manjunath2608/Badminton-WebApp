@@ -1,4 +1,4 @@
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { useGroupStore } from '../stores/groupStore';
 import { useMatchStore } from '../stores/matchStore';
@@ -9,7 +9,7 @@ import { Button } from '../components/common/Button';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
 import { ScoringModal } from '../components/ScoringModal';
-import { Trophy, Play, Crown, Printer, Eye } from 'lucide-react';
+import { Trophy, Play, Crown, Printer, Eye, Lock } from 'lucide-react';
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useKeyboardScoring } from '../hooks/useKeyboardScoring';
 import { generateKnockoutBracket, advanceWinner, getBracketPlacementStatus } from '../utils/algorithms/bracketGenerator';
@@ -24,13 +24,20 @@ import { ensureArray } from '../utils/firebaseSanitize';
 import { KnockoutRoundRobinView } from './KnockoutRoundRobinView';
 import { usePermissions } from '../hooks/usePermissions';
 import { shouldUseRoundRobinKnockout } from '../utils/tournamentFormats';
+import { getKnockoutStageGate } from '../utils/tournamentStageGates';
+import type { StageGate } from '../utils/tournamentStageGates';
 
 export function KnockoutPage() {
   const { id: tid } = useParams<{ id: string }>();
+  const navigate = useNavigate();
   const tournament = useTournamentStore((s) => tid ? s.tournaments[tid] : undefined);
   const parentTournament = useTournamentStore((s) => tournament?.parentTournamentId ? s.tournaments[tournament.parentTournamentId] : undefined);
   const getGroupsByTournament = useGroupStore((s) => s.getGroupsByTournament);
+  const getMatchesByTournament = useMatchStore((s) => s.getMatchesByTournament);
+  const getPairsByTournament = usePairStore((s) => s.getPairsByTournament);
   const groups = getGroupsByTournament(tid || '');
+  const allTournamentMatches = getMatchesByTournament(tid || '');
+  const pairs = getPairsByTournament(tid || '');
 
   if (!tid || !tournament) return null;
 
@@ -42,6 +49,12 @@ export function KnockoutPage() {
   const pairsAdvancingPerGroup = groups.length === 1
     ? Math.max(2, configuredAdvancersPerGroup)
     : configuredAdvancersPerGroup;
+  const knockoutGate = getKnockoutStageGate(tournament, groups, allTournamentMatches, pairs, pairsAdvancingPerGroup);
+
+  if (!knockoutGate.allowed) {
+    return <BlockedKnockoutStage tournamentId={tid} gate={knockoutGate} onNavigate={navigate} />;
+  }
+
   const useRoundRobinKnockout = shouldUseRoundRobinKnockout(
     tournament.format,
     effectiveSettings.knockoutFormat,
@@ -55,6 +68,47 @@ export function KnockoutPage() {
 
   // Default: bracket mode
   return <BracketKnockoutView tournamentId={tid} />;
+}
+
+function BlockedKnockoutStage({
+  tournamentId,
+  gate,
+  onNavigate,
+}: {
+  tournamentId: string;
+  gate: StageGate;
+  onNavigate: (to: string) => void;
+}) {
+  const target = gate.actionRoute ? `/tournament/${tournamentId}/${gate.actionRoute}` : `/tournament/${tournamentId}/groups`;
+  const heading = gate.reason?.includes('no knockout stage')
+    ? 'Knockout not used'
+    : gate.actionRoute === 'registration'
+    ? 'Register teams first'
+    : 'Finish groups first';
+
+  return (
+    <div className="space-y-6 animate-fadeIn">
+      <PageHeader
+        eyebrow="Locked"
+        title="Knockout Stage"
+        description="The knockout stage opens only after the required previous stage is complete."
+        icon={Trophy}
+        meta={<HeaderChip>{gate.progress.completedMatches}/{gate.progress.totalMatches} group matches completed</HeaderChip>}
+      />
+      <Card className="text-center py-12">
+        <div className="w-16 h-16 bg-slate-100 dark:bg-slate-800 rounded-2xl flex items-center justify-center mx-auto mb-5">
+          <Lock size={30} className="text-slate-400 dark:text-slate-500" />
+        </div>
+        <h3 className="text-lg font-semibold text-slate-800 dark:text-slate-200 mb-2">{heading}</h3>
+        <p className="text-slate-500 dark:text-slate-400 mb-6 max-w-md mx-auto text-sm">
+          {gate.reason || 'Finish the previous stage before generating knockout rounds.'}
+        </p>
+        <Button onClick={() => onNavigate(target)} size="lg" variant="secondary">
+          {gate.actionLabel || 'Go to Group Stage'}
+        </Button>
+      </Card>
+    </div>
+  );
 }
 
 function normalizeBracket(raw: unknown, tournamentId: string): KnockoutBracket | null {
@@ -131,12 +185,13 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   const setTournamentStatus = useTournamentStore((s) => s.setTournamentStatus);
   const updateTournament = useTournamentStore((s) => s.updateTournament);
   const { getGroupsByTournament } = useGroupStore();
-  const { addMatches, getMatch, completeMatch, getMatchesByGroup } = useMatchStore();
+  const { addMatches, getMatch, completeMatch, getMatchesByGroup, getMatchesByTournament } = useMatchStore();
   const { getPairsByTournament, getPair } = usePairStore();
   const getCourtsByTournament = useCourtStore((s) => s.getCourtsByTournament);
   const courts = getCourtsByTournament(tournamentId);
   const groups = getGroupsByTournament(tournamentId);
   const pairs = getPairsByTournament(tournamentId);
+  const allTournamentMatches = getMatchesByTournament(tournamentId);
   const addToast = useToastStore((s) => s.addToast);
   const { canEditScores } = usePermissions();
   const [bracket, setBracket] = useState<KnockoutBracket | null>(null);
@@ -273,6 +328,12 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
 
   const handleGenerate = useCallback(() => {
     if (!tournament) return;
+    const gate = getKnockoutStageGate(tournament, groups, allTournamentMatches, pairs, knockoutAdvancersPerGroup);
+    if (!gate.allowed) {
+      addToast({ type: 'error', message: gate.reason || 'Finish the previous stage first' });
+      return;
+    }
+
     setGenerating(true);
     setTimeout(() => {
       try {
@@ -307,7 +368,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
         setGenerating(false);
       }
     }, 50);
-  }, [tournamentId, tournament, pairs, groups, pairNames, knockoutAdvancersPerGroup, getMatchesByGroup, addMatches, addToast, updateTournament]);
+  }, [tournamentId, tournament, pairs, groups, allTournamentMatches, pairNames, knockoutAdvancersPerGroup, getMatchesByGroup, addMatches, addToast, updateTournament]);
 
   const openScoring = (mid: string) => {
     const m = getMatch(mid);

@@ -23,6 +23,7 @@ import { incompleteMatchMessage } from '../utils/scoring/scoreMessages';
 import { formatMatchSchedule, formatMatchScoreLine } from '../utils/formatters';
 import { SetScore } from '../types';
 import { ensureArray } from '../utils/firebaseSanitize';
+import { getKnockoutStageGate } from '../utils/tournamentStageGates';
 
 interface Props {
   tournamentId: string;
@@ -33,12 +34,13 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
   const parentTournament = useTournamentStore((s) => tournament?.parentTournamentId ? s.tournaments[tournament.parentTournamentId] : undefined);
   const setTournamentStatus = useTournamentStore((s) => s.setTournamentStatus);
   const { getGroupsByTournament } = useGroupStore();
-  const { addMatches, getMatch, completeMatch, getMatchesByGroup, getMatchesByStage } = useMatchStore();
+  const { addMatches, getMatch, completeMatch, getMatchesByGroup, getMatchesByStage, getMatchesByTournament } = useMatchStore();
   const { getPairsByTournament, getPair } = usePairStore();
   const getCourtsByTournament = useCourtStore((s) => s.getCourtsByTournament);
   const courts = getCourtsByTournament(tournamentId);
   const groups = getGroupsByTournament(tournamentId);
   const pairs = getPairsByTournament(tournamentId);
+  const allTournamentMatches = getMatchesByTournament(tournamentId);
   const addToast = useToastStore((s) => s.addToast);
   const { canEditScores } = usePermissions();
 
@@ -77,6 +79,12 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
 
   const handleGenerate = () => {
     if (!tournament) return;
+    const gate = getKnockoutStageGate(tournament, groups, allTournamentMatches, pairs, knockoutAdvancersPerGroup);
+    if (!gate.allowed) {
+      addToast({ type: 'error', message: gate.reason || 'Finish the previous stage first' });
+      return;
+    }
+
     setGenerating(true);
     setTimeout(() => {
       try {

@@ -20,6 +20,8 @@ import { useMatchNotifications } from '../hooks/useMatchNotifications';
 import { CategorySwitcher } from './CategorySwitcher';
 import { AppBackground } from './AppBackground';
 import { deriveTournamentStatus, shouldSyncDerivedTournamentStatus } from '../utils/tournamentProgress';
+import { getKnockoutStageGate } from '../utils/tournamentStageGates';
+import type { TournamentStatus } from '../types';
 
 const navItems: { to: string; label: string; icon: LucideIcon; adminOnly?: boolean }[] = [
   { to: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -64,6 +66,13 @@ export function Layout() {
   const displayStatus = tournament
     ? deriveTournamentStatus(tournament, groups, matches, pairs)
     : undefined;
+  const configuredAdvancersPerGroup = tournament?.settings.pairsAdvancingPerGroup || 1;
+  const knockoutAdvancersPerGroup = groups.length === 1
+    ? Math.max(2, configuredAdvancersPerGroup)
+    : configuredAdvancersPerGroup;
+  const knockoutGate = tournament
+    ? getKnockoutStageGate(tournament, groups, matches, pairs, knockoutAdvancersPerGroup)
+    : { allowed: false, reason: 'Tournament unavailable' };
 
   useEffect(() => {
     if (!tournament || !displayStatus) return;
@@ -98,6 +107,11 @@ export function Layout() {
   const visibleNavItems = navItems.filter(item => !item.adminOnly || canEditSettings);
   const primaryNavItems = visibleNavItems.filter(item => item.to === 'dashboard');
   const secondaryNavItems = visibleNavItems.filter(item => item.to !== 'dashboard');
+  const lockedStepReasons: Partial<Record<TournamentStatus, string>> = {
+    ...(!knockoutGate.allowed ? { knockout: knockoutGate.reason || 'Finish group stage first' } : {}),
+    ...((displayStatus || tournament.status) !== 'completed' ? { completed: 'Complete the tournament first' } : {}),
+  };
+  const getNavLockReason = (to: string) => (to === 'knockout' && !knockoutGate.allowed ? knockoutGate.reason : undefined);
 
   return (
     <div className="min-h-screen relative">
@@ -144,6 +158,7 @@ export function Layout() {
             parentTournamentId={tournament.parentTournamentId}
             categoryId={tournament.categoryId}
             canEditSettings={canEditSettings}
+            lockedSteps={lockedStepReasons}
           />
         </div>
 
@@ -161,10 +176,29 @@ export function Layout() {
 
         <nav className="min-h-0 flex-1 p-3 space-y-0.5 overflow-y-auto">
           {secondaryNavItems.map((item) => (
-            <NavLink key={item.to} to={`/tournament/${id}/${item.to}`}
-              className={({ isActive }) => `${NAV_ITEM_BASE} ${isActive ? 'bg-primary-50 text-primary-700 shadow-sm shadow-primary-100/50 dark:bg-primary-900/30 dark:text-primary-400' : NAV_ITEM_INACTIVE}`}>
-              <item.icon size={18} />{item.label}
-            </NavLink>
+            (() => {
+              const lockReason = getNavLockReason(item.to);
+              if (lockReason) {
+                return (
+                  <button
+                    key={item.to}
+                    type="button"
+                    disabled
+                    title={lockReason}
+                    className={`${NAV_ITEM_BASE} w-full cursor-not-allowed text-left text-slate-300 dark:text-slate-600`}
+                  >
+                    <item.icon size={18} />{item.label}
+                  </button>
+                );
+              }
+
+              return (
+                <NavLink key={item.to} to={`/tournament/${id}/${item.to}`}
+                  className={({ isActive }) => `${NAV_ITEM_BASE} ${isActive ? 'bg-primary-50 text-primary-700 shadow-sm shadow-primary-100/50 dark:bg-primary-900/30 dark:text-primary-400' : NAV_ITEM_INACTIVE}`}>
+                  <item.icon size={18} />{item.label}
+                </NavLink>
+              );
+            })()
           ))}
           {/* Scoreboard link (opens in new context) */}
           <a

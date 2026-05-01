@@ -24,9 +24,17 @@ interface TournamentStepperProps {
   parentTournamentId?: string;
   categoryId?: string;
   canEditSettings?: boolean;
+  lockedSteps?: Partial<Record<TournamentStatus, string>>;
 }
 
-export function TournamentStepper({ status, tournamentId, parentTournamentId, categoryId, canEditSettings = false }: TournamentStepperProps) {
+export function TournamentStepper({
+  status,
+  tournamentId,
+  parentTournamentId,
+  categoryId,
+  canEditSettings = false,
+  lockedSteps = {},
+}: TournamentStepperProps) {
   const navigate = useNavigate();
   const currentIndex = statusOrder[status];
   const parentAwareTournamentId = parentTournamentId || tournamentId;
@@ -50,7 +58,8 @@ export function TournamentStepper({ status, tournamentId, parentTournamentId, ca
         {steps.map((step, i) => {
           const isCompleted = i < currentIndex;
           const isCurrent = i === currentIndex;
-          const isReachable = step.key !== 'setup' || canEditSettings;
+          const lockedReason = lockedSteps[step.key];
+          const isReachable = (step.key !== 'setup' || canEditSettings) && !lockedReason;
           const Icon = isCompleted ? CheckCircle : step.icon;
 
           return (
@@ -59,7 +68,7 @@ export function TournamentStepper({ status, tournamentId, parentTournamentId, ca
                 type="button"
                 disabled={!isReachable}
                 aria-current={isCurrent ? 'step' : undefined}
-                title={isReachable ? `Go to ${step.label}` : step.label}
+                title={isReachable ? `Go to ${step.label}` : lockedReason || step.label}
                 onClick={() => navigate(getStepTarget(step))}
                 className={`group flex min-w-0 flex-1 items-stretch gap-3 rounded-2xl text-left transition-all ${
                   isReachable
@@ -75,6 +84,8 @@ export function TournamentStepper({ status, tournamentId, parentTournamentId, ca
                         ? 'bg-emerald-600 text-white'
                         : isCurrent
                         ? 'bg-primary-600 text-white ring-4 ring-primary-200/60 dark:ring-primary-900/50'
+                        : lockedReason
+                        ? 'bg-slate-50 text-slate-300 dark:bg-slate-800 dark:text-slate-600'
                         : 'bg-slate-100 dark:bg-slate-700 text-slate-400 dark:text-slate-500'
                     }`}
                   >
@@ -97,6 +108,8 @@ export function TournamentStepper({ status, tournamentId, parentTournamentId, ca
                         ? 'text-emerald-700 dark:text-emerald-400'
                         : isCurrent
                         ? 'text-primary-700 dark:text-primary-400 font-semibold'
+                        : lockedReason
+                        ? 'text-slate-300 dark:text-slate-600'
                         : 'text-slate-400 dark:text-slate-500'
                     } ${isReachable ? 'group-hover:text-slate-900 dark:group-hover:text-slate-100' : ''}`}
                   >

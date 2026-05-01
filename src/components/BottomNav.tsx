@@ -2,6 +2,11 @@ import { useNavigate, useLocation, useParams } from 'react-router-dom';
 import { LayoutDashboard, Users, Grid3X3, Trophy, BarChart3, Timer, Settings, MoreHorizontal, Share2, History, Megaphone, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import { usePermissions } from '../hooks/usePermissions';
+import { useTournamentStore } from '../stores/tournamentStore';
+import { useGroupStore } from '../stores/groupStore';
+import { useMatchStore } from '../stores/matchStore';
+import { usePairStore } from '../stores/pairStore';
+import { getKnockoutStageGate } from '../utils/tournamentStageGates';
 
 const navItems = [
   { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, path: '' },
@@ -25,12 +30,32 @@ export function BottomNav() {
   const location = useLocation();
   const [showMore, setShowMore] = useState(false);
   const { canEditSettings } = usePermissions();
+  const tournament = useTournamentStore((s) => id ? s.tournaments[id] : undefined);
+  const groupsRecord = useGroupStore((s) => s.groups);
+  const matchesRecord = useMatchStore((s) => s.matches);
+  const pairsRecord = usePairStore((s) => s.pairs);
 
   if (!id) return null;
 
   const basePath = `/tournament/${id}`;
   const currentPath = location.pathname.replace(basePath, '') || '';
   const moreItems = allMoreItems.filter(item => !item.adminOnly || canEditSettings);
+  const groups = tournament
+    ? Object.values(groupsRecord).filter((group) => group.tournamentId === tournament.id)
+    : [];
+  const matches = tournament
+    ? Object.values(matchesRecord).filter((match) => match.tournamentId === tournament.id)
+    : [];
+  const pairs = tournament
+    ? Object.values(pairsRecord).filter((pair) => pair.tournamentId === tournament.id && pair.isActive)
+    : [];
+  const configuredAdvancersPerGroup = tournament?.settings.pairsAdvancingPerGroup || 1;
+  const knockoutAdvancersPerGroup = groups.length === 1
+    ? Math.max(2, configuredAdvancersPerGroup)
+    : configuredAdvancersPerGroup;
+  const knockoutGate = tournament
+    ? getKnockoutStageGate(tournament, groups, matches, pairs, knockoutAdvancersPerGroup)
+    : { allowed: false, reason: 'Tournament unavailable' };
 
   return (
     <>
@@ -61,12 +86,17 @@ export function BottomNav() {
         <div className="flex items-center justify-around h-16">
           {navItems.map(item => {
             const isActive = currentPath === item.path;
+            const lockReason = item.key === 'knockout' && !knockoutGate.allowed ? knockoutGate.reason : undefined;
             return (
               <button
                 key={item.key}
+                disabled={!!lockReason}
+                title={lockReason || item.label}
                 onClick={() => navigate(`${basePath}${item.path}`)}
                 className={`flex flex-col items-center justify-center gap-0.5 flex-1 h-full transition-colors ${
-                  isActive
+                  lockReason
+                    ? 'cursor-not-allowed text-slate-300 dark:text-slate-700'
+                    : isActive
                     ? 'text-primary-600 dark:text-primary-400'
                     : 'text-slate-400 dark:text-slate-500'
                 }`}

@@ -1,6 +1,15 @@
-export const APP_VERSION = '9.0.2';
+export const APP_VERSION = '9.0.3';
 export const BUILD_DATE = '2026-05-01';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '9.0.3',
+    date: '2026-05-01',
+    changes: [
+      'Knockout is now locked until group-stage matches are fully completed, with direct URL access blocked too',
+      'Desktop sidebar, tournament stepper, and mobile bottom navigation now grey out locked knockout access with a clear reason',
+      'Added stage-gate regression tests so incomplete groups cannot generate random knockout teams again',
+    ],
+  },
   {
     version: '9.0.2',
     date: '2026-05-01',
