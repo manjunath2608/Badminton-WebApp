@@ -1,6 +1,17 @@
-export const APP_VERSION = '9.2.0';
+export const APP_VERSION = '9.2.1';
 export const BUILD_DATE = '2026-05-01';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '9.2.1',
+    date: '2026-05-01',
+    changes: [
+      'Performance cleanup pass: pair registration now uses shared active-pair filtering and deterministic sorting',
+      'Pair store bulk updates now skip no-op writes so unchanged check-in and seeding actions do not trigger unnecessary renders',
+      'Template reads are now pure and no longer mutate persisted state during render',
+      'Home page tournament/template derivations are memoized to reduce repeated sorting while editing tournament setup',
+      'Added regression tests for pair ordering, no-op store writes, and template normalization',
+    ],
+  },
   {
     version: '9.2.0',
     date: '2026-05-01',

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { usePairStore } from '../stores/pairStore';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { Card, CardHeader } from './common/Card';
@@ -15,6 +15,7 @@ import { Tournament, Pair, SkillLevel } from '../types';
 import { formatSkillLevel, skillLevelEmoji } from '../utils/formatters';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { usePermissions } from '../hooks/usePermissions';
+import { comparePairsForRegistration } from '../utils/pairs';
 
 interface Props {
   tournament: Tournament; // The PARENT tournament
@@ -24,13 +25,23 @@ export function CategoryRegistrationView({ tournament }: Props) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const presetCategoryId = searchParams.get('category') || '';
-  const { addPair, updatePair, deletePair, getPairsByTournament, setPairCheckIn, bulkSetCheckIn } = usePairStore();
-  const getChildTournaments = useTournamentStore((s) => s.getChildTournaments);
+  const pairsRecord = usePairStore((s) => s.pairs);
+  const addPair = usePairStore((s) => s.addPair);
+  const updatePair = usePairStore((s) => s.updatePair);
+  const deletePair = usePairStore((s) => s.deletePair);
+  const setPairCheckIn = usePairStore((s) => s.setPairCheckIn);
+  const bulkSetCheckIn = usePairStore((s) => s.bulkSetCheckIn);
+  const tournamentRecord = useTournamentStore((s) => s.tournaments);
   const setStatus = useTournamentStore((s) => s.setTournamentStatus);
   const addToast = useToastStore((s) => s.addToast);
   const { canManageTeams, canManageGroups } = usePermissions();
 
-  const children = getChildTournaments(tournament.id);
+  const children = useMemo(
+    () => Object.values(tournamentRecord)
+      .filter((child) => child.parentTournamentId === tournament.id)
+      .sort((a, b) => (a.categoryLabel || '').localeCompare(b.categoryLabel || '')),
+    [tournamentRecord, tournament.id]
+  );
   const activeCategories = tournament.tournyStyleCategories?.filter(c => c.isActive) || [];
 
   // Tab state — which category is selected (pre-select via ?category= query param if provided)
@@ -57,12 +68,27 @@ export function CategoryRegistrationView({ tournament }: Props) {
 
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
-  // Get pairs for the active child tournament
-  const pairs = activeChild ? getPairsByTournament(activeChild.id) : [];
+  const childPairMap = useMemo(() => {
+    const childIds = new Set(children.map((child) => child.id));
+    const byChild = new Map<string, Pair[]>();
+    children.forEach((child) => byChild.set(child.id, []));
+
+    Object.values(pairsRecord).forEach((pair) => {
+      if (pair.isActive && childIds.has(pair.tournamentId)) {
+        byChild.get(pair.tournamentId)?.push(pair);
+      }
+    });
+
+    byChild.forEach((childPairs) => childPairs.sort(comparePairsForRegistration));
+    return byChild;
+  }, [children, pairsRecord]);
+
+  const getChildPairs = (childId: string) => childPairMap.get(childId) || [];
+  const pairs = activeChild ? getChildPairs(activeChild.id) : [];
 
   // Total pairs across all children
-  const totalPairs = children.reduce((sum, child) => sum + getPairsByTournament(child.id).length, 0);
-  const totalCheckedIn = children.reduce((sum, child) => sum + getPairsByTournament(child.id).filter(pair => pair.checkedIn).length, 0);
+  const totalPairs = children.reduce((sum, child) => sum + getChildPairs(child.id).length, 0);
+  const totalCheckedIn = children.reduce((sum, child) => sum + getChildPairs(child.id).filter(pair => pair.checkedIn).length, 0);
 
   const handleAdd = () => {
     const errors: Record<string, string> = {};
@@ -73,7 +99,7 @@ export function CategoryRegistrationView({ tournament }: Props) {
 
     // Check for duplicate team name within each selected category's child tournament
     for (const childId of selectedCategoryIds) {
-      const childPairs = getPairsByTournament(childId);
+      const childPairs = getChildPairs(childId);
       if (teamName.trim() && childPairs.some(p => p.teamName.toLowerCase() === teamName.trim().toLowerCase())) {
         const child = children.find(c => c.id === childId);
         errors.teamName = `Team name already exists in ${child?.categoryLabel || 'a category'}`;
@@ -183,7 +209,7 @@ export function CategoryRegistrationView({ tournament }: Props) {
     );
   }
 
-  const readyCategories = children.filter(c => getPairsByTournament(c.id).length >= 4).length;
+  const readyCategories = children.filter(c => getChildPairs(c.id).length >= 4).length;
   const activeTheme = tierTheme(activeChild?.categoryId);
 
   return (
@@ -280,7 +306,7 @@ export function CategoryRegistrationView({ tournament }: Props) {
       <div className="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {children.map(child => {
           const cat = activeCategories.find(c => c.id === child.categoryId);
-          const childPairCount = getPairsByTournament(child.id).length;
+          const childPairCount = getChildPairs(child.id).length;
           const isActive = activeChild?.id === child.id;
           const theme = tierTheme(child.categoryId);
           const ready = childPairCount >= 4;

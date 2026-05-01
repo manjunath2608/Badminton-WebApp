@@ -1,5 +1,5 @@
 import { useParams, useNavigate } from 'react-router-dom';
-import { useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { usePairStore } from '../stores/pairStore';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { Card, CardHeader } from '../components/common/Card';
@@ -10,20 +10,26 @@ import { Badge } from '../components/common/Badge';
 import { Select } from '../components/common/Select';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
 import { Users, Plus, Trash2, ArrowUpDown, Pencil, Check, X } from 'lucide-react';
-import { useState } from 'react';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { useToastStore } from '../stores/toastStore';
 import { Pair, SkillLevel } from '../types';
 import { formatSkillLevel, skillLevelEmoji } from '../utils/formatters';
 import { CategoryRegistrationView } from '../components/CategoryRegistrationView';
+import { getActivePairsForTournament } from '../utils/pairs';
 
 export function PairRegistrationPage() {
   const { id: tid } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { addPair, updatePair, deletePair, getPairsByTournament, bulkSetSeeding, setPairCheckIn, bulkSetCheckIn } = usePairStore();
+  const pairsRecord = usePairStore((s) => s.pairs);
+  const addPair = usePairStore((s) => s.addPair);
+  const updatePair = usePairStore((s) => s.updatePair);
+  const deletePair = usePairStore((s) => s.deletePair);
+  const bulkSetSeeding = usePairStore((s) => s.bulkSetSeeding);
+  const setPairCheckIn = usePairStore((s) => s.setPairCheckIn);
+  const bulkSetCheckIn = usePairStore((s) => s.bulkSetCheckIn);
   const tournament = useTournamentStore((s) => tid ? s.tournaments[tid] : undefined);
   const setStatus = useTournamentStore((s) => s.setTournamentStatus);
-  const pairs = getPairsByTournament(tid || '');
+  const pairs = useMemo(() => getActivePairsForTournament(pairsRecord, tid || ''), [pairsRecord, tid]);
   const addToast = useToastStore((s) => s.addToast);
   const [showForm, setShowForm] = useState(false);
   const [teamName, setTeamName] = useState('');

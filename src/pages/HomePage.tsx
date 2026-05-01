@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { useTournamentStore } from '../stores/tournamentStore';
-import { useTemplateStore } from '../stores/templateStore';
+import { getVisibleTemplates, useTemplateStore } from '../stores/templateStore';
 import { useCourtStore } from '../stores/courtStore';
 import { Button } from '../components/common/Button';
 import { Card } from '../components/common/Card';
@@ -16,7 +16,7 @@ import { AppBackground } from '../components/AppBackground';
 import organizerManjunath from '../assets/organizer-manjunath.png';
 import organizerNadia from '../assets/organizer-nadia.jpg';
 import { Plus, Trash2, Search, LayoutTemplate, Archive, LogOut, UserCircle, ShieldCheck, Copy, Crown, Code2, Phone, Mail, Layers, Trophy, Calendar, MapPin, Clock, Activity, ArrowRight, Repeat, Target, Zap, Shuffle, Settings, Grid3X3, Medal } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { formatDate, formatDateRange, formatTournamentStatus, formatTournamentType } from '../utils/formatters';
 import { deleteTournamentCascade, reconcileChildTournaments } from '../utils/tournamentActions';
 import { useToastStore } from '../stores/toastStore';
@@ -58,14 +58,18 @@ const buildCourtNames = (count: number, input: string): string[] => {
 
 export function HomePage() {
   const navigate = useNavigate();
-  const { tournaments, createTournament, duplicateTournament, setTournamentStatus } = useTournamentStore();
+  const tournaments = useTournamentStore((s) => s.tournaments);
+  const createTournament = useTournamentStore((s) => s.createTournament);
+  const duplicateTournament = useTournamentStore((s) => s.duplicateTournament);
+  const setTournamentStatus = useTournamentStore((s) => s.setTournamentStatus);
   const createCourts = useCourtStore((s) => s.createCourts);
   const addToast = useToastStore((s) => s.addToast);
-  const { getTemplates } = useTemplateStore();
-  const templates = getTemplates();
+  const templateRecord = useTemplateStore((s) => s.templates);
+  const templates = useMemo(() => getVisibleTemplates(templateRecord), [templateRecord]);
   const { user, appUser, signOut, isConfigured } = useAuth();
   const { canCreateTournament, canDeleteTournament, canManageUsers } = usePermissions();
   const syncStatus = useSyncStatus();
+  const defaultEventDate = useMemo(() => new Date().toISOString().split('T')[0], []);
 
   const [showCreate, setShowCreate] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
@@ -83,10 +87,9 @@ export function HomePage() {
   const [courtNamesInput, setCourtNamesInput] = useState('');
   const [categories, setCategories] = useState<CategoryConfig[]>([]);
   // Split date/time fields for the Tourny-style picker
-  const today = new Date().toISOString().split('T')[0];
-  const [startDate, setStartDate] = useState(today);
+  const [startDate, setStartDate] = useState(defaultEventDate);
   const [startTime, setStartTime] = useState('09:00');
-  const [endDate, setEndDate] = useState(today);
+  const [endDate, setEndDate] = useState(defaultEventDate);
   const [endTime, setEndTime] = useState('17:00');
   const [venue, setVenue] = useState('');
   const [venueLat, setVenueLat] = useState<number | undefined>(undefined);
@@ -115,23 +118,29 @@ export function HomePage() {
   const tournamentCount = Object.keys(tournaments).length;
   const showSkeletons = tournamentCount === 0 && syncStatus === 'syncing';
 
-  const list = Object.values(tournaments)
-    .filter(t => !t.parentTournamentId) // Hide child sub-tournaments (Tourny Style)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const filtered = list
+  const list = useMemo(
+    () => Object.values(tournaments)
+      .filter(t => !t.parentTournamentId) // Hide child sub-tournaments (Tourny Style)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    [tournaments]
+  );
+  const filtered = useMemo(() => list
     .filter(t => statusFilter === 'all' || t.status === statusFilter)
     .filter(t => {
       if (!search.trim()) return true;
       const q = search.toLowerCase();
       return t.name.toLowerCase().includes(q) || t.venue.toLowerCase().includes(q);
-    });
+    }), [list, search, statusFilter]);
 
   // Featured "happening now": prefer a live tournament; fallback to nearest upcoming
-  const liveTournament = list.find(t => t.status === 'group_stage' || t.status === 'knockout');
-  const nextUpcoming = list
-    .filter(t => t.status === 'setup' || t.status === 'registration')
-    .sort((a, b) => (a.startsAt || a.date).localeCompare(b.startsAt || b.date))[0];
-  const featured = liveTournament || nextUpcoming;
+  const featured = useMemo(() => {
+    const liveTournament = list.find(t => t.status === 'group_stage' || t.status === 'knockout');
+    const nextUpcoming = list
+      .filter(t => t.status === 'setup' || t.status === 'registration')
+      .sort((a, b) => (a.startsAt || a.date).localeCompare(b.startsAt || b.date))[0];
+    return liveTournament || nextUpcoming;
+  }, [list]);
+  const featuredIsLive = featured?.status === 'group_stage' || featured?.status === 'knockout';
 
   const resetCreateFlow = () => {
     setShowCreate(false);
@@ -154,8 +163,8 @@ export function HomePage() {
     setCourtCount('2');
     setCourtNamesInput('');
     setCategories([]);
-    setStartDate(today);
-    setEndDate(today);
+    setStartDate(defaultEventDate);
+    setEndDate(defaultEventDate);
     setStartTime('09:00');
     setEndTime('17:00');
   };
@@ -186,8 +195,8 @@ export function HomePage() {
     courtCount !== '2' ||
     !!courtNamesInput.trim() ||
     categories.length > 0 ||
-    startDate !== today ||
-    endDate !== today ||
+    startDate !== defaultEventDate ||
+    endDate !== defaultEventDate ||
     startTime !== '09:00' ||
     endTime !== '17:00';
 
@@ -473,8 +482,8 @@ export function HomePage() {
                     <div className="relative flex flex-col gap-4">
                       <div className="flex items-start justify-between gap-4">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className={`text-[10px] font-bold uppercase tracking-[0.24em] ${liveTournament ? 'text-emerald-300' : 'text-sky-300'}`}>
-                            {liveTournament ? 'Happening now' : 'Up next'}
+                          <span className={`text-[10px] font-bold uppercase tracking-[0.24em] ${featuredIsLive ? 'text-emerald-300' : 'text-sky-300'}`}>
+                            {featuredIsLive ? 'Happening now' : 'Up next'}
                           </span>
                           <Badge variant={featured.status === 'group_stage' ? 'warning' : featured.status === 'knockout' ? 'purple' : 'info'} size="sm">
                             {formatTournamentStatus(featured.status)}
@@ -485,7 +494,7 @@ export function HomePage() {
                       <div>
                         <h3 className="text-xl font-bold text-white break-words">{featured.name}</h3>
                         <p className="mt-2 text-sm leading-relaxed text-slate-300">
-                          {liveTournament ? 'The current spotlight event. Jump back in and keep the tournament moving.' : 'The next event on deck. Open it to review setup, scheduling, and registrations.'}
+                          {featuredIsLive ? 'The current spotlight event. Jump back in and keep the tournament moving.' : 'The next event on deck. Open it to review setup, scheduling, and registrations.'}
                         </p>
                       </div>
                       <div className="flex flex-wrap gap-2">

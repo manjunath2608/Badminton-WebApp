@@ -32,6 +32,33 @@ const OLD_BUILTIN_IDS = [
   'builtin-standard-12',
 ];
 
+function getNormalizedTemplates(templates: Record<string, TournamentTemplate>) {
+  const merged = { ...templates };
+  OLD_BUILTIN_IDS.forEach((id) => {
+    delete merged[id];
+  });
+  BUILT_IN_TEMPLATES.forEach((template) => {
+    merged[template.id] = template;
+  });
+  return merged;
+}
+
+function sortTemplates(templates: TournamentTemplate[]) {
+  return [...templates].sort((a, b) => {
+    if (a.isBuiltIn && !b.isBuiltIn) return -1;
+    if (!a.isBuiltIn && b.isBuiltIn) return 1;
+    return a.name.localeCompare(b.name);
+  });
+}
+
+export function getVisibleTemplates(templates: Record<string, TournamentTemplate>) {
+  return sortTemplates(Object.values(getNormalizedTemplates(templates)));
+}
+
+export function getVisibleTemplate(templates: Record<string, TournamentTemplate>, id: string) {
+  return getNormalizedTemplates(templates)[id];
+}
+
 interface TemplateState {
   templates: Record<string, TournamentTemplate>;
   _initialized: boolean;
@@ -61,34 +88,9 @@ export const useTemplateStore = create<TemplateState>()(
           return { templates };
         }),
 
-      getTemplates: () => {
-        const { templates, _initialized } = get();
-        // Ensure built-in templates are always present and old ones are cleaned up
-        if (!_initialized) {
-          const merged = { ...templates };
-          // Remove old built-in templates
-          OLD_BUILTIN_IDS.forEach((id) => {
-            delete merged[id];
-          });
-          // Add new built-in templates
-          BUILT_IN_TEMPLATES.forEach((t) => {
-            merged[t.id] = t; // Always overwrite to ensure latest config
-          });
-          set({ templates: merged, _initialized: true });
-          return Object.values(merged).sort((a, b) => {
-            if (a.isBuiltIn && !b.isBuiltIn) return -1;
-            if (!a.isBuiltIn && b.isBuiltIn) return 1;
-            return a.name.localeCompare(b.name);
-          });
-        }
-        return Object.values(templates).sort((a, b) => {
-          if (a.isBuiltIn && !b.isBuiltIn) return -1;
-          if (!a.isBuiltIn && b.isBuiltIn) return 1;
-          return a.name.localeCompare(b.name);
-        });
-      },
+      getTemplates: () => getVisibleTemplates(get().templates),
 
-      getTemplate: (id) => get().templates[id],
+      getTemplate: (id) => getVisibleTemplate(get().templates, id),
     }),
     { name: 'badminton-templates' }
   )

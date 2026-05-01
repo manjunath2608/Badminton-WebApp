@@ -2,6 +2,11 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { v4 as uuidv4 } from 'uuid';
 import { Pair, Player, SkillLevel } from '../types';
+import { getActivePairsForTournament } from '../utils/pairs';
+
+function pairHasChanges(pair: Pair, data: Partial<Pair>) {
+  return Object.entries(data).some(([key, value]) => !Object.is(pair[key as keyof Pair], value));
+}
 
 interface PairState {
   pairs: Record<string, Pair>;
@@ -46,8 +51,10 @@ export const usePairStore = create<PairState>()(
         set((state) => {
           const existing = state.pairs[id];
           if (!existing) return state;
+          if (!pairHasChanges(existing, data)) return state;
+          const nextPair = { ...existing, ...data };
           return {
-            pairs: { ...state.pairs, [id]: { ...existing, ...data } },
+            pairs: { ...state.pairs, [id]: nextPair },
           };
         });
       },
@@ -63,6 +70,7 @@ export const usePairStore = create<PairState>()(
         set((state) => {
           const existing = state.pairs[id];
           if (!existing) return state;
+          if (existing.seeding === seeding) return state;
           return {
             pairs: { ...state.pairs, [id]: { ...existing, seeding } },
           };
@@ -71,12 +79,15 @@ export const usePairStore = create<PairState>()(
 
       bulkSetSeeding: (seedingMap) => {
         set((state) => {
-          const updated = { ...state.pairs };
+          let updated: Record<string, Pair> | undefined;
           Object.entries(seedingMap).forEach(([id, seeding]) => {
-            if (updated[id]) {
-              updated[id] = { ...updated[id], seeding };
+            const pair = state.pairs[id];
+            if (pair && pair.seeding !== seeding) {
+              updated ??= { ...state.pairs };
+              updated[id] = { ...pair, seeding };
             }
           });
+          if (!updated) return state;
           return { pairs: updated };
         });
       },
@@ -85,6 +96,7 @@ export const usePairStore = create<PairState>()(
         set((state) => {
           const existing = state.pairs[id];
           if (!existing) return state;
+          if (existing.checkedIn === checkedIn) return state;
           return {
             pairs: {
               ...state.pairs,
@@ -100,9 +112,10 @@ export const usePairStore = create<PairState>()(
 
       bulkSetCheckIn: (tournamentId, checkedIn) => {
         set((state) => {
-          const updated = { ...state.pairs };
-          Object.values(updated).forEach((pair) => {
-            if (pair.tournamentId === tournamentId && pair.isActive) {
+          let updated: Record<string, Pair> | undefined;
+          Object.values(state.pairs).forEach((pair) => {
+            if (pair.tournamentId === tournamentId && pair.isActive && pair.checkedIn !== checkedIn) {
+              updated ??= { ...state.pairs };
               updated[pair.id] = {
                 ...pair,
                 checkedIn,
@@ -110,14 +123,13 @@ export const usePairStore = create<PairState>()(
               };
             }
           });
+          if (!updated) return state;
           return { pairs: updated };
         });
       },
 
       getPairsByTournament: (tournamentId) => {
-        return Object.values(get().pairs)
-          .filter((p) => p.tournamentId === tournamentId && p.isActive)
-          .sort((a, b) => (a.seeding || 999) - (b.seeding || 999));
+        return getActivePairsForTournament(get().pairs, tournamentId);
       },
 
       getPair: (id) => get().pairs[id],
