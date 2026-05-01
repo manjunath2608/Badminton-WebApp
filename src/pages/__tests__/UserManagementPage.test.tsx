@@ -117,4 +117,19 @@ describe('UserManagementPage', () => {
       expect(screen.getByText('1 registered user · 1 active in the last 30 days')).toBeTruthy();
     });
   });
+
+  it('keeps the current owner visible when Firebase denies the full user list', async () => {
+    const owner = makeUser();
+
+    vi.mocked(subscribeToUsers).mockImplementation((_callback, onError) => {
+      onError?.({ code: 'PERMISSION_DENIED', message: 'Permission denied' });
+      return vi.fn();
+    });
+
+    renderPage(authValue(owner));
+
+    await screen.findByText('Owner User');
+    expect(screen.getByText('Full user list could not be loaded')).toBeTruthy();
+    expect(screen.getByText(/owner-compatible admin shape/i)).toBeTruthy();
+  });
 });

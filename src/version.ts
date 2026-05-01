@@ -1,6 +1,15 @@
-export const APP_VERSION = '9.0';
+export const APP_VERSION = '9.0.1';
 export const BUILD_DATE = '2026-05-01';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '9.0.1',
+    date: '2026-05-01',
+    changes: [
+      'User Management now keeps the current owner profile visible when Firebase denies the full user-list read',
+      'Owner sign-in now attempts to normalize legacy literal owner records into the database-rule-compatible admin + isOwner shape before user management loads',
+      'Added regression coverage for permission-denied user-list reads',
+    ],
+  },
   {
     version: '9.0',
     date: '2026-05-01',

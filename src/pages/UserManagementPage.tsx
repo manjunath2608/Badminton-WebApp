@@ -42,7 +42,7 @@ function userLoadErrorMessage(error: unknown): string {
   const raw = `${details.code || ''} ${details.message || ''}`.toLowerCase();
 
   if (raw.includes('permission')) {
-    return 'Firebase denied access to user profiles. Confirm this account is stored as owner-compatible admin access.';
+    return 'Firebase denied access to the full user list. Your owner profile is shown, but the deployed database rules or stored owner record still need the owner-compatible admin shape.';
   }
 
   return 'Could not load user profiles. Check the connection and try again.';
@@ -100,7 +100,7 @@ export function UserManagementPage() {
       },
       (error) => {
         console.error('Failed to subscribe to users:', error);
-        setUsers([]);
+        setUsers(includeCurrentOwner([], appUser));
         setLoadError(userLoadErrorMessage(error));
         setLoading(false);
       }
@@ -328,21 +328,25 @@ export function UserManagementPage() {
 
         {loading ? (
           <div className="text-center py-8 text-slate-500 dark:text-slate-400">Loading users...</div>
-        ) : loadError ? (
-          <div className="flex flex-col items-center justify-center gap-3 py-10 text-center text-slate-500 dark:text-slate-400">
-            <AlertTriangle size={36} className="text-amber-500" />
-            <div>
-              <p className="font-semibold text-slate-800 dark:text-slate-100">User profiles could not be loaded</p>
-              <p className="mt-1 text-sm">{loadError}</p>
-            </div>
-            <Button variant="secondary" size="sm" onClick={loadUsers}>
-              <RefreshCw size={14} /> Try again
-            </Button>
-          </div>
-        ) : users.length === 0 ? (
-          <div className="text-center py-8 text-slate-500 dark:text-slate-400">No registered users</div>
         ) : (
-          <div className="space-y-2">
+          <>
+            {loadError && (
+              <div className="mb-4 flex flex-col items-center justify-center gap-3 rounded-xl border border-amber-200 bg-amber-50/80 p-5 text-center text-slate-600 dark:border-amber-800/40 dark:bg-amber-900/20 dark:text-slate-300">
+                <AlertTriangle size={32} className="text-amber-500" />
+                <div>
+                  <p className="font-semibold text-slate-800 dark:text-slate-100">Full user list could not be loaded</p>
+                  <p className="mt-1 text-sm">{loadError}</p>
+                </div>
+                <Button variant="secondary" size="sm" onClick={loadUsers}>
+                  <RefreshCw size={14} /> Try again
+                </Button>
+              </div>
+            )}
+
+            {users.length === 0 ? (
+              <div className="text-center py-8 text-slate-500 dark:text-slate-400">No registered users</div>
+            ) : (
+              <div className="space-y-2">
             {users.map((u) => {
               const roleInfo = ROLE_PERMISSIONS[u.role];
               const isMe = u.uid === appUser.uid;
@@ -435,12 +439,14 @@ export function UserManagementPage() {
                 </div>
               );
             })}
-          </div>
+              </div>
+            )}
+          </>
         )}
       </Card>
 
       {/* Bulk Contact Actions Card */}
-      {!loading && !loadError && users.length > 0 && (
+      {!loading && users.length > 0 && (
         <Card>
           <CardHeader
             title="📋 Bulk Contact Actions"

@@ -21,10 +21,22 @@ function firebaseErrorDetails(err: unknown): { code?: string; message?: string }
 }
 
 async function bootstrapOwnerRole(uid: string, profile: AppUser): Promise<AppUser> {
-  if (profile.role !== 'admin' && profile.role !== 'owner') return profile;
-
   const db = getFirebaseDatabase();
   if (!db) return profile;
+  const normalizedRole = normalizeUserRole(profile.role, profile.isOwner);
+
+  if (normalizedRole === 'owner') {
+    try {
+      // Normalize legacy literal owner profiles into the rules-compatible shape.
+      await update(ref(db, `users/${uid}`), { role: 'admin', isOwner: true });
+      return { ...profile, role: 'owner', isOwner: true };
+    } catch (err) {
+      console.error('[Auth] Failed to normalize owner role:', err);
+      return { ...profile, role: 'owner', isOwner: true };
+    }
+  }
+
+  if (profile.role !== 'admin') return profile;
 
   try {
     const usersSnap = await get(ref(db, 'users'));
@@ -32,7 +44,7 @@ async function bootstrapOwnerRole(uid: string, profile: AppUser): Promise<AppUse
 
     const users = Object.values(usersSnap.val() as Record<string, Partial<AppUser>>);
     const ownerExists = users.some((candidate) => normalizeUserRole(candidate.role, candidate.isOwner) === 'owner');
-    if (ownerExists && profile.role !== 'owner' && !profile.isOwner) return profile;
+    if (ownerExists && !profile.isOwner) return profile;
 
     // Keep the stored role as admin for existing Firebase rules, and use isOwner for the app role.
     await update(ref(db, `users/${uid}`), { role: 'admin', isOwner: true });
