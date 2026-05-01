@@ -116,7 +116,38 @@ describe('tournamentStore', () => {
     expect(copy.venue).toBe('Original Venue');
     expect(copy.numberOfCourts).toBe(3);
     expect(copy.settings.killGamePoints).toBe(5);
-    expect(copy.status).toBe('setup');
+    expect(copy.status).toBe('registration');
+  });
+
+  it('duplicates Tourny Style category lanes so the copy can go straight to teams', () => {
+    const categories = [
+      { id: 'cat-men', name: "Men's Doubles", isActive: true },
+      { id: 'cat-mixed', name: 'Mixed Doubles', isActive: true },
+    ];
+    const originalId = useTournamentStore.getState().createTournament({
+      name: 'Tourny Style Original',
+      date: '2026-01-01',
+      venue: 'Original Venue',
+      numberOfCourts: 3,
+      eventMode: 'tourny_style',
+      format: 'pool_to_bracket',
+      settings: { pointsPerSet: 21, numberOfSets: 3, deuceRule: 'standard', pairsAdvancingPerGroup: 1, thirdPlacePlayoff: true },
+    });
+
+    useTournamentStore.getState().updateTournament(originalId, {
+      tournyStyleEnabled: true,
+      tournyStyleCategories: categories,
+    });
+    useTournamentStore.getState().createChildTournaments(originalId, categories);
+
+    const newId = useTournamentStore.getState().duplicateTournament(originalId, 'Copy of Tourny Style');
+    expect(newId).toBeDefined();
+
+    const copy = useTournamentStore.getState().tournaments[newId!];
+    const copyChildren = useTournamentStore.getState().getChildTournaments(newId!);
+    expect(copy.tournyStyleEnabled).toBe(true);
+    expect(copy.childTournamentIds).toHaveLength(2);
+    expect(copyChildren.map(child => child.categoryLabel)).toEqual(["Men's Doubles", 'Mixed Doubles']);
   });
 
   it('returns null when duplicating non-existent tournament', () => {

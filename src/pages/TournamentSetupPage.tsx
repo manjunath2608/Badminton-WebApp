@@ -275,12 +275,12 @@ export function TournamentSetupPage() {
 
         <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
-            <p className={sectionEyebrow}>Tournament Setup</p>
+            <p className={sectionEyebrow}>Advanced Settings</p>
             <h2 className="mt-2 text-3xl sm:text-4xl font-black tracking-tight leading-[0.96] text-slate-900 dark:text-slate-100">
               {name || tournament.name}
             </h2>
             <p className="mt-3 text-sm sm:text-base leading-relaxed text-slate-600 dark:text-slate-300">
-              Shape the event details, rules, categories, and knockout flow before match day so registration and scoring stay smooth later.
+              Fine-tune event details, rules, categories, and knockout flow before match day so registration and scoring stay smooth later.
             </p>
           </div>
 

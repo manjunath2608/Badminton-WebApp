@@ -1,9 +1,11 @@
 import { useNavigate } from 'react-router-dom';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { useTemplateStore } from '../stores/templateStore';
+import { useCourtStore } from '../stores/courtStore';
 import { Button } from '../components/common/Button';
 import { Card } from '../components/common/Card';
 import { Badge } from '../components/common/Badge';
+import { Select } from '../components/common/Select';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { ToastContainer } from '../components/common/Toast';
 import { NotificationBell } from '../components/NotificationBell';
@@ -13,21 +15,51 @@ import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
 import { AppBackground } from '../components/AppBackground';
 import organizerManjunath from '../assets/organizer-manjunath.png';
 import organizerNadia from '../assets/organizer-nadia.jpg';
-import { Plus, Trash2, Search, LayoutTemplate, Archive, LogOut, UserCircle, ShieldCheck, Copy, Crown, Code2, Phone, Mail, Layers, Trophy, Calendar, MapPin, Clock, Activity, ArrowRight } from 'lucide-react';
+import { Plus, Trash2, Search, LayoutTemplate, Archive, LogOut, UserCircle, ShieldCheck, Copy, Crown, Code2, Phone, Mail, Layers, Trophy, Calendar, MapPin, Clock, Activity, ArrowRight, Repeat, Target, Zap, Shuffle, Settings, Grid3X3, Medal } from 'lucide-react';
 import { useState } from 'react';
 import { formatDate, formatDateRange, formatTournamentStatus, formatTournamentType } from '../utils/formatters';
-import { deleteTournamentCascade } from '../utils/tournamentActions';
+import { deleteTournamentCascade, reconcileChildTournaments } from '../utils/tournamentActions';
 import { useToastStore } from '../stores/toastStore';
 import { useAuth } from '../components/AuthContext';
 import { usePermissions } from '../hooks/usePermissions';
 import { APP_VERSION } from '../version';
-import { TournamentStatus, TournamentTemplate, EventMode } from '../types';
+import { TournamentStatus, TournamentTemplate, EventMode, TournamentFormat, FORMAT_META, DeuceRule, KnockoutFormat, CategoryConfig } from '../types';
 import { useSyncStatus } from '../components/FirebaseSyncProvider';
 import { VenueSearch } from '../components/VenueSearch';
+import { CategoryEditor } from '../components/CategoryEditor';
+
+const FORMAT_ICONS: Record<TournamentFormat, typeof Trophy> = {
+  pool_to_bracket: Trophy,
+  round_robin: Repeat,
+  pool_to_round_robin_playoff: Target,
+  single_elimination: Zap,
+  double_elimination: Shuffle,
+  swiss_ladder: Layers,
+  custom: Settings,
+};
+
+const FORMAT_ORDER: TournamentFormat[] = [
+  'pool_to_bracket',
+  'round_robin',
+  'pool_to_round_robin_playoff',
+  'single_elimination',
+  'double_elimination',
+  'swiss_ladder',
+  'custom',
+];
+
+const buildCourtNames = (count: number, input: string): string[] => {
+  const parsed = input
+    .split(/[\n,]/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+  return Array.from({ length: count }, (_, index) => parsed[index] || `Court ${index + 1}`);
+};
 
 export function HomePage() {
   const navigate = useNavigate();
-  const { tournaments, createTournament, duplicateTournament } = useTournamentStore();
+  const { tournaments, createTournament, duplicateTournament, setTournamentStatus } = useTournamentStore();
+  const createCourts = useCourtStore((s) => s.createCourts);
   const addToast = useToastStore((s) => s.addToast);
   const { getTemplates } = useTemplateStore();
   const templates = getTemplates();
@@ -39,6 +71,17 @@ export function HomePage() {
   const [showTemplates, setShowTemplates] = useState(false);
   const [name, setName] = useState('');
   const [eventMode, setEventMode] = useState<EventMode>('shuttle_smashers');
+  const [format, setFormat] = useState<TournamentFormat>('pool_to_bracket');
+  const [pointsPerSet, setPointsPerSet] = useState('21');
+  const [numberOfSets, setNumberOfSets] = useState('3');
+  const [deuceRule, setDeuceRule] = useState<DeuceRule>('standard');
+  const [pairsAdvancing, setPairsAdvancing] = useState('1');
+  const [numberOfGroups, setNumberOfGroups] = useState('0');
+  const [killGamePoints, setKillGamePoints] = useState('3');
+  const [knockoutFormat, setKnockoutFormat] = useState<KnockoutFormat>('bracket');
+  const [courtCount, setCourtCount] = useState('2');
+  const [courtNamesInput, setCourtNamesInput] = useState('');
+  const [categories, setCategories] = useState<CategoryConfig[]>([]);
   // Split date/time fields for the Tourny-style picker
   const today = new Date().toISOString().split('T')[0];
   const [startDate, setStartDate] = useState(today);
@@ -100,6 +143,17 @@ export function HomePage() {
     setVenueLat(undefined);
     setVenueLon(undefined);
     setEventMode('shuttle_smashers');
+    setFormat('pool_to_bracket');
+    setPointsPerSet('21');
+    setNumberOfSets('3');
+    setDeuceRule('standard');
+    setPairsAdvancing('1');
+    setNumberOfGroups('0');
+    setKillGamePoints('3');
+    setKnockoutFormat('bracket');
+    setCourtCount('2');
+    setCourtNamesInput('');
+    setCategories([]);
     setStartDate(today);
     setEndDate(today);
     setStartTime('09:00');
@@ -121,6 +175,17 @@ export function HomePage() {
     venueLat !== undefined ||
     venueLon !== undefined ||
     eventMode !== 'shuttle_smashers' ||
+    format !== 'pool_to_bracket' ||
+    pointsPerSet !== '21' ||
+    numberOfSets !== '3' ||
+    deuceRule !== 'standard' ||
+    pairsAdvancing !== '1' ||
+    numberOfGroups !== '0' ||
+    killGamePoints !== '3' ||
+    knockoutFormat !== 'bracket' ||
+    courtCount !== '2' ||
+    !!courtNamesInput.trim() ||
+    categories.length > 0 ||
     startDate !== today ||
     endDate !== today ||
     startTime !== '09:00' ||
@@ -134,12 +199,45 @@ export function HomePage() {
     goHomeView();
   };
 
+  const activeCategories = categories.filter((category) => category.isActive);
+  const categoryNames = categories.map((category) => (category.name ?? category.label ?? '').trim());
+  const duplicateCategoryName = categoryNames.find((categoryName, index) => (
+    categoryName && categoryNames.findIndex(other => other.toLowerCase() === categoryName.toLowerCase()) !== index
+  ));
+  const categorySetupReady = eventMode !== 'tourny_style'
+    || (activeCategories.length > 0 && categoryNames.every(Boolean) && !duplicateCategoryName);
+  const createButtonDisabled = !name.trim() || !categorySetupReady;
+
   const handleCreate = () => {
     if (!name.trim()) return;
-    const settings = selectedTemplate
-      ? { ...selectedTemplate.settings }
-      : { pointsPerSet: 21, numberOfSets: 3, deuceRule: 'standard' as const, pairsAdvancingPerGroup: 1, thirdPlacePlayoff: true };
-    const numberOfCourts = selectedTemplate?.numberOfCourts || 2;
+    if (eventMode === 'tourny_style') {
+      if (activeCategories.length === 0) {
+        addToast({ type: 'error', message: 'Add at least one active category before creating the tournament' });
+        return;
+      }
+      if (categoryNames.some(categoryName => !categoryName)) {
+        addToast({ type: 'error', message: 'Name every category before creating the tournament' });
+        return;
+      }
+      if (duplicateCategoryName) {
+        addToast({ type: 'error', message: `Rename duplicate category "${duplicateCategoryName}" before creating the tournament` });
+        return;
+      }
+    }
+
+    const parsedCourtCount = Math.max(1, parseInt(courtCount) || 1);
+    const courtNames = buildCourtNames(parsedCourtCount, courtNamesInput);
+    const showKillGame = numberOfSets === '2';
+    const settings = {
+      pointsPerSet: parseInt(pointsPerSet) || 21,
+      numberOfSets: parseInt(numberOfSets) || 3,
+      deuceRule,
+      pairsAdvancingPerGroup: parseInt(pairsAdvancing) || 1,
+      thirdPlacePlayoff: true,
+      numberOfGroups: parseInt(numberOfGroups) || 0,
+      killGamePoints: showKillGame ? parseInt(killGamePoints) || 3 : undefined,
+      knockoutFormat: format === 'pool_to_round_robin_playoff' ? 'round_robin_points' as const : knockoutFormat,
+    };
     const startsAt = `${startDate}T${startTime}:00`;
     const endsAt = endDate ? `${endDate}T${endTime || '17:00'}:00` : undefined;
     const id = createTournament({
@@ -150,11 +248,16 @@ export function HomePage() {
       venue: venue.trim(),
       venueLat,
       venueLon,
-      numberOfCourts,
+      numberOfCourts: parsedCourtCount,
       settings,
       eventMode,
-      format: eventMode === 'tourny_style' ? 'pool_to_bracket' : undefined,
+      format,
     });
+    createCourts(id, parsedCourtCount, courtNames);
+    if (eventMode === 'tourny_style') {
+      reconcileChildTournaments(id, categories, courtNames);
+    }
+    setTournamentStatus(id, 'registration');
     addToast({ type: 'success', message: `Tournament "${name.trim()}" created` });
     resetCreateFlow();
     navigate(`/tournament/${id}/registration`);
@@ -174,13 +277,22 @@ export function HomePage() {
     if (!source) return;
     const newId = duplicateTournament(tournamentId, `Copy of ${source.name}`);
     if (newId) {
-      addToast({ type: 'success', message: `✅ Tournament duplicated! Redirecting to setup & teams...` });
+      addToast({ type: 'success', message: `✅ Tournament duplicated! Redirecting to teams...` });
       navigate(`/tournament/${newId}/registration`);
     }
   };
 
   const handleUseTemplate = (template: TournamentTemplate) => {
     setSelectedTemplate(template);
+    setPointsPerSet(String(template.settings.pointsPerSet));
+    setNumberOfSets(String(template.settings.numberOfSets));
+    setDeuceRule(template.settings.deuceRule);
+    setPairsAdvancing(String(template.settings.pairsAdvancingPerGroup || 1));
+    setNumberOfGroups(String(template.settings.numberOfGroups || 0));
+    setKillGamePoints(String(template.settings.killGamePoints || 3));
+    setKnockoutFormat(template.settings.knockoutFormat || 'bracket');
+    setCourtCount(String(template.numberOfCourts));
+    setCourtNamesInput(Array.from({ length: template.numberOfCourts }, (_, index) => `Court ${index + 1}`).join(', '));
     setShowTemplates(false);
     setShowCreate(true);
   };
@@ -218,6 +330,14 @@ export function HomePage() {
   const compactInfoPanel = 'rounded-[1.25rem] border border-white/80 dark:border-slate-700/70 bg-white/80 dark:bg-slate-800/72 p-4 shadow-sm shadow-slate-900/5';
   const pageShellWidth = showCreate || showTemplates ? 'max-w-6xl xl:max-w-[88rem]' : 'max-w-5xl';
   const selectedModeMeta = eventModes.find((option) => option.value === eventMode) ?? eventModes[0];
+  const currentFormatMeta = FORMAT_META[format];
+  const formatUsesGroups = format !== 'single_elimination' && format !== 'swiss_ladder';
+  const formatUsesGroupQualifiers = format !== 'round_robin' && format !== 'single_elimination' && format !== 'swiss_ladder';
+  const formatUsesKnockout = format !== 'round_robin' && format !== 'swiss_ladder';
+  const selectedFormatUsesRoundRobinPlayoff = format === 'pool_to_round_robin_playoff';
+  const createCourtCount = Math.max(1, parseInt(courtCount) || 1);
+  const createCourtNames = buildCourtNames(createCourtCount, courtNamesInput);
+  const createShowKillGame = numberOfSets === '2';
   const startsAtDraft = `${startDate}T${startTime}:00`;
   const endsAtDraft = `${endDate}T${endTime || '17:00'}:00`;
   const draftSchedule = formatDateRange(startsAtDraft, endsAtDraft, startDate) || formatDate(startDate);
@@ -467,7 +587,7 @@ export function HomePage() {
                   <p className={sectionEyebrow}>Create Tournament</p>
                   <h2 className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">Create an event</h2>
                   <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                    {selectedTemplate ? `Starting from ${selectedTemplate.name}. You can still adjust everything before saving.` : 'Set the format, timing, and venue once, then move straight into registration.'}
+                    {selectedTemplate ? `Starting from ${selectedTemplate.name}. You can still adjust every blueprint option before saving.` : 'Set format, scoring, courts, categories, timing, and venue before registration starts.'}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -618,6 +738,160 @@ export function HomePage() {
                       })}
                     </div>
                   </div>
+
+                  <div className={formPanel}>
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                      <div>
+                        <p className={sectionEyebrow}>Tournament Format</p>
+                        <h3 className="mt-3 text-sm font-semibold text-slate-800 dark:text-slate-100">Choose how the event will be played</h3>
+                      </div>
+                      <p className="text-xs text-slate-400 dark:text-slate-500">This drives the Teams, Groups, and Knockout flow.</p>
+                    </div>
+                    <div className="mt-4 grid gap-3 md:grid-cols-2">
+                      {FORMAT_ORDER.map((option) => {
+                        const meta = FORMAT_META[option];
+                        const Icon = FORMAT_ICONS[option];
+                        const selected = format === option;
+                        return (
+                          <button
+                            key={option}
+                            type="button"
+                            onClick={() => {
+                              setFormat(option);
+                              if (option === 'pool_to_round_robin_playoff') setKnockoutFormat('round_robin_points');
+                              if (option === 'single_elimination' || option === 'swiss_ladder') setNumberOfGroups('0');
+                            }}
+                            className={`relative min-h-[8.25rem] overflow-hidden rounded-[1.35rem] border-2 p-4 text-left transition-all ${
+                              selected
+                                ? 'border-primary-500 bg-primary-50/86 shadow-[0_16px_34px_rgba(59,130,246,0.14)] dark:border-primary-400 dark:bg-primary-900/22'
+                                : 'border-slate-200 bg-white/88 hover:-translate-y-0.5 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800/76 dark:hover:border-slate-600'
+                            }`}
+                          >
+                            {meta.recommended && (
+                              <span className="absolute right-3 top-3 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">Recommended</span>
+                            )}
+                            <div className="flex items-start gap-3">
+                              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${selected ? 'bg-primary-600 text-white' : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300'}`}>
+                                <Icon size={18} />
+                              </span>
+                              <div className="min-w-0 pr-16">
+                                <div className={`text-sm font-bold ${selected ? 'text-primary-800 dark:text-primary-200' : 'text-slate-900 dark:text-slate-100'}`}>{meta.label}</div>
+                                <p className="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{meta.description}</p>
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className={formPanel}>
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                      <div>
+                        <p className={sectionEyebrow}>Scoring & Advancement</p>
+                        <h3 className="mt-3 text-sm font-semibold text-slate-800 dark:text-slate-100">Set rules before teams arrive</h3>
+                      </div>
+                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-700 dark:border-amber-800/60 dark:bg-amber-900/24 dark:text-amber-200">
+                        <Medal size={12} /> 3rd place included
+                      </span>
+                    </div>
+
+                    <div className="mt-4 grid gap-4 md:grid-cols-3">
+                      <Select label="Points per Set" value={pointsPerSet} onChange={(e) => setPointsPerSet(e.target.value)}
+                        options={[{ value: '11', label: '11 points' }, { value: '15', label: '15 points' }, { value: '21', label: '21 points' }]} />
+                      <Select label="Sets per Match" value={numberOfSets} onChange={(e) => setNumberOfSets(e.target.value)}
+                        options={[
+                          { value: '1', label: 'Single set' },
+                          { value: '2', label: 'Best of 2 games + tiebreaker' },
+                          { value: '3', label: 'Best of 3' },
+                          { value: '5', label: 'Best of 5' },
+                        ]} />
+                      <Select label="Deuce Rule" value={deuceRule} onChange={(e) => setDeuceRule(e.target.value as DeuceRule)}
+                        options={[{ value: 'standard', label: 'Standard deuce' }, { value: 'no_deuce', label: 'No deuce' }]} />
+                      {createShowKillGame && (
+                        <Select label="Tiebreaker Points" value={killGamePoints} onChange={(e) => setKillGamePoints(e.target.value)}
+                          options={[{ value: '3', label: '3 points' }, { value: '5', label: '5 points' }, { value: '7', label: '7 points' }, { value: '11', label: '11 points' }]} />
+                      )}
+                      {formatUsesGroups && (
+                        <Select label="Groups" value={numberOfGroups} onChange={(e) => setNumberOfGroups(e.target.value)}
+                          options={[
+                            { value: '0', label: 'Auto groups' },
+                            { value: '1', label: '1 group' },
+                            { value: '2', label: '2 groups' },
+                            { value: '3', label: '3 groups' },
+                            { value: '4', label: '4 groups' },
+                            { value: '5', label: '5 groups' },
+                            { value: '6', label: '6 groups' },
+                          ]} />
+                      )}
+                      {formatUsesGroupQualifiers && (
+                        <Select label="Teams Advancing" value={pairsAdvancing} onChange={(e) => setPairsAdvancing(e.target.value)}
+                          options={[{ value: '1', label: '1 team per group' }, { value: '2', label: '2 teams per group' }]} />
+                      )}
+                      {formatUsesKnockout && !selectedFormatUsesRoundRobinPlayoff && (
+                        <Select label="Knockout Format" value={knockoutFormat} onChange={(e) => setKnockoutFormat(e.target.value as KnockoutFormat)}
+                          options={[{ value: 'bracket', label: 'Bracket' }, { value: 'round_robin_points', label: 'Round-robin playoff' }]} />
+                      )}
+                    </div>
+                  </div>
+
+                  <div className={formPanel}>
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                      <div>
+                        <p className={sectionEyebrow}>Court Setup</p>
+                        <h3 className="mt-3 text-sm font-semibold text-slate-800 dark:text-slate-100">Prepare courts before scheduling</h3>
+                      </div>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-[11px] font-semibold text-slate-600 dark:bg-slate-700/70 dark:text-slate-300">
+                        <Grid3X3 size={12} /> {createCourtCount} court{createCourtCount === 1 ? '' : 's'}
+                      </span>
+                    </div>
+                    <div className="mt-4 grid gap-4 md:grid-cols-[180px_minmax(0,1fr)]">
+                      <div>
+                        <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Number of Courts</label>
+                        <input
+                          type="number"
+                          min="1"
+                          max="12"
+                          value={courtCount}
+                          onChange={(e) => setCourtCount(e.target.value)}
+                          className={createInputClass}
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Court Names</label>
+                        <input
+                          value={courtNamesInput}
+                          onChange={(e) => setCourtNamesInput(e.target.value)}
+                          placeholder="Court 1, Court 2, Center Court"
+                          className={createInputClass}
+                        />
+                        <p className="mt-1.5 text-xs text-slate-400 dark:text-slate-500">
+                          Leave blank to create {createCourtNames.join(', ')}.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {eventMode === 'tourny_style' && (
+                    <div className={formPanel}>
+                      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                        <div>
+                          <p className={sectionEyebrow}>Categories</p>
+                          <h3 className="mt-3 text-sm font-semibold text-slate-800 dark:text-slate-100">Create category lanes now</h3>
+                        </div>
+                        <span className={`inline-flex items-center rounded-full px-3 py-1 text-[11px] font-semibold ${
+                          categorySetupReady
+                            ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/35 dark:text-emerald-300'
+                            : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-200'
+                        }`}>
+                          {activeCategories.length} active
+                        </span>
+                      </div>
+                      <div className="mt-4">
+                        <CategoryEditor categories={categories} onChange={setCategories} />
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <div className="space-y-4 xl:sticky xl:top-24 xl:self-start">
@@ -628,7 +902,7 @@ export function HomePage() {
                       <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-sky-300">Ready to Create</p>
                       <h3 className="mt-3 text-2xl font-bold text-white break-words">{name.trim() || 'Your next tournament'}</h3>
                       <p className="mt-2 text-sm leading-relaxed text-slate-300">
-                        This preview helps you catch the essentials before you move into setup and team registration.
+                        This preview helps you catch the full tournament blueprint before team registration starts.
                       </p>
 
                       <div className="mt-5 space-y-3">
@@ -639,6 +913,17 @@ export function HomePage() {
                           </div>
                           <div className="mt-2 text-sm font-semibold text-white">{selectedModeMeta.label}</div>
                           <p className="mt-1 text-xs leading-relaxed text-slate-300">{selectedModeMeta.detail}</p>
+                        </div>
+
+                        <div className="rounded-2xl bg-white/8 px-4 py-3">
+                          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400">
+                            <Trophy size={12} className="text-sky-300" />
+                            Format
+                          </div>
+                          <div className="mt-2 text-sm font-semibold text-white">{currentFormatMeta.label}</div>
+                          <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                            {pointsPerSet} pts · {numberOfSets === '1' ? '1 set' : numberOfSets === '2' ? `best of 2 + ${killGamePoints}-point tiebreaker` : `best of ${numberOfSets}`} · 3rd place awarded
+                          </p>
                         </div>
 
                         <div className="rounded-2xl bg-white/8 px-4 py-3">
@@ -658,6 +943,19 @@ export function HomePage() {
                           <div className="mt-2 text-sm font-semibold text-white break-words">{draftVenueLabel}</div>
                           <p className="mt-1 text-xs leading-relaxed text-slate-300">
                             {venue ? 'Players will see this immediately in registration and tournament details.' : 'You can leave this flexible for now and update it once the hall is confirmed.'}
+                          </p>
+                        </div>
+
+                        <div className="rounded-2xl bg-white/8 px-4 py-3">
+                          <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400">
+                            <Grid3X3 size={12} className="text-sky-300" />
+                            Courts & Categories
+                          </div>
+                          <div className="mt-2 text-sm font-semibold text-white">{createCourtCount} court{createCourtCount === 1 ? '' : 's'}</div>
+                          <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                            {eventMode === 'tourny_style'
+                              ? `${activeCategories.length} active categor${activeCategories.length === 1 ? 'y' : 'ies'}`
+                              : formatUsesGroups ? `${numberOfGroups === '0' ? 'Auto' : numberOfGroups} group setup` : 'No group setup required'}
                           </p>
                         </div>
 
@@ -682,13 +980,13 @@ export function HomePage() {
                   <div className="rounded-[1.5rem] border border-white/80 dark:border-slate-700/70 bg-white/78 dark:bg-slate-800/72 p-4 shadow-sm shadow-slate-900/5">
                     <p className={sectionEyebrow}>What Happens Next</p>
                     <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                      As soon as you create the tournament, you’ll move into one workspace for setup and team registration, with advanced settings still one click away.
+                      After this blueprint is saved, you’ll move into Teams for registration. Groups and Knockout stay separate and unlock when the previous stage is ready.
                     </p>
                     <div className="mt-4 flex flex-wrap gap-2 text-[11px]">
-                      <span className="rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">Registration</span>
+                      <span className="rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">Teams</span>
                       <span className="rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">Groups</span>
                       <span className="rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">Knockout</span>
-                      <span className="rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">Courts</span>
+                      <span className="rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">Advanced Settings</span>
                     </div>
                   </div>
                 </div>
@@ -697,10 +995,10 @@ export function HomePage() {
               <div className="mt-6 rounded-[1.5rem] border border-white/70 dark:border-slate-700/60 bg-white/68 dark:bg-slate-900/55 p-4 sm:p-5">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <p className="text-sm text-slate-500 dark:text-slate-400">
-                    Create now, then review rules, courts, categories, teams, and seeding together in the next step.
+                    Create now, then add teams and generate groups in their own focused steps.
                   </p>
                   <div className="flex flex-wrap items-center gap-3">
-                    <Button onClick={handleCreate} disabled={!name.trim()}>Create Tournament</Button>
+                    <Button onClick={handleCreate} disabled={createButtonDisabled}>Create Tournament</Button>
                     <Button variant="ghost" onClick={resetCreateFlow}>Cancel</Button>
                   </div>
                 </div>

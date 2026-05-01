@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 
 const steps = [
   { key: 'setup' as TournamentStatus, label: 'Setup', icon: Settings, route: 'setup' },
-  { key: 'registration' as TournamentStatus, label: 'Setup & Teams', icon: Users, route: 'registration' },
+  { key: 'registration' as TournamentStatus, label: 'Teams', icon: Users, route: 'registration' },
   { key: 'group_stage' as TournamentStatus, label: 'Group Stage', icon: Grid3X3, route: 'groups' },
   { key: 'knockout' as TournamentStatus, label: 'Knockout', icon: Trophy, route: 'knockout' },
   { key: 'completed' as TournamentStatus, label: 'Completed', icon: CheckCircle, route: 'dashboard' },

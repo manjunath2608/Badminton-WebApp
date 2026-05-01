@@ -25,7 +25,7 @@ import type { TournamentStatus } from '../types';
 
 const navItems: { to: string; label: string; icon: LucideIcon; adminOnly?: boolean }[] = [
   { to: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { to: 'registration', label: 'Setup & Teams', icon: Users },
+  { to: 'registration', label: 'Teams', icon: Users },
   { to: 'groups', label: 'Groups', icon: Grid3X3 },
   { to: 'knockout', label: 'Knockout', icon: Trophy },
   { to: 'courts', label: 'Courts', icon: Timer },
@@ -33,7 +33,7 @@ const navItems: { to: string; label: string; icon: LucideIcon; adminOnly?: boole
   { to: 'announcements', label: 'Announcements', icon: Megaphone },
   { to: 'share', label: 'Share', icon: Share2 },
   { to: 'history', label: 'History', icon: History },
-  { to: 'setup', label: 'Settings', icon: Settings, adminOnly: true },
+  { to: 'setup', label: 'Advanced Settings', icon: Settings, adminOnly: true },
 ];
 
 const NAV_ITEM_BASE = 'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150';

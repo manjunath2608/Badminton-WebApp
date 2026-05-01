@@ -105,6 +105,7 @@ export const useTournamentStore = create<TournamentState>()(
         if (source.parentTournamentId) return null;
         const id = uuidv4();
         const now = new Date().toISOString();
+        const copiedCategories = source.tournyStyleCategories?.map(c => ({ ...c }));
         const tournament: Tournament = {
           id,
           name: newName,
@@ -113,20 +114,22 @@ export const useTournamentStore = create<TournamentState>()(
           numberOfCourts: source.numberOfCourts,
           tournamentType: source.tournamentType,
           settings: { ...source.settings },
-          status: 'setup',
+          status: 'registration',
           createdAt: now,
           updatedAt: now,
-          // Preserve Tourny Style config (categories kept, children NOT copied —
-          // they'll be recreated on first save from setup page)
+          // Preserve Tourny Style config and rebuild fresh child lanes for the copy.
           ...(source.eventMode ? { eventMode: source.eventMode } : {}),
           ...(source.format ? { format: source.format } : {}),
           ...(source.tournyStyleEnabled ? { tournyStyleEnabled: true } : {}),
-          ...(source.tournyStyleCategories ? { tournyStyleCategories: source.tournyStyleCategories.map(c => ({ ...c })) } : {}),
+          ...(copiedCategories ? { tournyStyleCategories: copiedCategories } : {}),
         };
         set((state) => ({
           tournaments: { ...state.tournaments, [id]: tournament },
           activeTournamentId: id,
         }));
+        if (source.tournyStyleEnabled && copiedCategories?.some(c => c.isActive)) {
+          get().createChildTournaments(id, copiedCategories);
+        }
         return id;
       },
 

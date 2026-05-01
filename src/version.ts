@@ -1,6 +1,15 @@
-export const APP_VERSION = '9.1.0';
+export const APP_VERSION = '9.2.0';
 export const BUILD_DATE = '2026-05-01';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '9.2.0',
+    date: '2026-05-01',
+    changes: [
+      'Create Tournament is now the full blueprint screen with format, scoring, court setup, and Tourny Style categories available before saving',
+      'New tournaments create court records immediately and Tourny Style events create their category lanes before team registration begins',
+      'Teams and Groups are now separate operational steps again, with Advanced Settings kept for deeper tournament maintenance',
+    ],
+  },
   {
     version: '9.1.0',
     date: '2026-05-01',

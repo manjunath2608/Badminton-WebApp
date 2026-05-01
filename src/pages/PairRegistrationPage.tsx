@@ -16,7 +16,6 @@ import { useToastStore } from '../stores/toastStore';
 import { Pair, SkillLevel } from '../types';
 import { formatSkillLevel, skillLevelEmoji } from '../utils/formatters';
 import { CategoryRegistrationView } from '../components/CategoryRegistrationView';
-import { RegistrationSetupPanel } from '../components/RegistrationSetupPanel';
 
 export function PairRegistrationPage() {
   const { id: tid } = useParams<{ id: string }>();
@@ -148,9 +147,9 @@ export function PairRegistrationPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Setup & Teams"
-        title="Setup & Team Registration"
-        description="Review the tournament settings, add teams, confirm arrivals, and keep seeding tidy before group creation."
+        eyebrow="Teams"
+        title="Team Registration"
+        description="Add teams, manage contact details, confirm arrivals, and keep seeding tidy before group creation."
         icon={Users}
         meta={
           <>
@@ -168,12 +167,6 @@ export function PairRegistrationPage() {
             <Button onClick={() => setShowForm(true)}><Plus size={16} /> Add Pair</Button>
           </div>
         ) : undefined}
-      />
-
-      <RegistrationSetupPanel
-        tournament={tournament}
-        totalPairs={pairs.length}
-        checkedInCount={checkedInCount}
       />
 
       {needsCategorySetup ? (
