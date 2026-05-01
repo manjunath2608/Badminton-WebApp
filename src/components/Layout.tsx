@@ -95,6 +95,9 @@ export function Layout() {
   };
 
   const roleInfo = appUser ? ROLE_PERMISSIONS[appUser.role] : null;
+  const visibleNavItems = navItems.filter(item => !item.adminOnly || canEditSettings);
+  const primaryNavItems = visibleNavItems.filter(item => item.to === 'dashboard');
+  const secondaryNavItems = visibleNavItems.filter(item => item.to !== 'dashboard');
 
   return (
     <div className="min-h-screen relative">
@@ -144,11 +147,20 @@ export function Layout() {
           />
         </div>
 
+        <nav className="shrink-0 border-b border-slate-100 p-3 dark:border-slate-700">
+          {primaryNavItems.map((item) => (
+            <NavLink key={item.to} to={`/tournament/${id}/${item.to}`}
+              className={({ isActive }) => `${NAV_ITEM_BASE} ${isActive ? 'bg-primary-50 text-primary-700 shadow-sm shadow-primary-100/50 dark:bg-primary-900/30 dark:text-primary-400' : NAV_ITEM_INACTIVE}`}>
+              <item.icon size={18} />{item.label}
+            </NavLink>
+          ))}
+        </nav>
+
         {/* Category Switcher for Tourny Style tournaments */}
         <CategorySwitcher variant="sidebar" />
 
-        <nav className="flex-1 p-3 space-y-0.5 overflow-y-auto">
-          {navItems.filter(item => !item.adminOnly || canEditSettings).map((item) => (
+        <nav className="min-h-0 flex-1 p-3 space-y-0.5 overflow-y-auto">
+          {secondaryNavItems.map((item) => (
             <NavLink key={item.to} to={`/tournament/${id}/${item.to}`}
               className={({ isActive }) => `${NAV_ITEM_BASE} ${isActive ? 'bg-primary-50 text-primary-700 shadow-sm shadow-primary-100/50 dark:bg-primary-900/30 dark:text-primary-400' : NAV_ITEM_INACTIVE}`}>
               <item.icon size={18} />{item.label}
@@ -193,7 +205,7 @@ export function Layout() {
         </nav>
 
         {/* Compact footer: theme + version (no user card, no sync card) */}
-        <div className="p-3 border-t border-slate-100 dark:border-slate-700 flex items-center justify-between gap-2">
+        <div className="shrink-0 p-3 border-t border-slate-100 dark:border-slate-700 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <SyncStatusIndicator status={syncStatus} compact />
             <span className="text-[10px] text-slate-400 dark:text-slate-500 truncate">v{APP_VERSION}</span>
