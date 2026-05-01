@@ -17,6 +17,7 @@ export interface AppUser {
   photoURL: string | null;
   phoneNumber: string | null;
   role: UserRole;
+  isOwner?: boolean;
   createdAt: string;
   lastLoginAt: string;
 }
@@ -116,6 +117,13 @@ export const ROLE_PERMISSIONS: Record<UserRole, {
   },
 };
 
-export function normalizeUserRole(role: unknown): UserRole {
+export function normalizeUserRole(role: unknown, isOwner?: unknown): UserRole {
+  if (isOwner === true || role === 'owner') return 'owner';
   return typeof role === 'string' && role in ROLE_PERMISSIONS ? (role as UserRole) : 'viewer';
+}
+
+export function roleStoragePatch(role: UserRole): { role: Exclude<UserRole, 'owner'>; isOwner: boolean } {
+  return role === 'owner'
+    ? { role: 'admin', isOwner: true }
+    : { role, isOwner: false };
 }

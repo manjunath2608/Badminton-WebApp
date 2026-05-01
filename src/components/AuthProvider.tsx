@@ -9,7 +9,7 @@ import {
   GoogleAuthProvider,
   updateProfile,
 } from 'firebase/auth';
-import { ref, get, set, onValue, off } from 'firebase/database';
+import { ref, get, set, update, onValue, off } from 'firebase/database';
 import { AuthContext } from './AuthContext';
 import { getFirebaseAuth, getFirebaseDatabase, isFirebaseConfigured } from '../lib/firebase';
 import { AppUser, normalizeUserRole } from '../types/auth';
@@ -21,7 +21,7 @@ function firebaseErrorDetails(err: unknown): { code?: string; message?: string }
 }
 
 async function bootstrapOwnerRole(uid: string, profile: AppUser): Promise<AppUser> {
-  if (profile.role !== 'admin') return profile;
+  if (profile.role !== 'admin' && profile.role !== 'owner') return profile;
 
   const db = getFirebaseDatabase();
   if (!db) return profile;
@@ -31,11 +31,12 @@ async function bootstrapOwnerRole(uid: string, profile: AppUser): Promise<AppUse
     if (!usersSnap.exists()) return profile;
 
     const users = Object.values(usersSnap.val() as Record<string, Partial<AppUser>>);
-    const ownerExists = users.some((candidate) => normalizeUserRole(candidate.role) === 'owner');
-    if (ownerExists) return profile;
+    const ownerExists = users.some((candidate) => normalizeUserRole(candidate.role, candidate.isOwner) === 'owner');
+    if (ownerExists && profile.role !== 'owner' && !profile.isOwner) return profile;
 
-    await set(ref(db, `users/${uid}/role`), 'owner');
-    return { ...profile, role: 'owner' };
+    // Keep the stored role as admin for existing Firebase rules, and use isOwner for the app role.
+    await update(ref(db, `users/${uid}`), { role: 'admin', isOwner: true });
+    return { ...profile, role: 'owner', isOwner: true };
   } catch (err) {
     console.error('[Auth] Failed to bootstrap owner role:', err);
     return profile;
@@ -103,10 +104,17 @@ async function getOrCreateUserProfile(user: User, pendingDisplayName?: string): 
       photoURL: safePhoto || existing.photoURL || null,
       email: safeEmail || existing.email || null,
       phoneNumber: existing.phoneNumber ?? null,
-      role: normalizeUserRole(existing.role),
+      role: normalizeUserRole(existing.role, existing.isOwner),
+      isOwner: existing.isOwner === true || existing.role === 'owner',
       lastLoginAt: new Date().toISOString(),
     };
-    await set(userRef, updated).catch((err: unknown) => {
+    await update(userRef, {
+      displayName: updated.displayName,
+      photoURL: updated.photoURL,
+      email: updated.email,
+      phoneNumber: updated.phoneNumber,
+      lastLoginAt: updated.lastLoginAt,
+    }).catch((err: unknown) => {
       const details = firebaseErrorDetails(err);
       console.error('[Auth] Failed to update profile:', details.code, details.message);
     });
@@ -215,7 +223,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 displayName: data.displayName ?? firebaseUser.displayName ?? null,
                 photoURL: data.photoURL ?? firebaseUser.photoURL ?? null,
                 phoneNumber: data.phoneNumber ?? null,
-                role: normalizeUserRole(data.role),
+                role: normalizeUserRole(data.role, data.isOwner),
+                isOwner: data.isOwner === true || data.role === 'owner',
                 createdAt: data.createdAt || new Date().toISOString(),
                 lastLoginAt: data.lastLoginAt || new Date().toISOString(),
               };

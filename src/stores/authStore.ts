@@ -1,6 +1,6 @@
-import { ref, get, set, onValue, off } from 'firebase/database';
+import { ref, get, set, update, onValue, off } from 'firebase/database';
 import { getFirebaseDatabase } from '../lib/firebase';
-import { AppUser, UserRole, normalizeUserRole } from '../types/auth';
+import { AppUser, UserRole, normalizeUserRole, roleStoragePatch } from '../types/auth';
 
 /**
  * Auth store utilities — manages user profiles in Firebase Realtime Database.
@@ -18,7 +18,7 @@ export async function getAllUsers(): Promise<AppUser[]> {
     const data = snap.val() as Record<string, AppUser>;
     return Object.values(data).map((user) => ({
       ...user,
-      role: normalizeUserRole(user.role),
+      role: normalizeUserRole(user.role, user.isOwner),
     }));
   } catch (err) {
     console.error('Failed to fetch users:', err);
@@ -31,7 +31,7 @@ export async function updateUserRole(uid: string, role: UserRole): Promise<boole
   const db = getFirebaseDatabase();
   if (!db) return false;
   try {
-    await set(ref(db, `users/${uid}/role`), role);
+    await update(ref(db, `users/${uid}`), roleStoragePatch(role));
     return true;
   } catch (err) {
     console.error('Failed to update user role:', err);
@@ -53,7 +53,7 @@ export function subscribeToUsers(callback: (users: AppUser[]) => void): () => vo
     const data = snap.val();
     callback(Object.values(data).map((user) => ({
       ...(user as AppUser),
-      role: normalizeUserRole((user as AppUser).role),
+      role: normalizeUserRole((user as AppUser).role, (user as AppUser).isOwner),
     })));
   });
 
@@ -83,7 +83,7 @@ export async function getUserProfile(uid: string): Promise<AppUser | null> {
     const user = snap.val() as AppUser;
     return {
       ...user,
-      role: normalizeUserRole(user.role),
+      role: normalizeUserRole(user.role, user.isOwner),
     };
   } catch (err) {
     console.error('Failed to fetch user:', err);
