@@ -157,7 +157,7 @@ export function HomePage() {
     });
     addToast({ type: 'success', message: `Tournament "${name.trim()}" created` });
     resetCreateFlow();
-    navigate(`/tournament/${id}/setup`);
+    navigate(`/tournament/${id}/registration`);
   };
 
   const handleDelete = () => {
@@ -174,8 +174,8 @@ export function HomePage() {
     if (!source) return;
     const newId = duplicateTournament(tournamentId, `Copy of ${source.name}`);
     if (newId) {
-      addToast({ type: 'success', message: `✅ Tournament duplicated! Redirecting to setup...` });
-      navigate(`/tournament/${newId}/setup`);
+      addToast({ type: 'success', message: `✅ Tournament duplicated! Redirecting to setup & teams...` });
+      navigate(`/tournament/${newId}/registration`);
     }
   };
 
@@ -628,7 +628,7 @@ export function HomePage() {
                       <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-sky-300">Ready to Create</p>
                       <h3 className="mt-3 text-2xl font-bold text-white break-words">{name.trim() || 'Your next tournament'}</h3>
                       <p className="mt-2 text-sm leading-relaxed text-slate-300">
-                        This preview helps you catch the essentials before you move into the full setup flow.
+                        This preview helps you catch the essentials before you move into setup and team registration.
                       </p>
 
                       <div className="mt-5 space-y-3">
@@ -682,7 +682,7 @@ export function HomePage() {
                   <div className="rounded-[1.5rem] border border-white/80 dark:border-slate-700/70 bg-white/78 dark:bg-slate-800/72 p-4 shadow-sm shadow-slate-900/5">
                     <p className={sectionEyebrow}>What Happens Next</p>
                     <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-                      As soon as you create the tournament, you’ll move into the full setup screen to configure rules, categories, courts, and registration details.
+                      As soon as you create the tournament, you’ll move into one workspace for setup and team registration, with advanced settings still one click away.
                     </p>
                     <div className="mt-4 flex flex-wrap gap-2 text-[11px]">
                       <span className="rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">Registration</span>
@@ -697,7 +697,7 @@ export function HomePage() {
               <div className="mt-6 rounded-[1.5rem] border border-white/70 dark:border-slate-700/60 bg-white/68 dark:bg-slate-900/55 p-4 sm:p-5">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <p className="text-sm text-slate-500 dark:text-slate-400">
-                    Create now, then refine seeding, rules, categories, and other tournament details in the next step.
+                    Create now, then review rules, courts, categories, teams, and seeding together in the next step.
                   </p>
                   <div className="flex flex-wrap items-center gap-3">
                     <Button onClick={handleCreate} disabled={!name.trim()}>Create Tournament</Button>

@@ -16,6 +16,7 @@ import { useToastStore } from '../stores/toastStore';
 import { Pair, SkillLevel } from '../types';
 import { formatSkillLevel, skillLevelEmoji } from '../utils/formatters';
 import { CategoryRegistrationView } from '../components/CategoryRegistrationView';
+import { RegistrationSetupPanel } from '../components/RegistrationSetupPanel';
 
 export function PairRegistrationPage() {
   const { id: tid } = useParams<{ id: string }>();
@@ -58,6 +59,7 @@ export function PairRegistrationPage() {
   }
 
   const checkedInCount = pairs.filter((pair) => pair.checkedIn).length;
+  const needsCategorySetup = tournament.eventMode === 'tourny_style' && !tournament.childTournamentIds?.length;
 
   const handleAdd = () => {
     const errors: Record<string, string> = {};
@@ -146,9 +148,9 @@ export function PairRegistrationPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Registration"
-        title="Team Registration"
-        description="Add teams, manage contact details, confirm arrivals, and keep seeding tidy before group creation."
+        eyebrow="Setup & Teams"
+        title="Setup & Team Registration"
+        description="Review the tournament settings, add teams, confirm arrivals, and keep seeding tidy before group creation."
         icon={Users}
         meta={
           <>
@@ -156,7 +158,7 @@ export function PairRegistrationPage() {
             {pairs.length > 0 && <HeaderChip>{checkedInCount}/{pairs.length} checked in</HeaderChip>}
           </>
         }
-        actions={
+        actions={!needsCategorySetup ? (
           <div className="flex flex-wrap gap-2">
             {pairs.length > 0 && (
               <Button variant="secondary" onClick={() => bulkSetCheckIn(tid, true)}>
@@ -165,116 +167,133 @@ export function PairRegistrationPage() {
             )}
             <Button onClick={() => setShowForm(true)}><Plus size={16} /> Add Pair</Button>
           </div>
-        }
+        ) : undefined}
       />
 
-      {showForm && (
-        <Card className="animate-fadeIn">
-          <CardHeader title="Register New Pair" />
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="sm:col-span-2"><Input label="Team Name" value={teamName} onChange={(e) => { setTeamName(e.target.value); setFormErrors(prev => { const { teamName: _, ...rest } = prev; return rest; }); }} placeholder="e.g. Smash Bros" required autoFocus error={formErrors.teamName} /></div>
-            <Input label="Player 1 Name" value={p1} onChange={(e) => { setP1(e.target.value); setFormErrors(prev => { const { p1: _, ...rest } = prev; return rest; }); }} required error={formErrors.p1} />
-            <Input label="Player 1 Phone" value={ph1} onChange={(e) => setPh1(e.target.value)} placeholder="Optional" />
-            <Input label="Player 2 Name" value={p2} onChange={(e) => { setP2(e.target.value); setFormErrors(prev => { const { p2: _, ...rest } = prev; return rest; }); }} required error={formErrors.p2} />
-            <Input label="Player 2 Phone" value={ph2} onChange={(e) => setPh2(e.target.value)} placeholder="Optional" />
-            <Select label="Skill Level" value={skillLevel} onChange={(e) => setSkillLevel(e.target.value as SkillLevel | '')}
-              options={[
-                { value: '', label: 'Not set (optional)' },
-                { value: 'beginner', label: '🟢 Beginner' },
-                { value: 'intermediate', label: '🟡 Intermediate' },
-                { value: 'advanced', label: '🔴 Advanced' },
-              ]} />
-          </div>
-          <div className="flex gap-3 mt-5">
-            <Button onClick={handleAdd} disabled={!teamName.trim() || !p1.trim() || !p2.trim()}>Register Pair</Button>
-            <Button variant="ghost" onClick={() => setShowForm(false)}>Cancel</Button>
-          </div>
-        </Card>
-      )}
+      <RegistrationSetupPanel
+        tournament={tournament}
+        totalPairs={pairs.length}
+        checkedInCount={checkedInCount}
+      />
 
-      {pairs.length === 0 ? (
-        <EmptyState icon={Users} title="No pairs registered" description="Start by adding pairs to your tournament"
-          action={!showForm ? <Button onClick={() => setShowForm(true)}><Plus size={16} /> Add First Pair</Button> : undefined} />
+      {needsCategorySetup ? (
+        <EmptyState
+          icon={Users}
+          title="Configure categories before registration"
+          description="Tourny Style needs at least one active category lane before teams can be registered."
+          action={<Button onClick={() => navigate(`/tournament/${tid}/setup`)}>Configure Categories</Button>}
+        />
       ) : (
         <>
-          <Card>
-            <div className="flex items-center justify-between mb-4">
-              <CardHeader title="Registered Pairs" subtitle="Seeding order determines group placement" />
-              <div className="flex gap-2">
-                <Button variant="ghost" size="sm" onClick={handleAutoSeed}><ArrowUpDown size={14} /> Auto Seed</Button>
-                <Button variant="ghost" size="sm" onClick={handleShuffle}>Shuffle</Button>
+          {showForm && (
+            <Card className="animate-fadeIn">
+              <CardHeader title="Register New Pair" />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="sm:col-span-2"><Input label="Team Name" value={teamName} onChange={(e) => { setTeamName(e.target.value); setFormErrors(prev => { const { teamName: _, ...rest } = prev; return rest; }); }} placeholder="e.g. Smash Bros" required autoFocus error={formErrors.teamName} /></div>
+                <Input label="Player 1 Name" value={p1} onChange={(e) => { setP1(e.target.value); setFormErrors(prev => { const { p1: _, ...rest } = prev; return rest; }); }} required error={formErrors.p1} />
+                <Input label="Player 1 Phone" value={ph1} onChange={(e) => setPh1(e.target.value)} placeholder="Optional" />
+                <Input label="Player 2 Name" value={p2} onChange={(e) => { setP2(e.target.value); setFormErrors(prev => { const { p2: _, ...rest } = prev; return rest; }); }} required error={formErrors.p2} />
+                <Input label="Player 2 Phone" value={ph2} onChange={(e) => setPh2(e.target.value)} placeholder="Optional" />
+                <Select label="Skill Level" value={skillLevel} onChange={(e) => setSkillLevel(e.target.value as SkillLevel | '')}
+                  options={[
+                    { value: '', label: 'Not set (optional)' },
+                    { value: 'beginner', label: '🟢 Beginner' },
+                    { value: 'intermediate', label: '🟡 Intermediate' },
+                    { value: 'advanced', label: '🔴 Advanced' },
+                  ]} />
               </div>
-            </div>
-            <div className="space-y-2">
-              {pairs.map((pair, i) => (
-                editingPairId === pair.id ? (
-                  /* ── Inline Edit Form ── */
-                  <div key={pair.id} className="p-4 rounded-lg border-2 border-primary-300 dark:border-primary-600 bg-primary-50/50 dark:bg-primary-900/20 animate-fadeIn">
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="sm:col-span-2">
-                        <Input label="Team Name" value={editTeamName} onChange={(e) => { setEditTeamName(e.target.value); setEditErrors(prev => { const { editTeamName: _, ...rest } = prev; return rest; }); }} required autoFocus error={editErrors.editTeamName} />
+              <div className="flex gap-3 mt-5">
+                <Button onClick={handleAdd} disabled={!teamName.trim() || !p1.trim() || !p2.trim()}>Register Pair</Button>
+                <Button variant="ghost" onClick={() => setShowForm(false)}>Cancel</Button>
+              </div>
+            </Card>
+          )}
+
+          {pairs.length === 0 ? (
+            <EmptyState icon={Users} title="No pairs registered" description="Start by adding pairs to your tournament"
+              action={!showForm ? <Button onClick={() => setShowForm(true)}><Plus size={16} /> Add First Pair</Button> : undefined} />
+          ) : (
+            <>
+              <Card>
+                <div className="flex items-center justify-between mb-4">
+                  <CardHeader title="Registered Pairs" subtitle="Seeding order determines group placement" />
+                  <div className="flex gap-2">
+                    <Button variant="ghost" size="sm" onClick={handleAutoSeed}><ArrowUpDown size={14} /> Auto Seed</Button>
+                    <Button variant="ghost" size="sm" onClick={handleShuffle}>Shuffle</Button>
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  {pairs.map((pair, i) => (
+                    editingPairId === pair.id ? (
+                      /* ── Inline Edit Form ── */
+                      <div key={pair.id} className="p-4 rounded-lg border-2 border-primary-300 dark:border-primary-600 bg-primary-50/50 dark:bg-primary-900/20 animate-fadeIn">
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div className="sm:col-span-2">
+                            <Input label="Team Name" value={editTeamName} onChange={(e) => { setEditTeamName(e.target.value); setEditErrors(prev => { const { editTeamName: _, ...rest } = prev; return rest; }); }} required autoFocus error={editErrors.editTeamName} />
+                          </div>
+                          <Input label="Player 1 Name" value={editP1} onChange={(e) => { setEditP1(e.target.value); setEditErrors(prev => { const { editP1: _, ...rest } = prev; return rest; }); }} required error={editErrors.editP1} />
+                          <Input label="Player 1 Phone" value={editPh1} onChange={(e) => setEditPh1(e.target.value)} placeholder="Optional" />
+                          <Input label="Player 2 Name" value={editP2} onChange={(e) => { setEditP2(e.target.value); setEditErrors(prev => { const { editP2: _, ...rest } = prev; return rest; }); }} required error={editErrors.editP2} />
+                          <Input label="Player 2 Phone" value={editPh2} onChange={(e) => setEditPh2(e.target.value)} placeholder="Optional" />
+                          <Select label="Skill Level" value={editSkillLevel} onChange={(e) => setEditSkillLevel(e.target.value as SkillLevel | '')}
+                            options={[
+                              { value: '', label: 'Not set (optional)' },
+                              { value: 'beginner', label: '🟢 Beginner' },
+                              { value: 'intermediate', label: '🟡 Intermediate' },
+                              { value: 'advanced', label: '🔴 Advanced' },
+                            ]} />
+                        </div>
+                        <div className="flex gap-2 mt-4">
+                          <Button size="sm" onClick={handleSaveEdit}><Check size={14} /> Save</Button>
+                          <Button variant="ghost" size="sm" onClick={handleCancelEdit}><X size={14} /> Cancel</Button>
+                        </div>
                       </div>
-                      <Input label="Player 1 Name" value={editP1} onChange={(e) => { setEditP1(e.target.value); setEditErrors(prev => { const { editP1: _, ...rest } = prev; return rest; }); }} required error={editErrors.editP1} />
-                      <Input label="Player 1 Phone" value={editPh1} onChange={(e) => setEditPh1(e.target.value)} placeholder="Optional" />
-                      <Input label="Player 2 Name" value={editP2} onChange={(e) => { setEditP2(e.target.value); setEditErrors(prev => { const { editP2: _, ...rest } = prev; return rest; }); }} required error={editErrors.editP2} />
-                      <Input label="Player 2 Phone" value={editPh2} onChange={(e) => setEditPh2(e.target.value)} placeholder="Optional" />
-                      <Select label="Skill Level" value={editSkillLevel} onChange={(e) => setEditSkillLevel(e.target.value as SkillLevel | '')}
-                        options={[
-                          { value: '', label: 'Not set (optional)' },
-                          { value: 'beginner', label: '🟢 Beginner' },
-                          { value: 'intermediate', label: '🟡 Intermediate' },
-                          { value: 'advanced', label: '🔴 Advanced' },
-                        ]} />
-                    </div>
-                    <div className="flex gap-2 mt-4">
-                      <Button size="sm" onClick={handleSaveEdit}><Check size={14} /> Save</Button>
-                      <Button variant="ghost" size="sm" onClick={handleCancelEdit}><X size={14} /> Cancel</Button>
-                    </div>
-                  </div>
-                ) : (
-                  /* ── Normal Display Row ── */
-                  <div key={pair.id} className="flex flex-col gap-3 p-3 rounded-lg border border-slate-100 dark:border-slate-700 hover:border-slate-200 dark:hover:border-slate-600 transition-colors sm:flex-row sm:items-center">
-                    <div className="w-8 h-8 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-400 flex items-center justify-center text-sm font-bold shrink-0">
-                      {pair.seeding || i + 1}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="font-medium text-slate-900 dark:text-slate-100 truncate">{pair.teamName}</div>
-                      <div className="text-xs text-slate-500 dark:text-slate-400">{pair.player1.name} & {pair.player2.name}</div>
-                    </div>
-                    {pair.skillLevel && (
-                      <Badge variant={pair.skillLevel === 'advanced' ? 'danger' : pair.skillLevel === 'intermediate' ? 'warning' : 'success'}>
-                        {skillLevelEmoji(pair.skillLevel)} {formatSkillLevel(pair.skillLevel)}
-                      </Badge>
-                    )}
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant={pair.checkedIn ? 'success' : 'secondary'}
-                      onClick={() => setPairCheckIn(pair.id, !pair.checkedIn)}
-                    >
-                      <Check size={13} /> {pair.checkedIn ? 'Checked in' : 'Check in'}
-                    </Button>
-                    {pair.seeding && pair.seeding <= 4 && <Badge variant="warning">Seed {pair.seeding}</Badge>}
-                    <button type="button" onClick={() => handleStartEdit(pair)}
-                      className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-primary-500 dark:hover:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg transition-colors shrink-0"
-                      title="Edit pair" aria-label={`Edit pair ${pair.teamName}`}>
-                      <Pencil size={15} />
-                    </button>
-                    <button type="button" onClick={() => setDeleteConfirmId(pair.id)}
-                      className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors shrink-0"
-                      title="Remove pair" aria-label={`Remove pair ${pair.teamName}`}>
-                      <Trash2 size={15} />
-                    </button>
-                  </div>
-                )
-              ))}
-            </div>
-          </Card>
-          {pairs.length >= 4 && (
-            <div className="flex items-center gap-4">
-              <Button onClick={handleProceed} size="lg">Proceed to Group Stage →</Button>
-              <span className="text-sm text-slate-500 dark:text-slate-400">{checkedInCount}/{pairs.length} pairs checked in</span>
-            </div>
+                    ) : (
+                      /* ── Normal Display Row ── */
+                      <div key={pair.id} className="flex flex-col gap-3 p-3 rounded-lg border border-slate-100 dark:border-slate-700 hover:border-slate-200 dark:hover:border-slate-600 transition-colors sm:flex-row sm:items-center">
+                        <div className="w-8 h-8 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-400 flex items-center justify-center text-sm font-bold shrink-0">
+                          {pair.seeding || i + 1}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="font-medium text-slate-900 dark:text-slate-100 truncate">{pair.teamName}</div>
+                          <div className="text-xs text-slate-500 dark:text-slate-400">{pair.player1.name} & {pair.player2.name}</div>
+                        </div>
+                        {pair.skillLevel && (
+                          <Badge variant={pair.skillLevel === 'advanced' ? 'danger' : pair.skillLevel === 'intermediate' ? 'warning' : 'success'}>
+                            {skillLevelEmoji(pair.skillLevel)} {formatSkillLevel(pair.skillLevel)}
+                          </Badge>
+                        )}
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={pair.checkedIn ? 'success' : 'secondary'}
+                          onClick={() => setPairCheckIn(pair.id, !pair.checkedIn)}
+                        >
+                          <Check size={13} /> {pair.checkedIn ? 'Checked in' : 'Check in'}
+                        </Button>
+                        {pair.seeding && pair.seeding <= 4 && <Badge variant="warning">Seed {pair.seeding}</Badge>}
+                        <button type="button" onClick={() => handleStartEdit(pair)}
+                          className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-primary-500 dark:hover:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg transition-colors shrink-0"
+                          title="Edit pair" aria-label={`Edit pair ${pair.teamName}`}>
+                          <Pencil size={15} />
+                        </button>
+                        <button type="button" onClick={() => setDeleteConfirmId(pair.id)}
+                          className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors shrink-0"
+                          title="Remove pair" aria-label={`Remove pair ${pair.teamName}`}>
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
+                    )
+                  ))}
+                </div>
+              </Card>
+              {pairs.length >= 4 && (
+                <div className="flex items-center gap-4">
+                  <Button onClick={handleProceed} size="lg">Proceed to Group Stage →</Button>
+                  <span className="text-sm text-slate-500 dark:text-slate-400">{checkedInCount}/{pairs.length} pairs checked in</span>
+                </div>
+              )}
+            </>
           )}
         </>
       )}

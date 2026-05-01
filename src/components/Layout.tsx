@@ -25,7 +25,7 @@ import type { TournamentStatus } from '../types';
 
 const navItems: { to: string; label: string; icon: LucideIcon; adminOnly?: boolean }[] = [
   { to: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { to: 'registration', label: 'Teams', icon: Users },
+  { to: 'registration', label: 'Setup & Teams', icon: Users },
   { to: 'groups', label: 'Groups', icon: Grid3X3 },
   { to: 'knockout', label: 'Knockout', icon: Trophy },
   { to: 'courts', label: 'Courts', icon: Timer },

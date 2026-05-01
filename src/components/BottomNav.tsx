@@ -10,7 +10,7 @@ import { getKnockoutStageGate } from '../utils/tournamentStageGates';
 
 const navItems = [
   { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, path: '' },
-  { key: 'registration', label: 'Teams', icon: Users, path: '/registration' },
+  { key: 'registration', label: 'Setup', icon: Users, path: '/registration' },
   { key: 'groups', label: 'Groups', icon: Grid3X3, path: '/groups' },
   { key: 'knockout', label: 'Knockout', icon: Trophy, path: '/knockout' },
   { key: 'stats', label: 'Stats', icon: BarChart3, path: '/stats' },

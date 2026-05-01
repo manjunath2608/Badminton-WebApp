@@ -15,6 +15,7 @@ import { Tournament, Pair, SkillLevel } from '../types';
 import { formatSkillLevel, skillLevelEmoji } from '../utils/formatters';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { usePermissions } from '../hooks/usePermissions';
+import { RegistrationSetupPanel } from './RegistrationSetupPanel';
 
 interface Props {
   tournament: Tournament; // The PARENT tournament
@@ -189,9 +190,9 @@ export function CategoryRegistrationView({ tournament }: Props) {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Team Registration"
+        eyebrow="Setup & Teams"
         title={`${totalPairs} Pair${totalPairs !== 1 ? 's' : ''} Registered`}
-        description={`Manage team entries across ${children.length} categor${children.length === 1 ? 'y' : 'ies'} without losing the active category context.`}
+        description={`Review setup and manage team entries across ${children.length} categor${children.length === 1 ? 'y' : 'ies'} without losing the active category context.`}
         icon={Sparkles}
         meta={
           <>
@@ -212,6 +213,14 @@ export function CategoryRegistrationView({ tournament }: Props) {
             </Button>
           </div>
         ) : undefined}
+      />
+
+      <RegistrationSetupPanel
+        tournament={tournament}
+        totalPairs={totalPairs}
+        checkedInCount={totalCheckedIn}
+        categoryCount={children.length}
+        readyCategoryCount={readyCategories}
       />
 
       {/* ═══ Add Pair Form (multi-category) ═══ */}

@@ -1,6 +1,16 @@
-export const APP_VERSION = '9.0.3';
+export const APP_VERSION = '9.1.0';
 export const BUILD_DATE = '2026-05-01';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '9.1.0',
+    date: '2026-05-01',
+    changes: [
+      'Registration now starts with a combined Setup & Teams workspace so format, scoring, courts, and readiness stay visible while teams are entered',
+      'New and duplicated tournaments now open directly into Setup & Teams instead of sending organizers to the deeper settings page first',
+      'Fresh Tourny Style events now ask for category lanes before allowing parent-level pair registration',
+      'Added regression coverage for the registration setup panel, its edit-lock behavior, and the Tourny Style category guard',
+    ],
+  },
   {
     version: '9.0.3',
     date: '2026-05-01',

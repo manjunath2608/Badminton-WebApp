@@ -26,8 +26,8 @@ export function ArchivesPage() {
     if (!source) return;
     const newId = duplicateTournament(tournamentId, `${source.name} (Rematch)`);
     if (newId) {
-      addToast({ type: 'success', message: `Tournament duplicated! Redirecting to setup...` });
-      navigate(`/tournament/${newId}/setup`);
+      addToast({ type: 'success', message: `Tournament duplicated! Redirecting to setup & teams...` });
+      navigate(`/tournament/${newId}/registration`);
     }
   };
 
