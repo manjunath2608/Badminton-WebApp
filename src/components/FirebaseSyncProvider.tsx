@@ -1,6 +1,7 @@
-import { createContext, useContext, ReactNode } from 'react';
+import { createContext, useContext, ReactNode, useEffect, useState } from 'react';
 import { useFirebaseSync, SyncStatus } from '../hooks/useFirebaseSync';
 import { useAuth } from './AuthContext';
+import { isPublicSpectatorHash } from '../utils/publicRoutes';
 
 const SyncContext = createContext<SyncStatus>('offline');
 
@@ -10,11 +11,30 @@ export function useSyncStatus() {
 }
 
 export function FirebaseSyncProvider({ children }: { children: ReactNode }) {
-  const { user, loading, isConfigured } = useAuth();
+  const { user, appUser, loading, isConfigured } = useAuth();
+  const [isPublicSpectatorRoute, setIsPublicSpectatorRoute] = useState(() => (
+    typeof window !== 'undefined' && isPublicSpectatorHash(window.location.hash)
+  ));
+  const shouldUsePublicRead = isConfigured && !loading && !user && isPublicSpectatorRoute;
+  const shouldUseAuthenticatedReadOnly = isConfigured && !loading && !!user && (!appUser || appUser.role === 'viewer');
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const updatePublicRoute = () => {
+      setIsPublicSpectatorRoute(isPublicSpectatorHash(window.location.hash));
+    };
+
+    updatePublicRoute();
+    window.addEventListener('hashchange', updatePublicRoute);
+    return () => window.removeEventListener('hashchange', updatePublicRoute);
+  }, []);
+
   const status = useFirebaseSync({
-    enabled: !isConfigured || (!loading && !!user),
+    enabled: !isConfigured || (!loading && (!!user || shouldUsePublicRead)),
     pendingAuth: isConfigured && loading,
-    clearOnDisable: isConfigured && !loading && !user,
+    clearOnDisable: isConfigured && !loading && !user && !isPublicSpectatorRoute,
+    readOnly: shouldUsePublicRead || shouldUseAuthenticatedReadOnly,
   });
 
   return (

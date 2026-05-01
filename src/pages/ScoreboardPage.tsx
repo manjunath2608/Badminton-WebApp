@@ -10,6 +10,7 @@ import { useEffect, useState, useMemo } from 'react';
 import { useNotificationStore } from '../stores/notificationStore';
 import { useMatchNotifications } from '../hooks/useMatchNotifications';
 import { SkillLevel } from '../types';
+import { useSyncStatus } from '../components/FirebaseSyncProvider';
 
 type Tab = 'live' | 'standings' | 'schedule' | 'results';
 
@@ -24,6 +25,7 @@ export function ScoreboardPage() {
   const [activeTab, setActiveTab] = useState<Tab>('live');
   const [refreshing, setRefreshing] = useState(false);
   const [showNotifSettings, setShowNotifSettings] = useState(false);
+  const syncStatus = useSyncStatus();
   const { enabled: notifEnabled, soundEnabled, vibrationEnabled, toggleEnabled: toggleNotif, toggleSound, toggleVibration, followTeam, unfollowTeam, isFollowing, getFollowedTeams } = useNotificationStore();
 
   // Auto-trigger notifications when match states change
@@ -72,6 +74,17 @@ export function ScoreboardPage() {
   }, [allMatches, getPair]);
 
   if (!tid || !tournament) {
+    if (tid && (syncStatus === 'syncing' || syncStatus === 'disconnected')) {
+      return (
+        <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-6 safe-area-pt">
+          <div className="text-center">
+            <div className="w-10 h-10 border-4 border-primary-200 dark:border-primary-800 border-t-primary-600 dark:border-t-primary-400 rounded-full animate-spin mx-auto mb-4" />
+            <p className="text-slate-700 dark:text-slate-200 font-semibold">Loading live tournament...</p>
+          </div>
+        </div>
+      );
+    }
+
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-6 safe-area-pt">
         <div className="text-center max-w-sm">

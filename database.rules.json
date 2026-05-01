@@ -1,48 +1,48 @@
 {
   "rules": {
     "users": {
-      ".read": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true",
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true))",
       "$uid": {
-        ".read": "auth != null && ($uid === auth.uid || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true))",
-        ".write": "auth != null && ((root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true) || ($uid === auth.uid && !data.exists() && newData.child('uid').val() === $uid && newData.child('role').val() === 'viewer' && (!newData.child('isOwner').exists() || newData.child('isOwner').val() === false)) || ($uid === auth.uid && data.exists() && newData.child('role').val() === data.child('role').val() && ((!newData.child('isOwner').exists() && !data.child('isOwner').exists()) || newData.child('isOwner').val() === data.child('isOwner').val())))",
-        ".validate": "newData.hasChildren(['uid', 'role']) && newData.child('uid').val() === $uid && (newData.child('role').val() === 'viewer' || newData.child('role').val() === 'editor' || newData.child('role').val() === 'admin') && (!newData.child('isOwner').exists() || newData.child('isOwner').isBoolean())"
+        ".read": "auth != null && ($uid === auth.uid || root.child('users').child(auth.uid).child('role').val() === 'owner' || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true))",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true) || ($uid === auth.uid && !data.exists() && newData.child('uid').val() === $uid && newData.child('role').val() === 'viewer' && (!newData.child('isOwner').exists() || newData.child('isOwner').val() === false)) || ($uid === auth.uid && data.exists() && newData.child('role').val() === data.child('role').val() && ((!newData.child('isOwner').exists() && !data.child('isOwner').exists()) || newData.child('isOwner').val() === data.child('isOwner').val())))",
+        ".validate": "newData.hasChildren(['uid', 'role']) && newData.child('uid').val() === $uid && (newData.child('role').val() === 'viewer' || newData.child('role').val() === 'editor' || newData.child('role').val() === 'admin' || (data.exists() && data.child('role').val() === 'owner' && newData.child('role').val() === 'owner')) && (!newData.child('isOwner').exists() || newData.child('isOwner').isBoolean())"
       }
     },
     "adminRequests": {
-      ".read": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true",
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true))",
       "$uid": {
-        ".read": "auth != null && ($uid === auth.uid || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true))",
-        ".write": "auth != null && ((root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true) || ($uid === auth.uid && newData.child('uid').val() === $uid && newData.child('status').val() === 'pending' && (!data.exists() || data.child('status').val() === 'denied')))",
+        ".read": "auth != null && ($uid === auth.uid || root.child('users').child(auth.uid).child('role').val() === 'owner' || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true))",
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true) || ($uid === auth.uid && newData.child('uid').val() === $uid && newData.child('status').val() === 'pending' && (!data.exists() || data.child('status').val() === 'denied')))",
         ".validate": "newData.hasChildren(['uid', 'status', 'requestedAt']) && newData.child('uid').val() === $uid && (newData.child('status').val() === 'pending' || newData.child('status').val() === 'approved' || newData.child('status').val() === 'denied')"
       }
     },
     "tournaments": {
-      ".read": "auth != null",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'editor')"
+      ".read": true,
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'editor')"
     },
     "pairs": {
-      ".read": "auth != null",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'editor')"
+      ".read": true,
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'editor')"
     },
     "matches": {
-      ".read": "auth != null",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'editor')"
+      ".read": true,
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'editor')"
     },
     "groups": {
-      ".read": "auth != null",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'editor')"
+      ".read": true,
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'editor')"
     },
     "courts": {
-      ".read": "auth != null",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'editor')"
+      ".read": true,
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'editor')"
     },
     "scoreHistory": {
-      ".read": "auth != null",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'editor')"
+      ".read": true,
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'editor')"
     },
     "announcements": {
-      ".read": "auth != null",
-      ".write": "auth != null && root.child('users').child(auth.uid).child('role').val() === 'admin'"
+      ".read": true,
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin')"
     }
   }
 }

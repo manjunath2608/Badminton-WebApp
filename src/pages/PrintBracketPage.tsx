@@ -8,6 +8,7 @@ import { formatMatchSchedule, formatMatchScoreLine, formatStageName, formatDate 
 import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
 import { generateQRCodeDataURL } from '../utils/qrCode';
 import { useMemo } from 'react';
+import { useSyncStatus } from '../components/FirebaseSyncProvider';
 
 export function PrintBracketPage() {
   const { id: tid } = useParams<{ id: string }>();
@@ -16,6 +17,7 @@ export function PrintBracketPage() {
   const { getPair } = usePairStore();
   const { getGroupsByTournament } = useGroupStore();
   const getCourt = useCourtStore((s) => s.getCourt);
+  const syncStatus = useSyncStatus();
 
   const groups = getGroupsByTournament(tid || '');
   const allMatches = getMatchesByTournament(tid || '');
@@ -44,6 +46,10 @@ export function PrintBracketPage() {
   const qrDataUrl = useMemo(() => (shareUrl ? generateQRCodeDataURL(shareUrl, 4) : ''), [shareUrl]);
 
   if (!tid || !tournament) {
+    if (tid && (syncStatus === 'syncing' || syncStatus === 'disconnected')) {
+      return <div className="p-10 text-center text-slate-500">Loading tournament...</div>;
+    }
+
     return <div className="p-10 text-center text-slate-500">Tournament not found</div>;
   }
 

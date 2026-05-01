@@ -85,15 +85,22 @@ export function subscribeToPendingRequests(
   if (!db) return () => {};
 
   const requestsRef = ref(db, 'adminRequests');
-  onValue(requestsRef, (snap) => {
-    if (!snap.exists()) {
+  onValue(
+    requestsRef,
+    (snap) => {
+      if (!snap.exists()) {
+        callback([]);
+        return;
+      }
+      const data = snap.val() as Record<string, AdminRequest>;
+      const pending = Object.values(data).filter((r) => r.status === 'pending');
+      callback(pending);
+    },
+    (err) => {
+      console.error('Failed to subscribe to admin requests:', err);
       callback([]);
-      return;
     }
-    const data = snap.val() as Record<string, AdminRequest>;
-    const pending = Object.values(data).filter((r) => r.status === 'pending');
-    callback(pending);
-  });
+  );
 
   return () => off(requestsRef);
 }

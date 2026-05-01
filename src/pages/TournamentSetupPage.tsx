@@ -127,13 +127,13 @@ export function TournamentSetupPage() {
 
   if (!tournament || !id) return null;
 
-  // Only admins can access tournament settings
+  // Owners and admins can access tournament settings.
   if (!canEditSettings) {
     return (
       <div className="flex flex-col items-center justify-center py-20 text-center">
         <ShieldAlert size={48} className="text-slate-300 dark:text-slate-600 mb-4" />
         <h2 className="text-xl font-bold text-slate-800 dark:text-slate-200 mb-2">Access Denied</h2>
-        <p className="text-slate-500 dark:text-slate-400 mb-4">Only admins can modify tournament settings.</p>
+        <p className="text-slate-500 dark:text-slate-400 mb-4">Only owners and admins can modify tournament settings.</p>
         <Button onClick={() => navigate(`/tournament/${id}`)}>Go to Dashboard</Button>
       </div>
     );

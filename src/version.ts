@@ -285,7 +285,7 @@ export const CHANGELOG: { version: string; date: string; changes: string[] }[] =
       'ScoreboardPage 404: now shows a Back to Home button (was a dead-end on mobile)',
       '3 new tests: forfeit walkover-sets regression, completeMatch-on-missing-id no-op, idempotent forfeit on completed match',
       '91 unit tests total (up from 88)',
-      'Note: Firebase Security Rules NOT in repo — flagged for backend admin to add via Firebase Console (anyone-can-write risk)',
+      'Historical note: Firebase Security Rules were not yet versioned here; current releases now include database.rules.json and emulator coverage',
     ],
   },
   {
@@ -637,7 +637,7 @@ export const CHANGELOG: { version: string; date: string; changes: string[] }[] =
     changes: [
       'User authentication - Google sign-in & email/password',
       'Role-based permissions - Admin, Editor, Viewer',
-      'User management dashboard for admins',
+      'User management dashboard (now owner-only in current releases)',
       'Profile page with role info & permissions',
       'Route protection - login required for management',
       'Spectator views remain public (scoreboard, print)',

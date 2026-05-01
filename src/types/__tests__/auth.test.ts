@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeUserRole, roleStoragePatch } from '../auth';
+import { ROLE_PERMISSIONS, normalizeUserRole, roleStoragePatch } from '../auth';
 
 describe('auth role compatibility helpers', () => {
   it('treats admin plus isOwner as the app owner role', () => {
@@ -18,5 +18,12 @@ describe('auth role compatibility helpers', () => {
     expect(roleStoragePatch('admin')).toEqual({ role: 'admin', isOwner: false });
     expect(roleStoragePatch('editor')).toEqual({ role: 'editor', isOwner: false });
     expect(roleStoragePatch('viewer')).toEqual({ role: 'viewer', isOwner: false });
+  });
+
+  it('keeps user management owner-only while admins retain tournament management', () => {
+    expect(ROLE_PERMISSIONS.owner.canManageUsers).toBe(true);
+    expect(ROLE_PERMISSIONS.admin.canManageUsers).toBe(false);
+    expect(ROLE_PERMISSIONS.admin.canCreateTournament).toBe(true);
+    expect(ROLE_PERMISSIONS.admin.canEditSettings).toBe(true);
   });
 });

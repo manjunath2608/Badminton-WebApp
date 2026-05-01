@@ -11,7 +11,7 @@ import { getAllUsers, updateUserRole } from '../stores/authStore';
 import { subscribeToPendingRequests, approveAdminRequest, denyAdminRequest } from '../stores/adminRequestStore';
 import { useToastStore } from '../stores/toastStore';
 import { formatDistanceToNow } from 'date-fns';
-import { Shield, Users, Crown, ChevronLeft, Mail, Phone, Copy, RefreshCw, ShieldCheck, CalendarDays, Clock3, X as XIcon } from 'lucide-react';
+import { AlertTriangle, Shield, Users, Crown, ChevronLeft, Mail, Phone, Copy, RefreshCw, ShieldCheck, CalendarDays, Clock3, X as XIcon } from 'lucide-react';
 import { AppBackground } from '../components/AppBackground';
 import { formatDate, formatDateTime } from '../utils/formatters';
 
@@ -26,6 +26,21 @@ function formatRelativeTimestamp(value?: string | null): string | null {
   return date ? formatDistanceToNow(date, { addSuffix: true }) : null;
 }
 
+function sortUsersByCreatedAt(users: AppUser[]): AppUser[] {
+  return [...users].sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
+}
+
+function userLoadErrorMessage(error: unknown): string {
+  const details = error && typeof error === 'object' ? error as { code?: string; message?: string } : {};
+  const raw = `${details.code || ''} ${details.message || ''}`.toLowerCase();
+
+  if (raw.includes('permission')) {
+    return 'Firebase denied access to user profiles. Confirm this account is stored as owner-compatible admin access.';
+  }
+
+  return 'Could not load user profiles. Check the connection and try again.';
+}
+
 export function UserManagementPage() {
   const { appUser } = useAuth();
   const navigate = useNavigate();
@@ -33,6 +48,7 @@ export function UserManagementPage() {
   const addToast = useToastStore((s) => s.addToast);
   const [users, setUsers] = useState<AppUser[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [pendingRequests, setPendingRequests] = useState<AdminRequest[]>([]);
   const [processingReqUid, setProcessingReqUid] = useState<string | null>(null);
@@ -43,19 +59,37 @@ export function UserManagementPage() {
 
   async function loadUsers() {
     setLoading(true);
-    const all = await getAllUsers();
-    setUsers(all.sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
-    setLoading(false);
+    setLoadError(null);
+    try {
+      const all = await getAllUsers();
+      setUsers(sortUsersByCreatedAt(all));
+    } catch (error) {
+      console.error('Failed to load users:', error);
+      setUsers([]);
+      setLoadError(userLoadErrorMessage(error));
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {
     let cancelled = false;
 
     async function loadInitialUsers() {
-      const all = await getAllUsers();
-      if (cancelled) return;
-      setUsers(all.sort((a, b) => a.createdAt.localeCompare(b.createdAt)));
-      setLoading(false);
+      setLoading(true);
+      setLoadError(null);
+      try {
+        const all = await getAllUsers();
+        if (cancelled) return;
+        setUsers(sortUsersByCreatedAt(all));
+      } catch (error) {
+        if (cancelled) return;
+        console.error('Failed to load users:', error);
+        setUsers([]);
+        setLoadError(userLoadErrorMessage(error));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
     }
 
     void loadInitialUsers();
@@ -78,7 +112,7 @@ export function UserManagementPage() {
     const ok = await approveAdminRequest(uid, appUser.uid);
     if (ok) {
       addToast({ type: 'success', message: 'Admin request approved! User has been promoted.' });
-      loadUsers(); // Refresh user list to show new role
+      void loadUsers(); // Refresh user list to show new role
     } else {
       addToast({ type: 'error', message: 'Failed to approve request' });
     }
@@ -197,11 +231,15 @@ export function UserManagementPage() {
         description="Review access, contact details, and recent activity for everyone using the tournament app."
         icon={Users}
         meta={
-          <>
-            <HeaderChip>{users.length} users</HeaderChip>
-            <HeaderChip>{activeLast30Days} active in 30 days</HeaderChip>
-            <HeaderChip>{emailCount} emails · {phoneCount} phones</HeaderChip>
-          </>
+          loadError ? (
+            <HeaderChip>User load failed</HeaderChip>
+          ) : (
+            <>
+              <HeaderChip>{users.length} users</HeaderChip>
+              <HeaderChip>{activeLast30Days} active in 30 days</HeaderChip>
+              <HeaderChip>{emailCount} emails · {phoneCount} phones</HeaderChip>
+            </>
+          )
         }
         actions={
           <Button variant="ghost" size="sm" onClick={loadUsers} disabled={loading}>
@@ -280,6 +318,17 @@ export function UserManagementPage() {
 
         {loading ? (
           <div className="text-center py-8 text-slate-500 dark:text-slate-400">Loading users...</div>
+        ) : loadError ? (
+          <div className="flex flex-col items-center justify-center gap-3 py-10 text-center text-slate-500 dark:text-slate-400">
+            <AlertTriangle size={36} className="text-amber-500" />
+            <div>
+              <p className="font-semibold text-slate-800 dark:text-slate-100">User profiles could not be loaded</p>
+              <p className="mt-1 text-sm">{loadError}</p>
+            </div>
+            <Button variant="secondary" size="sm" onClick={loadUsers}>
+              <RefreshCw size={14} /> Try again
+            </Button>
+          </div>
         ) : users.length === 0 ? (
           <div className="text-center py-8 text-slate-500 dark:text-slate-400">No registered users</div>
         ) : (
@@ -381,7 +430,7 @@ export function UserManagementPage() {
       </Card>
 
       {/* Bulk Contact Actions Card */}
-      {!loading && users.length > 0 && (
+      {!loading && !loadError && users.length > 0 && (
         <Card>
           <CardHeader
             title="📋 Bulk Contact Actions"

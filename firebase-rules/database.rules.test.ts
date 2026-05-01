@@ -19,6 +19,10 @@ function dbAs(uid: string) {
   return testEnv.authenticatedContext(uid).database();
 }
 
+function publicDb() {
+  return testEnv.unauthenticatedContext().database();
+}
+
 function ownerProfile(uid = 'owner') {
   return {
     uid,
@@ -64,6 +68,7 @@ beforeEach(async () => {
     await set(ref(context.database(), '/'), {
       users: {
         owner: ownerProfile(),
+        legacyOwner: { ...ownerProfile('legacyOwner'), role: 'owner', isOwner: false },
         admin: userProfile('admin', 'admin'),
         editor: userProfile('editor', 'editor'),
         viewer: userProfile('viewer', 'viewer'),
@@ -80,6 +85,24 @@ beforeEach(async () => {
       tournaments: {
         t1: { id: 't1', name: 'Seeded Tournament' },
       },
+      pairs: {
+        p1: { id: 'p1', tournamentId: 't1', teamName: 'Team One' },
+      },
+      matches: {
+        m1: { id: 'm1', tournamentId: 't1', status: 'scheduled' },
+      },
+      groups: {
+        g1: { id: 'g1', tournamentId: 't1', name: 'A', pairIds: ['p1'], matchIds: ['m1'] },
+      },
+      courts: {
+        c1: { id: 'c1', tournamentId: 't1', name: 'Court 1' },
+      },
+      scoreHistory: {
+        e1: { id: 'e1', tournamentId: 't1', matchId: 'm1' },
+      },
+      announcements: {
+        a1: { id: 'a1', tournamentId: 't1', title: 'Welcome' },
+      },
     });
   });
 });
@@ -91,6 +114,22 @@ afterAll(async () => {
 describe('Realtime Database owner/user profile rules', () => {
   it('lets owners read the full user list', async () => {
     await assertSucceeds(get(ref(dbAs('owner'), 'users')));
+  });
+
+  it('lets legacy literal owners read users and migrate to the compatible owner shape', async () => {
+    await assertSucceeds(get(ref(dbAs('legacyOwner'), 'users')));
+    await assertSucceeds(update(ref(dbAs('legacyOwner'), 'users/legacyOwner'), roleStoragePatch('owner')));
+
+    const snapshot = await get(ref(dbAs('legacyOwner'), 'users/legacyOwner'));
+    const value = snapshot.val();
+
+    if (!value || typeof value !== 'object') {
+      throw new Error('Expected migrated legacy owner profile to exist');
+    }
+
+    if (value.role !== 'admin' || value.isOwner !== true) {
+      throw new Error('Legacy owner migration must store role=admin and isOwner=true');
+    }
   });
 
   it('does not let admins read the full user list', async () => {
@@ -122,6 +161,22 @@ describe('Realtime Database owner/user profile rules', () => {
 
   it('does not let admins make themselves owners', async () => {
     await assertFails(update(ref(dbAs('admin'), 'users/admin'), { isOwner: true }));
+  });
+
+  it('lets users update their own phone number without changing access', async () => {
+    await assertSucceeds(set(ref(dbAs('viewer'), 'users/viewer/phoneNumber'), '+46701234567'));
+
+    const snapshot = await get(ref(dbAs('viewer'), 'users/viewer'));
+    const value = snapshot.val();
+
+    if (!value || value.phoneNumber !== '+46701234567' || value.role !== 'viewer' || value.isOwner !== false) {
+      throw new Error('Own phone update must not change role fields');
+    }
+  });
+
+  it('does not let users promote themselves through profile field writes', async () => {
+    await assertFails(set(ref(dbAs('viewer'), 'users/viewer/role'), 'admin'));
+    await assertFails(set(ref(dbAs('viewer'), 'users/viewer/isOwner'), true));
   });
 
   it('lets users create only their own viewer profile', async () => {
@@ -168,8 +223,28 @@ describe('Realtime Database tournament data rules', () => {
     await assertSucceeds(get(ref(dbAs('viewer'), 'tournaments')));
   });
 
+  it('lets public spectator pages read tournament data but not private user data', async () => {
+    const db = publicDb();
+    const publicPaths = ['tournaments', 'pairs', 'matches', 'groups', 'courts', 'scoreHistory', 'announcements'];
+
+    for (const path of publicPaths) {
+      await assertSucceeds(get(ref(db, path)));
+    }
+
+    await assertFails(get(ref(db, 'users')));
+    await assertFails(get(ref(db, 'adminRequests')));
+  });
+
+  it('does not let unauthenticated spectators write public tournament data', async () => {
+    const db = publicDb();
+
+    await assertFails(update(ref(db, 'matches/m1'), { status: 'completed' }));
+    await assertFails(set(ref(db, 'announcements/a2'), { id: 'a2', tournamentId: 't1', title: 'Nope' }));
+  });
+
   it('lets admins and editors write tournament data, but not viewers', async () => {
     await assertSucceeds(update(ref(dbAs('admin'), 'tournaments/t1'), { name: 'Admin Update' }));
+    await assertSucceeds(update(ref(dbAs('legacyOwner'), 'tournaments/t1'), { name: 'Legacy Owner Update' }));
     await assertSucceeds(update(ref(dbAs('editor'), 'matches/m1'), { id: 'm1', status: 'scheduled' }));
     await assertFails(update(ref(dbAs('viewer'), 'tournaments/t1'), { name: 'Viewer Update' }));
   });

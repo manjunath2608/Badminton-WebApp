@@ -12,18 +12,13 @@ import { AppUser, UserRole, normalizeUserRole, roleStoragePatch } from '../types
 export async function getAllUsers(): Promise<AppUser[]> {
   const db = getFirebaseDatabase();
   if (!db) return [];
-  try {
-    const snap = await get(ref(db, 'users'));
-    if (!snap.exists()) return [];
-    const data = snap.val() as Record<string, AppUser>;
-    return Object.values(data).map((user) => ({
-      ...user,
-      role: normalizeUserRole(user.role, user.isOwner),
-    }));
-  } catch (err) {
-    console.error('Failed to fetch users:', err);
-    return [];
-  }
+  const snap = await get(ref(db, 'users'));
+  if (!snap.exists()) return [];
+  const data = snap.val() as Record<string, AppUser>;
+  return Object.values(data).map((user) => ({
+    ...user,
+    role: normalizeUserRole(user.role, user.isOwner),
+  }));
 }
 
 /** Update a user's role */
@@ -45,17 +40,24 @@ export function subscribeToUsers(callback: (users: AppUser[]) => void): () => vo
   if (!db) return () => {};
 
   const usersRef = ref(db, 'users');
-  onValue(usersRef, (snap) => {
-    if (!snap.exists()) {
+  onValue(
+    usersRef,
+    (snap) => {
+      if (!snap.exists()) {
+        callback([]);
+        return;
+      }
+      const data = snap.val();
+      callback(Object.values(data).map((user) => ({
+        ...(user as AppUser),
+        role: normalizeUserRole((user as AppUser).role, (user as AppUser).isOwner),
+      })));
+    },
+    (err) => {
+      console.error('Failed to subscribe to users:', err);
       callback([]);
-      return;
     }
-    const data = snap.val();
-    callback(Object.values(data).map((user) => ({
-      ...(user as AppUser),
-      role: normalizeUserRole((user as AppUser).role, (user as AppUser).isOwner),
-    })));
-  });
+  );
 
   return () => off(usersRef);
 }

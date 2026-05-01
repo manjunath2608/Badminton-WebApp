@@ -16,6 +16,7 @@ interface FirebaseSyncOptions {
   enabled?: boolean;
   pendingAuth?: boolean;
   clearOnDisable?: boolean;
+  readOnly?: boolean;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -185,6 +186,7 @@ export function useFirebaseSync({
   enabled = true,
   pendingAuth = false,
   clearOnDisable = false,
+  readOnly = false,
 }: FirebaseSyncOptions = {}) {
   const [status, setStatus] = useState<SyncStatus>('disconnected');
   const debounceTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
@@ -327,74 +329,76 @@ export function useFirebaseSync({
       unsubscribers.push(unsubscribe);
     });
 
-    // Zustand → Firebase (outgoing local changes)
     const storeUnsubscribers: (() => void)[] = [];
 
-    stores.forEach(({ key, path }) => {
-      let storeUnsub: (() => void) | null = null;
+    if (!readOnly) {
+      // Zustand → Firebase (outgoing local changes)
+      stores.forEach(({ key, path }) => {
+        let storeUnsub: (() => void) | null = null;
 
-      switch (key) {
-        case 'tournaments':
-          storeUnsub = useTournamentStore.subscribe((state) => {
-            if (isRemoteUpdate.current) return;
-            debouncedSync(key, path, state.tournaments, db);
-          });
-          break;
-        case 'pairs':
-          storeUnsub = usePairStore.subscribe((state) => {
-            if (isRemoteUpdate.current) return;
-            debouncedSync(key, path, state.pairs, db);
-          });
-          break;
-        case 'matches':
-          storeUnsub = useMatchStore.subscribe((state) => {
-            if (isRemoteUpdate.current) return;
-            debouncedSync(key, path, state.matches, db);
-          });
-          break;
-        case 'groups':
-          storeUnsub = useGroupStore.subscribe((state) => {
-            if (isRemoteUpdate.current) return;
-            debouncedSync(key, path, state.groups, db);
-          });
-          break;
-        case 'courts':
-          storeUnsub = useCourtStore.subscribe((state) => {
-            if (isRemoteUpdate.current) return;
-            debouncedSync(key, path, state.courts, db);
-          });
-          break;
-        case 'scoreHistory':
-          storeUnsub = useScoreHistoryStore.subscribe((state) => {
-            if (isRemoteUpdate.current) return;
-            debouncedSync(key, path, state.events, db);
-          });
-          break;
-        case 'announcements':
-          storeUnsub = useAnnouncementStore.subscribe((state) => {
-            if (isRemoteUpdate.current) return;
-            debouncedSync(key, path, state.announcements, db);
-          });
-          break;
-      }
-
-      if (storeUnsub) storeUnsubscribers.push(storeUnsub);
-    });
-
-    // Initial push: if local data exists and Firebase is empty, push up
-    if (!initialized.current) {
-      initialized.current = true;
-      stores.forEach(({ key: _key, getState, path }) => {
-        const localData = getState();
-        if (localData && Object.keys(localData).length > 0) {
-          const dbRef = ref(db, path);
-          onValue(dbRef, (snap) => {
-            if (!snap.exists()) {
-              set(dbRef, stripUndefined(localData)).catch(console.error);
-            }
-          }, { onlyOnce: true });
+        switch (key) {
+          case 'tournaments':
+            storeUnsub = useTournamentStore.subscribe((state) => {
+              if (isRemoteUpdate.current) return;
+              debouncedSync(key, path, state.tournaments, db);
+            });
+            break;
+          case 'pairs':
+            storeUnsub = usePairStore.subscribe((state) => {
+              if (isRemoteUpdate.current) return;
+              debouncedSync(key, path, state.pairs, db);
+            });
+            break;
+          case 'matches':
+            storeUnsub = useMatchStore.subscribe((state) => {
+              if (isRemoteUpdate.current) return;
+              debouncedSync(key, path, state.matches, db);
+            });
+            break;
+          case 'groups':
+            storeUnsub = useGroupStore.subscribe((state) => {
+              if (isRemoteUpdate.current) return;
+              debouncedSync(key, path, state.groups, db);
+            });
+            break;
+          case 'courts':
+            storeUnsub = useCourtStore.subscribe((state) => {
+              if (isRemoteUpdate.current) return;
+              debouncedSync(key, path, state.courts, db);
+            });
+            break;
+          case 'scoreHistory':
+            storeUnsub = useScoreHistoryStore.subscribe((state) => {
+              if (isRemoteUpdate.current) return;
+              debouncedSync(key, path, state.events, db);
+            });
+            break;
+          case 'announcements':
+            storeUnsub = useAnnouncementStore.subscribe((state) => {
+              if (isRemoteUpdate.current) return;
+              debouncedSync(key, path, state.announcements, db);
+            });
+            break;
         }
+
+        if (storeUnsub) storeUnsubscribers.push(storeUnsub);
       });
+
+      // Initial push: if local data exists and Firebase is empty, push up
+      if (!initialized.current) {
+        initialized.current = true;
+        stores.forEach(({ key: _key, getState, path }) => {
+          const localData = getState();
+          if (localData && Object.keys(localData).length > 0) {
+            const dbRef = ref(db, path);
+            onValue(dbRef, (snap) => {
+              if (!snap.exists()) {
+                set(dbRef, stripUndefined(localData)).catch(console.error);
+              }
+            }, { onlyOnce: true });
+          }
+        });
+      }
     }
 
     function debouncedSync(key: string, path: string, data: unknown, database: Database) {
@@ -419,7 +423,7 @@ export function useFirebaseSync({
       storeUnsubscribers.forEach(fn => fn());
       Object.values(debounceTimers.current).forEach(clearTimeout);
     };
-    }, [enabled, pendingAuth, clearOnDisable]);
+  }, [enabled, pendingAuth, clearOnDisable, readOnly]);
 
   return status;
 }
