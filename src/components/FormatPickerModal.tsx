@@ -58,9 +58,6 @@ export function FormatPickerModal({ isOpen, onClose, current, onChange }: Props)
               {meta.recommended && !disabled && (
                 <Badge variant="success" size="sm" className="absolute top-2 right-2">Recommended</Badge>
               )}
-              {meta.beta && !disabled && (
-                <Badge variant="warning" size="sm" className="absolute top-2 right-2">Beta</Badge>
-              )}
               {disabled && (
                 <Badge variant="default" size="sm" className="absolute top-2 right-2"><Lock size={10} className="inline mr-0.5" /> Coming soon</Badge>
               )}

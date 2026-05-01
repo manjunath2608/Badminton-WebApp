@@ -175,7 +175,7 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
           </div>
           <h3 className="text-lg font-semibold text-slate-800 dark:text-slate-200 mb-2">Round-Robin Knockout</h3>
           <p className="text-slate-500 dark:text-slate-400 mb-6 max-w-md mx-auto text-sm">
-            Group winners will play each other in a round-robin. Each match is a single game to {effectiveSettings.pointsPerSet} points.
+            Qualified teams will play each other in a round-robin. Each match is a single game to {effectiveSettings.pointsPerSet} points.
             The team with the highest total points scored wins! 🏆
           </p>
           <Button onClick={handleGenerate} size="lg" loading={generating}>

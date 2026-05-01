@@ -24,6 +24,7 @@ export function deriveTournamentStatus(
     || !groupStageExists
     || tournament.format === 'round_robin';
   if (placementSummary.complete && placementCanCompleteTournament) return 'completed';
+  if (tournament.format === 'round_robin' && groupStageDone) return 'completed';
 
   const hasBracket = !!tournament.knockoutBracket?.slots.length;
   const hasKnockoutRoundRobin = displayableMatches.some((match) => match.stage === 'knockout_round_robin');
@@ -38,6 +39,10 @@ export function deriveTournamentStatus(
 
   if (groupStageExists) {
     return 'group_stage';
+  }
+
+  if (tournament.format === 'single_elimination' && pairs.length >= 2) {
+    return 'knockout';
   }
 
   if (pairs.length > 0) {

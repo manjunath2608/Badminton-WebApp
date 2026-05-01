@@ -1,6 +1,17 @@
-export const APP_VERSION = '9.0.1';
+export const APP_VERSION = '9.0.2';
 export const BUILD_DATE = '2026-05-01';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '9.0.2',
+    date: '2026-05-01',
+    changes: [
+      'Pure Round Robin tournaments now complete from finished group results and award a full standings podium including 3rd place',
+      '3rd place is now always enforced for new bracket generation and setup saves, while round-robin formats award it from standings',
+      'Round-robin playoff generation now includes every qualified team from each group, not only group winners',
+      'Single Elimination now seeds its bracket directly from registered teams instead of requiring a group stage first',
+      'Removed current format beta badges and added regression coverage for placement/status/format combinations',
+    ],
+  },
   {
     version: '9.0.1',
     date: '2026-05-01',
@@ -352,9 +363,9 @@ export const CHANGELOG: { version: string; date: string; changes: string[] }[] =
     version: '7.4.0',
     date: '2026-04-26',
     changes: [
-      'Double Elimination format — algorithm + tests (Beta — full play UX in next release)',
-      'Swiss Ladder format — pairing engine with Buchholz / Sonneborn-Berger tiebreakers (Beta)',
-      'Both formats unlocked in Format Picker with Beta badge + safety hint on Setup',
+      'Double Elimination format — algorithm + tests',
+      'Swiss Ladder format — pairing engine with Buchholz / Sonneborn-Berger tiebreakers',
+      'Both formats unlocked in Format Picker with setup guidance',
       'OpenStreetMap venue search (free, no API key) integrated into Create + Setup',
       'OSM map preview on Dashboard with Directions + Open links',
       'Tournament now stores venueLat/venueLon for geocoded venues',

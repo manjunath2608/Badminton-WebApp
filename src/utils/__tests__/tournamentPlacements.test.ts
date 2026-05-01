@@ -136,4 +136,39 @@ describe('tournament placement helpers', () => {
     expect(summary.complete).toBe(true);
     expect(summary.placements.map((entry) => entry.teamName)).toEqual(['Alpha', 'Bravo', 'Charlie']);
   });
+
+  it('returns a top-three podium for a pure round robin without needing a stored completed status first', () => {
+    const summary = getTournamentPlacementSummary(
+      tournament({ status: 'group_stage', format: 'round_robin', knockoutBracket: undefined }),
+      [
+        match({ id: 'g1', stage: 'group', pair1Id: 'a', pair2Id: 'b', score: score('a', true) }),
+        match({ id: 'g2', stage: 'group', pair1Id: 'a', pair2Id: 'c', score: score('a', true) }),
+        match({ id: 'g3', stage: 'group', pair1Id: 'b', pair2Id: 'c', score: score('b', true) }),
+      ],
+      pairNames
+    );
+
+    expect(summary.source).toBe('overall_results');
+    expect(summary.complete).toBe(true);
+    expect(summary.placements.map((entry) => [entry.place, entry.teamName])).toEqual([
+      [1, 'Alpha'],
+      [2, 'Bravo'],
+      [3, 'Charlie'],
+    ]);
+  });
+
+  it('does not award a round-robin podium while any displayable match is still open', () => {
+    const summary = getTournamentPlacementSummary(
+      tournament({ status: 'group_stage', format: 'round_robin', knockoutBracket: undefined }),
+      [
+        match({ id: 'g1', stage: 'group', pair1Id: 'a', pair2Id: 'b', score: score('a', true) }),
+        match({ id: 'g2', stage: 'group', pair1Id: 'a', pair2Id: 'c', score: score('a', true) }),
+        match({ id: 'g3', stage: 'group', pair1Id: 'b', pair2Id: 'c', status: 'scheduled' }),
+      ],
+      pairNames
+    );
+
+    expect(summary.complete).toBe(false);
+    expect(summary.placements).toEqual([]);
+  });
 });

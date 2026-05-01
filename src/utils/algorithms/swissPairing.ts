@@ -13,7 +13,7 @@ import { SwissBracket, SwissMatch, SwissStanding } from '../../types/swiss';
  *   3. Sonneborn-Berger (sum of defeated opponents' wins + half of drawn opponents')
  *   4. Points-for differential
  *
- * v1 (Beta) limitations:
+ * Implementation notes:
  * - No accelerated pairing (top seeds don't get harder draws early).
  * - Tied groups paired sequentially within group (no full Dutch system).
  * - Odd-count player gets the most-recently-unbye'd player on bottom.

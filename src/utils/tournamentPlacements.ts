@@ -175,7 +175,12 @@ export function getTournamentPlacementSummary(
   }
 
   const displayableMatches = getDisplayableTournamentMatches(tournament, matches);
-  if (tournament.status === 'completed' && displayableMatches.some(isDone)) {
+  const allDisplayableMatchesDone = displayableMatches.length > 0 && displayableMatches.every(isDone);
+  const canRankFromOverallResults =
+    allDisplayableMatchesDone
+    && (tournament.format === 'round_robin' || tournament.status === 'completed');
+
+  if (canRankFromOverallResults) {
     return {
       complete: true,
       finalComplete: true,

@@ -232,6 +232,20 @@ describe('generateKnockoutBracket placement rules', () => {
     expect(completed.complete).toBe(true);
   });
 
+  it('builds a direct single-elimination bracket from one all-teams standings lane', () => {
+    const state = generateKnockoutBracket(
+      't1',
+      standingsByGroup({ All: ['a1', 'b1', 'c1', 'd1'] }),
+      ['All'],
+      true,
+      4
+    );
+
+    expect(state.matches.filter((match) => match.stage === 'semifinal')).toHaveLength(2);
+    expect(state.matches.filter((match) => match.stage === 'final')).toHaveLength(1);
+    expect(state.bracket.slots.some((slot) => slot.stage === 'third_place')).toBe(true);
+  });
+
   it('self-heals legacy 3-team brackets that already contain a one-sided third-place placeholder', () => {
     const state = generateKnockoutBracket(
       't1',

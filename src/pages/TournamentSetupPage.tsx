@@ -8,7 +8,7 @@ import { Button } from '../components/common/Button';
 import { Input } from '../components/common/Input';
 import { Select } from '../components/common/Select';
 import { Modal } from '../components/common/Modal';
-import { BookmarkPlus, ShieldAlert, Layers, Trophy, Pencil, Calendar, Clock, MapPin } from 'lucide-react';
+import { BookmarkPlus, ShieldAlert, Layers, Trophy, Pencil, Calendar, Clock, MapPin, Medal } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { KnockoutFormat, TOURNAMENT_TYPES, CategoryConfig, EventMode, TournamentFormat, FORMAT_META, getEventMode, DeuceRule } from '../types';
 import { usePermissions } from '../hooks/usePermissions';
@@ -43,7 +43,6 @@ export function TournamentSetupPage() {
   const [pts, setPts] = useState('21');
   const [numSets, setNumSets] = useState('3');
   const [deuce, setDeuce] = useState('standard');
-  const [thirdPlace, setThirdPlace] = useState(true);
   const [numGroups, setNumGroups] = useState('0');
   const [courtNamesInput, setCourtNamesInput] = useState('');
   const [pairsAdvancing, setPairsAdvancing] = useState('1');
@@ -88,7 +87,6 @@ export function TournamentSetupPage() {
       }
       setCourts(String(tournament.numberOfCourts)); setPts(String(tournament.settings.pointsPerSet));
       setNumSets(String(tournament.settings.numberOfSets)); setDeuce(tournament.settings.deuceRule);
-      setThirdPlace(tournament.settings.thirdPlacePlayoff);
       setNumGroups(String(tournament.settings.numberOfGroups || 0));
       setPairsAdvancing(String(tournament.settings.pairsAdvancingPerGroup || 1));
       setKillGamePts(String(tournament.settings.killGamePoints || 3));
@@ -145,6 +143,8 @@ export function TournamentSetupPage() {
   const sectionEyebrow = 'text-[11px] font-semibold uppercase tracking-[0.24em] text-slate-400 dark:text-slate-500';
   const currentFormatMeta = FORMAT_META[format];
   const activeCategoryCount = categories.filter(c => c.isActive).length;
+  const showKnockoutSettings = format !== 'round_robin' && format !== 'swiss_ladder';
+  const selectedFormatUsesRoundRobinPlayoff = format === 'pool_to_round_robin_playoff';
 
   const buildCourtNames = (count: number) => {
     const parsed = courtNamesInput
@@ -202,7 +202,7 @@ export function TournamentSetupPage() {
         numberOfSets: parseInt(numSets),
         deuceRule: deuce as DeuceRule,
         pairsAdvancingPerGroup: parseInt(pairsAdvancing) || 1,
-        thirdPlacePlayoff: thirdPlace,
+        thirdPlacePlayoff: true,
         numberOfGroups: parseInt(numGroups) || 0,
         killGamePoints,
         knockoutFormat,
@@ -252,7 +252,7 @@ export function TournamentSetupPage() {
         numberOfSets: parseInt(numSets),
         deuceRule: deuce as DeuceRule,
         pairsAdvancingPerGroup: parseInt(pairsAdvancing) || 1,
-        thirdPlacePlayoff: thirdPlace,
+        thirdPlacePlayoff: true,
         numberOfGroups: parseInt(numGroups) || 0,
         killGamePoints,
         knockoutFormat,
@@ -526,7 +526,6 @@ export function TournamentSetupPage() {
             <div className="min-w-0">
               <div className="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 font-medium mb-0.5 flex items-center gap-1.5">
                 Selected format
-                {FORMAT_META[format]?.beta && <span className="px-1.5 py-0 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 text-[9px] font-bold tracking-wider">BETA</span>}
               </div>
               <div className="text-base font-semibold text-slate-900 dark:text-slate-100">{FORMAT_META[format]?.label || 'Pool Play → Bracket'}</div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">{FORMAT_META[format]?.description}</p>
@@ -536,11 +535,6 @@ export function TournamentSetupPage() {
             </div>
           </div>
         </button>
-        {FORMAT_META[format]?.beta && (
-          <div className="mt-3 p-3 rounded-xl border border-amber-200 dark:border-amber-800/50 bg-amber-50/70 dark:bg-amber-900/15 text-xs text-amber-800 dark:text-amber-200">
-            <strong>Beta format.</strong> The pairing engine is unit-tested and stable, but the play-time UX (bracket view + integrated score entry) is finishing up in the next release. For your live tournament, use <em>Pool Play → Bracket</em> until then.
-          </div>
-        )}
       </Card>
 
       <Card className={surfaceCard}>
@@ -577,48 +571,64 @@ export function TournamentSetupPage() {
             </div>
           )}
 
-          <label htmlFor="thirdPlacePlayoff" className="flex items-center gap-2.5 mt-4 cursor-pointer">
-            <input id="thirdPlacePlayoff" type="checkbox" checked={thirdPlace} onChange={(e) => setThirdPlace(e.target.checked)}
-              className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-primary-600 focus:ring-primary-500 dark:bg-slate-700" />
-            <span className="text-sm text-slate-700 dark:text-slate-300">Include 3rd place playoff</span>
-          </label>
+          <div className="mt-4 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-sm text-amber-900 dark:border-amber-800/50 dark:bg-amber-900/15 dark:text-amber-100">
+            <Medal size={18} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-300" />
+            <div>
+              <div className="font-semibold">3rd place is always awarded</div>
+              <p className="mt-0.5 text-xs text-amber-800/80 dark:text-amber-100/75">
+                Bracket formats include the required 3rd-place resolution. Round-robin formats award the podium from final standings.
+              </p>
+            </div>
+          </div>
         </div>
       </Card>
 
-      <Card className={surfaceCard}>
-        <CardHeader title="Knockout Format" subtitle="How the knockout stage is played" />
-        <div className={insetPanel}>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <Select label="Teams Advancing to Knockout" value={pairsAdvancing} onChange={(e) => {
-                const val = e.target.value;
-                setPairsAdvancing(val);
-                if (val === '2') setKnockoutFormat('bracket');
-              }}
-                options={[
-                  {value:'1',label:'1 team per group (group winners only)'},
-                  {value:'2',label:'2 teams per group (top 2 → Super 8)'},
-                ]} />
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">More teams advancing = more knockout matches and a longer tournament.</p>
+      {showKnockoutSettings && (
+        <Card className={surfaceCard}>
+          <CardHeader title="Knockout Format" subtitle="How the knockout stage is played" />
+          <div className={insetPanel}>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <Select label="Teams Advancing to Knockout" value={pairsAdvancing} onChange={(e) => {
+                  const val = e.target.value;
+                  setPairsAdvancing(val);
+                  if (val === '2' && !selectedFormatUsesRoundRobinPlayoff) setKnockoutFormat('bracket');
+                }}
+                  options={[
+                    {value:'1',label:'1 team per group (group winners only)'},
+                    {value:'2',label:'2 teams per group (top 2 → Super 8)'},
+                  ]} />
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">More teams advancing = more knockout matches and a longer tournament.</p>
+              </div>
+              {selectedFormatUsesRoundRobinPlayoff ? (
+                <div className="rounded-xl border border-primary-100 bg-primary-50/60 p-3 text-sm text-primary-900 dark:border-primary-800/50 dark:bg-primary-900/15 dark:text-primary-100">
+                  <div className="text-xs font-semibold uppercase tracking-[0.16em] text-primary-500 dark:text-primary-300">Playoff format</div>
+                  <div className="mt-1 font-semibold">Round-Robin Playoffs</div>
+                  <p className="mt-1 text-xs text-primary-800/75 dark:text-primary-100/70">All qualified teams play one final pool.</p>
+                </div>
+              ) : (
+                <Select label="Knockout Format" value={knockoutFormat} onChange={(e) => setKnockoutFormat(e.target.value as KnockoutFormat)}
+                  disabled={pairsAdvancing === '2'}
+                  options={[
+                    {value:'bracket',label: pairsAdvancing === '2' ? 'Super 8 Bracket (QF → SF → Final)' : 'Bracket (Semis + Final)'},
+                    {value:'round_robin_points',label:'Round-Robin (Total Points)'},
+                  ]} />
+              )}
             </div>
-            <Select label="Knockout Format" value={knockoutFormat} onChange={(e) => setKnockoutFormat(e.target.value as KnockoutFormat)}
-              disabled={pairsAdvancing === '2'}
-              options={[
-                {value:'bracket',label: pairsAdvancing === '2' ? 'Super 8 Bracket (QF → SF → Final)' : 'Bracket (Semis + Final)'},
-                {value:'round_robin_points',label:'Round-Robin (Total Points)'},
-              ]} />
+            <div className="mt-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-700/50 text-xs text-slate-500 dark:text-slate-400">
+              {selectedFormatUsesRoundRobinPlayoff ? (
+                <span>🎯 <strong>Round-Robin Playoffs:</strong> Every qualified team plays every other qualified team once. Final standings award 1st, 2nd, and 3rd place.</span>
+              ) : pairsAdvancing === '2' ? (
+                <span>🏆 <strong>Super 8 format:</strong> Top 2 from each group advance. Quarter-finals → Semi-finals → Final. Group winners face runners-up from different groups.</span>
+              ) : knockoutFormat === 'bracket' ? (
+                <span>⚔️ <strong>Bracket mode:</strong> Group winners play in a bracket (semis → final). With 4 groups: Court A vs Court C, Court B vs Court D.</span>
+              ) : (
+                <span>🎯 <strong>Round-Robin mode:</strong> All group winners play each other once. Team with the highest total points scored wins the tournament!</span>
+              )}
+            </div>
           </div>
-          <div className="mt-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-700/50 text-xs text-slate-500 dark:text-slate-400">
-            {pairsAdvancing === '2' ? (
-              <span>🏆 <strong>Super 8 format:</strong> Top 2 from each group advance. Quarter-finals → Semi-finals → Final. Group winners face runners-up from different groups.</span>
-            ) : knockoutFormat === 'bracket' ? (
-              <span>⚔️ <strong>Bracket mode:</strong> Group winners play in a bracket (semis → final). With 4 groups: Court A vs Court C, Court B vs Court D.</span>
-            ) : (
-              <span>🎯 <strong>Round-Robin mode:</strong> All group winners play each other once. Team with the highest total points scored wins the tournament!</span>
-            )}
-          </div>
-        </div>
-      </Card>
+        </Card>
+      )}
 
       <div className="rounded-[1.75rem] border border-white/70 dark:border-slate-700/70 bg-white/78 dark:bg-slate-900/76 p-4 shadow-[0_20px_60px_rgba(15,23,42,0.10)] backdrop-blur-xl">
         <div className="flex items-center gap-4 flex-wrap">

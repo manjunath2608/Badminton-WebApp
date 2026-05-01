@@ -11,17 +11,16 @@ export type EventMode = 'shuttle_smashers' | 'tourny_style';
 
 // ── Tournament play format (Tourny-style picker) ──
 // 'pool_to_bracket' is the legacy default — pool play (groups) → single-elim knockout.
-// Future formats are accepted by the type but currently render as "Coming soon".
 export type TournamentFormat =
   | 'round_robin'                  // pool play only, no playoffs
   | 'pool_to_bracket'              // pool play → single-elim bracket (current default)
   | 'pool_to_round_robin_playoff'  // pool play → round-robin playoffs
   | 'single_elimination'           // straight bracket, no pools
-  | 'double_elimination'           // [coming soon]
-  | 'swiss_ladder'                 // [coming soon]
+  | 'double_elimination'           // two-loss elimination bracket
+  | 'swiss_ladder'                 // Swiss rounds with strength-of-schedule tiebreakers
   | 'custom';                      // manual configuration
 
-export const FORMAT_META: Record<TournamentFormat, { label: string; description: string; available: boolean; recommended?: boolean; beta?: boolean }> = {
+export const FORMAT_META: Record<TournamentFormat, { label: string; description: string; available: boolean; recommended?: boolean }> = {
   pool_to_bracket: {
     label: 'Pool Play → Bracket',
     description: 'Teams play round-robin in groups, top finishers advance to a single-elimination bracket.',
@@ -47,13 +46,11 @@ export const FORMAT_META: Record<TournamentFormat, { label: string; description:
     label: 'Double Elimination',
     description: 'Lose twice before being eliminated. Includes losers bracket and grand final reset.',
     available: true,
-    beta: true,
   },
   swiss_ladder: {
     label: 'Swiss Ladder',
     description: 'Teams play opponents with similar records each round. No eliminations — Buchholz tiebreaker.',
     available: true,
-    beta: true,
   },
   custom: {
     label: 'Custom',

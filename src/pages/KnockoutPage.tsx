@@ -18,11 +18,12 @@ import { calculateMatchScore } from '../utils/scoring/badmintonRules';
 import { validateMatchSets } from '../utils/scoring/matchValidation';
 import { incompleteMatchMessage } from '../utils/scoring/scoreMessages';
 import { formatMatchSchedule, formatMatchScoreLine, formatStageName } from '../utils/formatters';
-import { KnockoutBracket, BracketSlot, SetScore, MatchStage, Match, MatchScore, TournamentSettings } from '../types';
+import { KnockoutBracket, BracketSlot, SetScore, MatchStage, Match, MatchScore, TournamentSettings, GroupStanding } from '../types';
 import { useToastStore } from '../stores/toastStore';
 import { ensureArray } from '../utils/firebaseSanitize';
 import { KnockoutRoundRobinView } from './KnockoutRoundRobinView';
 import { usePermissions } from '../hooks/usePermissions';
+import { shouldUseRoundRobinKnockout } from '../utils/tournamentFormats';
 
 export function KnockoutPage() {
   const { id: tid } = useParams<{ id: string }>();
@@ -33,15 +34,21 @@ export function KnockoutPage() {
 
   if (!tid || !tournament) return null;
 
-  // Use round-robin knockout only when there are exactly 3 group winners (3 groups on 3 courts) and 1 team advances
+  // Selected round-robin playoff formats always use final-pool scoring; the
+  // classic 3-court/3-group shortcut keeps existing tournaments working too.
   const effectiveSettings = parentTournament?.settings ?? tournament.settings;
   const effectiveNumberOfCourts = parentTournament?.numberOfCourts ?? tournament.numberOfCourts;
   const configuredAdvancersPerGroup = effectiveSettings.pairsAdvancingPerGroup || 1;
   const pairsAdvancingPerGroup = groups.length === 1
     ? Math.max(2, configuredAdvancersPerGroup)
     : configuredAdvancersPerGroup;
-  const useRoundRobinKnockout = effectiveNumberOfCourts === 3 && groups.length === 3
-    && pairsAdvancingPerGroup === 1;
+  const useRoundRobinKnockout = shouldUseRoundRobinKnockout(
+    tournament.format,
+    effectiveSettings.knockoutFormat,
+    effectiveNumberOfCourts,
+    groups.length,
+    pairsAdvancingPerGroup
+  );
   if (useRoundRobinKnockout) {
     return <KnockoutRoundRobinView tournamentId={tid} />;
   }
@@ -98,6 +105,24 @@ function getThirdPlaceWinnerId(score: MatchScore, pair1Id: string, pair2Id: stri
   }
 
   return undefined;
+}
+
+function directBracketStanding(pairId: string, teamName: string, rank: number): GroupStanding {
+  return {
+    pairId,
+    teamName,
+    played: 0,
+    wins: 0,
+    losses: 0,
+    setsWon: 0,
+    setsLost: 0,
+    setDifference: 0,
+    pointsFor: 0,
+    pointsAgainst: 0,
+    pointDifference: 0,
+    rank,
+    qualified: true,
+  };
 }
 
 function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
@@ -251,15 +276,25 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     setGenerating(true);
     setTimeout(() => {
       try {
+        const directSingleElimination = tournament.format === 'single_elimination';
         const sbg = new Map<string, ReturnType<typeof calculateGroupStandings>>();
-        const gn: string[] = [];
-        groups.forEach(g => {
-          const ms = getMatchesByGroup(g.id);
-          sbg.set(g.name, calculateGroupStandings(g.pairIds, ms, pairNames, knockoutAdvancersPerGroup));
-          gn.push(g.name);
-        });
-        gn.sort();
-        const { bracket: nb, matches } = generateKnockoutBracket(tournamentId, sbg, gn, baseSettings.thirdPlacePlayoff, knockoutAdvancersPerGroup);
+        let gn: string[] = [];
+        let advancersPerGroup = knockoutAdvancersPerGroup;
+
+        if (directSingleElimination) {
+          sbg.set('All Teams', pairs.map((pair, idx) => directBracketStanding(pair.id, pair.teamName, idx + 1)));
+          gn = ['All Teams'];
+          advancersPerGroup = pairs.length;
+        } else {
+          groups.forEach(g => {
+            const ms = getMatchesByGroup(g.id);
+            sbg.set(g.name, calculateGroupStandings(g.pairIds, ms, pairNames, knockoutAdvancersPerGroup));
+            gn.push(g.name);
+          });
+          gn.sort();
+        }
+
+        const { bracket: nb, matches } = generateKnockoutBracket(tournamentId, sbg, gn, true, advancersPerGroup);
         addMatches(matches);
         setBracket(nb);
         updateTournament(tournamentId, { knockoutBracket: nb });
@@ -272,7 +307,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
         setGenerating(false);
       }
     }, 50);
-  }, [tournamentId, tournament, groups, pairNames, knockoutAdvancersPerGroup, getMatchesByGroup, addMatches, addToast, updateTournament, baseSettings.thirdPlacePlayoff]);
+  }, [tournamentId, tournament, pairs, groups, pairNames, knockoutAdvancersPerGroup, getMatchesByGroup, addMatches, addToast, updateTournament]);
 
   const openScoring = (mid: string) => {
     const m = getMatch(mid);

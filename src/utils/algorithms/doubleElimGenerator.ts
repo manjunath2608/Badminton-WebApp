@@ -9,7 +9,7 @@ import { DESlot, DoubleElimBracket } from '../../types/doubleElim';
  * - LB alternates "gather" rounds (LB winners only) and "drop" rounds (LB winners + new WB losers).
  * - GF: WB winner vs LB winner. If LB winner wins, "Reset" match decides champion.
  *
- * Limitations of v1 (Beta):
+ * Implementation notes:
  * - Standard ordering (no skill-based seeding cross-bracket pairing yet).
  * - Powers of 2 from 4 to 32. Below 4 → degenerates (single elim is more appropriate anyway).
  */

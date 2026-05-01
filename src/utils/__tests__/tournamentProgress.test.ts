@@ -123,6 +123,36 @@ describe('deriveTournamentStatus', () => {
     expect(status).toBe('group_stage');
   });
 
+  it('completes pure round-robin tournaments when all group matches are finished', () => {
+    const status = deriveTournamentStatus(
+      tournament({ status: 'group_stage', format: 'round_robin' }),
+      groups,
+      [
+        completedMatch({ id: 'm1', pair1Id: 'a', pair2Id: 'b' }),
+        completedMatch({ id: 'm2', pair1Id: 'a', pair2Id: 'c' }),
+        completedMatch({ id: 'm3', pair1Id: 'b', pair2Id: 'c' }),
+      ],
+      pairs
+    );
+
+    expect(status).toBe('completed');
+  });
+
+  it('keeps pure round-robin tournaments in group_stage until every group match is finished', () => {
+    const status = deriveTournamentStatus(
+      tournament({ status: 'group_stage', format: 'round_robin' }),
+      groups,
+      [
+        completedMatch({ id: 'm1', pair1Id: 'a', pair2Id: 'b' }),
+        completedMatch({ id: 'm2', pair1Id: 'a', pair2Id: 'c' }),
+        match({ id: 'm3', pair1Id: 'b', pair2Id: 'c' }),
+      ],
+      pairs
+    );
+
+    expect(status).toBe('group_stage');
+  });
+
   it('shows knockout after the organizer advances from completed groups', () => {
     const status = deriveTournamentStatus(
       tournament({ status: 'knockout' }),
@@ -147,6 +177,17 @@ describe('deriveTournamentStatus', () => {
     );
 
     expect(status).toBe('group_stage');
+  });
+
+  it('routes single-elimination tournaments with enough teams straight to knockout', () => {
+    const status = deriveTournamentStatus(
+      tournament({ status: 'registration', format: 'single_elimination' }),
+      [],
+      [],
+      pairs
+    );
+
+    expect(status).toBe('knockout');
   });
 
   it('shows completed only when bracket placements are resolved', () => {
