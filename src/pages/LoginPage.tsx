@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../components/AuthProvider';
+import { useAuth } from '../components/AuthContext';
 import { Button } from '../components/common/Button';
 import { Card } from '../components/common/Card';
 import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';

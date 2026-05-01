@@ -55,7 +55,7 @@ export async function submitAdminRequest(user: AppUser): Promise<{ ok: boolean; 
     const e = err as { code?: string; message?: string } | null;
     const code = e?.code || '';
     if (code === 'PERMISSION_DENIED' || code.includes('permission')) {
-      return { ok: false, error: 'Permission denied. Please contact an admin directly.' };
+      return { ok: false, error: 'Permission denied. Please contact an owner directly.' };
     }
     if (code === 'NETWORK_ERROR' || code.includes('network')) {
       return { ok: false, error: 'Network error. Check your connection and try again.' };
@@ -77,7 +77,7 @@ export async function getMyAdminRequest(uid: string): Promise<AdminRequest | nul
   }
 }
 
-/** Subscribe to all pending admin requests (for admins) */
+/** Subscribe to all pending admin requests (for owners) */
 export function subscribeToPendingRequests(
   callback: (requests: AdminRequest[]) => void
 ): () => void {

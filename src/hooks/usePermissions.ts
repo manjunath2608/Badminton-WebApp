@@ -1,4 +1,4 @@
-import { useAuth } from '../components/AuthProvider';
+import { useAuth } from '../components/AuthContext';
 import { ROLE_PERMISSIONS } from '../types/auth';
 
 /**
@@ -11,8 +11,8 @@ export function usePermissions() {
   // If Firebase is not configured, grant full access (local-only mode)
   if (!isConfigured) {
     return {
-      ...ROLE_PERMISSIONS.admin,
-      role: 'admin' as const,
+      ...ROLE_PERMISSIONS.owner,
+      role: 'owner' as const,
       isAuthenticated: true,
       isLoading: false,
       isLocalMode: true,
@@ -39,7 +39,7 @@ export function usePermissions() {
     };
   }
 
-  const perms = ROLE_PERMISSIONS[appUser.role];
+  const perms = ROLE_PERMISSIONS[appUser.role] ?? ROLE_PERMISSIONS.viewer;
 
   return {
     ...perms,

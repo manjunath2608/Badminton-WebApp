@@ -28,15 +28,18 @@ export function useKeyboardScoring({
 }: UseKeyboardScoringOptions) {
   // Use refs to always reference latest callbacks without re-attaching listener
   const onSaveRef = useRef(onSave);
-  onSaveRef.current = onSave;
   const incrementRef = useRef(incrementScore);
-  incrementRef.current = incrementScore;
   const activeRef = useRef(activeSetIndex);
-  activeRef.current = activeSetIndex;
   const setActiveRef = useRef(setActiveSetIndex);
-  setActiveRef.current = setActiveSetIndex;
   const maxRef = useRef(maxSets);
-  maxRef.current = maxSets;
+
+  useEffect(() => {
+    onSaveRef.current = onSave;
+    incrementRef.current = incrementScore;
+    activeRef.current = activeSetIndex;
+    setActiveRef.current = setActiveSetIndex;
+    maxRef.current = maxSets;
+  }, [activeSetIndex, incrementScore, maxSets, onSave, setActiveSetIndex]);
 
   useEffect(() => {
     if (!isOpen) return;

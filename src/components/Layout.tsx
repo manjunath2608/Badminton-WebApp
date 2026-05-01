@@ -12,7 +12,7 @@ import { BottomNav } from './BottomNav';
 import { SyncStatusIndicator } from './SyncStatusIndicator';
 import { NotificationBell } from './NotificationBell';
 import { useSyncStatus } from './FirebaseSyncProvider';
-import { useAuth } from './AuthProvider';
+import { useAuth } from './AuthContext';
 import { usePermissions } from '../hooks/usePermissions';
 import { APP_VERSION } from '../version';
 import { ROLE_PERMISSIONS } from '../types/auth';

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useAuth } from '../components/AuthProvider';
+import { useAuth } from '../components/AuthContext';
 import { Card, CardHeader } from '../components/common/Card';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
@@ -67,7 +67,7 @@ export function UserManagementPage() {
 
   // Subscribe to pending admin requests
   useEffect(() => {
-    if (appUser?.role !== 'admin') return;
+    if (appUser?.role !== 'owner') return;
     const unsub = subscribeToPendingRequests(setPendingRequests);
     return unsub;
   }, [appUser?.role]);
@@ -155,13 +155,13 @@ export function UserManagementPage() {
     copyToClipboard(lines.join('\n'), `${lines.length} contact${lines.length === 1 ? '' : 's'}`);
   };
 
-  if (!appUser || appUser.role !== 'admin') {
+  if (!appUser || appUser.role !== 'owner') {
     return (
       <div className={isStandalone ? 'min-h-screen bg-slate-50 dark:bg-slate-900 flex items-center justify-center' : ''}>
         <div className="text-center py-16">
           <Shield size={48} className="mx-auto text-slate-300 dark:text-slate-600 mb-4" />
           <h2 className="text-xl font-bold text-slate-800 dark:text-slate-200 mb-2">Access Denied</h2>
-          <p className="text-slate-500 dark:text-slate-400">Only admins can manage users.</p>
+          <p className="text-slate-500 dark:text-slate-400">Only owners can manage users.</p>
           {isStandalone && (
             <Button variant="ghost" className="mt-4" onClick={() => navigate('/')}>
               <ChevronLeft size={16} /> Back to Home
@@ -192,7 +192,7 @@ export function UserManagementPage() {
       )}
 
       <PageHeader
-        eyebrow="Administration"
+        eyebrow="Owner"
         title="User Management"
         description="Review access, contact details, and recent activity for everyone using the tournament app."
         icon={Users}
@@ -330,6 +330,7 @@ export function UserManagementPage() {
                           disabled={updatingId === u.uid}
                           className="text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40"
                         >
+                          <option value="owner">🔐 Owner</option>
                           <option value="admin">👑 Admin</option>
                           <option value="editor">✏️ Editor</option>
                           <option value="viewer">👀 Viewer</option>
@@ -436,9 +437,9 @@ export function UserManagementPage() {
       <div className="text-center space-y-1">
         <p className="text-xs text-slate-400 dark:text-slate-500">
           <Users size={14} className="inline mr-1" />
-          Users can request admin access from their Profile page. The first admin must be assigned via Firebase Console.
+          Users can request admin access from their Profile page. The first owner must be assigned via Firebase Console.
           <br />
-          Admins can promote or demote any other user.
+          Owners can promote or demote any other user.
         </p>
         <p className="text-xs text-slate-400 dark:text-slate-500">
           Users can add their phone number from their Profile page.

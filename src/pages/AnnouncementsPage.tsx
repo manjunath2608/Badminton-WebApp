@@ -1,6 +1,6 @@
 import { useParams } from 'react-router-dom';
 import { useAnnouncementStore } from '../stores/announcementStore';
-import { useAuth } from '../components/AuthProvider';
+import { useAuth } from '../components/AuthContext';
 import { usePermissions } from '../hooks/usePermissions';
 import { Card, CardHeader } from '../components/common/Card';
 import { Button } from '../components/common/Button';
@@ -16,7 +16,7 @@ import { useToastStore } from '../stores/toastStore';
 export function AnnouncementsPage() {
   const { id: tournamentId } = useParams<{ id: string }>();
   const { appUser } = useAuth();
-  const { canManageUsers } = usePermissions(); // admins only
+  const { canCreateTournament } = usePermissions();
   const { getAnnouncementsByTournament, addAnnouncement, deleteAnnouncement, togglePin } = useAnnouncementStore();
   const addToast = useToastStore((s) => s.addToast);
 
@@ -26,7 +26,7 @@ export function AnnouncementsPage() {
   if (!tournamentId) return null;
 
   const announcements = getAnnouncementsByTournament(tournamentId);
-  const isAdmin = canManageUsers;
+  const canPostAnnouncements = canCreateTournament;
 
   const handlePost = () => {
     if (!message.trim() || !appUser) return;
@@ -34,7 +34,7 @@ export function AnnouncementsPage() {
       tournamentId,
       message: message.trim(),
       authorId: appUser.uid,
-      authorName: appUser.displayName || appUser.email || 'Admin',
+      authorName: appUser.displayName || appUser.email || 'Organizer',
       isPinned: false,
     });
     setMessage('');
@@ -64,8 +64,8 @@ export function AnnouncementsPage() {
         meta={<HeaderChip>{announcements.length} announcement{announcements.length === 1 ? '' : 's'}</HeaderChip>}
       />
 
-      {/* Post form — admin only */}
-      {isAdmin && (
+      {/* Post form — owner/admin only */}
+      {canPostAnnouncements && (
         <Card>
           <CardHeader title="Post Announcement" subtitle="Broadcast a message to all tournament participants" />
           <div className="flex gap-3">
@@ -88,7 +88,7 @@ export function AnnouncementsPage() {
         <EmptyState
           icon={Megaphone}
           title="No announcements yet"
-          description={isAdmin ? 'Post an announcement to keep participants informed.' : 'Announcements from the organizer will appear here.'}
+          description={canPostAnnouncements ? 'Post an announcement to keep participants informed.' : 'Announcements from the organizer will appear here.'}
         />
       ) : (
         <div className="space-y-3">
@@ -109,8 +109,8 @@ export function AnnouncementsPage() {
                   <p className="text-sm text-slate-800 dark:text-slate-200 leading-relaxed whitespace-pre-wrap">{a.message}</p>
                 </div>
 
-                {/* Admin actions */}
-                {isAdmin && (
+                {/* Owner/admin actions */}
+                {canPostAnnouncements && (
                   <div className="flex items-center gap-1 shrink-0">
                     <button
                       onClick={() => handleTogglePin(a.id)}

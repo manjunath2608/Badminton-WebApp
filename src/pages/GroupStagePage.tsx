@@ -11,7 +11,7 @@ import { EmptyState } from '../components/common/EmptyState';
 import { ScrollableTable } from '../components/common/ScrollableTable';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
-import { Grid3X3, Play, CheckCircle, Users, Eye } from 'lucide-react';
+import { Grid3X3, Play, CheckCircle, Users, Eye, Clock } from 'lucide-react';
 import { ScoringModal } from '../components/ScoringModal';
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import { useKeyboardScoring } from '../hooks/useKeyboardScoring';
@@ -26,7 +26,7 @@ import { calculateMatchScore } from '../utils/scoring/badmintonRules';
 import { validateMatchSets } from '../utils/scoring/matchValidation';
 import { incompleteMatchMessage } from '../utils/scoring/scoreMessages';
 import { formatMatchSchedule, formatMatchScoreLine } from '../utils/formatters';
-import { SetScore, TournamentSettings } from '../types';
+import { Match, SetScore, TournamentSettings } from '../types';
 import { ensureArray } from '../utils/firebaseSanitize';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -37,6 +37,29 @@ const DEFAULT_GROUP_SETTINGS: TournamentSettings = {
   pairsAdvancingPerGroup: 1,
   thirdPlacePlayoff: true,
   numberOfGroups: 0,
+};
+
+const isPlayableGroupMatch = (match: Match) => match.status === 'scheduled' || match.status === 'in_progress';
+
+const compareScheduledMatches = (a: Match, b: Match, groupOrder: Map<string, number>) => {
+  const statusDelta = (a.status === 'in_progress' ? 0 : 1) - (b.status === 'in_progress' ? 0 : 1);
+  if (statusDelta !== 0) return statusDelta;
+
+  if (a.scheduledTime && b.scheduledTime && a.scheduledTime !== b.scheduledTime) {
+    return a.scheduledTime.localeCompare(b.scheduledTime);
+  }
+  if (a.scheduledTime !== b.scheduledTime) {
+    return a.scheduledTime ? -1 : 1;
+  }
+
+  const roundDelta = (a.round || 0) - (b.round || 0);
+  if (roundDelta !== 0) return roundDelta;
+
+  const groupDelta = (groupOrder.get(a.groupId || '') ?? Number.MAX_SAFE_INTEGER)
+    - (groupOrder.get(b.groupId || '') ?? Number.MAX_SAFE_INTEGER);
+  if (groupDelta !== 0) return groupDelta;
+
+  return a.createdAt.localeCompare(b.createdAt);
 };
 
 export function GroupStagePage() {
@@ -347,6 +370,80 @@ export function GroupStagePage() {
     (sum, g) => sum + getMatchesByGroup(g.id).filter(m => m.status === 'completed' || m.status === 'forfeit').length,
     0
   );
+  const groupOrder = new Map(groups.map((group, index) => [group.id, index]));
+  const nextPlayableMatchId = groups
+    .flatMap(group => getMatchesByGroup(group.id))
+    .filter(isPlayableGroupMatch)
+    .sort((a, b) => compareScheduledMatches(a, b, groupOrder))[0]?.id;
+
+  const renderOverviewNextMatch = (match: Match | undefined) => {
+    if (!match) return null;
+
+    const pair1 = getPair(match.pair1Id);
+    const pair2 = getPair(match.pair2Id);
+    const courtName = match.courtId ? courts.find(court => court.id === match.courtId)?.name : undefined;
+    const scheduleLabel = formatMatchSchedule(match.scheduledTime, courtName);
+    const scoreLine = formatMatchScoreLine(match.score.sets);
+    const hasScoreLine = scoreLine !== 'vs';
+    const isStageNext = match.id === nextPlayableMatchId;
+    const isLive = match.status === 'in_progress';
+
+    return (
+      <div className={`mt-4 rounded-xl border p-3 ${
+        isStageNext
+          ? 'border-primary-300 bg-primary-50/80 shadow-sm ring-1 ring-primary-200 dark:border-primary-700/70 dark:bg-primary-900/20 dark:ring-primary-800/70'
+          : 'border-slate-100 bg-slate-50/70 dark:border-slate-700/70 dark:bg-slate-900/30'
+      }`}>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="flex min-w-0 flex-1 gap-3">
+            <div className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+              isStageNext
+                ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/50 dark:text-primary-300'
+                : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+            }`}>
+              <Clock size={16} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant={isLive ? 'live' : isStageNext ? 'info' : 'default'} size="sm">
+                  {isLive ? 'Live' : isStageNext ? 'Up next' : 'Next'}
+                </Badge>
+                {scheduleLabel && (
+                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{scheduleLabel}</span>
+                )}
+              </div>
+              <div className="mt-2 min-w-0 text-sm font-semibold text-slate-900 dark:text-slate-100">
+                <div className={`truncate ${match.score.winnerId === match.pair1Id ? 'text-green-700 dark:text-green-400' : ''}`}>
+                  {pair1?.teamName || 'Team 1'}
+                </div>
+                <div className={`truncate ${match.score.winnerId === match.pair2Id ? 'text-green-700 dark:text-green-400' : ''}`}>
+                  {pair2?.teamName || 'Team 2'}
+                </div>
+              </div>
+              {hasScoreLine && (
+                <div className="mt-2 text-xs font-mono text-slate-500 dark:text-slate-400">{scoreLine}</div>
+              )}
+            </div>
+          </div>
+          {canEditScores ? (
+            <Button
+              size="sm"
+              variant={isLive ? 'success' : 'secondary'}
+              className="w-full sm:w-auto"
+              aria-label={`${isLive ? 'Continue scoring' : 'Score'} ${pair1?.teamName || 'Team 1'} vs ${pair2?.teamName || 'Team 2'}`}
+              onClick={() => openScoring(match.id)}
+            >
+              <Play size={12} /> {isLive ? 'Continue' : 'Score'}
+            </Button>
+          ) : (
+            <Badge variant="info" size="sm" className="self-start sm:self-center">
+              <Eye size={10} /> {isLive ? 'In Progress' : 'Pending'}
+            </Badge>
+          )}
+        </div>
+      </div>
+    );
+  };
 
   // Check if kill game should be shown (sets tied 1-1)
   const getShowKillGame = () => {
@@ -524,6 +621,9 @@ export function GroupStagePage() {
           {groups.map(group => {
             const ms = getMatchesByGroup(group.id);
             const st = groupStandingsCache.get(group.id) ?? [];
+            const groupNextMatch = ms
+              .filter(isPlayableGroupMatch)
+              .sort((a, b) => compareScheduledMatches(a, b, groupOrder))[0];
             return (
               <Card key={group.id}>
                 <CardHeader
@@ -549,6 +649,7 @@ export function GroupStagePage() {
                     </tr>
                   ))}</tbody>
                 </table>
+                {renderOverviewNextMatch(groupNextMatch)}
               </Card>
             );
           })}

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, useRef, ReactNode } from 'react';
+import { useEffect, useState, useRef, ReactNode } from 'react';
 import {
   User,
   onAuthStateChanged,
@@ -10,55 +10,42 @@ import {
   updateProfile,
 } from 'firebase/auth';
 import { ref, get, set, onValue, off } from 'firebase/database';
+import { AuthContext } from './AuthContext';
 import { getFirebaseAuth, getFirebaseDatabase, isFirebaseConfigured } from '../lib/firebase';
-import { AppUser } from '../types/auth';
-
-interface AuthContextValue {
-  /** Current Firebase user (null when not logged in) */
-  user: User | null;
-  /** Our enriched user profile with role */
-  appUser: AppUser | null;
-  /** Auth loading state */
-  loading: boolean;
-  /** Sign in with Google popup */
-  signInWithGoogle: () => Promise<void>;
-  /** Sign in with email/password */
-  signInWithEmail: (email: string, password: string) => Promise<void>;
-  /** Create account with email/password + display name */
-  signUpWithEmail: (email: string, password: string, displayName: string) => Promise<void>;
-  /** Sign out */
-  signOut: () => Promise<void>;
-  /** Whether Firebase Auth is configured */
-  isConfigured: boolean;
-  /** Auth error message */
-  error: string | null;
-  /** Clear error */
-  clearError: () => void;
-}
-
-const AuthContext = createContext<AuthContextValue>({
-  user: null,
-  appUser: null,
-  loading: true,
-  signInWithGoogle: async () => {},
-  signInWithEmail: async () => {},
-  signUpWithEmail: async () => {},
-  signOut: async () => {},
-  isConfigured: false,
-  error: null,
-  clearError: () => {},
-});
-
-export function useAuth() {
-  return useContext(AuthContext);
-}
+import { AppUser, normalizeUserRole } from '../types/auth';
 
 const googleProvider = new GoogleAuthProvider();
+
+function firebaseErrorDetails(err: unknown): { code?: string; message?: string } {
+  return err && typeof err === 'object' ? err as { code?: string; message?: string } : {};
+}
+
+async function bootstrapOwnerRole(uid: string, profile: AppUser): Promise<AppUser> {
+  if (profile.role !== 'admin') return profile;
+
+  const db = getFirebaseDatabase();
+  if (!db) return profile;
+
+  try {
+    const usersSnap = await get(ref(db, 'users'));
+    if (!usersSnap.exists()) return profile;
+
+    const users = Object.values(usersSnap.val() as Record<string, Partial<AppUser>>);
+    const ownerExists = users.some((candidate) => normalizeUserRole(candidate.role) === 'owner');
+    if (ownerExists) return profile;
+
+    await set(ref(db, `users/${uid}/role`), 'owner');
+    return { ...profile, role: 'owner' };
+  } catch (err) {
+    console.error('[Auth] Failed to bootstrap owner role:', err);
+    return profile;
+  }
+}
 
 /**
  * Fetches or creates a user profile in Firebase RTDB.
  * All new users get 'viewer' role. Admins must be promoted manually
- * (via Firebase Console or by an existing admin through User Management).
+ * (via Firebase Console or by an owner through User Management).
  *
  * @param pendingDisplayName - Optional override for displayName.
  *   Needed during email sign-up because onAuthStateChanged fires
@@ -83,8 +70,9 @@ async function getOrCreateUserProfile(user: User, pendingDisplayName?: string): 
   let snap;
   try {
     snap = await get(userRef);
-  } catch (err: any) {
-    console.error('[Auth] Failed to read user profile:', err?.code, err?.message);
+  } catch (err: unknown) {
+    const details = firebaseErrorDetails(err);
+    console.error('[Auth] Failed to read user profile:', details.code, details.message);
     // If read fails (permissions, network), try to create profile directly
     const newUser: AppUser = {
       uid: user.uid,
@@ -99,8 +87,9 @@ async function getOrCreateUserProfile(user: User, pendingDisplayName?: string): 
     try {
       await set(userRef, newUser);
       return newUser;
-    } catch (writeErr: any) {
-      console.error('[Auth] Failed to create user profile:', writeErr?.code, writeErr?.message);
+    } catch (writeErr: unknown) {
+      const details = firebaseErrorDetails(writeErr);
+      console.error('[Auth] Failed to create user profile:', details.code, details.message);
       return null;
     }
   }
@@ -114,12 +103,14 @@ async function getOrCreateUserProfile(user: User, pendingDisplayName?: string): 
       photoURL: safePhoto || existing.photoURL || null,
       email: safeEmail || existing.email || null,
       phoneNumber: existing.phoneNumber ?? null,
+      role: normalizeUserRole(existing.role),
       lastLoginAt: new Date().toISOString(),
     };
-    await set(userRef, updated).catch((err: any) =>
-      console.error('[Auth] Failed to update profile:', err?.code, err?.message)
-    );
-    return updated;
+    await set(userRef, updated).catch((err: unknown) => {
+      const details = firebaseErrorDetails(err);
+      console.error('[Auth] Failed to update profile:', details.code, details.message);
+    });
+    return bootstrapOwnerRole(user.uid, updated);
   }
 
   // New user — always gets viewer role
@@ -136,8 +127,9 @@ async function getOrCreateUserProfile(user: User, pendingDisplayName?: string): 
 
   try {
     await set(userRef, newUser);
-  } catch (err: any) {
-    console.error('[Auth] Failed to create new user profile:', err?.code, err?.message);
+  } catch (err: unknown) {
+    const details = firebaseErrorDetails(err);
+    console.error('[Auth] Failed to create new user profile:', details.code, details.message);
     return null;
   }
   return newUser;
@@ -165,23 +157,22 @@ function friendlyAuthError(code: string): string {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const configured = isFirebaseConfigured();
   const [user, setUser] = useState<User | null>(null);
   const [appUser, setAppUser] = useState<AppUser | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => configured);
   const [error, setError] = useState<string | null>(null);
-  const configured = isFirebaseConfigured();
   // Ref to store displayName during sign-up (before updateProfile completes)
   const pendingDisplayNameRef = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     if (!configured) {
-      setLoading(false);
       return;
     }
 
     const auth = getFirebaseAuth();
     if (!auth) {
-      setLoading(false);
+      queueMicrotask(() => setLoading(false));
       return;
     }
 
@@ -224,7 +215,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 displayName: data.displayName ?? firebaseUser.displayName ?? null,
                 photoURL: data.photoURL ?? firebaseUser.photoURL ?? null,
                 phoneNumber: data.phoneNumber ?? null,
-                role: data.role || 'viewer',
+                role: normalizeUserRole(data.role),
                 createdAt: data.createdAt || new Date().toISOString(),
                 lastLoginAt: data.lastLoginAt || new Date().toISOString(),
               };
@@ -252,9 +243,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setError(null);
     try {
       await signInWithPopup(auth, googleProvider);
-    } catch (err: any) {
-      console.error('Google sign-in error:', err?.code, err?.message);
-      setError(friendlyAuthError(err?.code || ''));
+    } catch (err: unknown) {
+      const details = firebaseErrorDetails(err);
+      console.error('Google sign-in error:', details.code, details.message);
+      setError(friendlyAuthError(details.code || ''));
     }
   };
 
@@ -264,9 +256,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setError(null);
     try {
       await signInWithEmailAndPassword(auth, email, password);
-    } catch (err: any) {
-      console.error('Email sign-in error:', err?.code, err?.message);
-      setError(friendlyAuthError(err?.code || ''));
+    } catch (err: unknown) {
+      const details = firebaseErrorDetails(err);
+      console.error('Email sign-in error:', details.code, details.message);
+      setError(friendlyAuthError(details.code || ''));
     }
   };
 
@@ -287,10 +280,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const profileRef = ref(db, `users/${cred.user.uid}/displayName`);
         await set(profileRef, displayName).catch(console.error);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       pendingDisplayNameRef.current = undefined; // Clear on error
-      console.error('Email sign-up error:', err?.code, err?.message);
-      setError(friendlyAuthError(err?.code || ''));
+      const details = firebaseErrorDetails(err);
+      console.error('Email sign-up error:', details.code, details.message);
+      setError(friendlyAuthError(details.code || ''));
     }
   };
 

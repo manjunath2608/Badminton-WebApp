@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
 import { useNotificationStore } from '../stores/notificationStore';
-import { useAuth } from './AuthProvider';
+import { useAuth } from './AuthContext';
 import { AdminRequest } from '../types/auth';
 import { subscribeToPendingRequests, approveAdminRequest, denyAdminRequest } from '../stores/adminRequestStore';
 import { Bell, BellOff, Volume2, VolumeX, Check, ShieldCheck, X as XIcon } from 'lucide-react';
@@ -16,17 +16,14 @@ export function NotificationBell() {
   const [pendingRequests, setPendingRequests] = useState<AdminRequest[]>([]);
   const [processingUid, setProcessingUid] = useState<string | null>(null);
 
-  const isAdmin = appUser?.role === 'admin';
+  const isOwner = appUser?.role === 'owner';
 
-  // Subscribe to pending admin requests (admins only)
+  // Subscribe to pending admin requests (owners only)
   useEffect(() => {
-    if (!isAdmin) {
-      setPendingRequests([]);
-      return;
-    }
+    if (!isOwner) return;
     const unsub = subscribeToPendingRequests(setPendingRequests);
     return unsub;
-  }, [isAdmin]);
+  }, [isOwner]);
 
   const handleApprove = async (uid: string) => {
     if (!appUser) return;
@@ -43,7 +40,8 @@ export function NotificationBell() {
   };
 
   const unreadCount = tid ? getUnreadCount(tid) : 0;
-  const totalBadge = unreadCount + (isAdmin ? pendingRequests.length : 0);
+  const visiblePendingRequests = isOwner ? pendingRequests : [];
+  const totalBadge = unreadCount + visiblePendingRequests.length;
   const tournamentNotifs = tid ? notifications.filter((n) => n.tournamentId === tid).slice(0, 20) : [];
 
   // Calculate fixed position for dropdown based on bell button location
@@ -141,15 +139,15 @@ export function NotificationBell() {
             </div>
           </div>
 
-          {/* Admin request alerts (admins only) */}
-          {isAdmin && pendingRequests.length > 0 && (
+          {/* Admin request alerts (owners only) */}
+          {visiblePendingRequests.length > 0 && (
             <div className="border-b border-slate-100 dark:border-slate-700">
               <div className="px-4 py-2 bg-amber-50 dark:bg-amber-900/20">
                 <span className="text-xs font-semibold text-amber-700 dark:text-amber-400 uppercase tracking-wider">
-                  🛡️ Admin Requests ({pendingRequests.length})
+                  🛡️ Admin Requests ({visiblePendingRequests.length})
                 </span>
               </div>
-              {pendingRequests.map((r) => (
+              {visiblePendingRequests.map((r) => (
                 <div key={r.uid} className="px-4 py-3 border-b border-slate-50 dark:border-slate-700/50 bg-amber-50/30 dark:bg-amber-900/10">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex-1 min-w-0">
@@ -186,7 +184,7 @@ export function NotificationBell() {
 
           {/* Notification list */}
           <div className="overflow-y-auto max-h-72">
-            {tournamentNotifs.length === 0 && pendingRequests.length === 0 ? (
+            {tournamentNotifs.length === 0 && visiblePendingRequests.length === 0 ? (
               <div className="text-center py-8 text-slate-400 dark:text-slate-500 text-sm">
                 {tid ? 'No notifications yet' : 'No notifications — open a tournament to see match updates'}
               </div>

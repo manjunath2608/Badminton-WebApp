@@ -2,12 +2,13 @@
  * Role-based permission system for Shuttle Smashers Tournament
  *
  * Roles:
- * - admin:   Full access. Can create/delete tournaments, manage users, change settings.
+ * - owner:   Full access. Can manage users and all tournament operations.
+ * - admin:   Tournament admin. Can create/delete tournaments and change settings.
  * - editor:  Can enter and edit scores, manage registrations, and assign groups.
  * - viewer:  Read-only. Can view tournaments, scores, stats, and scoreboard.
  */
 
-export type UserRole = 'admin' | 'editor' | 'viewer';
+export type UserRole = 'owner' | 'admin' | 'editor' | 'viewer';
 
 export interface AppUser {
   uid: string;
@@ -49,10 +50,10 @@ export const ROLE_PERMISSIONS: Record<UserRole, {
   canViewTournament: boolean;
   canShareTournament: boolean;
 }> = {
-  admin: {
-    label: 'Admin',
-    emoji: '👑',
-    description: 'Full access — create tournaments, manage users, enter scores',
+  owner: {
+    label: 'Owner',
+    emoji: '🔐',
+    description: 'Full access — manage users, roles, and tournaments',
     canCreateTournament: true,
     canDeleteTournament: true,
     canEditSettings: true,
@@ -62,6 +63,22 @@ export const ROLE_PERMISSIONS: Record<UserRole, {
     canManageKnockout: true,
     canManageCourts: true,
     canManageUsers: true,
+    canViewTournament: true,
+    canShareTournament: true,
+  },
+  admin: {
+    label: 'Admin',
+    emoji: '👑',
+    description: 'Tournament admin — create tournaments, settings, teams, scores, courts',
+    canCreateTournament: true,
+    canDeleteTournament: true,
+    canEditSettings: true,
+    canManageTeams: true,
+    canEditScores: true,
+    canManageGroups: true,
+    canManageKnockout: true,
+    canManageCourts: true,
+    canManageUsers: false,
     canViewTournament: true,
     canShareTournament: true,
   },
@@ -98,3 +115,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, {
     canShareTournament: false,
   },
 };
+
+export function normalizeUserRole(role: unknown): UserRole {
+  return typeof role === 'string' && role in ROLE_PERMISSIONS ? (role as UserRole) : 'viewer';
+}

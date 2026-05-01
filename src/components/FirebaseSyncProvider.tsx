@@ -1,6 +1,6 @@
 import { createContext, useContext, ReactNode } from 'react';
 import { useFirebaseSync, SyncStatus } from '../hooks/useFirebaseSync';
-import { useAuth } from './AuthProvider';
+import { useAuth } from './AuthContext';
 
 const SyncContext = createContext<SyncStatus>('offline');
 

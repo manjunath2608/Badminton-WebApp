@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useAuth } from '../components/AuthProvider';
+import { useAuth } from '../components/AuthContext';
 import { Card, CardHeader } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
@@ -27,7 +27,7 @@ export function ProfilePage() {
   useEffect(() => {
     const uid = appUser?.uid || user?.uid;
     const role = appUser?.role;
-    if (uid && role !== 'admin') {
+    if (uid && role !== 'admin' && role !== 'owner') {
       getMyAdminRequest(uid).then(setAdminReq);
     }
   }, [appUser?.uid, appUser?.role, user?.uid]);
@@ -43,6 +43,7 @@ export function ProfilePage() {
   const roleInfo = displayRole ? ROLE_PERMISSIONS[displayRole] : null;
   const hasProfile = !!appUser;
   const phoneValue = phone ?? appUser?.phoneNumber ?? '';
+  const canRequestAdmin = displayRole !== 'admin' && displayRole !== 'owner';
 
   const handleSignOut = async () => {
     await signOut();
@@ -64,7 +65,7 @@ export function ProfilePage() {
     setSubmittingReq(true);
     const result = await submitAdminRequest(requestUser);
     if (result.ok) {
-      addToast({ type: 'success', message: 'Admin access requested! An admin will review it.' });
+      addToast({ type: 'success', message: 'Admin access requested! An owner will review it.' });
       setAdminReq({ uid: requestUser.uid, displayName: requestUser.displayName, email: requestUser.email, status: 'pending', requestedAt: new Date().toISOString() });
     } else {
       addToast({ type: 'error', message: result.error || 'Failed to submit request' });
@@ -121,7 +122,7 @@ export function ProfilePage() {
               <div>
                 <p className="font-medium text-amber-800 dark:text-amber-300 text-sm">Profile not fully synced</p>
                 <p className="text-xs text-amber-600 dark:text-amber-400 mt-0.5">
-                  Your profile hasn't synced with the database yet. You can still request admin access below. An admin can grant you permissions from User Management.
+                  Your profile hasn't synced with the database yet. You can still request admin access below. An owner can grant you permissions from User Management.
                 </p>
               </div>
             </div>
@@ -151,7 +152,7 @@ export function ProfilePage() {
                 </p>
                 <div className="mt-1">
                   {roleInfo ? (
-                    <Badge variant={displayRole === 'admin' ? 'purple' : displayRole === 'editor' ? 'warning' : 'info'}>
+                    <Badge variant={displayRole === 'owner' || displayRole === 'admin' ? 'purple' : displayRole === 'editor' ? 'warning' : 'info'}>
                       {roleInfo.emoji} {roleInfo.label}
                     </Badge>
                   ) : (
@@ -192,7 +193,7 @@ export function ProfilePage() {
 
           {/* Phone Number Card */}
           <Card>
-            <CardHeader title="Contact Info" subtitle="Add your phone number so tournament admins can reach you" />
+            <CardHeader title="Contact Info" subtitle="Add your phone number so tournament organizers can reach you" />
             <div className="flex gap-3">
               <div className="flex-1 relative">
                 <Phone size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -242,10 +243,10 @@ export function ProfilePage() {
             </Card>
           )}
 
-          {/* Request Admin Access — show for non-admin users (or when profile not synced) */}
-          {displayRole !== 'admin' && (
+          {/* Request Admin Access — show for non-admin, non-owner users */}
+          {canRequestAdmin && (
             <Card>
-              <CardHeader title="Admin Access" subtitle="Request elevated permissions to manage tournaments and users" />
+              <CardHeader title="Admin Access" subtitle="Request elevated permissions to manage tournaments" />
               {!adminReq || adminReq.status === 'denied' ? (
                 <div className="space-y-3">
                   {adminReq?.status === 'denied' && (
@@ -257,7 +258,7 @@ export function ProfilePage() {
                   <div className="flex items-center gap-3">
                     <ShieldCheck size={20} className="text-slate-400 dark:text-slate-500 shrink-0" />
                     <p className="text-sm text-slate-600 dark:text-slate-400">
-                      Admin access lets you create tournaments, manage users, and edit all settings. An existing admin will review your request.
+                      Admin access lets you create tournaments and edit tournament settings. An owner will review your request.
                     </p>
                   </div>
                   <Button onClick={handleRequestAdmin} loading={submittingReq} disabled={submittingReq}>
