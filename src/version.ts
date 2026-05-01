@@ -1,6 +1,16 @@
-export const APP_VERSION = '8.3.4';
-export const BUILD_DATE = '2026-04-30';
+export const APP_VERSION = '9.0';
+export const BUILD_DATE = '2026-05-01';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '9.0',
+    date: '2026-05-01',
+    changes: [
+      'User Management now waits for the owner profile before subscribing to users, preventing false empty lists after role/profile refreshes',
+      'The current owner remains visible if Firebase briefly returns an empty user-list snapshot during startup',
+      'Added User Management regression tests for owner-profile readiness and empty initial snapshots',
+      'Public spectator Firebase sync remains read-only, with public route and Firebase rules coverage for scoreboard/print data',
+    ],
+  },
   {
     version: '8.3.4',
     date: '2026-04-30',

@@ -35,7 +35,10 @@ export async function updateUserRole(uid: string, role: UserRole): Promise<boole
 }
 
 /** Subscribe to real-time user list updates */
-export function subscribeToUsers(callback: (users: AppUser[]) => void): () => void {
+export function subscribeToUsers(
+  callback: (users: AppUser[]) => void,
+  onError?: (error: unknown) => void
+): () => void {
   const db = getFirebaseDatabase();
   if (!db) return () => {};
 
@@ -55,7 +58,11 @@ export function subscribeToUsers(callback: (users: AppUser[]) => void): () => vo
     },
     (err) => {
       console.error('Failed to subscribe to users:', err);
-      callback([]);
+      if (onError) {
+        onError(err);
+      } else {
+        callback([]);
+      }
     }
   );
 

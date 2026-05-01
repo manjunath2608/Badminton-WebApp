@@ -7,7 +7,7 @@ import { Button } from '../components/common/Button';
 import { ToastContainer } from '../components/common/Toast';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
 import { AppUser, AdminRequest, UserRole, ROLE_PERMISSIONS } from '../types/auth';
-import { getAllUsers, updateUserRole } from '../stores/authStore';
+import { getAllUsers, subscribeToUsers, updateUserRole } from '../stores/authStore';
 import { subscribeToPendingRequests, approveAdminRequest, denyAdminRequest } from '../stores/adminRequestStore';
 import { useToastStore } from '../stores/toastStore';
 import { formatDistanceToNow } from 'date-fns';
@@ -28,6 +28,13 @@ function formatRelativeTimestamp(value?: string | null): string | null {
 
 function sortUsersByCreatedAt(users: AppUser[]): AppUser[] {
   return [...users].sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
+}
+
+function includeCurrentOwner(users: AppUser[], currentOwner: AppUser | null | undefined): AppUser[] {
+  if (!currentOwner || currentOwner.role !== 'owner') return sortUsersByCreatedAt(users);
+
+  const hasCurrentOwner = users.some((user) => user.uid === currentOwner.uid);
+  return sortUsersByCreatedAt(hasCurrentOwner ? users : [currentOwner, ...users]);
 }
 
 function userLoadErrorMessage(error: unknown): string {
@@ -58,11 +65,13 @@ export function UserManagementPage() {
   const isStandalone = !tournamentId;
 
   async function loadUsers() {
+    if (appUser?.role !== 'owner') return;
+
     setLoading(true);
     setLoadError(null);
     try {
       const all = await getAllUsers();
-      setUsers(sortUsersByCreatedAt(all));
+      setUsers(includeCurrentOwner(all, appUser));
     } catch (error) {
       console.error('Failed to load users:', error);
       setUsers([]);
@@ -73,31 +82,32 @@ export function UserManagementPage() {
   }
 
   useEffect(() => {
-    let cancelled = false;
-
-    async function loadInitialUsers() {
-      setLoading(true);
+    if (appUser?.role !== 'owner') {
+      setUsers([]);
+      setLoading(false);
       setLoadError(null);
-      try {
-        const all = await getAllUsers();
-        if (cancelled) return;
-        setUsers(sortUsersByCreatedAt(all));
-      } catch (error) {
-        if (cancelled) return;
-        console.error('Failed to load users:', error);
-        setUsers([]);
-        setLoadError(userLoadErrorMessage(error));
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
+      return;
     }
 
-    void loadInitialUsers();
+    setLoading(true);
+    setLoadError(null);
 
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    const unsubscribe = subscribeToUsers(
+      (all) => {
+        setUsers(includeCurrentOwner(all, appUser));
+        setLoading(false);
+        setLoadError(null);
+      },
+      (error) => {
+        console.error('Failed to subscribe to users:', error);
+        setUsers([]);
+        setLoadError(userLoadErrorMessage(error));
+        setLoading(false);
+      }
+    );
+
+    return unsubscribe;
+  }, [appUser]);
 
   // Subscribe to pending admin requests
   useEffect(() => {
