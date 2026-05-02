@@ -8,7 +8,7 @@ import { Card, CardHeader } from '../components/common/Card';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
-import { Users, Trophy, Grid3X3, Timer, ArrowRight, Monitor, Printer, Share2, History, Download, Link as LinkIcon, Megaphone, LayoutDashboard, CalendarClock, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { Users, Trophy, Grid3X3, Timer, ArrowRight, Monitor, Printer, Share2, History, Download, Link as LinkIcon, Megaphone, LayoutDashboard, CalendarClock, CheckCircle2, AlertTriangle, Wrench } from 'lucide-react';
 import { formatMatchSchedule, formatMatchScoreLine, formatTournamentStatus, formatStageName, formatCourtStatus, formatMatchStatus } from '../utils/formatters';
 import { useConflictDetection } from '../hooks/useConflictDetection';
 import { ConflictBanner } from '../components/ConflictBanner';
@@ -22,6 +22,7 @@ import { getDisplayableTournamentMatches, getTournamentPlacementSummary } from '
 import { deriveTournamentStatus } from '../utils/tournamentProgress';
 import { ensureArray } from '../utils/firebaseSanitize';
 import { usePermissions } from '../hooks/usePermissions';
+import { buildTournamentHealthReport, getTournamentHealthRepairPlan } from '../utils/tournamentHealth';
 
 export function DashboardPage() {
   const { id: tid } = useParams<{ id: string }>();
@@ -31,10 +32,11 @@ export function DashboardPage() {
   const { getPairsByTournament, getPair } = usePairStore();
   const { getGroupsByTournament } = useGroupStore();
   const { getCourtsByTournament } = useCourtStore();
+  const clearStaleCourtAssignment = useCourtStore((s) => s.clearStaleCourtAssignment);
 
   const { conflicts, resolveConflict, dismissConflict } = useConflictDetection(tid || '');
   const addToast = useToastStore((s) => s.addToast);
-  const { canManageTeams, canManageGroups, canManageKnockout, canEditScores, canShareTournament, canCreateTournament } = usePermissions();
+  const { canManageTeams, canManageGroups, canManageKnockout, canManageCourts, canEditScores, canShareTournament, canCreateTournament } = usePermissions();
 
   if (!tid || !tournament) return null;
 
@@ -48,6 +50,24 @@ export function DashboardPage() {
   const pairs = getPairsByTournament(tid);
   const allTournamentMatches = getMatchesByTournament(tid);
   const pairNames = new Map(pairs.map((pair) => [pair.id, pair.teamName]));
+  const healthReport = buildTournamentHealthReport({
+    tournament,
+    pairs,
+    matches: allTournamentMatches,
+    groups,
+    courts,
+  });
+  const healthRepairPlan = getTournamentHealthRepairPlan(healthReport);
+  const topHealthIssues = healthReport.issues.slice(0, 5);
+
+  const handleRepairHealth = () => {
+    if (healthRepairPlan.courtIdsToClear.length === 0) return;
+    healthRepairPlan.courtIdsToClear.forEach((courtId) => clearStaleCourtAssignment(courtId));
+    addToast({
+      type: 'success',
+      message: `${healthRepairPlan.courtIdsToClear.length} stale court assignment${healthRepairPlan.courtIdsToClear.length === 1 ? '' : 's'} repaired`,
+    });
+  };
 
   const groupIdSet = new Set(groups.map((g) => g.id));
   const groupMatchIdSet = new Set<string>();
@@ -405,6 +425,67 @@ export function DashboardPage() {
           </div>
         </Card>
       )}
+
+      <Card className={healthReport.isHealthy ? 'border-green-100 dark:border-green-900/50' : 'border-amber-200 dark:border-amber-800/60'}>
+        <CardHeader
+          title="Tournament Health"
+          subtitle={healthReport.isHealthy
+            ? 'No broken references or stale court locks detected.'
+            : 'Integrity checks for teams, matches, groups, courts, and bracket references.'}
+          action={healthRepairPlan.courtIdsToClear.length > 0 && canManageCourts ? (
+            <Button size="sm" variant="secondary" onClick={handleRepairHealth}>
+              <Wrench size={13} /> Repair safe issues
+            </Button>
+          ) : undefined}
+        />
+
+        <div className="grid gap-3 sm:grid-cols-4">
+          <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 dark:border-slate-700 dark:bg-slate-900/30">
+            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">Status</div>
+            <div className={`mt-1 text-sm font-bold ${healthReport.isHealthy ? 'text-green-700 dark:text-green-400' : 'text-amber-700 dark:text-amber-300'}`}>
+              {healthReport.isHealthy ? 'Healthy' : 'Needs attention'}
+            </div>
+          </div>
+          <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 dark:border-slate-700 dark:bg-slate-900/30">
+            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">Critical</div>
+            <div className="mt-1 text-sm font-bold text-red-600 dark:text-red-400">{healthReport.criticalCount}</div>
+          </div>
+          <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 dark:border-slate-700 dark:bg-slate-900/30">
+            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">Warnings</div>
+            <div className="mt-1 text-sm font-bold text-amber-600 dark:text-amber-300">{healthReport.warningCount}</div>
+          </div>
+          <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 dark:border-slate-700 dark:bg-slate-900/30">
+            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">Safe Repairs</div>
+            <div className="mt-1 text-sm font-bold text-primary-600 dark:text-primary-400">{healthReport.repairableCount}</div>
+          </div>
+        </div>
+
+        {topHealthIssues.length > 0 && (
+          <div className="mt-4 space-y-2">
+            {topHealthIssues.map((item) => (
+              <div key={item.id} className="flex items-start gap-3 rounded-xl border border-slate-100 bg-white/70 p-3 dark:border-slate-700 dark:bg-slate-900/30">
+                {item.severity === 'critical' ? (
+                  <AlertTriangle size={17} className="mt-0.5 shrink-0 text-red-500 dark:text-red-400" />
+                ) : (
+                  <AlertTriangle size={17} className="mt-0.5 shrink-0 text-amber-500 dark:text-amber-300" />
+                )}
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">{item.title}</span>
+                    {item.repairAction && <Badge variant="info" size="sm">Repairable</Badge>}
+                  </div>
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{item.detail}</p>
+                </div>
+              </div>
+            ))}
+            {healthReport.issues.length > topHealthIssues.length && (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                +{healthReport.issues.length - topHealthIssues.length} more issue{healthReport.issues.length - topHealthIssues.length === 1 ? '' : 's'} detected.
+              </p>
+            )}
+          </div>
+        )}
+      </Card>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 animate-stagger">
         {stats.map(s => (

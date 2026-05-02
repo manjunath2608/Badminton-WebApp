@@ -25,6 +25,7 @@ import { formatMatchSchedule, formatMatchScoreLine } from '../utils/formatters';
 import { SetScore } from '../types';
 import { ensureArray } from '../utils/firebaseSanitize';
 import { getKnockoutStageGate } from '../utils/tournamentStageGates';
+import { getMatchScoreRevision } from '../utils/scoreRevision';
 
 interface Props {
   tournamentId: string;
@@ -51,6 +52,7 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
   const es = (): SetScore => ({ pair1Points: 0, pair2Points: 0, isComplete: false });
   const [sets, setSets] = useState<SetScore[]>([es()]);
   const [initialScoringSets, setInitialScoringSets] = useState<SetScore[]>([]);
+  const [scoringBaseRevision, setScoringBaseRevision] = useState<string | null>(null);
   const [showDiscardScoreConfirm, setShowDiscardScoreConfirm] = useState(false);
   const [activeSetIndex, setActiveSetIndex] = useState(0);
   const effectiveSettings = parentTournament?.settings ?? tournament.settings;
@@ -125,9 +127,12 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
     const nextSets = m && safeSets.length > 0 ? safeSets.map(s => ({ ...s })) : [es()];
     setSets(nextSets);
     setInitialScoringSets(nextSets.map(set => ({ ...set })));
+    let currentMatch = m;
     if (m?.status === 'scheduled') {
       startMatch(mid);
+      currentMatch = getMatch(mid) || m;
     }
+    setScoringBaseRevision(currentMatch ? getMatchScoreRevision(currentMatch) : null);
     setScoreErrors([]);
     setActiveSetIndex(0);
     setScoringId(mid);
@@ -140,6 +145,7 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
     }
     setScoreErrors([]);
     setScoringId(null);
+    setScoringBaseRevision(null);
     setInitialScoringSets([]);
     setShowDiscardScoreConfirm(false);
   };
@@ -148,6 +154,10 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
     if (!scoringId || !tournament) return;
     const m = getMatch(scoringId);
     if (!m) return;
+    if (scoringBaseRevision && getMatchScoreRevision(m) !== scoringBaseRevision) {
+      setScoreErrors(['This match changed on another device. Close and reopen the score entry before saving.']);
+      return;
+    }
 
     // For knockout RR, use single-set scoring (no kill game)
     const rrSettings = {
@@ -181,6 +191,7 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
       addToast({ type: 'success', message: '🏆 Tournament complete!' });
     }
     setScoringId(null);
+    setScoringBaseRevision(null);
     setInitialScoringSets([]);
     if (nextMatchId) {
       setTimeout(() => openScoring(nextMatchId), 0);
@@ -239,6 +250,9 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
   const champion = podium.length > 0 ? podium[0] : null;
 
   const scoringMatch = scoringId ? getMatch(scoringId) : null;
+  const scoreConflictWarning = scoringMatch && scoringBaseRevision && getMatchScoreRevision(scoringMatch) !== scoringBaseRevision
+    ? 'This match changed on another device. Close and reopen the score entry before saving.'
+    : undefined;
   const nextScoringMatchId = scoringId ? getNextScoringMatchId(scoringId) : undefined;
 
   return (
@@ -403,6 +417,8 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
         onSaveAndNext={nextScoringMatchId ? () => saveScore({ openNext: true }) : undefined}
         hasNextMatch={!!nextScoringMatchId}
         scoreErrors={scoreErrors}
+        conflictWarning={scoreConflictWarning}
+        saveDisabled={!!scoreConflictWarning}
       />
 
       <ConfirmDialog

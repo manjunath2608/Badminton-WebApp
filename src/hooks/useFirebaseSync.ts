@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ref, onValue, set } from 'firebase/database';
+import { ref, onValue, set, update } from 'firebase/database';
 import type { Database } from 'firebase/database';
 import { getFirebaseDatabase, isFirebaseConfigured } from '../lib/firebase';
 import { useTournamentStore } from '../stores/tournamentStore';
@@ -227,6 +227,7 @@ export function useFirebaseSync({
 }: FirebaseSyncOptions = {}) {
   const [status, setStatus] = useState<SyncStatus>('disconnected');
   const debounceTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const pendingChildWrites = useRef<Record<string, unknown>>({});
   const isRemoteUpdate = useRef(false);
   const initialized = useRef(false);
   const queueStatusUpdate = (next: SyncStatus) => {
@@ -244,6 +245,7 @@ export function useFirebaseSync({
     if (!enabled) {
       Object.values(debounceTimers.current).forEach(clearTimeout);
       debounceTimers.current = {};
+      pendingChildWrites.current = {};
       isRemoteUpdate.current = false;
 
       if (clearOnDisable) {
@@ -516,6 +518,11 @@ export function useFirebaseSync({
     }
 
     function debouncedSync(key: string, path: string, data: unknown, database: Database) {
+      if (childWriteKeys.includes(key as SyncStoreKey) && isRecord(data)) {
+        debouncedChildPatchSync(key as SyncStoreKey, path, data, database);
+        return;
+      }
+
       if (debounceTimers.current[key]) {
         clearTimeout(debounceTimers.current[key]);
       }
@@ -525,6 +532,29 @@ export function useFirebaseSync({
           .then(() => setStatus('synced'))
           .catch((err) => {
             console.error(`Firebase sync error for ${key}:`, err);
+            setStatus('disconnected');
+          });
+      }, 300);
+    }
+
+    function debouncedChildPatchSync(key: SyncStoreKey, path: string, data: Record<string, unknown>, database: Database) {
+      Object.entries(data).forEach(([childId, childValue]) => {
+        pendingChildWrites.current[`${path}/${childId}`] = stripUndefined(childValue);
+      });
+
+      if (debounceTimers.current.__childBatch) {
+        clearTimeout(debounceTimers.current.__childBatch);
+      }
+
+      setStatus('syncing');
+      debounceTimers.current.__childBatch = setTimeout(() => {
+        const updates = pendingChildWrites.current;
+        pendingChildWrites.current = {};
+
+        update(ref(database), updates)
+          .then(() => setStatus('synced'))
+          .catch((err) => {
+            console.error(`Firebase atomic child sync error for ${key}:`, err);
             setStatus('disconnected');
           });
       }, 300);
@@ -582,6 +612,7 @@ export function useFirebaseSync({
       unsubscribers.forEach(fn => fn());
       storeUnsubscribers.forEach(fn => fn());
       Object.values(debounceTimers.current).forEach(clearTimeout);
+      pendingChildWrites.current = {};
     };
   }, [enabled, pendingAuth, clearOnDisable, readOnly, writableKeys, childWriteKeys, publicTournamentId, replacePublicSnapshots]);
 

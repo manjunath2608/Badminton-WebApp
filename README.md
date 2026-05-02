@@ -93,6 +93,12 @@ Public scoreboard and print links read from `publicTournaments/{tournamentId}`. 
 
 The public mirror intentionally includes live tournament essentials only: tournament metadata, team names, matches, groups, courts, and announcement text. It does not include Firebase user profiles, player phone numbers, player emails, private player names, or score history.
 
+### Tournament Health
+
+The dashboard includes a Tournament Health panel that checks for broken cross-record references before they become event-day blockers. It currently detects missing teams, detached group matches, invalid court references, stale court locks, double-booked live courts, bracket slots that point to missing records, and completed tournaments with open matches.
+
+Only low-risk repairs are automatic. The current safe repair clears stale court locks without changing match results or incrementing `matchesPlayed`.
+
 ## Testing
 
 The test suite covers:
@@ -103,6 +109,7 @@ The test suite covers:
 - Zustand stores
 - Firebase sanitization
 - Role helpers
+- Tournament health diagnostics
 - Firebase Realtime Database rules
 - Key UI flows such as user management, scoring modal, and registration gating
 
@@ -139,4 +146,5 @@ Make sure the Firebase environment variables are configured in the hosting provi
 - Public spectator routes are read-only.
 - Anonymous users can read only sanitized `publicTournaments/{id}` snapshots; private tournament collections require authentication.
 - If a public link shows stale or missing data after a rules/model deploy, open the tournament once as an owner or admin so the app republishes the public snapshot.
+- Score entry blocks stale saves if another device changes that match while the modal is open.
 - Do not enable unavailable formats until their full user-facing flows are complete and covered by tests.

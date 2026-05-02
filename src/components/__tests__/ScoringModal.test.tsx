@@ -113,4 +113,24 @@ describe('ScoringModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save & Next' }));
     expect(onSaveAndNext).toHaveBeenCalledTimes(1);
   });
+
+  it('blocks save actions when a score conflict warning is active', () => {
+    const onSave = vi.fn();
+    const onSaveAndNext = vi.fn();
+    render(
+      <ScoringModal
+        {...makeProps({
+          onSave,
+          onSaveAndNext,
+          hasNextMatch: true,
+          saveDisabled: true,
+          conflictWarning: 'This match changed on another device.',
+        })}
+      />,
+    );
+
+    expect(screen.getByText(/changed on another device/i)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save Score' }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByRole('button', { name: 'Save & Next' }).hasAttribute('disabled')).toBe(true);
+  });
 });

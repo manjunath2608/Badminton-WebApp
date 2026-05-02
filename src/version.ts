@@ -1,6 +1,17 @@
-export const APP_VERSION = '9.4.0';
+export const APP_VERSION = '9.5.0';
 export const BUILD_DATE = '2026-05-02';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '9.5.0',
+    date: '2026-05-02',
+    changes: [
+      'Phase 3 reliability: Dashboard now includes Tournament Health diagnostics for broken team, match, group, court, and bracket references',
+      'Stale court locks can now be safely repaired from the dashboard without inflating matches-played counts',
+      'Score entry now blocks stale modal saves when a match changes on another device before the organizer saves',
+      'Role-scoped child Firebase writes are batched into atomic multi-location updates for event-day scorekeeper/editor sync paths',
+      'Added regression coverage for tournament health checks, stale court repair, and score-conflict save blocking',
+    ],
+  },
   {
     version: '9.4.0',
     date: '2026-05-02',

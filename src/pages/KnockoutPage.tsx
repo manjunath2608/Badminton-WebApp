@@ -25,6 +25,7 @@ import { KnockoutRoundRobinView } from './KnockoutRoundRobinView';
 import { usePermissions } from '../hooks/usePermissions';
 import { shouldUseRoundRobinKnockout } from '../utils/tournamentFormats';
 import { getKnockoutStageGate } from '../utils/tournamentStageGates';
+import { getMatchScoreRevision } from '../utils/scoreRevision';
 import type { StageGate } from '../utils/tournamentStageGates';
 
 export function KnockoutPage() {
@@ -203,6 +204,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   const es = (): SetScore => ({ pair1Points: 0, pair2Points: 0, isComplete: false });
   const [sets, setSets] = useState<SetScore[]>([es(), es(), es()]);
   const [initialScoringSets, setInitialScoringSets] = useState<SetScore[]>([]);
+  const [scoringBaseRevision, setScoringBaseRevision] = useState<string | null>(null);
   const [showDiscardScoreConfirm, setShowDiscardScoreConfirm] = useState(false);
   const [activeSetIndex, setActiveSetIndex] = useState(0);
   const baseSettings = parentTournament?.settings ?? tournament.settings;
@@ -384,9 +386,12 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     const nextSets = m && safeSets.length > 0 ? normalizeSets(safeSets) : createEmptySets();
     setSets(nextSets);
     setInitialScoringSets(nextSets.map((set) => ({ ...set })));
+    let currentMatch = m;
     if (m?.status === 'scheduled') {
       startMatch(mid);
+      currentMatch = getMatch(mid) || m;
     }
+    setScoringBaseRevision(currentMatch ? getMatchScoreRevision(currentMatch) : null);
     setScoreErrors([]);
     setActiveSetIndex(0);
     setScoringId(mid);
@@ -399,6 +404,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     }
     setScoreErrors([]);
     setScoringId(null);
+    setScoringBaseRevision(null);
     setInitialScoringSets([]);
     setShowDiscardScoreConfirm(false);
   };
@@ -407,6 +413,10 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     if (!scoringId || !bracket || !tournament) return;
     const m = getMatch(scoringId);
     if (!m) return;
+    if (scoringBaseRevision && getMatchScoreRevision(m) !== scoringBaseRevision) {
+      setScoreErrors(['This match changed on another device. Close and reopen the score entry before saving.']);
+      return;
+    }
 
     // Validate before saving
     const validation = validateMatchSets(sets, knockoutScoringSettings);
@@ -500,6 +510,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     }
     addToast({ type: 'success', message: 'Match result saved!' });
     setScoringId(null);
+    setScoringBaseRevision(null);
     setInitialScoringSets([]);
   };
 
@@ -740,6 +751,9 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
         const slot = scoringId ? bracket?.slots.find(s => s.matchId === scoringId) : null;
         const p1Id = slot?.pair1Id || m?.pair1Id || '';
         const p2Id = slot?.pair2Id || m?.pair2Id || '';
+        const scoreConflictWarning = m && scoringBaseRevision && getMatchScoreRevision(m) !== scoringBaseRevision
+          ? 'This match changed on another device. Close and reopen the score entry before saving.'
+          : undefined;
         return (
           <ScoringModal
             isOpen={!!scoringId}
@@ -757,6 +771,8 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
             incrementScore={incrementScore}
             onSave={saveScore}
             scoreErrors={scoreErrors}
+            conflictWarning={scoreConflictWarning}
+            saveDisabled={!!scoreConflictWarning}
           />
         );
       })()}

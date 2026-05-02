@@ -28,6 +28,7 @@ import { incompleteMatchMessage } from '../utils/scoring/scoreMessages';
 import { formatMatchSchedule, formatMatchScoreLine } from '../utils/formatters';
 import { Match, SetScore, TournamentSettings } from '../types';
 import { ensureArray } from '../utils/firebaseSanitize';
+import { getMatchScoreRevision } from '../utils/scoreRevision';
 import { v4 as uuidv4 } from 'uuid';
 
 const DEFAULT_GROUP_SETTINGS: TournamentSettings = {
@@ -83,6 +84,7 @@ export function GroupStagePage() {
   const emptySet = (): SetScore => ({ pair1Points: 0, pair2Points: 0, isComplete: false });
   const [sets, setSets] = useState<SetScore[]>([emptySet(), emptySet(), emptySet()]);
   const [initialScoringSets, setInitialScoringSets] = useState<SetScore[]>([]);
+  const [scoringBaseRevision, setScoringBaseRevision] = useState<string | null>(null);
   const [showDiscardScoreConfirm, setShowDiscardScoreConfirm] = useState(false);
 
   // Validation & confirm dialog state
@@ -330,9 +332,12 @@ export function GroupStagePage() {
     const nextSets = m && safeSets.length > 0 ? normalizeSets(safeSets) : createEmptySets();
     setSets(nextSets);
     setInitialScoringSets(nextSets.map(set => ({ ...set })));
+    let currentMatch = m;
     if (m?.status === 'scheduled') {
       startMatch(mid);
+      currentMatch = getMatch(mid) || m;
     }
+    setScoringBaseRevision(currentMatch ? getMatchScoreRevision(currentMatch) : null);
     markEditing(mid);
     setActiveSetIndex(0);
     setScoreErrors([]);
@@ -347,6 +352,7 @@ export function GroupStagePage() {
     clearEditing(scoringId || '');
     setScoreErrors([]);
     setScoringId(null);
+    setScoringBaseRevision(null);
     setInitialScoringSets([]);
     setShowDiscardScoreConfirm(false);
   };
@@ -355,6 +361,10 @@ export function GroupStagePage() {
     if (!scoringId || !tournament) return;
     const m = getMatch(scoringId);
     if (!m) return;
+    if (scoringBaseRevision && getMatchScoreRevision(m) !== scoringBaseRevision) {
+      setScoreErrors(['This match changed on another device. Close and reopen the score entry before saving.']);
+      return;
+    }
 
     // Validate before saving (use groupScoringSettings which includes kill game auto-upgrade)
     const validation = validateMatchSets(sets, groupScoringSettings);
@@ -377,6 +387,7 @@ export function GroupStagePage() {
     addToast({ type: 'success', message: 'Match completed' });
     // Notification handled by useMatchNotifications hook (avoids duplicates)
     setScoringId(null);
+    setScoringBaseRevision(null);
     setInitialScoringSets([]);
     if (nextMatchId) {
       setTimeout(() => openScoring(nextMatchId), 0);
@@ -620,6 +631,9 @@ export function GroupStagePage() {
   }
 
   const scoringMatch = scoringId ? getMatch(scoringId) : null;
+  const scoreConflictWarning = scoringMatch && scoringBaseRevision && getMatchScoreRevision(scoringMatch) !== scoringBaseRevision
+    ? 'This match changed on another device. Close and reopen the score entry before saving.'
+    : undefined;
   const nextScoringMatchId = scoringId ? getNextPlayableMatchId(scoringId) : undefined;
 
   return (
@@ -811,6 +825,8 @@ export function GroupStagePage() {
         onSaveAndNext={nextScoringMatchId ? () => saveScore({ openNext: true }) : undefined}
         hasNextMatch={!!nextScoringMatchId}
         scoreErrors={scoreErrors}
+        conflictWarning={scoreConflictWarning}
+        saveDisabled={!!scoreConflictWarning}
         swipeHandlers={swipeHandlers}
       />
 

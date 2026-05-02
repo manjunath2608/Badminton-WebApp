@@ -22,6 +22,8 @@ interface ScoringModalProps {
   onSaveAndNext?: () => void;
   hasNextMatch?: boolean;
   scoreErrors: string[];
+  conflictWarning?: string;
+  saveDisabled?: boolean;
   swipeHandlers?: Record<string, unknown>;
 }
 
@@ -43,6 +45,8 @@ export function ScoringModal({
   onSaveAndNext,
   hasNextMatch,
   scoreErrors,
+  conflictWarning,
+  saveDisabled = false,
   swipeHandlers,
 }: ScoringModalProps) {
   const regularSetsToShow = hasKillGame ? 2 : configuredSetCount;
@@ -217,11 +221,23 @@ export function ScoringModal({
           </div>
         )}
 
+        {conflictWarning && (
+          <div
+            className="mt-3 p-3 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800"
+            role="alert"
+            aria-live="polite"
+          >
+            <p className="text-sm text-amber-800 dark:text-amber-300">
+              <span aria-hidden="true">⚠️ </span>{conflictWarning}
+            </p>
+          </div>
+        )}
+
         {/* Action buttons */}
         <div className="flex flex-col gap-3 mt-4 sm:flex-row">
-          <Button onClick={onSave} size="lg" className="flex-1">Save Score</Button>
+          <Button onClick={onSave} size="lg" className="flex-1" disabled={saveDisabled}>Save Score</Button>
           {onSaveAndNext && hasNextMatch && (
-            <Button onClick={onSaveAndNext} variant="secondary" size="lg" className="flex-1">
+            <Button onClick={onSaveAndNext} variant="secondary" size="lg" className="flex-1" disabled={saveDisabled}>
               Save & Next
             </Button>
           )}

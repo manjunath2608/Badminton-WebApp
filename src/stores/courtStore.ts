@@ -10,6 +10,7 @@ interface CourtState {
   updateCourtStatus: (id: string, status: CourtStatus) => void;
   assignMatchToCourt: (courtId: string, matchId: string) => void;
   releaseCourtFromMatch: (courtId: string, matchId?: string) => void;
+  clearStaleCourtAssignment: (courtId: string) => void;
   getCourt: (id: string) => Court | undefined;
   getCourtsByTournament: (tournamentId: string) => Court[];
   getAvailableCourts: (tournamentId: string) => Court[];
@@ -109,6 +110,24 @@ export const useCourtStore = create<CourtState>()(
                 status: 'available',
                 currentMatchId: undefined,
                 matchesPlayed: existing.matchesPlayed + 1,
+              },
+            },
+          };
+        });
+      },
+
+      clearStaleCourtAssignment: (courtId) => {
+        set((state) => {
+          const existing = state.courts[courtId];
+          if (!existing) return state;
+          if (existing.status !== 'in_use' && !existing.currentMatchId) return state;
+          return {
+            courts: {
+              ...state.courts,
+              [courtId]: {
+                ...existing,
+                status: 'available',
+                currentMatchId: undefined,
               },
             },
           };
