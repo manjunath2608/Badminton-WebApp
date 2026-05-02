@@ -183,6 +183,21 @@ describe('Realtime Database owner/user profile rules', () => {
     }
   });
 
+  it('lets owners rewrite the complete profile shape used by role management', async () => {
+    await assertSucceeds(set(ref(dbAs('owner'), 'users/viewer'), {
+      ...userProfile('viewer', 'admin'),
+      isOwner: true,
+      favoriteCourt: 'Court 1',
+    }));
+
+    const snapshot = await get(ref(dbAs('owner'), 'users/viewer'));
+    const value = snapshot.val();
+
+    if (!value || value.uid !== 'viewer' || value.role !== 'admin' || value.isOwner !== true) {
+      throw new Error('Complete profile role writes must keep owner-managed updates rule-valid');
+    }
+  });
+
   it('does not let admins make themselves owners', async () => {
     await assertFails(update(ref(dbAs('admin'), 'users/admin'), { isOwner: true }));
   });

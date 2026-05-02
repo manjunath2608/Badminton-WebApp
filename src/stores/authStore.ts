@@ -1,4 +1,4 @@
-import { ref, get, set, update, onValue, off } from 'firebase/database';
+import { ref, get, set, onValue, off } from 'firebase/database';
 import { getFirebaseDatabase } from '../lib/firebase';
 import { AppUser, UserRole, normalizeUserRole, roleStoragePatch } from '../types/auth';
 
@@ -7,6 +7,33 @@ import { AppUser, UserRole, normalizeUserRole, roleStoragePatch } from '../types
  * Not a Zustand store because auth state lives in AuthProvider (Firebase Auth).
  * This module handles RTDB user profile operations.
  */
+
+type StoredUserProfile = Partial<AppUser> & Record<string, unknown>;
+
+function optionalString(value: unknown): string | null {
+  return typeof value === 'string' ? value : null;
+}
+
+function existingTimestamp(value: unknown, fallback: string): string {
+  return typeof value === 'string' && value.length > 0 ? value : fallback;
+}
+
+function roleUpdateProfile(uid: string, existing: StoredUserProfile, role: UserRole): StoredUserProfile {
+  const now = new Date().toISOString();
+  const rolePatch = roleStoragePatch(role);
+
+  return {
+    ...existing,
+    uid,
+    email: optionalString(existing.email),
+    displayName: optionalString(existing.displayName),
+    photoURL: optionalString(existing.photoURL),
+    phoneNumber: optionalString(existing.phoneNumber),
+    createdAt: existingTimestamp(existing.createdAt, now),
+    lastLoginAt: existingTimestamp(existing.lastLoginAt, now),
+    ...rolePatch,
+  };
+}
 
 /** Fetch all users from Firebase RTDB */
 export async function getAllUsers(): Promise<AppUser[]> {
@@ -27,7 +54,10 @@ export async function updateUserRole(uid: string, role: UserRole): Promise<boole
   const db = getFirebaseDatabase();
   if (!db) return false;
   try {
-    await update(ref(db, `users/${uid}`), { uid, ...roleStoragePatch(role) });
+    const userRef = ref(db, `users/${uid}`);
+    const snap = await get(userRef);
+    const existing = snap.exists() ? (snap.val() as StoredUserProfile) : {};
+    await set(userRef, roleUpdateProfile(uid, existing, role));
     return true;
   } catch (err) {
     console.error('Failed to update user role:', err);

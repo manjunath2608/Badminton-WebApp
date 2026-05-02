@@ -1,6 +1,15 @@
-export const APP_VERSION = '9.3.0';
+export const APP_VERSION = '9.3.1';
 export const BUILD_DATE = '2026-05-02';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '9.3.1',
+    date: '2026-05-02',
+    changes: [
+      'Critical fix: owner role changes now rewrite a complete Firebase-valid user profile instead of a partial role-only patch',
+      'Legacy user profiles missing uid/contact/timestamp fields are repaired during role changes while preserving existing profile data',
+      'Added auth store and Firebase rules coverage for owner role management so the user list cannot silently regress again',
+    ],
+  },
   {
     version: '9.3.0',
     date: '2026-05-02',
