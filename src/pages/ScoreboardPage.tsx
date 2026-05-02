@@ -31,17 +31,6 @@ export function ScoreboardPage() {
   // Auto-trigger notifications when match states change
   useMatchNotifications(tid || '');
 
-  // Prompt for notification permission on first visit
-  useEffect(() => {
-    if ('Notification' in window && Notification.permission === 'default') {
-      // Show after a brief delay so user sees the page first
-      const timer = setTimeout(() => {
-        Notification.requestPermission();
-      }, 3000);
-      return () => clearTimeout(timer);
-    }
-  }, []);
-
   // Auto-refresh every 4 seconds
   useEffect(() => {
     const timer = setInterval(() => setClock(new Date()), 4000);

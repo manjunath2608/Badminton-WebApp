@@ -221,8 +221,6 @@ export function TournamentSetupPage() {
         }
       });
     }
-    if (tournament.status === 'setup') setStatus(id, 'registration');
-
     // ── Tourny Style: reconcile children (add new, remove unchecked) ──
     if (tournyStyleEnabled) {
       reconcileChildTournaments(id, categories, targetCourtNames);
@@ -234,6 +232,7 @@ export function TournamentSetupPage() {
 
   const handleSaveAndGoToRegistration = () => {
     if (handleSave()) {
+      if (tournament.status === 'setup') setStatus(id, 'registration');
       navigate(`/tournament/${id}/registration`);
     }
   };

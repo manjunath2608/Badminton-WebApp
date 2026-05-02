@@ -8,7 +8,7 @@ import { Card, CardHeader } from '../components/common/Card';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
-import { Users, Trophy, Grid3X3, Timer, ArrowRight, Monitor, Printer, Share2, History, Download, Link as LinkIcon, Megaphone, LayoutDashboard, CalendarClock } from 'lucide-react';
+import { Users, Trophy, Grid3X3, Timer, ArrowRight, Monitor, Printer, Share2, History, Download, Link as LinkIcon, Megaphone, LayoutDashboard, CalendarClock, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { formatMatchSchedule, formatMatchScoreLine, formatTournamentStatus, formatStageName, formatCourtStatus, formatMatchStatus } from '../utils/formatters';
 import { useConflictDetection } from '../hooks/useConflictDetection';
 import { ConflictBanner } from '../components/ConflictBanner';
@@ -20,6 +20,7 @@ import { VenueMap } from '../components/VenueMap';
 import { WinnerPodium } from '../components/WinnerPodium';
 import { getDisplayableTournamentMatches, getTournamentPlacementSummary } from '../utils/tournamentPlacements';
 import { deriveTournamentStatus } from '../utils/tournamentProgress';
+import { ensureArray } from '../utils/firebaseSanitize';
 
 export function DashboardPage() {
   const { id: tid } = useParams<{ id: string }>();
@@ -115,6 +116,74 @@ export function DashboardPage() {
     .filter((m) => m.status === 'completed' || m.status === 'forfeit')
     .sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''))
     .slice(0, 5);
+  const commandMatch = liveMatches[0] || upcoming.find((m) => m.status === 'scheduled');
+  const commandMatchCourt = commandMatch?.courtId ? courts.find((court) => court.id === commandMatch.courtId)?.name : undefined;
+  const commandMatchSchedule = commandMatch ? formatMatchSchedule(commandMatch.scheduledTime, commandMatchCourt) : undefined;
+  const commandRoute = commandMatch
+    ? commandMatch.stage === 'group'
+      ? `/tournament/${tid}/groups`
+      : `/tournament/${tid}/knockout`
+    : displayStatus === 'setup' || displayStatus === 'registration'
+    ? `/tournament/${tid}/registration`
+    : displayStatus === 'group_stage'
+    ? `/tournament/${tid}/groups`
+    : displayStatus === 'knockout'
+    ? `/tournament/${tid}/knockout`
+    : `/tournament/${tid}/share`;
+  const commandActionLabel = commandMatch
+    ? commandMatch.status === 'in_progress'
+      ? 'Continue scoring'
+      : 'Open next match'
+    : displayStatus === 'completed'
+    ? 'Share results'
+    : displayStatus === 'setup' || displayStatus === 'registration'
+    ? 'Register teams'
+    : displayStatus === 'group_stage'
+    ? 'Manage groups'
+    : 'Open knockout';
+  const activeCourts = courts.filter((court) => court.status !== 'maintenance').length;
+  const minimumTeams = tournament.format === 'single_elimination' ? 2 : 4;
+  const groupStageMatches = allM.filter((m) => m.stage === 'group');
+  const groupStageCompleted = groupStageMatches.filter((m) => m.status === 'completed' || m.status === 'forfeit').length;
+  const stageChecklist = [
+    {
+      label: 'Teams',
+      ready: pairs.length >= minimumTeams,
+      detail: pairs.length >= minimumTeams
+        ? `${pairs.length} teams registered`
+        : `${Math.max(0, minimumTeams - pairs.length)} more team${minimumTeams - pairs.length === 1 ? '' : 's'} recommended`,
+    },
+    {
+      label: 'Courts',
+      ready: activeCourts > 0,
+      detail: courts.length === 0
+        ? 'No courts configured'
+        : `${activeCourts}/${courts.length} courts usable`,
+    },
+    {
+      label: 'Schedule',
+      ready: allM.length === 0 || unscheduledMatches === 0,
+      detail: allM.length === 0
+        ? 'No matches generated yet'
+        : unscheduledMatches === 0
+        ? 'Upcoming matches have court and time'
+        : `${unscheduledMatches} upcoming match${unscheduledMatches === 1 ? '' : 'es'} need court or time`,
+    },
+    {
+      label: displayStatus === 'group_stage' ? 'Group Stage' : displayStatus === 'knockout' ? 'Knockout' : 'Stage',
+      ready: displayStatus === 'completed'
+        || (displayStatus === 'registration' && pairs.length >= minimumTeams)
+        || (displayStatus === 'group_stage' && groupStageMatches.length > 0)
+        || (displayStatus === 'knockout' && allM.some((m) => m.stage !== 'group')),
+      detail: displayStatus === 'group_stage'
+        ? `${groupStageCompleted}/${groupStageMatches.length} group matches complete`
+        : displayStatus === 'knockout'
+        ? 'Final stage is open'
+        : displayStatus === 'completed'
+        ? 'Tournament complete'
+        : 'Ready when registration is closed',
+    },
+  ];
 
   const stats = [
     { label: 'Teams', value: pairs.length, icon: Users, color: 'text-primary-600 bg-primary-50 dark:bg-primary-900/30 dark:text-primary-400' },
@@ -238,6 +307,64 @@ export function DashboardPage() {
           </div>
         </Card>
       )}
+
+      <Card className="border-primary-100 dark:border-primary-900/40">
+        <div className="grid gap-5 lg:grid-cols-[1.1fr_0.9fr]">
+          <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4 dark:border-slate-700 dark:bg-slate-900/30">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary-600 dark:text-primary-400">
+              <LayoutDashboard size={14} />
+              Command Center
+            </div>
+            <h3 className="mt-3 text-xl font-bold text-slate-900 dark:text-slate-100">
+              {commandMatch ? (commandMatch.status === 'in_progress' ? 'Now playing' : 'Up next') : 'Next action'}
+            </h3>
+            {commandMatch ? (
+              <div className="mt-3">
+                <div className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+                  {getPair(commandMatch.pair1Id)?.teamName || '?'} <span className="text-slate-400 dark:text-slate-500">vs</span> {getPair(commandMatch.pair2Id)?.teamName || '?'}
+                </div>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <Badge variant={commandMatch.status === 'in_progress' ? 'live' : 'info'}>
+                    {commandMatch.status === 'in_progress' ? 'Live' : formatStageName(commandMatch.stage)}
+                  </Badge>
+                  {commandMatchSchedule && <HeaderChip>{commandMatchSchedule}</HeaderChip>}
+                  {ensureArray(commandMatch.score.sets).length > 0 && <HeaderChip>{formatMatchScoreLine(commandMatch.score.sets)}</HeaderChip>}
+                </div>
+              </div>
+            ) : (
+              <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
+                {displayStatus === 'completed'
+                  ? 'The tournament is complete. Publish the results and QR links.'
+                  : displayStatus === 'setup' || displayStatus === 'registration'
+                  ? 'Registration is the next useful place to continue.'
+                  : 'Open the current stage to continue tournament operations.'}
+              </p>
+            )}
+            <Button className="mt-4" onClick={() => navigate(commandRoute)}>
+              {commandActionLabel} <ArrowRight size={14} />
+            </Button>
+          </div>
+
+          <div>
+            <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">Blocker Checklist</div>
+            <div className="mt-3 space-y-2">
+              {stageChecklist.map((item) => (
+                <div key={item.label} className="flex items-start gap-3 rounded-xl border border-slate-100 bg-white/70 p-3 dark:border-slate-700 dark:bg-slate-900/30">
+                  {item.ready ? (
+                    <CheckCircle2 size={17} className="mt-0.5 shrink-0 text-green-600 dark:text-green-400" />
+                  ) : (
+                    <AlertTriangle size={17} className="mt-0.5 shrink-0 text-amber-500 dark:text-amber-400" />
+                  )}
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-slate-800 dark:text-slate-100">{item.label}</div>
+                    <div className="text-xs text-slate-500 dark:text-slate-400">{item.detail}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </Card>
 
       {(pairs.length > 0 || allM.length > 0 || courts.length > 0) && (
         <Card>

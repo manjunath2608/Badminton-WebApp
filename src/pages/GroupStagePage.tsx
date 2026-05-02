@@ -70,7 +70,7 @@ export function GroupStagePage() {
   const setStatus = useTournamentStore((s) => s.setTournamentStatus);
   const { getGroupsByTournament, createGroups, updateGroupCourt } = useGroupStore();
   const addGroups = useGroupStore((s) => s.addGroups);
-  const { addMatches, getMatchesByGroup, completeMatch, getMatch, assignCourt } = useMatchStore();
+  const { addMatches, getMatchesByGroup, startMatch, completeMatch, getMatch, assignCourt } = useMatchStore();
   const { getPairsByTournament, getPair } = usePairStore();
   const getCourtsByTournament = useCourtStore((s) => s.getCourtsByTournament);
   const groups = getGroupsByTournament(tid || '');
@@ -82,6 +82,8 @@ export function GroupStagePage() {
   const [scoringId, setScoringId] = useState<string | null>(null);
   const emptySet = (): SetScore => ({ pair1Points: 0, pair2Points: 0, isComplete: false });
   const [sets, setSets] = useState<SetScore[]>([emptySet(), emptySet(), emptySet()]);
+  const [initialScoringSets, setInitialScoringSets] = useState<SetScore[]>([]);
+  const [showDiscardScoreConfirm, setShowDiscardScoreConfirm] = useState(false);
 
   // Validation & confirm dialog state
   const [scoreErrors, setScoreErrors] = useState<string[]>([]);
@@ -314,19 +316,42 @@ export function GroupStagePage() {
   };
 
   const allAssigned = pairs.every(p => assignments[p.id]);
+  const groupOrder = new Map(groups.map((group, index) => [group.id, index]));
+
+  const getNextPlayableMatchId = (excludeId?: string) => groups
+    .flatMap(group => getMatchesByGroup(group.id))
+    .filter(match => match.id !== excludeId)
+    .filter(isPlayableGroupMatch)
+    .sort((a, b) => compareScheduledMatches(a, b, groupOrder))[0]?.id;
 
   const openScoring = (mid: string) => {
     const m = getMatch(mid);
     const safeSets = m ? ensureArray(m.score.sets) : [];
-    if (m && safeSets.length > 0) setSets(normalizeSets(safeSets));
-    else setSets(createEmptySets());
+    const nextSets = m && safeSets.length > 0 ? normalizeSets(safeSets) : createEmptySets();
+    setSets(nextSets);
+    setInitialScoringSets(nextSets.map(set => ({ ...set })));
+    if (m?.status === 'scheduled') {
+      startMatch(mid);
+    }
     markEditing(mid);
     setActiveSetIndex(0);
     setScoreErrors([]);
     setScoringId(mid);
   };
 
-  const saveScore = () => {
+  const closeScoring = (force = false) => {
+    if (!force && scoringId && JSON.stringify(sets) !== JSON.stringify(initialScoringSets)) {
+      setShowDiscardScoreConfirm(true);
+      return;
+    }
+    clearEditing(scoringId || '');
+    setScoreErrors([]);
+    setScoringId(null);
+    setInitialScoringSets([]);
+    setShowDiscardScoreConfirm(false);
+  };
+
+  const saveScore = (options?: { openNext?: boolean }) => {
     if (!scoringId || !tournament) return;
     const m = getMatch(scoringId);
     if (!m) return;
@@ -347,13 +372,18 @@ export function GroupStagePage() {
 
     // Clear editing BEFORE store update so the subscription doesn't false-flag our own save
     clearEditing(scoringId);
+    const nextMatchId = options?.openNext ? getNextPlayableMatchId(scoringId) : undefined;
     completeMatch(scoringId, score);
     addToast({ type: 'success', message: 'Match completed' });
     // Notification handled by useMatchNotifications hook (avoids duplicates)
     setScoringId(null);
+    setInitialScoringSets([]);
+    if (nextMatchId) {
+      setTimeout(() => openScoring(nextMatchId), 0);
+    }
   };
   useEffect(() => {
-    saveScoreRef.current = saveScore;
+    saveScoreRef.current = () => saveScore();
   });
 
   if (!tid || !tournament) return null;
@@ -370,7 +400,6 @@ export function GroupStagePage() {
     (sum, g) => sum + getMatchesByGroup(g.id).filter(m => m.status === 'completed' || m.status === 'forfeit').length,
     0
   );
-  const groupOrder = new Map(groups.map((group, index) => [group.id, index]));
   const nextPlayableMatchId = groups
     .flatMap(group => getMatchesByGroup(group.id))
     .filter(isPlayableGroupMatch)
@@ -572,6 +601,7 @@ export function GroupStagePage() {
   }
 
   const scoringMatch = scoringId ? getMatch(scoringId) : null;
+  const nextScoringMatchId = scoringId ? getNextPlayableMatchId(scoringId) : undefined;
 
   return (
     <div className="space-y-6">
@@ -598,7 +628,7 @@ export function GroupStagePage() {
             })}
             disabled={!canGenerateKnockout}
           >
-            Generate Knockout Rounds →
+            Advance to Knockout →
           </Button>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             {qualifiedPairCount < 2
@@ -746,7 +776,7 @@ export function GroupStagePage() {
 
       <ScoringModal
         isOpen={!!scoringId}
-        onClose={() => { clearEditing(scoringId || ''); setScoreErrors([]); setScoringId(null); }}
+        onClose={() => closeScoring()}
         pair1Name={scoringMatch ? getPair(scoringMatch.pair1Id)?.teamName ?? 'Team 1' : 'Team 1'}
         pair2Name={scoringMatch ? getPair(scoringMatch.pair2Id)?.teamName ?? 'Team 2' : 'Team 2'}
         sets={sets}
@@ -758,9 +788,21 @@ export function GroupStagePage() {
         activeSetIndex={activeSetIndex}
         setActiveSetIndex={setActiveSetIndex}
         incrementScore={incrementScore}
-        onSave={saveScore}
+        onSave={() => saveScore()}
+        onSaveAndNext={nextScoringMatchId ? () => saveScore({ openNext: true }) : undefined}
+        hasNextMatch={!!nextScoringMatchId}
         scoreErrors={scoreErrors}
         swipeHandlers={swipeHandlers}
+      />
+
+      <ConfirmDialog
+        isOpen={showDiscardScoreConfirm}
+        title="Discard unsaved score?"
+        message="You have score changes that have not been saved. Discard them and close the score entry?"
+        confirmLabel="Discard"
+        variant="warning"
+        onConfirm={() => closeScoring(true)}
+        onCancel={() => setShowDiscardScoreConfirm(false)}
       />
 
       {/* Confirm Dialog */}

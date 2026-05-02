@@ -1,5 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useMatchStore } from '../matchStore';
+import { useCourtStore } from '../courtStore';
+import { useScoreHistoryStore } from '../scoreHistoryStore';
 import { Match, MatchScore } from '../../types';
 
 function createTestMatch(overrides: Partial<Match> = {}): Match {
@@ -25,7 +27,10 @@ function createTestMatch(overrides: Partial<Match> = {}): Match {
 
 describe('matchStore', () => {
   beforeEach(() => {
+    vi.restoreAllMocks();
     useMatchStore.setState({ matches: {} });
+    useCourtStore.setState({ courts: {} });
+    useScoreHistoryStore.setState({ events: {} });
   });
 
   it('adds a match', () => {
@@ -79,6 +84,126 @@ describe('matchStore', () => {
     useMatchStore.getState().startMatch('m1');
     expect(useMatchStore.getState().matches['m1'].status).toBe('in_progress');
     expect(useMatchStore.getState().matches['m1'].startedAt).toBeDefined();
+  });
+
+  it('starts a match with history and court assignment', () => {
+    useCourtStore.setState({
+      courts: {
+        c1: {
+          id: 'c1',
+          tournamentId: 't1',
+          name: 'Court 1',
+          status: 'available',
+          matchesPlayed: 0,
+        },
+      },
+    });
+    const match = createTestMatch({ id: 'm-start', courtId: 'c1' });
+    useMatchStore.getState().addMatch(match);
+
+    useMatchStore.getState().startMatch('m-start');
+
+    expect(useMatchStore.getState().matches['m-start'].status).toBe('in_progress');
+    expect(useCourtStore.getState().courts.c1.status).toBe('in_use');
+    expect(useCourtStore.getState().courts.c1.currentMatchId).toBe('m-start');
+    const events = useScoreHistoryStore.getState().getEventsByMatch('m-start');
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      type: 'match_start',
+      previousStatus: 'scheduled',
+      newStatus: 'in_progress',
+    });
+  });
+
+  it('rejects completing a match when winner is not one of the participants', () => {
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const match = createTestMatch({ id: 'm-invalid-winner' });
+    useMatchStore.getState().addMatch(match);
+
+    useMatchStore.getState().completeMatch('m-invalid-winner', {
+      sets: [{ pair1Points: 21, pair2Points: 15, isComplete: true }],
+      setsWonByPair1: 1,
+      setsWonByPair2: 0,
+      totalPointsPair1: 21,
+      totalPointsPair2: 15,
+      winnerId: 'not-a-player',
+      isComplete: true,
+    });
+
+    const result = useMatchStore.getState().matches['m-invalid-winner'];
+    expect(result.status).toBe('scheduled');
+    expect(result.score.winnerId).toBeUndefined();
+    expect(useScoreHistoryStore.getState().getEventsByMatch('m-invalid-winner')).toHaveLength(0);
+    expect(consoleSpy).toHaveBeenCalled();
+  });
+
+  it('completes a match with history and releases only its assigned court', () => {
+    useCourtStore.setState({
+      courts: {
+        c1: {
+          id: 'c1',
+          tournamentId: 't1',
+          name: 'Court 1',
+          status: 'in_use',
+          currentMatchId: 'm-court',
+          matchesPlayed: 3,
+        },
+      },
+    });
+    const match = createTestMatch({ id: 'm-court', status: 'in_progress', courtId: 'c1' });
+    useMatchStore.getState().addMatch(match);
+
+    useMatchStore.getState().completeMatch('m-court', {
+      sets: [{ pair1Points: 21, pair2Points: 15, isComplete: true }],
+      setsWonByPair1: 1,
+      setsWonByPair2: 0,
+      totalPointsPair1: 21,
+      totalPointsPair2: 15,
+      winnerId: 'p1',
+      isComplete: true,
+    });
+
+    expect(useMatchStore.getState().matches['m-court'].status).toBe('completed');
+    expect(useCourtStore.getState().courts.c1.status).toBe('available');
+    expect(useCourtStore.getState().courts.c1.currentMatchId).toBeUndefined();
+    expect(useCourtStore.getState().courts.c1.matchesPlayed).toBe(4);
+    const events = useScoreHistoryStore.getState().getEventsByMatch('m-court');
+    expect(events).toHaveLength(1);
+    expect(events[0].type).toBe('match_complete');
+  });
+
+  it('does not release a court occupied by another active match', () => {
+    const consoleSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    useCourtStore.setState({
+      courts: {
+        c1: {
+          id: 'c1',
+          tournamentId: 't1',
+          name: 'Court 1',
+          status: 'in_use',
+          currentMatchId: 'other-match',
+          matchesPlayed: 0,
+        },
+      },
+    });
+    const match = createTestMatch({ id: 'm-stale-court', status: 'in_progress', courtId: 'c1' });
+    useMatchStore.getState().addMatch(match);
+
+    useMatchStore.getState().completeMatch('m-stale-court', {
+      sets: [{ pair1Points: 21, pair2Points: 12, isComplete: true }],
+      setsWonByPair1: 1,
+      setsWonByPair2: 0,
+      totalPointsPair1: 21,
+      totalPointsPair2: 12,
+      winnerId: 'p1',
+      isComplete: true,
+    });
+
+    expect(useMatchStore.getState().matches['m-stale-court'].status).toBe('completed');
+    expect(useCourtStore.getState().courts.c1.status).toBe('in_use');
+    expect(useCourtStore.getState().courts.c1.currentMatchId).toBe('other-match');
+    expect(useCourtStore.getState().courts.c1.matchesPlayed).toBe(0);
+    expect(consoleSpy).toHaveBeenCalled();
   });
 
   it('gets matches by tournament', () => {
@@ -172,8 +297,9 @@ describe('matchStore', () => {
     // Attempting to forfeit a completed match should not corrupt state
     useMatchStore.getState().forfeitMatch('m-done', 'p2');
     const result = useMatchStore.getState().matches['m-done'];
-    // Either retains original winner or transitions to forfeit cleanly — must not be in a half state
-    expect(['completed', 'forfeit']).toContain(result.status);
+    expect(result.status).toBe('completed');
     expect(result.score.isComplete).toBe(true);
+    expect(result.score.winnerId).toBe('p1');
+    expect(useScoreHistoryStore.getState().getEventsByMatch('m-done')).toHaveLength(0);
   });
 });

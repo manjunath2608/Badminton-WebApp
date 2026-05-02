@@ -9,10 +9,12 @@ import { formatMatchScoreLine } from '../utils/formatters';
 import { useState, useMemo } from 'react';
 import { useToastStore } from '../stores/toastStore';
 import { History } from 'lucide-react';
+import { v4 as uuidv4 } from 'uuid';
 
 export function ScoreHistoryPage() {
   const { id: tid } = useParams<{ id: string }>();
   const { getEventsByTournament } = useScoreHistoryStore();
+  const addHistoryEvent = useScoreHistoryStore((s) => s.addEvent);
   const { getMatch, updateMatchScore, setMatchStatus } = useMatchStore();
   const { getPair } = usePairStore();
   const addToast = useToastStore((s) => s.addToast);
@@ -36,6 +38,18 @@ export function ScoreHistoryPage() {
     // Revert to previous score
     updateMatchScore(event.matchId, event.previousScore);
     setMatchStatus(event.matchId, event.previousStatus);
+    addHistoryEvent({
+      id: uuidv4(),
+      matchId: event.matchId,
+      tournamentId: event.tournamentId,
+      timestamp: new Date().toISOString(),
+      type: 'score_undo',
+      previousScore: match.score,
+      newScore: event.previousScore,
+      previousStatus: match.status,
+      newStatus: event.previousStatus,
+      description: `Undid ${typeLabels[event.type] || event.type}`,
+    });
     addToast({ type: 'success', message: 'Score reverted to previous state' });
   };
 

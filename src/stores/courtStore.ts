@@ -9,7 +9,7 @@ interface CourtState {
   updateCourtName: (id: string, name: string) => void;
   updateCourtStatus: (id: string, status: CourtStatus) => void;
   assignMatchToCourt: (courtId: string, matchId: string) => void;
-  releaseCourtFromMatch: (courtId: string) => void;
+  releaseCourtFromMatch: (courtId: string, matchId?: string) => void;
   getCourt: (id: string) => Court | undefined;
   getCourtsByTournament: (tournamentId: string) => Court[];
   getAvailableCourts: (tournamentId: string) => Court[];
@@ -79,6 +79,10 @@ export const useCourtStore = create<CourtState>()(
         set((state) => {
           const existing = state.courts[courtId];
           if (!existing) return state;
+          if (existing.status === 'in_use' && existing.currentMatchId && existing.currentMatchId !== matchId) {
+            console.warn(`[courtStore] Refusing to assign match ${matchId} to occupied court ${courtId}: active match ${existing.currentMatchId}.`);
+            return state;
+          }
           return {
             courts: {
               ...state.courts,
@@ -88,10 +92,15 @@ export const useCourtStore = create<CourtState>()(
         });
       },
 
-      releaseCourtFromMatch: (courtId) => {
+      releaseCourtFromMatch: (courtId, matchId) => {
         set((state) => {
           const existing = state.courts[courtId];
           if (!existing) return state;
+          if (matchId && existing.currentMatchId && existing.currentMatchId !== matchId) {
+            console.warn(`[courtStore] Refusing to release court ${courtId}: active match is ${existing.currentMatchId}, not ${matchId}.`);
+            return state;
+          }
+          if (existing.status !== 'in_use' && !existing.currentMatchId) return state;
           return {
             courts: {
               ...state.courts,

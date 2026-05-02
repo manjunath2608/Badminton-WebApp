@@ -16,7 +16,7 @@ import { useToastStore } from '../stores/toastStore';
 import { formatCourtStatus, formatMatchSchedule, formatMatchScoreLine } from '../utils/formatters';
 import { ensureArray } from '../utils/firebaseSanitize';
 import { usePermissions } from '../hooks/usePermissions';
-import { autoScheduleMatches } from '../utils/algorithms/matchScheduler';
+import { autoScheduleMatches, type MatchSchedulePlan } from '../utils/algorithms/matchScheduler';
 
 export function CourtsPage() {
   const { id: tid } = useParams<{ id: string }>();
@@ -30,6 +30,7 @@ export function CourtsPage() {
   const [scheduleStart, setScheduleStart] = useState('');
   const [matchMinutes, setMatchMinutes] = useState('25');
   const [breakMinutes, setBreakMinutes] = useState('5');
+  const [schedulePreview, setSchedulePreview] = useState<MatchSchedulePlan[] | null>(null);
 
   if (!tid) return null;
   const courts = getCourtsByTournament(tid);
@@ -39,7 +40,7 @@ export function CourtsPage() {
   const defaultScheduleStart = (tournament?.startsAt || `${tournament?.date || new Date().toISOString().split('T')[0]}T09:00:00`).slice(0, 16);
   const scheduleStartValue = scheduleStart || defaultScheduleStart;
 
-  const handleAutoSchedule = () => {
+  const handlePreviewSchedule = () => {
     const plan = autoScheduleMatches(schedulableMatches, courts, {
       startTime: `${scheduleStartValue}:00`,
       matchMinutes: parseInt(matchMinutes, 10) || 25,
@@ -51,9 +52,48 @@ export function CourtsPage() {
       return;
     }
 
-    scheduleMatches(plan);
-    addToast({ type: 'success', message: `${plan.length} matches scheduled across ${new Set(plan.map(item => item.courtId)).size} court${new Set(plan.map(item => item.courtId)).size === 1 ? '' : 's'}` });
+    setSchedulePreview(plan);
+    const courtCount = new Set(plan.map(item => item.courtId)).size;
+    addToast({ type: 'success', message: `Preview ready: ${plan.length} matches across ${courtCount} court${courtCount === 1 ? '' : 's'}` });
   };
+
+  const handleApplySchedule = () => {
+    if (!schedulePreview) return;
+    const courtCount = new Set(schedulePreview.map(item => item.courtId)).size;
+    scheduleMatches(schedulePreview);
+    setSchedulePreview(null);
+    addToast({ type: 'success', message: `${schedulePreview.length} matches scheduled across ${courtCount} court${courtCount === 1 ? '' : 's'}` });
+  };
+
+  const schedulePreviewRows = schedulePreview?.map((item) => {
+    const match = allMatches.find((candidate) => candidate.id === item.matchId);
+    return {
+      ...item,
+      match,
+      courtName: courts.find((court) => court.id === item.courtId)?.name || 'Court',
+    };
+  }) || [];
+  const schedulePreviewCourtCount = schedulePreview ? new Set(schedulePreview.map(item => item.courtId)).size : 0;
+  const overwrittenScheduleCount = schedulePreviewRows.filter(({ match }) => !!match?.scheduledTime || !!match?.courtId).length;
+
+  const clearSchedulePreview = () => setSchedulePreview(null);
+
+  const updateScheduleStart = (value: string) => {
+    clearSchedulePreview();
+    setScheduleStart(value);
+  };
+
+  const updateMatchMinutes = (value: string) => {
+    clearSchedulePreview();
+    setMatchMinutes(value);
+  };
+
+  const updateBreakMinutes = (value: string) => {
+    clearSchedulePreview();
+    setBreakMinutes(value);
+  };
+
+  const handleAutoSchedule = handlePreviewSchedule;
 
   if (courts.length === 0) return (
     <div className="space-y-6">
@@ -116,14 +156,57 @@ export function CourtsPage() {
               </p>
             </div>
             <div className="grid gap-3 sm:grid-cols-3 lg:min-w-[34rem]">
-              <Input label="First Match" type="datetime-local" value={scheduleStartValue} onChange={(e) => setScheduleStart(e.target.value)} />
-              <Input label="Match Min" type="number" min="5" value={matchMinutes} onChange={(e) => setMatchMinutes(e.target.value)} />
-              <Input label="Break Min" type="number" min="0" value={breakMinutes} onChange={(e) => setBreakMinutes(e.target.value)} />
+              <Input label="First Match" type="datetime-local" value={scheduleStartValue} onChange={(e) => updateScheduleStart(e.target.value)} />
+              <Input label="Match Min" type="number" min="5" value={matchMinutes} onChange={(e) => updateMatchMinutes(e.target.value)} />
+              <Input label="Break Min" type="number" min="0" value={breakMinutes} onChange={(e) => updateBreakMinutes(e.target.value)} />
             </div>
             <Button onClick={handleAutoSchedule} disabled={schedulableMatches.length === 0 || courts.every(court => court.status === 'maintenance')}>
-              <CalendarClock size={16} /> Auto Schedule
+              <CalendarClock size={16} /> Preview Schedule
             </Button>
           </div>
+          {schedulePreview && (
+            <div className="mt-5 rounded-2xl border border-primary-100 bg-primary-50/50 p-4 dark:border-primary-900/50 dark:bg-primary-900/15">
+              <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                <div>
+                  <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    Schedule preview ready
+                  </div>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    {schedulePreview.length} matches will be assigned across {schedulePreviewCourtCount} court{schedulePreviewCourtCount === 1 ? '' : 's'}
+                    {overwrittenScheduleCount > 0 ? `, including ${overwrittenScheduleCount} existing assignment${overwrittenScheduleCount === 1 ? '' : 's'}` : ''}.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" onClick={handleApplySchedule}>
+                    Apply Schedule
+                  </Button>
+                  <Button size="sm" variant="secondary" onClick={handlePreviewSchedule}>
+                    Rebuild Preview
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={clearSchedulePreview}>
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+              <div className="mt-4 grid gap-2 lg:grid-cols-2">
+                {schedulePreviewRows.slice(0, 8).map(({ match, courtName, scheduledTime, matchId }) => (
+                  <div key={matchId} className="rounded-xl border border-white/70 bg-white/80 p-3 text-xs shadow-sm dark:border-slate-700/70 dark:bg-slate-900/40">
+                    <div className="font-semibold text-slate-800 dark:text-slate-200">
+                      {match ? `${getPair(match.pair1Id)?.teamName || '?'} vs ${getPair(match.pair2Id)?.teamName || '?'}` : 'Unknown match'}
+                    </div>
+                    <div className="mt-1 text-slate-500 dark:text-slate-400">
+                      {formatMatchSchedule(scheduledTime, courtName) || courtName}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {schedulePreviewRows.length > 8 && (
+                <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+                  +{schedulePreviewRows.length - 8} more matches in this preview
+                </p>
+              )}
+            </div>
+          )}
         </Card>
       )}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

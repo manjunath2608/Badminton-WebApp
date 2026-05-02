@@ -1,6 +1,19 @@
-export const APP_VERSION = '9.2.1';
-export const BUILD_DATE = '2026-05-01';
+export const APP_VERSION = '9.3.0';
+export const BUILD_DATE = '2026-05-02';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '9.3.0',
+    date: '2026-05-02',
+    changes: [
+      'Tournament-day command center added to the dashboard with the next live/upcoming match and blocker checklist',
+      'Score entry now has lifecycle history, court-safe release behavior, unsaved-change protection, and Save & Next for fast scoring',
+      'Group overview, bracket knockout, and knockout round-robin scoring now share the same safer match-entry flow',
+      'Court auto-scheduling now previews court/time assignments before writing them to matches',
+      'Share links now lead with the public live scoreboard, organizer-only links are clearly labeled, and browser notifications only prompt after explicit opt-in',
+      'Tournament settings Save no longer advances the tournament stage unless the organizer explicitly goes to registration',
+      'Added regression coverage for score lifecycle history, invalid winner guards, court release safety, and Save & Next controls',
+    ],
+  },
   {
     version: '9.2.1',
     date: '2026-05-01',

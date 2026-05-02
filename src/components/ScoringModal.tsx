@@ -19,6 +19,8 @@ interface ScoringModalProps {
   setActiveSetIndex: (i: number) => void;
   incrementScore: (setIdx: number, side: 'pair1' | 'pair2', delta: number) => void;
   onSave: () => void;
+  onSaveAndNext?: () => void;
+  hasNextMatch?: boolean;
   scoreErrors: string[];
   swipeHandlers?: Record<string, unknown>;
 }
@@ -38,6 +40,8 @@ export function ScoringModal({
   setActiveSetIndex,
   incrementScore,
   onSave,
+  onSaveAndNext,
+  hasNextMatch,
   scoreErrors,
   swipeHandlers,
 }: ScoringModalProps) {
@@ -93,12 +97,14 @@ export function ScoringModal({
                   type="button"
                   onClick={() => incrementScore(i, 'pair1', -1)}
                   aria-label={`Decrease ${pair1Name} ${setLabel} score`}
-                  className="w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-slate-200 dark:bg-slate-600 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-slate-300 dark:hover:bg-slate-500 transition-colors shrink-0 active:scale-95"
+                  className="w-10 h-10 sm:w-8 sm:h-8 rounded-full bg-slate-200 dark:bg-slate-600 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-slate-300 dark:hover:bg-slate-500 transition-colors shrink-0 active:scale-95"
                 >
                   <Minus size={14} aria-hidden="true" />
                 </button>
                 <input
                   type="number"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
                   min="0"
                   max={isKillGame ? killGamePoints : 30}
                   value={set.pair1Points}
@@ -119,7 +125,7 @@ export function ScoringModal({
                   type="button"
                   onClick={() => incrementScore(i, 'pair1', 1)}
                   aria-label={`Increase ${pair1Name} ${setLabel} score`}
-                  className="w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-400 flex items-center justify-center hover:bg-primary-200 dark:hover:bg-primary-800/40 transition-colors shrink-0 active:scale-95"
+                  className="w-10 h-10 sm:w-8 sm:h-8 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-400 flex items-center justify-center hover:bg-primary-200 dark:hover:bg-primary-800/40 transition-colors shrink-0 active:scale-95"
                 >
                   <Plus size={14} aria-hidden="true" />
                 </button>
@@ -131,12 +137,14 @@ export function ScoringModal({
                   type="button"
                   onClick={() => incrementScore(i, 'pair2', -1)}
                   aria-label={`Decrease ${pair2Name} ${setLabel} score`}
-                  className="w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-slate-200 dark:bg-slate-600 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-slate-300 dark:hover:bg-slate-500 transition-colors shrink-0 active:scale-95"
+                  className="w-10 h-10 sm:w-8 sm:h-8 rounded-full bg-slate-200 dark:bg-slate-600 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-slate-300 dark:hover:bg-slate-500 transition-colors shrink-0 active:scale-95"
                 >
                   <Minus size={14} aria-hidden="true" />
                 </button>
                 <input
                   type="number"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
                   min="0"
                   max={isKillGame ? killGamePoints : 30}
                   value={set.pair2Points}
@@ -157,7 +165,7 @@ export function ScoringModal({
                   type="button"
                   onClick={() => incrementScore(i, 'pair2', 1)}
                   aria-label={`Increase ${pair2Name} ${setLabel} score`}
-                  className="w-9 h-9 sm:w-8 sm:h-8 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-400 flex items-center justify-center hover:bg-primary-200 dark:hover:bg-primary-800/40 transition-colors shrink-0 active:scale-95"
+                  className="w-10 h-10 sm:w-8 sm:h-8 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-400 flex items-center justify-center hover:bg-primary-200 dark:hover:bg-primary-800/40 transition-colors shrink-0 active:scale-95"
                 >
                   <Plus size={14} aria-hidden="true" />
                 </button>
@@ -210,8 +218,13 @@ export function ScoringModal({
         )}
 
         {/* Action buttons */}
-        <div className="flex gap-3 mt-4">
+        <div className="flex flex-col gap-3 mt-4 sm:flex-row">
           <Button onClick={onSave} size="lg" className="flex-1">Save Score</Button>
+          {onSaveAndNext && hasNextMatch && (
+            <Button onClick={onSaveAndNext} variant="secondary" size="lg" className="flex-1">
+              Save & Next
+            </Button>
+          )}
           <Button variant="ghost" size="lg" onClick={onClose}>Cancel</Button>
         </div>
       </div>

@@ -103,4 +103,14 @@ describe('ScoringModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('shows Save & Next only when a next match callback is available', () => {
+    const onSaveAndNext = vi.fn();
+    const { rerender } = render(<ScoringModal {...makeProps()} />);
+    expect(screen.queryByRole('button', { name: 'Save & Next' })).toBeNull();
+
+    rerender(<ScoringModal {...makeProps({ onSaveAndNext, hasNextMatch: true })} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Save & Next' }));
+    expect(onSaveAndNext).toHaveBeenCalledTimes(1);
+  });
 });

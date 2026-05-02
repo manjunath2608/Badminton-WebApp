@@ -185,7 +185,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   const setTournamentStatus = useTournamentStore((s) => s.setTournamentStatus);
   const updateTournament = useTournamentStore((s) => s.updateTournament);
   const { getGroupsByTournament } = useGroupStore();
-  const { addMatches, getMatch, completeMatch, getMatchesByGroup, getMatchesByTournament } = useMatchStore();
+  const { addMatches, getMatch, startMatch, completeMatch, getMatchesByGroup, getMatchesByTournament } = useMatchStore();
   const { getPairsByTournament, getPair } = usePairStore();
   const getCourtsByTournament = useCourtStore((s) => s.getCourtsByTournament);
   const courts = getCourtsByTournament(tournamentId);
@@ -202,6 +202,8 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   const [confirmAction, setConfirmAction] = useState<{ action: () => void; title: string; message: string } | null>(null);
   const es = (): SetScore => ({ pair1Points: 0, pair2Points: 0, isComplete: false });
   const [sets, setSets] = useState<SetScore[]>([es(), es(), es()]);
+  const [initialScoringSets, setInitialScoringSets] = useState<SetScore[]>([]);
+  const [showDiscardScoreConfirm, setShowDiscardScoreConfirm] = useState(false);
   const [activeSetIndex, setActiveSetIndex] = useState(0);
   const baseSettings = parentTournament?.settings ?? tournament.settings;
   const configuredAdvancersPerGroup = baseSettings.pairsAdvancingPerGroup || 1;
@@ -373,11 +375,26 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   const openScoring = (mid: string) => {
     const m = getMatch(mid);
     const safeSets = m ? ensureArray(m.score.sets) : [];
-    if (m && safeSets.length > 0) setSets(normalizeSets(safeSets));
-    else setSets(createEmptySets());
+    const nextSets = m && safeSets.length > 0 ? normalizeSets(safeSets) : createEmptySets();
+    setSets(nextSets);
+    setInitialScoringSets(nextSets.map((set) => ({ ...set })));
+    if (m?.status === 'scheduled') {
+      startMatch(mid);
+    }
     setScoreErrors([]);
     setActiveSetIndex(0);
     setScoringId(mid);
+  };
+
+  const closeScoring = (force = false) => {
+    if (!force && scoringId && JSON.stringify(sets) !== JSON.stringify(initialScoringSets)) {
+      setShowDiscardScoreConfirm(true);
+      return;
+    }
+    setScoreErrors([]);
+    setScoringId(null);
+    setInitialScoringSets([]);
+    setShowDiscardScoreConfirm(false);
   };
 
   const saveScore = () => {
@@ -425,6 +442,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     if (!p1 || !p2) {
       addToast({ type: 'error', message: 'Invalid team reference in bracket — please regenerate.' });
       setScoringId(null);
+      setInitialScoringSets([]);
       return;
     }
     if (pair1Id !== m.pair1Id || pair2Id !== m.pair2Id) {
@@ -476,6 +494,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     }
     addToast({ type: 'success', message: 'Match result saved!' });
     setScoringId(null);
+    setInitialScoringSets([]);
   };
 
   // Keyboard shortcuts for desktop scoring
@@ -712,7 +731,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
         return (
           <ScoringModal
             isOpen={!!scoringId}
-            onClose={() => { setScoreErrors([]); setScoringId(null); }}
+            onClose={() => closeScoring()}
             pair1Name={getPair(p1Id)?.teamName ?? 'Team 1'}
             pair2Name={getPair(p2Id)?.teamName ?? 'Team 2'}
             sets={sets}
@@ -729,6 +748,16 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
           />
         );
       })()}
+
+      <ConfirmDialog
+        isOpen={showDiscardScoreConfirm}
+        title="Discard unsaved score?"
+        message="You have score changes that have not been saved. Discard them and close the score entry?"
+        confirmLabel="Discard"
+        variant="warning"
+        onConfirm={() => closeScoring(true)}
+        onCancel={() => setShowDiscardScoreConfirm(false)}
+      />
 
       {/* Confirm Dialog */}
       <ConfirmDialog

@@ -27,26 +27,26 @@ export function SharePage() {
     if (!tid) return [];
     return [
       {
-        label: 'Dashboard',
-        desc: 'Full tournament view with management controls',
-        url: `${baseUrl}#/tournament/${tid}/dashboard`,
-        icon: '📊',
-      },
-      {
         label: 'Live Scoreboard',
-        desc: 'Read-only big screen view for spectators',
+        desc: 'Public live view for spectators and players',
         url: `${baseUrl}#/tournament/${tid}/scoreboard`,
         icon: '📺',
       },
       {
         label: 'Print Bracket',
-        desc: 'Print-ready bracket, schedule & standings',
+        desc: 'Public print-ready bracket, schedule, and standings',
         url: `${baseUrl}#/tournament/${tid}/print`,
         icon: '🖨️',
       },
       {
+        label: 'Organizer Dashboard',
+        desc: 'Management controls and operational tools, login required',
+        url: `${baseUrl}#/tournament/${tid}/dashboard`,
+        icon: '🛠️',
+      },
+      {
         label: 'Statistics',
-        desc: 'Team stats and match history',
+        desc: 'Team stats and match history, login required',
         url: `${baseUrl}#/tournament/${tid}/stats`,
         icon: '📈',
       },
@@ -88,7 +88,7 @@ export function SharePage() {
       <PageHeader
         eyebrow="Distribution"
         title="Share Tournament"
-        description="Create clean spectator, participant, and print-ready links with QR codes."
+        description="Create spectator-first links and QR codes, with organizer tools clearly marked."
         icon={Share2}
         meta={
           <>

@@ -50,7 +50,7 @@ export const useNotificationStore = create<NotificationState>()(
   persist(
     (set, get) => ({
       notifications: [],
-      enabled: true,
+      enabled: false,
       soundEnabled: true,
       vibrationEnabled: true,
       preferences: {
