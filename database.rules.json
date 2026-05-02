@@ -16,8 +16,95 @@
         ".validate": "newData.hasChildren(['uid', 'status', 'requestedAt']) && newData.child('uid').val() === $uid && (newData.child('status').val() === 'pending' || newData.child('status').val() === 'approved' || newData.child('status').val() === 'denied')"
       }
     },
-    "tournaments": {
+    "publicTournaments": {
       ".read": true,
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true) || root.child('users').child(auth.uid).child('role').val() === 'admin')",
+      "$tid": {
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true) || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'editor' || root.child('users').child(auth.uid).child('role').val() === 'scorekeeper')",
+        ".validate": "newData.hasChild('updatedAt')",
+        "updatedAt": {
+          ".validate": "newData.isString()"
+        },
+        "tournaments": {},
+        "matches": {},
+        "groups": {},
+        "courts": {},
+        "announcements": {},
+        "pairs": {
+          "$pid": {
+            ".validate": "newData.hasChildren(['id', 'teamName', 'tournamentId', 'isActive', 'player1', 'player2'])",
+            "id": {
+              ".validate": "newData.isString()"
+            },
+            "teamName": {
+              ".validate": "newData.isString()"
+            },
+            "tournamentId": {
+              ".validate": "newData.isString()"
+            },
+            "isActive": {
+              ".validate": "newData.isBoolean()"
+            },
+            "checkedIn": {
+              ".validate": "newData.isBoolean()"
+            },
+            "checkedInAt": {
+              ".validate": "newData.isString()"
+            },
+            "seeding": {
+              ".validate": "newData.isNumber()"
+            },
+            "skillLevel": {
+              ".validate": "newData.val() === 'beginner' || newData.val() === 'intermediate' || newData.val() === 'advanced'"
+            },
+            "createdAt": {
+              ".validate": "newData.isString()"
+            },
+            "player1": {
+              ".validate": "newData.hasChildren(['id', 'name'])",
+              "id": {
+                ".validate": "newData.isString()"
+              },
+              "name": {
+                ".validate": "newData.isString()"
+              },
+              "$other": {
+                ".validate": false
+              }
+            },
+            "player2": {
+              ".validate": "newData.hasChildren(['id', 'name'])",
+              "id": {
+                ".validate": "newData.isString()"
+              },
+              "name": {
+                ".validate": "newData.isString()"
+              },
+              "$other": {
+                ".validate": false
+              }
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "scoreHistory": {
+          ".validate": false
+        },
+        "users": {
+          ".validate": false
+        },
+        "adminRequests": {
+          ".validate": false
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "tournaments": {
+      ".read": "auth != null",
       ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true) || root.child('users').child(auth.uid).child('role').val() === 'admin')",
       "$tid": {
         ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true) || root.child('users').child(auth.uid).child('role').val() === 'admin' || ((root.child('users').child(auth.uid).child('role').val() === 'editor' || root.child('users').child(auth.uid).child('role').val() === 'scorekeeper') && data.exists() && newData.exists()))",
@@ -25,11 +112,11 @@
       }
     },
     "pairs": {
-      ".read": true,
+      ".read": "auth != null",
       ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'editor')"
     },
     "matches": {
-      ".read": true,
+      ".read": "auth != null",
       ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'editor')",
       "$mid": {
         ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'editor' || (root.child('users').child(auth.uid).child('role').val() === 'scorekeeper' && data.exists() && newData.exists()))",
@@ -37,11 +124,11 @@
       }
     },
     "groups": {
-      ".read": true,
+      ".read": "auth != null",
       ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'editor')"
     },
     "courts": {
-      ".read": true,
+      ".read": "auth != null",
       ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'editor')",
       "$cid": {
         ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'editor' || (root.child('users').child(auth.uid).child('role').val() === 'scorekeeper' && data.exists() && newData.exists()))",
@@ -49,7 +136,7 @@
       }
     },
     "scoreHistory": {
-      ".read": true,
+      ".read": "auth != null",
       ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'editor')",
       "$eid": {
         ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'editor' || (root.child('users').child(auth.uid).child('role').val() === 'scorekeeper' && newData.exists()))",
@@ -57,7 +144,7 @@
       }
     },
     "announcements": {
-      ".read": true,
+      ".read": "auth != null",
       ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin')"
     }
   }

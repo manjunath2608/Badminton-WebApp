@@ -1,73 +1,142 @@
-# React + TypeScript + Vite
+# Badminton Tournament Management
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A React + Firebase tournament manager for club badminton events. It supports tournament creation, team registration, group-stage scoring, knockout brackets, court scheduling, announcements, live public scoreboards, print views, and role-based access control.
 
-Currently, two official plugins are available:
+## Stack
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+- React 19 + TypeScript
+- Vite + Tailwind CSS
+- Zustand for local state
+- Firebase Authentication
+- Firebase Realtime Database
+- Firebase rules unit tests
+- Vite PWA
 
-## React Compiler
+## Roles
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+| Role | Access |
+| --- | --- |
+| Owner | Full access, including user management and role changes |
+| Admin | Create and manage tournaments, but no user management |
+| Editor | Manage existing tournaments, teams, groups, courts, knockout, and scores |
+| Scorekeeper | Enter and correct match scores only |
+| Viewer | Read-only tournament access |
 
-## Expanding the ESLint configuration
+Owners are stored in Firebase as `role: admin` with `isOwner: true` for rules compatibility. The app normalizes that to the visible `owner` role.
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## Supported Formats
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+Fully supported in the app flow:
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+- Pool Play -> Bracket
+- Round Robin
+- Pool Play -> Round-Robin Playoffs
+- Single Elimination
+- Custom
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+Coming soon:
+
+- Double Elimination
+- Swiss Ladder
+
+The double-elimination and Swiss algorithms exist in the codebase, but their full UI flow, scoring progression, placement handling, and event-day experience are not complete yet. They are intentionally marked unavailable in the format picker.
+
+## Local Development
+
+```bash
+npm install
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+Common commands:
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm run lint
+npm run test:run
+npm run test:rules
+npm run build
 ```
+
+`npm run test:rules` starts the Firebase Realtime Database emulator and requires Java.
+
+## Firebase Setup
+
+Create a `.env` file with the Vite Firebase variables:
+
+```bash
+VITE_FIREBASE_API_KEY=
+VITE_FIREBASE_AUTH_DOMAIN=
+VITE_FIREBASE_DATABASE_URL=
+VITE_FIREBASE_PROJECT_ID=
+VITE_FIREBASE_STORAGE_BUCKET=
+VITE_FIREBASE_MESSAGING_SENDER_ID=
+VITE_FIREBASE_APP_ID=
+```
+
+`.env` is ignored by git.
+
+Deploy database rules:
+
+```bash
+firebase deploy --only database
+```
+
+Run rules tests before deploying rules:
+
+```bash
+npm run test:rules
+```
+
+### Public Scoreboard Data
+
+Public scoreboard and print links read from `publicTournaments/{tournamentId}`. Logged-in organizer sessions publish this mirror automatically from the private tournament stores.
+
+The public mirror intentionally includes live tournament essentials only: tournament metadata, team names, matches, groups, courts, and announcement text. It does not include Firebase user profiles, player phone numbers, player emails, private player names, or score history.
+
+## Testing
+
+The test suite covers:
+
+- Tournament format helpers
+- Bracket, round-robin, Swiss, double-elimination, and scheduler algorithms
+- Score validation
+- Zustand stores
+- Firebase sanitization
+- Role helpers
+- Firebase Realtime Database rules
+- Key UI flows such as user management, scoring modal, and registration gating
+
+Recommended pre-push check:
+
+```bash
+npm run lint && npm run test:run && npm run test:rules && npm run build
+```
+
+## CI
+
+GitHub Actions runs on pushes to `main` and pull requests:
+
+- install dependencies with `npm ci`
+- lint
+- unit tests
+- Firebase rules tests
+- production build
+
+The workflow lives in `.github/workflows/ci.yml`.
+
+## Deployment
+
+The app is designed for static hosting such as Vercel. Build output is generated in `dist`:
+
+```bash
+npm run build
+```
+
+Make sure the Firebase environment variables are configured in the hosting provider.
+
+## Current Safety Notes
+
+- Public spectator routes are read-only.
+- Anonymous users can read only sanitized `publicTournaments/{id}` snapshots; private tournament collections require authentication.
+- If a public link shows stale or missing data after a rules/model deploy, open the tournament once as an owner or admin so the app republishes the public snapshot.
+- Do not enable unavailable formats until their full user-facing flows are complete and covered by tests.

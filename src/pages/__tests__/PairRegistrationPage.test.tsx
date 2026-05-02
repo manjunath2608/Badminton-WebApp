@@ -7,7 +7,9 @@ import { useGroupStore } from '../../stores/groupStore';
 import { useMatchStore } from '../../stores/matchStore';
 import { usePairStore } from '../../stores/pairStore';
 import { useTournamentStore } from '../../stores/tournamentStore';
-import type { Tournament } from '../../types';
+import { AuthContext, type AuthContextValue } from '../../components/AuthContext';
+import type { Pair, Tournament } from '../../types';
+import type { UserRole } from '../../types/auth';
 
 function makeTournament(overrides: Partial<Tournament> = {}): Tournament {
   const now = '2026-05-01T10:00:00.000Z';
@@ -36,18 +38,65 @@ function makeTournament(overrides: Partial<Tournament> = {}): Tournament {
   };
 }
 
-function renderRegistrationPage(tournament: Tournament) {
+function makePair(overrides: Partial<Pair> = {}): Pair {
+  const now = '2026-05-01T10:00:00.000Z';
+  return {
+    id: 'pair-1',
+    teamName: 'Team One',
+    player1: { id: 'player-1', name: 'Player One' },
+    player2: { id: 'player-2', name: 'Player Two' },
+    tournamentId: 'tournament-1',
+    isActive: true,
+    createdAt: now,
+    ...overrides,
+  };
+}
+
+function authForRole(role: UserRole): AuthContextValue {
+  return {
+    user: { uid: `${role}-user`, email: `${role}@example.com`, displayName: role } as AuthContextValue['user'],
+    appUser: {
+      uid: `${role}-user`,
+      email: `${role}@example.com`,
+      displayName: role,
+      photoURL: null,
+      phoneNumber: null,
+      role,
+      isOwner: role === 'owner',
+      createdAt: '2026-05-01T10:00:00.000Z',
+      lastLoginAt: '2026-05-01T10:00:00.000Z',
+    },
+    loading: false,
+    signInWithGoogle: async () => {},
+    signInWithEmail: async () => {},
+    signUpWithEmail: async () => {},
+    signOut: async () => {},
+    isConfigured: true,
+    error: null,
+    clearError: () => {},
+  };
+}
+
+function renderRegistrationPage(tournament: Tournament, role?: UserRole) {
   useTournamentStore.setState({
     tournaments: { [tournament.id]: tournament },
     activeTournamentId: tournament.id,
   });
 
-  return render(
+  const page = (
     <MemoryRouter initialEntries={[`/tournament/${tournament.id}/registration`]}>
       <Routes>
         <Route path="/tournament/:id/registration" element={<PairRegistrationPage />} />
       </Routes>
-    </MemoryRouter>,
+    </MemoryRouter>
+  );
+
+  return render(
+    role ? (
+      <AuthContext.Provider value={authForRole(role)}>
+        {page}
+      </AuthContext.Provider>
+    ) : page,
   );
 }
 
@@ -69,5 +118,48 @@ describe('PairRegistrationPage', () => {
     expect(screen.getByText(/needs at least one active category lane/i)).toBeTruthy();
     expect(screen.getByRole('button', { name: /Configure Categories/i })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Add Pair/i })).toBeNull();
+  });
+
+  it('hides team-management controls from viewers in the regular registration flow', () => {
+    const tournament = makeTournament();
+    usePairStore.setState({
+      pairs: {
+        p1: makePair({ id: 'p1', tournamentId: tournament.id, teamName: 'Alpha' }),
+        p2: makePair({ id: 'p2', tournamentId: tournament.id, teamName: 'Bravo' }),
+        p3: makePair({ id: 'p3', tournamentId: tournament.id, teamName: 'Charlie' }),
+        p4: makePair({ id: 'p4', tournamentId: tournament.id, teamName: 'Delta' }),
+      },
+    });
+
+    renderRegistrationPage(tournament, 'viewer');
+
+    expect(screen.getByText('Registered Pairs')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Add Pair/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Check in/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Auto Seed/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Shuffle/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Proceed to Group Stage/i })).toBeNull();
+    expect(screen.queryByLabelText(/Edit pair/i)).toBeNull();
+    expect(screen.queryByLabelText(/Remove pair/i)).toBeNull();
+  });
+
+  it('lets editors manage teams and proceed to groups', () => {
+    const tournament = makeTournament();
+    usePairStore.setState({
+      pairs: {
+        p1: makePair({ id: 'p1', tournamentId: tournament.id, teamName: 'Alpha' }),
+        p2: makePair({ id: 'p2', tournamentId: tournament.id, teamName: 'Bravo' }),
+        p3: makePair({ id: 'p3', tournamentId: tournament.id, teamName: 'Charlie' }),
+        p4: makePair({ id: 'p4', tournamentId: tournament.id, teamName: 'Delta' }),
+      },
+    });
+
+    renderRegistrationPage(tournament, 'editor');
+
+    expect(screen.getByRole('button', { name: /Add Pair/i })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: /Check in/i }).length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: /Auto Seed/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Shuffle/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Proceed to Group Stage/i })).toBeTruthy();
   });
 });

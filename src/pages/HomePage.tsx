@@ -215,10 +215,15 @@ export function HomePage() {
   ));
   const categorySetupReady = eventMode !== 'tourny_style'
     || (activeCategories.length > 0 && categoryNames.every(Boolean) && !duplicateCategoryName);
-  const createButtonDisabled = !name.trim() || !categorySetupReady;
+  const createButtonDisabled = !name.trim() || !categorySetupReady || !FORMAT_META[format]?.available;
 
   const handleCreate = () => {
     if (!name.trim()) return;
+    const selectedFormatMeta = FORMAT_META[format];
+    if (!selectedFormatMeta?.available) {
+      addToast({ type: 'error', message: `${selectedFormatMeta?.label || 'This format'} is coming soon. Choose a supported format first.` });
+      return;
+    }
     if (eventMode === 'tourny_style') {
       if (activeCategories.length === 0) {
         addToast({ type: 'error', message: 'Add at least one active category before creating the tournament' });
@@ -761,23 +766,31 @@ export function HomePage() {
                         const meta = FORMAT_META[option];
                         const Icon = FORMAT_ICONS[option];
                         const selected = format === option;
+                        const disabled = !meta.available;
                         return (
                           <button
                             key={option}
                             type="button"
+                            disabled={disabled}
                             onClick={() => {
+                              if (disabled) return;
                               setFormat(option);
                               if (option === 'pool_to_round_robin_playoff') setKnockoutFormat('round_robin_points');
                               if (option === 'single_elimination' || option === 'swiss_ladder') setNumberOfGroups('0');
                             }}
                             className={`relative min-h-[8.25rem] overflow-hidden rounded-[1.35rem] border-2 p-4 text-left transition-all ${
-                              selected
+                              disabled
+                                ? 'cursor-not-allowed border-slate-200 bg-slate-50/72 opacity-70 dark:border-slate-700 dark:bg-slate-800/48'
+                                : selected
                                 ? 'border-primary-500 bg-primary-50/86 shadow-[0_16px_34px_rgba(59,130,246,0.14)] dark:border-primary-400 dark:bg-primary-900/22'
                                 : 'border-slate-200 bg-white/88 hover:-translate-y-0.5 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800/76 dark:hover:border-slate-600'
                             }`}
                           >
                             {meta.recommended && (
                               <span className="absolute right-3 top-3 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">Recommended</span>
+                            )}
+                            {disabled && (
+                              <span className="absolute right-3 top-3 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-700 dark:text-slate-300">Coming soon</span>
                             )}
                             <div className="flex items-start gap-3">
                               <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${selected ? 'bg-primary-600 text-white' : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300'}`}>

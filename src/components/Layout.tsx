@@ -23,7 +23,7 @@ import { deriveTournamentStatus, shouldSyncDerivedTournamentStatus } from '../ut
 import { getKnockoutStageGate } from '../utils/tournamentStageGates';
 import type { TournamentStatus } from '../types';
 
-const navItems: { to: string; label: string; icon: LucideIcon; adminOnly?: boolean }[] = [
+const navItems: { to: string; label: string; icon: LucideIcon; adminOnly?: boolean; shareOnly?: boolean }[] = [
   { to: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: 'registration', label: 'Teams', icon: Users },
   { to: 'groups', label: 'Groups', icon: Grid3X3 },
@@ -31,7 +31,7 @@ const navItems: { to: string; label: string; icon: LucideIcon; adminOnly?: boole
   { to: 'courts', label: 'Courts', icon: Timer },
   { to: 'stats', label: 'Stats', icon: BarChart3 },
   { to: 'announcements', label: 'Announcements', icon: Megaphone },
-  { to: 'share', label: 'Share', icon: Share2 },
+  { to: 'share', label: 'Share', icon: Share2, shareOnly: true },
   { to: 'history', label: 'History', icon: History },
   { to: 'setup', label: 'Advanced Settings', icon: Settings, adminOnly: true },
 ];
@@ -49,7 +49,7 @@ export function Layout() {
   const pairsRecord = usePairStore((s) => s.pairs);
   const syncStatus = useSyncStatus();
   const { user, appUser, signOut, isConfigured } = useAuth();
-  const { canEditSettings } = usePermissions();
+  const { canEditSettings, canShareTournament } = usePermissions();
 
   // Auto-trigger match notifications for admin/editor users
   useMatchNotifications(id || '');
@@ -104,7 +104,10 @@ export function Layout() {
   };
 
   const roleInfo = appUser ? ROLE_PERMISSIONS[appUser.role] : null;
-  const visibleNavItems = navItems.filter(item => !item.adminOnly || canEditSettings);
+  const visibleNavItems = navItems.filter(item => (
+    (!item.adminOnly || canEditSettings)
+    && (!item.shareOnly || canShareTournament)
+  ));
   const primaryNavItems = visibleNavItems.filter(item => item.to === 'dashboard');
   const secondaryNavItems = visibleNavItems.filter(item => item.to !== 'dashboard');
   const lockedStepReasons: Partial<Record<TournamentStatus, string>> = {

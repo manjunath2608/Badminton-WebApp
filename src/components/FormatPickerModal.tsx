@@ -74,6 +74,9 @@ export function FormatPickerModal({ isOpen, onClose, current, onChange }: Props)
                 <span className={`font-semibold text-sm ${selected ? 'text-primary-700 dark:text-primary-300' : 'text-slate-900 dark:text-slate-100'}`}>{meta.label}</span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">{meta.description}</p>
+              {disabled && meta.unavailableReason && (
+                <p className="mt-2 text-[11px] font-medium text-slate-500 dark:text-slate-400">{meta.unavailableReason}</p>
+              )}
             </button>
           );
         })}

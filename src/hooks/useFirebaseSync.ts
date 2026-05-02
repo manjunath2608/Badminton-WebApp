@@ -9,6 +9,10 @@ import { useGroupStore } from '../stores/groupStore';
 import { useCourtStore } from '../stores/courtStore';
 import { useScoreHistoryStore } from '../stores/scoreHistoryStore';
 import { useAnnouncementStore } from '../stores/announcementStore';
+import {
+  buildPublicTournamentSnapshots,
+  type PublicTournamentSnapshot,
+} from '../utils/publicTournamentSnapshot';
 
 export type SyncStatus = 'disconnected' | 'syncing' | 'synced' | 'offline';
 export type SyncStoreKey = 'tournaments' | 'pairs' | 'matches' | 'groups' | 'courts' | 'scoreHistory' | 'announcements';
@@ -20,6 +24,8 @@ interface FirebaseSyncOptions {
   readOnly?: boolean;
   writableKeys?: SyncStoreKey[];
   childWriteKeys?: SyncStoreKey[];
+  publicTournamentId?: string | null;
+  replacePublicSnapshots?: boolean;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -185,6 +191,30 @@ function resetSyncedStores() {
   useAnnouncementStore.setState({ announcements: {} });
 }
 
+function applyPublicTournamentSnapshot(data: unknown) {
+  const snapshot = isRecord(data) ? data as Partial<PublicTournamentSnapshot> : {};
+
+  useTournamentStore.setState({
+    tournaments: sanitizeRecord(snapshot.tournaments, sanitizeTournament) as ReturnType<typeof useTournamentStore.getState>['tournaments'],
+  });
+  usePairStore.setState({
+    pairs: sanitizeRecord(snapshot.pairs) as ReturnType<typeof usePairStore.getState>['pairs'],
+  });
+  useMatchStore.setState({
+    matches: sanitizeRecord(snapshot.matches, sanitizeMatch) as ReturnType<typeof useMatchStore.getState>['matches'],
+  });
+  useGroupStore.setState({
+    groups: sanitizeRecord(snapshot.groups, sanitizeGroup) as ReturnType<typeof useGroupStore.getState>['groups'],
+  });
+  useCourtStore.setState({
+    courts: sanitizeRecord(snapshot.courts) as ReturnType<typeof useCourtStore.getState>['courts'],
+  });
+  useAnnouncementStore.setState({
+    announcements: sanitizeRecord(snapshot.announcements) as ReturnType<typeof useAnnouncementStore.getState>['announcements'],
+  });
+  useScoreHistoryStore.setState({ events: {} });
+}
+
 export function useFirebaseSync({
   enabled = true,
   pendingAuth = false,
@@ -192,6 +222,8 @@ export function useFirebaseSync({
   readOnly = false,
   writableKeys,
   childWriteKeys = [],
+  publicTournamentId = null,
+  replacePublicSnapshots = false,
 }: FirebaseSyncOptions = {}) {
   const [status, setStatus] = useState<SyncStatus>('disconnected');
   const debounceTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
@@ -233,6 +265,62 @@ export function useFirebaseSync({
     }
 
     queueStatusUpdate('syncing');
+
+    if (publicTournamentId) {
+      resetSyncedStores();
+
+      let isConnected = false;
+      let publicSnapshotLoaded = false;
+
+      const syncPublicStatus = () => {
+        if (!isConnected) {
+          setStatus('disconnected');
+          return;
+        }
+        setStatus(publicSnapshotLoaded ? 'synced' : 'syncing');
+      };
+
+      const connectedRef = ref(db, '.info/connected');
+      const unsubscribeConnection = onValue(
+        connectedRef,
+        (snap) => {
+          isConnected = snap.val() === true;
+          syncPublicStatus();
+        },
+        (err) => {
+          console.error('Firebase connection status listener error:', err);
+          setStatus('disconnected');
+        }
+      );
+
+      const publicSnapshotRef = ref(db, `publicTournaments/${publicTournamentId}`);
+      const unsubscribePublicSnapshot = onValue(
+        publicSnapshotRef,
+        (snap) => {
+          isRemoteUpdate.current = true;
+
+          try {
+            applyPublicTournamentSnapshot(snap.val());
+          } catch (err) {
+            console.error(`Error processing public Firebase data for ${publicTournamentId}:`, err);
+          }
+
+          publicSnapshotLoaded = true;
+          syncPublicStatus();
+          setTimeout(() => { isRemoteUpdate.current = false; }, 50);
+        },
+        (err) => {
+          console.error(`Firebase public listener error for ${publicTournamentId}:`, err);
+          setStatus('disconnected');
+        }
+      );
+
+      return () => {
+        unsubscribeConnection();
+        unsubscribePublicSnapshot();
+        Object.values(debounceTimers.current).forEach(clearTimeout);
+      };
+    }
 
     const stores = [
       {
@@ -286,6 +374,7 @@ export function useFirebaseSync({
 
     const initialLoads = new Set<string>();
     let isConnected = false;
+    let hasPublishedAfterInitialLoad = false;
 
     const syncStatusFromProgress = () => {
       if (!isConnected) {
@@ -328,6 +417,11 @@ export function useFirebaseSync({
           initialLoads.add(key);
           syncStatusFromProgress();
 
+          if (!readOnly && initialLoads.size === stores.length && !hasPublishedAfterInitialLoad) {
+            hasPublishedAfterInitialLoad = true;
+            debouncedPublicSnapshotSync(db);
+          }
+
           setTimeout(() => { isRemoteUpdate.current = false; }, 50);
         },
         (err) => {
@@ -354,30 +448,35 @@ export function useFirebaseSync({
             storeUnsub = useTournamentStore.subscribe((state) => {
               if (isRemoteUpdate.current) return;
               debouncedSync(key, path, state.tournaments, db);
+              debouncedPublicSnapshotSync(db);
             });
             break;
           case 'pairs':
             storeUnsub = usePairStore.subscribe((state) => {
               if (isRemoteUpdate.current) return;
               debouncedSync(key, path, state.pairs, db);
+              debouncedPublicSnapshotSync(db);
             });
             break;
           case 'matches':
             storeUnsub = useMatchStore.subscribe((state) => {
               if (isRemoteUpdate.current) return;
               debouncedSync(key, path, state.matches, db);
+              debouncedPublicSnapshotSync(db);
             });
             break;
           case 'groups':
             storeUnsub = useGroupStore.subscribe((state) => {
               if (isRemoteUpdate.current) return;
               debouncedSync(key, path, state.groups, db);
+              debouncedPublicSnapshotSync(db);
             });
             break;
           case 'courts':
             storeUnsub = useCourtStore.subscribe((state) => {
               if (isRemoteUpdate.current) return;
               debouncedSync(key, path, state.courts, db);
+              debouncedPublicSnapshotSync(db);
             });
             break;
           case 'scoreHistory':
@@ -390,6 +489,7 @@ export function useFirebaseSync({
             storeUnsub = useAnnouncementStore.subscribe((state) => {
               if (isRemoteUpdate.current) return;
               debouncedSync(key, path, state.announcements, db);
+              debouncedPublicSnapshotSync(db);
             });
             break;
         }
@@ -430,6 +530,21 @@ export function useFirebaseSync({
       }, 300);
     }
 
+    function debouncedPublicSnapshotSync(database: Database) {
+      if (debounceTimers.current.publicTournaments) {
+        clearTimeout(debounceTimers.current.publicTournaments);
+      }
+      setStatus('syncing');
+      debounceTimers.current.publicTournaments = setTimeout(() => {
+        writePublicSnapshots(database)
+          .then(() => setStatus('synced'))
+          .catch((err) => {
+            console.error('Firebase public snapshot sync error:', err);
+            setStatus('disconnected');
+          });
+      }, 300);
+    }
+
     function writeSyncData(key: SyncStoreKey, path: string, data: unknown, database: Database) {
       if (childWriteKeys.includes(key) && isRecord(data)) {
         const writes = Object.entries(data).map(([childId, childValue]) => {
@@ -443,12 +558,32 @@ export function useFirebaseSync({
       return set(dbRef, stripUndefined(data));
     }
 
+    function writePublicSnapshots(database: Database) {
+      const snapshots = buildPublicTournamentSnapshots(
+        useTournamentStore.getState().tournaments,
+        usePairStore.getState().pairs,
+        useMatchStore.getState().matches,
+        useGroupStore.getState().groups,
+        useCourtStore.getState().courts,
+        useAnnouncementStore.getState().announcements
+      );
+
+      if (replacePublicSnapshots) {
+        return set(ref(database, 'publicTournaments'), stripUndefined(snapshots));
+      }
+
+      const writes = Object.entries(snapshots).map(([tournamentId, snapshot]) => (
+        set(ref(database, `publicTournaments/${tournamentId}`), stripUndefined(snapshot))
+      ));
+      return Promise.all(writes).then(() => undefined);
+    }
+
     return () => {
       unsubscribers.forEach(fn => fn());
       storeUnsubscribers.forEach(fn => fn());
       Object.values(debounceTimers.current).forEach(clearTimeout);
     };
-  }, [enabled, pendingAuth, clearOnDisable, readOnly, writableKeys, childWriteKeys]);
+  }, [enabled, pendingAuth, clearOnDisable, readOnly, writableKeys, childWriteKeys, publicTournamentId, replacePublicSnapshots]);
 
   return status;
 }

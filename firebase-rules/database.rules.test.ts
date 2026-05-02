@@ -97,7 +97,15 @@ beforeEach(async () => {
         t1: { id: 't1', name: 'Seeded Tournament' },
       },
       pairs: {
-        p1: { id: 'p1', tournamentId: 't1', teamName: 'Team One' },
+        p1: {
+          id: 'p1',
+          tournamentId: 't1',
+          teamName: 'Team One',
+          player1: { id: 'u1', name: 'Private Player One', phone: '+46700000001', email: 'one@example.com' },
+          player2: { id: 'u2', name: 'Private Player Two', phone: '+46700000002', email: 'two@example.com' },
+          isActive: true,
+          createdAt: '2026-05-01T00:00:00.000Z',
+        },
       },
       matches: {
         m1: {
@@ -130,7 +138,72 @@ beforeEach(async () => {
         e1: { id: 'e1', tournamentId: 't1', matchId: 'm1' },
       },
       announcements: {
-        a1: { id: 'a1', tournamentId: 't1', title: 'Welcome' },
+        a1: {
+          id: 'a1',
+          tournamentId: 't1',
+          message: 'Welcome',
+          authorId: 'owner',
+          authorName: 'Owner',
+          createdAt: '2026-05-01T00:00:00.000Z',
+          isPinned: true,
+        },
+      },
+      publicTournaments: {
+        t1: {
+          updatedAt: '2026-05-01T00:00:00.000Z',
+          tournaments: {
+            t1: { id: 't1', name: 'Seeded Tournament' },
+          },
+          pairs: {
+            p1: {
+              id: 'p1',
+              tournamentId: 't1',
+              teamName: 'Team One',
+              player1: { id: 'p1-public-player-1', name: '' },
+              player2: { id: 'p1-public-player-2', name: '' },
+              isActive: true,
+              createdAt: '2026-05-01T00:00:00.000Z',
+            },
+          },
+          matches: {
+            m1: {
+              id: 'm1',
+              tournamentId: 't1',
+              pair1Id: 'p1',
+              pair2Id: 'p2',
+              status: 'scheduled',
+              score: {
+                sets: [],
+                setsWonByPair1: 0,
+                setsWonByPair2: 0,
+                totalPointsPair1: 0,
+                totalPointsPair2: 0,
+                isComplete: false,
+              },
+              stage: 'group',
+              groupId: 'g1',
+              round: 1,
+              createdAt: '2026-05-01T00:00:00.000Z',
+            },
+          },
+          groups: {
+            g1: { id: 'g1', tournamentId: 't1', name: 'A', pairIds: ['p1'], matchIds: ['m1'] },
+          },
+          courts: {
+            c1: { id: 'c1', tournamentId: 't1', name: 'Court 1', status: 'available', matchesPlayed: 0 },
+          },
+          announcements: {
+            a1: {
+              id: 'a1',
+              tournamentId: 't1',
+              message: 'Welcome',
+              authorId: 'public',
+              authorName: 'Owner',
+              createdAt: '2026-05-01T00:00:00.000Z',
+              isPinned: true,
+            },
+          },
+        },
       },
     });
   });
@@ -284,25 +357,65 @@ describe('Realtime Database admin request rules', () => {
 describe('Realtime Database tournament data rules', () => {
   it('lets authenticated users read tournament data', async () => {
     await assertSucceeds(get(ref(dbAs('viewer'), 'tournaments')));
+    await assertSucceeds(get(ref(dbAs('viewer'), 'pairs')));
+    await assertSucceeds(get(ref(dbAs('viewer'), 'scoreHistory')));
   });
 
-  it('lets public spectator pages read tournament data but not private user data', async () => {
+  it('lets public spectator pages read only sanitized public snapshots', async () => {
     const db = publicDb();
-    const publicPaths = ['tournaments', 'pairs', 'matches', 'groups', 'courts', 'scoreHistory', 'announcements'];
 
-    for (const path of publicPaths) {
-      await assertSucceeds(get(ref(db, path)));
+    await assertSucceeds(get(ref(db, 'publicTournaments/t1')));
+
+    const privatePaths = ['tournaments', 'pairs', 'matches', 'groups', 'courts', 'scoreHistory', 'announcements', 'users', 'adminRequests'];
+    for (const path of privatePaths) {
+      await assertFails(get(ref(db, path)));
     }
-
-    await assertFails(get(ref(db, 'users')));
-    await assertFails(get(ref(db, 'adminRequests')));
   });
 
   it('does not let unauthenticated spectators write public tournament data', async () => {
     const db = publicDb();
 
     await assertFails(update(ref(db, 'matches/m1'), { status: 'completed' }));
+    await assertFails(update(ref(db, 'publicTournaments/t1/matches/m1'), { status: 'completed' }));
     await assertFails(set(ref(db, 'announcements/a2'), { id: 'a2', tournamentId: 't1', title: 'Nope' }));
+  });
+
+  it('lets scorekeepers publish sanitized public snapshots for live scoreboards', async () => {
+    await assertSucceeds(update(ref(dbAs('scorekeeper'), 'publicTournaments/t1/matches/m1'), {
+      status: 'completed',
+    }));
+    await assertSucceeds(set(ref(dbAs('scorekeeper'), 'publicTournaments/t2'), {
+      updatedAt: '2026-05-01T00:10:00.000Z',
+      tournaments: {
+        t2: { id: 't2', name: 'Public Tournament' },
+      },
+      pairs: {
+        p2: {
+          id: 'p2',
+          tournamentId: 't2',
+          teamName: 'Team Two',
+          player1: { id: 'p2-public-player-1', name: '' },
+          player2: { id: 'p2-public-player-2', name: '' },
+          isActive: true,
+          createdAt: '2026-05-01T00:00:00.000Z',
+        },
+      },
+      matches: {},
+      groups: {},
+      courts: {},
+      announcements: {},
+    }));
+  });
+
+  it('rejects player contact details and private roots in public snapshots', async () => {
+    await assertFails(set(ref(dbAs('owner'), 'publicTournaments/t1/pairs/p1/player1/phone'), '+46700000001'));
+    await assertFails(set(ref(dbAs('owner'), 'publicTournaments/t1/pairs/p1/player2/email'), 'player@example.com'));
+    await assertFails(set(ref(dbAs('owner'), 'publicTournaments/t1/scoreHistory/e1'), {
+      id: 'e1',
+      tournamentId: 't1',
+      matchId: 'm1',
+    }));
+    await assertFails(set(ref(dbAs('owner'), 'publicTournaments/t1/users/owner'), ownerProfile()));
   });
 
   it('lets admins and editors write tournament data, but not viewers', async () => {

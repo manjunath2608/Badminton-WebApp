@@ -16,6 +16,7 @@ import { Pair, SkillLevel } from '../types';
 import { formatSkillLevel, skillLevelEmoji } from '../utils/formatters';
 import { CategoryRegistrationView } from '../components/CategoryRegistrationView';
 import { getActivePairsForTournament } from '../utils/pairs';
+import { usePermissions } from '../hooks/usePermissions';
 
 export function PairRegistrationPage() {
   const { id: tid } = useParams<{ id: string }>();
@@ -31,6 +32,7 @@ export function PairRegistrationPage() {
   const setStatus = useTournamentStore((s) => s.setTournamentStatus);
   const pairs = useMemo(() => getActivePairsForTournament(pairsRecord, tid || ''), [pairsRecord, tid]);
   const addToast = useToastStore((s) => s.addToast);
+  const { canManageTeams, canManageGroups, canEditSettings } = usePermissions();
   const [showForm, setShowForm] = useState(false);
   const [teamName, setTeamName] = useState('');
   const [p1, setP1] = useState(''); const [p2, setP2] = useState('');
@@ -67,6 +69,7 @@ export function PairRegistrationPage() {
   const needsCategorySetup = tournament.eventMode === 'tourny_style' && !tournament.childTournamentIds?.length;
 
   const handleAdd = () => {
+    if (!canManageTeams) return;
     const errors: Record<string, string> = {};
     if (!teamName.trim()) errors.teamName = 'Team name is required';
     if (!p1.trim()) errors.p1 = 'Player 1 name is required';
@@ -88,6 +91,7 @@ export function PairRegistrationPage() {
   };
 
   const handleStartEdit = (pair: Pair) => {
+    if (!canManageTeams) return;
     setEditingPairId(pair.id);
     setEditTeamName(pair.teamName);
     setEditP1(pair.player1.name);
@@ -104,6 +108,7 @@ export function PairRegistrationPage() {
   };
 
   const handleSaveEdit = () => {
+    if (!canManageTeams) return;
     if (!editingPairId) return;
     const pair = pairs.find(p => p.id === editingPairId);
     if (!pair) return;
@@ -133,6 +138,7 @@ export function PairRegistrationPage() {
   };
 
   const handleShuffle = () => {
+    if (!canManageTeams) return;
     const s = [...pairs].sort(() => Math.random() - 0.5);
     const m: Record<string, number> = {};
     s.forEach((p, i) => { m[p.id] = i + 1; });
@@ -140,12 +146,14 @@ export function PairRegistrationPage() {
   };
 
   const handleAutoSeed = () => {
+    if (!canManageTeams) return;
     const m: Record<string, number> = {};
     pairs.forEach((p, i) => { m[p.id] = i + 1; });
     bulkSetSeeding(m);
   };
 
   const handleProceed = () => {
+    if (!canManageGroups) return;
     if (tournament.status === 'registration' || tournament.status === 'setup') setStatus(tid, 'group_stage');
     navigate(`/tournament/${tid}/groups`);
   };
@@ -163,7 +171,7 @@ export function PairRegistrationPage() {
             {pairs.length > 0 && <HeaderChip>{checkedInCount}/{pairs.length} checked in</HeaderChip>}
           </>
         }
-        actions={!needsCategorySetup ? (
+        actions={!needsCategorySetup && canManageTeams ? (
           <div className="flex flex-wrap gap-2">
             {pairs.length > 0 && (
               <Button variant="secondary" onClick={() => bulkSetCheckIn(tid, true)}>
@@ -180,11 +188,11 @@ export function PairRegistrationPage() {
           icon={Users}
           title="Configure categories before registration"
           description="Tourny Style needs at least one active category lane before teams can be registered."
-          action={<Button onClick={() => navigate(`/tournament/${tid}/setup`)}>Configure Categories</Button>}
+          action={canEditSettings ? <Button onClick={() => navigate(`/tournament/${tid}/setup`)}>Configure Categories</Button> : undefined}
         />
       ) : (
         <>
-          {showForm && (
+          {canManageTeams && showForm && (
             <Card className="animate-fadeIn">
               <CardHeader title="Register New Pair" />
               <div className="grid gap-4 sm:grid-cols-2">
@@ -209,21 +217,27 @@ export function PairRegistrationPage() {
           )}
 
           {pairs.length === 0 ? (
-            <EmptyState icon={Users} title="No pairs registered" description="Start by adding pairs to your tournament"
-              action={!showForm ? <Button onClick={() => setShowForm(true)}><Plus size={16} /> Add First Pair</Button> : undefined} />
+            <EmptyState
+              icon={Users}
+              title="No pairs registered"
+              description={canManageTeams ? 'Start by adding pairs to your tournament' : 'An owner, admin, or editor needs to add teams before this event can start.'}
+              action={canManageTeams && !showForm ? <Button onClick={() => setShowForm(true)}><Plus size={16} /> Add First Pair</Button> : undefined}
+            />
           ) : (
             <>
               <Card>
                 <div className="flex items-center justify-between mb-4">
                   <CardHeader title="Registered Pairs" subtitle="Seeding order determines group placement" />
-                  <div className="flex gap-2">
-                    <Button variant="ghost" size="sm" onClick={handleAutoSeed}><ArrowUpDown size={14} /> Auto Seed</Button>
-                    <Button variant="ghost" size="sm" onClick={handleShuffle}>Shuffle</Button>
-                  </div>
+                  {canManageTeams && (
+                    <div className="flex gap-2">
+                      <Button variant="ghost" size="sm" onClick={handleAutoSeed}><ArrowUpDown size={14} /> Auto Seed</Button>
+                      <Button variant="ghost" size="sm" onClick={handleShuffle}>Shuffle</Button>
+                    </div>
+                  )}
                 </div>
                 <div className="space-y-2">
                   {pairs.map((pair, i) => (
-                    editingPairId === pair.id ? (
+                    canManageTeams && editingPairId === pair.id ? (
                       /* ── Inline Edit Form ── */
                       <div key={pair.id} className="p-4 rounded-lg border-2 border-primary-300 dark:border-primary-600 bg-primary-50/50 dark:bg-primary-900/20 animate-fadeIn">
                         <div className="grid gap-3 sm:grid-cols-2">
@@ -262,31 +276,37 @@ export function PairRegistrationPage() {
                             {skillLevelEmoji(pair.skillLevel)} {formatSkillLevel(pair.skillLevel)}
                           </Badge>
                         )}
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant={pair.checkedIn ? 'success' : 'secondary'}
-                          onClick={() => setPairCheckIn(pair.id, !pair.checkedIn)}
-                        >
-                          <Check size={13} /> {pair.checkedIn ? 'Checked in' : 'Check in'}
-                        </Button>
+                        {canManageTeams && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant={pair.checkedIn ? 'success' : 'secondary'}
+                            onClick={() => setPairCheckIn(pair.id, !pair.checkedIn)}
+                          >
+                            <Check size={13} /> {pair.checkedIn ? 'Checked in' : 'Check in'}
+                          </Button>
+                        )}
                         {pair.seeding && pair.seeding <= 4 && <Badge variant="warning">Seed {pair.seeding}</Badge>}
-                        <button type="button" onClick={() => handleStartEdit(pair)}
-                          className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-primary-500 dark:hover:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg transition-colors shrink-0"
-                          title="Edit pair" aria-label={`Edit pair ${pair.teamName}`}>
-                          <Pencil size={15} />
-                        </button>
-                        <button type="button" onClick={() => setDeleteConfirmId(pair.id)}
-                          className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors shrink-0"
-                          title="Remove pair" aria-label={`Remove pair ${pair.teamName}`}>
-                          <Trash2 size={15} />
-                        </button>
+                        {canManageTeams && (
+                          <>
+                            <button type="button" onClick={() => handleStartEdit(pair)}
+                              className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-primary-500 dark:hover:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg transition-colors shrink-0"
+                              title="Edit pair" aria-label={`Edit pair ${pair.teamName}`}>
+                              <Pencil size={15} />
+                            </button>
+                            <button type="button" onClick={() => setDeleteConfirmId(pair.id)}
+                              className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors shrink-0"
+                              title="Remove pair" aria-label={`Remove pair ${pair.teamName}`}>
+                              <Trash2 size={15} />
+                            </button>
+                          </>
+                        )}
                       </div>
                     )
                   ))}
                 </div>
               </Card>
-              {pairs.length >= 4 && (
+              {pairs.length >= 4 && canManageGroups && (
                 <div className="flex items-center gap-4">
                   <Button onClick={handleProceed} size="lg">Proceed to Group Stage →</Button>
                   <span className="text-sm text-slate-500 dark:text-slate-400">{checkedInCount}/{pairs.length} pairs checked in</span>
@@ -306,8 +326,10 @@ export function PairRegistrationPage() {
         onConfirm={() => {
           if (deleteConfirmId) {
             const pair = pairs.find(p => p.id === deleteConfirmId);
-            deletePair(deleteConfirmId);
-            addToast({ type: 'success', message: `"${pair?.teamName}" removed` });
+            if (canManageTeams) {
+              deletePair(deleteConfirmId);
+              addToast({ type: 'success', message: `"${pair?.teamName}" removed` });
+            }
           }
           setDeleteConfirmId(null);
         }}

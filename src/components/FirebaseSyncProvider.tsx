@@ -1,7 +1,7 @@
 import { createContext, useContext, ReactNode, useEffect, useMemo, useState } from 'react';
 import { useFirebaseSync, SyncStatus, type SyncStoreKey } from '../hooks/useFirebaseSync';
 import { useAuth } from './AuthContext';
-import { isPublicSpectatorHash } from '../utils/publicRoutes';
+import { getPublicSpectatorTournamentId } from '../utils/publicRoutes';
 
 const SyncContext = createContext<SyncStatus>('offline');
 
@@ -12,11 +12,13 @@ export function useSyncStatus() {
 
 export function FirebaseSyncProvider({ children }: { children: ReactNode }) {
   const { user, appUser, loading, isConfigured } = useAuth();
-  const [isPublicSpectatorRoute, setIsPublicSpectatorRoute] = useState(() => (
-    typeof window !== 'undefined' && isPublicSpectatorHash(window.location.hash)
+  const [publicTournamentId, setPublicTournamentId] = useState<string | null>(() => (
+    typeof window !== 'undefined' ? getPublicSpectatorTournamentId(window.location.hash) : null
   ));
+  const isPublicSpectatorRoute = !!publicTournamentId;
   const shouldUsePublicRead = isConfigured && !loading && !user && isPublicSpectatorRoute;
   const shouldUseAuthenticatedReadOnly = isConfigured && !loading && !!user && (!appUser || appUser.role === 'viewer');
+  const canReplacePublicSnapshots = appUser?.role === 'owner' || appUser?.role === 'admin';
   const scorekeeperWriteKeys = useMemo<SyncStoreKey[]>(() => ['tournaments', 'matches', 'courts', 'scoreHistory'], []);
   const writableKeys = useMemo<SyncStoreKey[] | undefined>(() => (
     appUser?.role === 'scorekeeper' ? scorekeeperWriteKeys : undefined
@@ -31,7 +33,7 @@ export function FirebaseSyncProvider({ children }: { children: ReactNode }) {
     if (typeof window === 'undefined') return;
 
     const updatePublicRoute = () => {
-      setIsPublicSpectatorRoute(isPublicSpectatorHash(window.location.hash));
+      setPublicTournamentId(getPublicSpectatorTournamentId(window.location.hash));
     };
 
     updatePublicRoute();
@@ -46,6 +48,8 @@ export function FirebaseSyncProvider({ children }: { children: ReactNode }) {
     readOnly: shouldUsePublicRead || shouldUseAuthenticatedReadOnly,
     writableKeys,
     childWriteKeys,
+    publicTournamentId: shouldUsePublicRead ? publicTournamentId : null,
+    replacePublicSnapshots: canReplacePublicSnapshots,
   });
 
   return (

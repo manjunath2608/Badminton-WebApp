@@ -16,10 +16,10 @@ const navItems = [
   { key: 'stats', label: 'Stats', icon: BarChart3, path: '/stats' },
 ];
 
-const allMoreItems: { key: string; label: string; icon: LucideIcon; path: string; adminOnly?: boolean }[] = [
+const allMoreItems: { key: string; label: string; icon: LucideIcon; path: string; adminOnly?: boolean; shareOnly?: boolean }[] = [
   { key: 'courts', label: 'Courts', icon: Timer, path: '/courts' },
   { key: 'announcements', label: 'Announcements', icon: Megaphone, path: '/announcements' },
-  { key: 'share', label: 'Share', icon: Share2, path: '/share' },
+  { key: 'share', label: 'Share', icon: Share2, path: '/share', shareOnly: true },
   { key: 'history', label: 'History', icon: History, path: '/history' },
   { key: 'setup', label: 'Advanced Settings', icon: Settings, path: '/setup', adminOnly: true },
 ];
@@ -29,7 +29,7 @@ export function BottomNav() {
   const navigate = useNavigate();
   const location = useLocation();
   const [showMore, setShowMore] = useState(false);
-  const { canEditSettings } = usePermissions();
+  const { canEditSettings, canShareTournament } = usePermissions();
   const tournament = useTournamentStore((s) => id ? s.tournaments[id] : undefined);
   const groupsRecord = useGroupStore((s) => s.groups);
   const matchesRecord = useMatchStore((s) => s.matches);
@@ -39,7 +39,10 @@ export function BottomNav() {
 
   const basePath = `/tournament/${id}`;
   const currentPath = location.pathname.replace(basePath, '') || '';
-  const moreItems = allMoreItems.filter(item => !item.adminOnly || canEditSettings);
+  const moreItems = allMoreItems.filter(item => (
+    (!item.adminOnly || canEditSettings)
+    && (!item.shareOnly || canShareTournament)
+  ));
   const groups = tournament
     ? Object.values(groupsRecord).filter((group) => group.tournamentId === tournament.id)
     : [];

@@ -1,6 +1,17 @@
-export const APP_VERSION = '9.3.3';
+export const APP_VERSION = '9.4.0';
 export const BUILD_DATE = '2026-05-02';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '9.4.0',
+    date: '2026-05-02',
+    changes: [
+      'Phase 1 hardening: role-gated registration, dashboard, share, and setup actions now hide or block controls for roles that should not use them',
+      'Unsupported Double Elimination and Swiss Ladder formats are clearly marked unavailable until their full event flow is complete',
+      'Public scoreboard and print links now sync from sanitized public tournament snapshots instead of private organizer collections',
+      'Firebase rules now block anonymous reads of private tournament collections, score history, user profiles, and admin requests while allowing sanitized public snapshots',
+      'Added CI, README safety docs, UI regression tests, snapshot privacy tests, and Firebase rules coverage for the public/private split',
+    ],
+  },
   {
     version: '9.3.3',
     date: '2026-05-02',

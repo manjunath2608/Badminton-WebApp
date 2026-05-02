@@ -20,7 +20,7 @@ export type TournamentFormat =
   | 'swiss_ladder'                 // Swiss rounds with strength-of-schedule tiebreakers
   | 'custom';                      // manual configuration
 
-export const FORMAT_META: Record<TournamentFormat, { label: string; description: string; available: boolean; recommended?: boolean }> = {
+export const FORMAT_META: Record<TournamentFormat, { label: string; description: string; available: boolean; recommended?: boolean; unavailableReason?: string }> = {
   pool_to_bracket: {
     label: 'Pool Play → Bracket',
     description: 'Teams play round-robin in groups, top finishers advance to a single-elimination bracket.',
@@ -44,13 +44,15 @@ export const FORMAT_META: Record<TournamentFormat, { label: string; description:
   },
   double_elimination: {
     label: 'Double Elimination',
-    description: 'Lose twice before being eliminated. Includes losers bracket and grand final reset.',
-    available: true,
+    description: 'Lose twice before being eliminated. The bracket engine exists, but the full event flow is not ready yet.',
+    available: false,
+    unavailableReason: 'Coming soon: bracket UI, scoring flow, and placement rules still need full product integration.',
   },
   swiss_ladder: {
     label: 'Swiss Ladder',
-    description: 'Teams play opponents with similar records each round. No eliminations — Buchholz tiebreaker.',
-    available: true,
+    description: 'Teams play opponents with similar records each round. The pairing engine exists, but the full event flow is not ready yet.',
+    available: false,
+    unavailableReason: 'Coming soon: round generation, standings, and event-day workflow still need full product integration.',
   },
   custom: {
     label: 'Custom',

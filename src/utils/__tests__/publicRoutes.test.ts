@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isPublicSpectatorHash } from '../publicRoutes';
+import { getPublicSpectatorTournamentId, isPublicSpectatorHash } from '../publicRoutes';
 
 describe('public spectator routes', () => {
   it('matches scoreboard and print hash routes', () => {
@@ -13,5 +13,11 @@ describe('public spectator routes', () => {
     expect(isPublicSpectatorHash('#/tournament/t1/groups')).toBe(false);
     expect(isPublicSpectatorHash('#/users')).toBe(false);
     expect(isPublicSpectatorHash('')).toBe(false);
+  });
+
+  it('extracts the public tournament id from spectator links only', () => {
+    expect(getPublicSpectatorTournamentId('#/tournament/t1/scoreboard')).toBe('t1');
+    expect(getPublicSpectatorTournamentId('#/tournament/tournament%20one/print')).toBe('tournament one');
+    expect(getPublicSpectatorTournamentId('#/tournament/t1/dashboard')).toBeNull();
   });
 });

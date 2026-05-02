@@ -155,6 +155,11 @@ export function TournamentSetupPage() {
   };
 
   const handleSave = () => {
+    if (!currentFormatMeta?.available) {
+      addToast({ type: 'error', message: `${currentFormatMeta?.label || 'This format'} is coming soon. Choose a supported format before saving.` });
+      return false;
+    }
+
     if (eventMode === 'tourny_style') {
       const activeCategories = categories.filter(c => c.isActive);
       const categoryNames = categories.map(c => (c.name ?? c.label ?? '').trim());
@@ -528,6 +533,11 @@ export function TournamentSetupPage() {
               </div>
               <div className="text-base font-semibold text-slate-900 dark:text-slate-100">{FORMAT_META[format]?.label || 'Pool Play → Bracket'}</div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">{FORMAT_META[format]?.description}</p>
+              {!FORMAT_META[format]?.available && (
+                <p className="mt-2 inline-flex rounded-full bg-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                  Coming soon - choose a supported format before saving
+                </p>
+              )}
             </div>
             <div className="shrink-0 inline-flex items-center gap-1 text-xs text-primary-600 dark:text-primary-400 font-medium">
               <Pencil size={13} /> Change

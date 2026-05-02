@@ -9,7 +9,8 @@ import { generateQRCodeDataURL } from '../utils/qrCode';
 import { useMemo, useState } from 'react';
 import { formatTournamentStatus, formatDate } from '../utils/formatters';
 import { useToastStore } from '../stores/toastStore';
-import { Share2 } from 'lucide-react';
+import { Share2, ShieldAlert } from 'lucide-react';
+import { usePermissions } from '../hooks/usePermissions';
 
 export function SharePage() {
   const { id: tid } = useParams<{ id: string }>();
@@ -17,6 +18,7 @@ export function SharePage() {
   const { getMatchesByTournament } = useMatchStore();
   const { getPairsByTournament } = usePairStore();
   const addToast = useToastStore((s) => s.addToast);
+  const { canShareTournament } = usePermissions();
   const [copied, setCopied] = useState<string | null>(null);
 
   const baseUrl = typeof window !== 'undefined'
@@ -54,6 +56,24 @@ export function SharePage() {
   }, [tid, baseUrl]);
 
   if (!tid || !tournament) return null;
+
+  if (!canShareTournament) {
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          eyebrow="Restricted"
+          title="Share Tournament"
+          description="Only owners, admins, and editors can create organizer share links and QR codes."
+          icon={Share2}
+        />
+        <Card className="text-center py-12">
+          <ShieldAlert size={42} className="mx-auto mb-4 text-slate-300 dark:text-slate-600" />
+          <h3 className="text-lg font-semibold text-slate-800 dark:text-slate-200 mb-2">Sharing is unavailable for this role</h3>
+          <p className="text-sm text-slate-500 dark:text-slate-400">You can still view tournament pages your role is allowed to access.</p>
+        </Card>
+      </div>
+    );
+  }
 
   const allMatches = getMatchesByTournament(tid);
   const pairs = getPairsByTournament(tid);

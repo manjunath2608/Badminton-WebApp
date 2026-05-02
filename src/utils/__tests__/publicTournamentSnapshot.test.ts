@@ -1,0 +1,140 @@
+import { describe, expect, it } from 'vitest';
+import type { Announcement, Court, Group, Match, Pair, Tournament } from '../../types';
+import { buildPublicTournamentSnapshot, buildPublicTournamentSnapshots } from '../publicTournamentSnapshot';
+
+const baseTournament: Tournament = {
+  id: 't1',
+  name: 'Spring Open',
+  date: '2026-05-02',
+  venue: 'Main Hall',
+  numberOfCourts: 2,
+  status: 'group_stage',
+  settings: {
+    pointsPerSet: 21,
+    numberOfSets: 3,
+    deuceRule: 'standard',
+    pairsAdvancingPerGroup: 2,
+    thirdPlacePlayoff: true,
+  },
+  createdAt: '2026-05-02T08:00:00.000Z',
+  updatedAt: '2026-05-02T08:00:00.000Z',
+};
+
+const pair: Pair = {
+  id: 'p1',
+  teamName: 'Team One',
+  player1: { id: 'u1', name: 'Alice Private', phone: '+46700000001', email: 'alice@example.com' },
+  player2: { id: 'u2', name: 'Bob Private', phone: '+46700000002', email: 'bob@example.com' },
+  tournamentId: 't1',
+  isActive: true,
+  checkedIn: true,
+  checkedInAt: '2026-05-02T08:30:00.000Z',
+  createdAt: '2026-05-02T08:10:00.000Z',
+};
+
+const match: Match = {
+  id: 'm1',
+  tournamentId: 't1',
+  pair1Id: 'p1',
+  pair2Id: 'p2',
+  status: 'scheduled',
+  stage: 'group',
+  groupId: 'g1',
+  score: {
+    sets: [],
+    setsWonByPair1: 0,
+    setsWonByPair2: 0,
+    totalPointsPair1: 0,
+    totalPointsPair2: 0,
+    isComplete: false,
+  },
+  createdAt: '2026-05-02T08:20:00.000Z',
+};
+
+const group: Group = {
+  id: 'g1',
+  tournamentId: 't1',
+  name: 'A',
+  pairIds: ['p1', 'p2'],
+  matchIds: ['m1'],
+  createdAt: '2026-05-02T08:15:00.000Z',
+};
+
+const court: Court = {
+  id: 'c1',
+  tournamentId: 't1',
+  name: 'Court 1',
+  status: 'available',
+  matchesPlayed: 0,
+};
+
+const announcement: Announcement = {
+  id: 'a1',
+  tournamentId: 't1',
+  message: 'Welcome',
+  authorId: 'owner-user-id',
+  authorName: 'Organizer',
+  createdAt: '2026-05-02T08:25:00.000Z',
+  isPinned: true,
+};
+
+describe('public tournament snapshots', () => {
+  it('keeps scoreboard data while stripping player contact and private names', () => {
+    const snapshot = buildPublicTournamentSnapshot(
+      't1',
+      { t1: baseTournament },
+      { p1: pair },
+      { m1: match },
+      { g1: group },
+      { c1: court },
+      { a1: announcement },
+      '2026-05-02T09:00:00.000Z'
+    );
+
+    expect(snapshot).not.toBeNull();
+    expect(snapshot?.pairs.p1.teamName).toBe('Team One');
+    expect(snapshot?.matches.m1.id).toBe('m1');
+    expect(snapshot?.groups.g1.pairIds).toEqual(['p1', 'p2']);
+    expect(snapshot?.announcements.a1.authorId).toBe('public');
+
+    const serialized = JSON.stringify(snapshot);
+    expect(serialized).not.toContain('+46700000001');
+    expect(serialized).not.toContain('alice@example.com');
+    expect(serialized).not.toContain('Alice Private');
+    expect(serialized).not.toContain('owner-user-id');
+    expect(serialized).not.toContain('scoreHistory');
+  });
+
+  it('publishes parent Tourny Style snapshots with child category data', () => {
+    const childTournament: Tournament = {
+      ...baseTournament,
+      id: 't1-child',
+      parentTournamentId: 't1',
+      categoryId: 'mixed',
+      categoryLabel: 'Mixed Doubles',
+    };
+    const parentTournament: Tournament = {
+      ...baseTournament,
+      childTournamentIds: ['t1-child'],
+      tournyStyleEnabled: true,
+    };
+    const childPair: Pair = { ...pair, id: 'p2', tournamentId: 't1-child', teamName: 'Child Team' };
+
+    const snapshots = buildPublicTournamentSnapshots(
+      { t1: parentTournament, 't1-child': childTournament },
+      { p1: pair, p2: childPair },
+      { m1: { ...match, tournamentId: 't1-child' } },
+      {},
+      {},
+      {},
+      '2026-05-02T09:00:00.000Z'
+    );
+
+    expect(Object.keys(snapshots).sort()).toEqual(['t1', 't1-child']);
+    expect(snapshots.t1.tournaments['t1-child']).toBeDefined();
+    expect(snapshots.t1.pairs.p2.teamName).toBe('Child Team');
+    expect(snapshots.t1.matches.m1.tournamentId).toBe('t1-child');
+    expect(snapshots['t1-child'].tournaments.t1).toBeUndefined();
+    expect(snapshots['t1-child'].pairs.p2.teamName).toBe('Child Team');
+  });
+});

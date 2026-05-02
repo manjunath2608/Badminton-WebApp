@@ -21,6 +21,7 @@ import { WinnerPodium } from '../components/WinnerPodium';
 import { getDisplayableTournamentMatches, getTournamentPlacementSummary } from '../utils/tournamentPlacements';
 import { deriveTournamentStatus } from '../utils/tournamentProgress';
 import { ensureArray } from '../utils/firebaseSanitize';
+import { usePermissions } from '../hooks/usePermissions';
 
 export function DashboardPage() {
   const { id: tid } = useParams<{ id: string }>();
@@ -33,6 +34,7 @@ export function DashboardPage() {
 
   const { conflicts, resolveConflict, dismissConflict } = useConflictDetection(tid || '');
   const addToast = useToastStore((s) => s.addToast);
+  const { canManageTeams, canManageGroups, canManageKnockout, canEditScores, canShareTournament, canCreateTournament } = usePermissions();
 
   if (!tid || !tournament) return null;
 
@@ -135,12 +137,12 @@ export function DashboardPage() {
       ? 'Continue scoring'
       : 'Open next match'
     : displayStatus === 'completed'
-    ? 'Share results'
+    ? canShareTournament ? 'Share results' : 'View results'
     : displayStatus === 'setup' || displayStatus === 'registration'
-    ? 'Register teams'
+    ? canManageTeams ? 'Register teams' : 'View teams'
     : displayStatus === 'group_stage'
-    ? 'Manage groups'
-    : 'Open knockout';
+    ? canManageGroups ? 'Manage groups' : canEditScores ? 'Enter scores' : 'View groups'
+    : canManageKnockout ? 'Open knockout' : canEditScores ? 'Enter scores' : 'View knockout';
   const activeCourts = courts.filter((court) => court.status !== 'maintenance').length;
   const minimumTeams = tournament.format === 'single_elimination' ? 2 : 4;
   const groupStageMatches = allM.filter((m) => m.stage === 'group');
@@ -552,20 +554,20 @@ export function DashboardPage() {
         <div className="mb-4">
           {(displayStatus === 'setup' || displayStatus === 'registration') && (
             <Button size="lg" className="w-full sm:w-auto" onClick={() => navigate(`/tournament/${tid}/registration`)}>
-              <Users size={16} /> Register Teams
+              <Users size={16} /> {canManageTeams ? 'Register Teams' : 'View Teams'}
             </Button>
           )}
           {displayStatus === 'group_stage' && (
             <Button size="lg" className="w-full sm:w-auto" onClick={() => navigate(`/tournament/${tid}/groups`)}>
-              <Grid3X3 size={16} /> Manage Group Stage
+              <Grid3X3 size={16} /> {canManageGroups ? 'Manage Group Stage' : canEditScores ? 'Enter Scores' : 'View Group Stage'}
             </Button>
           )}
           {displayStatus === 'knockout' && (
             <Button size="lg" className="w-full sm:w-auto" onClick={() => navigate(`/tournament/${tid}/knockout`)}>
-              <Trophy size={16} /> Knockout Bracket
+              <Trophy size={16} /> {canManageKnockout ? 'Knockout Bracket' : canEditScores ? 'Enter Scores' : 'View Knockout'}
             </Button>
           )}
-          {displayStatus === 'completed' && (
+          {displayStatus === 'completed' && canShareTournament && (
             <Button size="lg" variant="secondary" className="w-full sm:w-auto" onClick={handleShareSummary}>
               <Share2 size={16} /> Share Results
             </Button>
@@ -588,31 +590,41 @@ export function DashboardPage() {
           >
             <Monitor size={14} /> Scoreboard
           </a>
-          <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/announcements`)}>
-            <Megaphone size={14} /> Announce
-          </Button>
+          {canCreateTournament && (
+            <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/announcements`)}>
+              <Megaphone size={14} /> Announce
+            </Button>
+          )}
         </div>
 
         {/* Tertiary: utility actions (compact) */}
         <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-slate-700">
-          <Button variant="ghost" size="sm" onClick={handleCopyLink}>
-            <LinkIcon size={13} /> Copy Spectator Link
-          </Button>
-          <Button variant="ghost" size="sm" onClick={handleShareSummary}>
-            <Share2 size={13} /> Share Results
-          </Button>
-          <Button variant="ghost" size="sm" onClick={() => navigate(`/tournament/${tid}/share`)}>
-            <Share2 size={13} /> Share & QR
-          </Button>
+          {canShareTournament && (
+            <>
+              <Button variant="ghost" size="sm" onClick={handleCopyLink}>
+                <LinkIcon size={13} /> Copy Spectator Link
+              </Button>
+              <Button variant="ghost" size="sm" onClick={handleShareSummary}>
+                <Share2 size={13} /> Share Results
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => navigate(`/tournament/${tid}/share`)}>
+                <Share2 size={13} /> Share & QR
+              </Button>
+            </>
+          )}
           <Button variant="ghost" size="sm" onClick={() => navigate(`/tournament/${tid}/print`)}>
             <Printer size={13} /> Print Bracket
           </Button>
-          <Button variant="ghost" size="sm" onClick={handleExportSchedule}>
-            <CalendarClock size={13} /> Export Schedule
-          </Button>
-          <Button variant="ghost" size="sm" onClick={handleExportCSV}>
-            <Download size={13} /> Export CSV
-          </Button>
+          {canShareTournament && (
+            <>
+              <Button variant="ghost" size="sm" onClick={handleExportSchedule}>
+                <CalendarClock size={13} /> Export Schedule
+              </Button>
+              <Button variant="ghost" size="sm" onClick={handleExportCSV}>
+                <Download size={13} /> Export CSV
+              </Button>
+            </>
+          )}
           <Button variant="ghost" size="sm" onClick={() => navigate(`/tournament/${tid}/history`)}>
             <History size={13} /> Score History
           </Button>
