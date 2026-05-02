@@ -72,6 +72,16 @@ beforeEach(async () => {
         admin: userProfile('admin', 'admin'),
         editor: userProfile('editor', 'editor'),
         viewer: userProfile('viewer', 'viewer'),
+        legacyMissingUid: {
+          email: 'legacy-missing-uid@example.com',
+          displayName: 'legacyMissingUid',
+          phoneNumber: null,
+          photoURL: null,
+          role: 'viewer',
+          isOwner: false,
+          createdAt: '2026-05-01T00:00:00.000Z',
+          lastLoginAt: '2026-05-01T00:00:00.000Z',
+        },
       },
       adminRequests: {
         viewer: {
@@ -142,7 +152,7 @@ describe('Realtime Database owner/user profile rules', () => {
   });
 
   it('lets owners promote a user to owner using the Firebase-compatible shape', async () => {
-    await assertSucceeds(update(ref(dbAs('owner'), 'users/viewer'), roleStoragePatch('owner')));
+    await assertSucceeds(update(ref(dbAs('owner'), 'users/viewer'), { uid: 'viewer', ...roleStoragePatch('owner') }));
     const snapshot = await get(ref(dbAs('owner'), 'users/viewer'));
     const value = snapshot.val();
 
@@ -157,6 +167,20 @@ describe('Realtime Database owner/user profile rules', () => {
 
   it('rejects literal role=owner writes so user reads do not break again', async () => {
     await assertFails(update(ref(dbAs('owner'), 'users/viewer'), { role: 'owner' }));
+  });
+
+  it('lets owners repair legacy user profiles while changing role', async () => {
+    await assertSucceeds(update(ref(dbAs('owner'), 'users/legacyMissingUid'), {
+      uid: 'legacyMissingUid',
+      ...roleStoragePatch('editor'),
+    }));
+
+    const snapshot = await get(ref(dbAs('owner'), 'users/legacyMissingUid'));
+    const value = snapshot.val();
+
+    if (!value || value.uid !== 'legacyMissingUid' || value.role !== 'editor' || value.isOwner !== false) {
+      throw new Error('Legacy profile role updates must repair uid and preserve Firebase-compatible role storage');
+    }
   });
 
   it('does not let admins make themselves owners', async () => {

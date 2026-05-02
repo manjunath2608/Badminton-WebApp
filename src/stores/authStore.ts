@@ -15,8 +15,9 @@ export async function getAllUsers(): Promise<AppUser[]> {
   const snap = await get(ref(db, 'users'));
   if (!snap.exists()) return [];
   const data = snap.val() as Record<string, AppUser>;
-  return Object.values(data).map((user) => ({
+  return Object.entries(data).map(([uid, user]) => ({
     ...user,
+    uid: user.uid || uid,
     role: normalizeUserRole(user.role, user.isOwner),
   }));
 }
@@ -26,7 +27,7 @@ export async function updateUserRole(uid: string, role: UserRole): Promise<boole
   const db = getFirebaseDatabase();
   if (!db) return false;
   try {
-    await update(ref(db, `users/${uid}`), roleStoragePatch(role));
+    await update(ref(db, `users/${uid}`), { uid, ...roleStoragePatch(role) });
     return true;
   } catch (err) {
     console.error('Failed to update user role:', err);
@@ -51,9 +52,10 @@ export function subscribeToUsers(
         return;
       }
       const data = snap.val();
-      callback(Object.values(data).map((user) => ({
-        ...(user as AppUser),
-        role: normalizeUserRole((user as AppUser).role, (user as AppUser).isOwner),
+      callback(Object.entries(data as Record<string, AppUser>).map(([uid, user]) => ({
+        ...user,
+        uid: user.uid || uid,
+        role: normalizeUserRole(user.role, user.isOwner),
       })));
     },
     (err) => {
