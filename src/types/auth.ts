@@ -3,12 +3,14 @@
  *
  * Roles:
  * - owner:   Full access. Can manage users and all tournament operations.
- * - admin:   Tournament admin. Can create/delete tournaments and change settings.
- * - editor:  Can enter and edit scores, manage registrations, and assign groups.
+ * - admin:   Tournament admin. Can create/delete tournaments and manage operations, but not users.
+ * - editor:  Existing-tournament operator. Can manage teams, groups, courts, knockout, and scores.
  * - viewer:  Read-only. Can view tournaments, scores, stats, and scoreboard.
  */
 
 export type UserRole = 'owner' | 'admin' | 'editor' | 'viewer';
+
+export const ROLE_ORDER: UserRole[] = ['owner', 'admin', 'editor', 'viewer'];
 
 export interface AppUser {
   uid: string;
@@ -70,7 +72,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, {
   admin: {
     label: 'Admin',
     emoji: '👑',
-    description: 'Tournament admin — create tournaments, settings, teams, scores, courts',
+    description: 'Tournament admin — create and manage tournaments, no user access',
     canCreateTournament: true,
     canDeleteTournament: true,
     canEditSettings: true,
@@ -86,7 +88,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, {
   editor: {
     label: 'Editor',
     emoji: '✏️',
-    description: 'Enter scores, manage teams, assign groups & courts',
+    description: 'Existing tournaments — teams, groups, courts, knockout, and scores',
     canCreateTournament: false,
     canDeleteTournament: false,
     canEditSettings: false,

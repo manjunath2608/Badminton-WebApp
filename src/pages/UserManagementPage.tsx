@@ -6,7 +6,7 @@ import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
 import { ToastContainer } from '../components/common/Toast';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
-import { AppUser, AdminRequest, UserRole, ROLE_PERMISSIONS } from '../types/auth';
+import { AppUser, AdminRequest, UserRole, ROLE_ORDER, ROLE_PERMISSIONS } from '../types/auth';
 import { getAllUsers, subscribeToUsers, updateUserRole } from '../stores/authStore';
 import { subscribeToPendingRequests, approveAdminRequest, denyAdminRequest } from '../stores/adminRequestStore';
 import { useToastStore } from '../stores/toastStore';
@@ -317,13 +317,16 @@ export function UserManagementPage() {
 
         {/* Role Legend */}
         <div className="flex flex-wrap gap-2 mb-5 p-3 rounded-xl bg-slate-50 dark:bg-slate-700/40">
-          {(Object.entries(ROLE_PERMISSIONS) as [UserRole, typeof ROLE_PERMISSIONS[UserRole]][]).map(([key, val]) => (
+          {ROLE_ORDER.map((key) => {
+            const val = ROLE_PERMISSIONS[key];
+            return (
             <div key={key} className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
               <span>{val.emoji}</span>
               <span className="font-medium">{val.label}</span>
               <span className="text-slate-400 dark:text-slate-500">— {val.description}</span>
             </div>
-          ))}
+            );
+          })}
         </div>
 
         {loading ? (
@@ -393,10 +396,14 @@ export function UserManagementPage() {
                           disabled={updatingId === u.uid}
                           className="text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40"
                         >
-                          <option value="owner">🔐 Owner</option>
-                          <option value="admin">👑 Admin</option>
-                          <option value="editor">✏️ Editor</option>
-                          <option value="viewer">👀 Viewer</option>
+                          {ROLE_ORDER.map((roleKey) => {
+                            const option = ROLE_PERMISSIONS[roleKey];
+                            return (
+                              <option key={roleKey} value={roleKey}>
+                                {option.emoji} {option.label}
+                              </option>
+                            );
+                          })}
                         </select>
                       )}
                     </div>

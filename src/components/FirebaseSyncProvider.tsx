@@ -1,4 +1,4 @@
-import { createContext, useContext, ReactNode, useEffect, useState } from 'react';
+import { createContext, useContext, ReactNode, useEffect, useMemo, useState } from 'react';
 import { useFirebaseSync, SyncStatus } from '../hooks/useFirebaseSync';
 import { useAuth } from './AuthContext';
 import { isPublicSpectatorHash } from '../utils/publicRoutes';
@@ -17,6 +17,9 @@ export function FirebaseSyncProvider({ children }: { children: ReactNode }) {
   ));
   const shouldUsePublicRead = isConfigured && !loading && !user && isPublicSpectatorRoute;
   const shouldUseAuthenticatedReadOnly = isConfigured && !loading && !!user && (!appUser || appUser.role === 'viewer');
+  const childWriteKeys = useMemo(() => (
+    appUser?.role === 'editor' ? ['tournaments' as const] : []
+  ), [appUser?.role]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -35,6 +38,7 @@ export function FirebaseSyncProvider({ children }: { children: ReactNode }) {
     pendingAuth: isConfigured && loading,
     clearOnDisable: isConfigured && !loading && !user && !isPublicSpectatorRoute,
     readOnly: shouldUsePublicRead || shouldUseAuthenticatedReadOnly,
+    childWriteKeys,
   });
 
   return (

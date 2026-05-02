@@ -1,6 +1,15 @@
-export const APP_VERSION = '9.3.1';
+export const APP_VERSION = '9.3.2';
 export const BUILD_DATE = '2026-05-02';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '9.3.2',
+    date: '2026-05-02',
+    changes: [
+      'Role model clarified: Owner has full access, Admin manages tournaments without user management, Editor operates existing tournaments without create/delete/settings access, and Viewer remains read-only',
+      'User Management role display now uses one shared role order so future role changes cannot drift between the legend and selector',
+      'Firebase rules now prevent Editors from creating/deleting tournaments or changing setup fields while still allowing existing match-day operations',
+    ],
+  },
   {
     version: '9.3.1',
     date: '2026-05-02',

@@ -11,12 +11,14 @@ import { useScoreHistoryStore } from '../stores/scoreHistoryStore';
 import { useAnnouncementStore } from '../stores/announcementStore';
 
 export type SyncStatus = 'disconnected' | 'syncing' | 'synced' | 'offline';
+type SyncStoreKey = 'tournaments' | 'pairs' | 'matches' | 'groups' | 'courts' | 'scoreHistory' | 'announcements';
 
 interface FirebaseSyncOptions {
   enabled?: boolean;
   pendingAuth?: boolean;
   clearOnDisable?: boolean;
   readOnly?: boolean;
+  childWriteKeys?: SyncStoreKey[];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -187,6 +189,7 @@ export function useFirebaseSync({
   pendingAuth = false,
   clearOnDisable = false,
   readOnly = false,
+  childWriteKeys = [],
 }: FirebaseSyncOptions = {}) {
   const [status, setStatus] = useState<SyncStatus>('disconnected');
   const debounceTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
@@ -272,7 +275,12 @@ export function useFirebaseSync({
         path: 'announcements',
         applyRemote: (data: unknown) => useAnnouncementStore.setState({ announcements: sanitizeRecord(data) as ReturnType<typeof useAnnouncementStore.getState>['announcements'] }),
       },
-    ] as const;
+    ] satisfies Array<{
+      key: SyncStoreKey;
+      getState: () => Record<string, unknown>;
+      path: string;
+      applyRemote: (data: unknown) => void;
+    }>;
 
     const initialLoads = new Set<string>();
     let isConnected = false;
@@ -393,7 +401,7 @@ export function useFirebaseSync({
             const dbRef = ref(db, path);
             onValue(dbRef, (snap) => {
               if (!snap.exists()) {
-                set(dbRef, stripUndefined(localData)).catch(console.error);
+                writeSyncData(_key, path, localData, db).catch(console.error);
               }
             }, { onlyOnce: true });
           }
@@ -407,9 +415,7 @@ export function useFirebaseSync({
       }
       setStatus('syncing');
       debounceTimers.current[key] = setTimeout(() => {
-        const dbRef = ref(database, path);
-        const cleanData = stripUndefined(data);
-        set(dbRef, cleanData)
+        writeSyncData(key as SyncStoreKey, path, data, database)
           .then(() => setStatus('synced'))
           .catch((err) => {
             console.error(`Firebase sync error for ${key}:`, err);
@@ -418,12 +424,25 @@ export function useFirebaseSync({
       }, 300);
     }
 
+    function writeSyncData(key: SyncStoreKey, path: string, data: unknown, database: Database) {
+      if (childWriteKeys.includes(key) && isRecord(data)) {
+        const writes = Object.entries(data).map(([childId, childValue]) => {
+          const dbRef = ref(database, `${path}/${childId}`);
+          return set(dbRef, stripUndefined(childValue));
+        });
+        return Promise.all(writes).then(() => undefined);
+      }
+
+      const dbRef = ref(database, path);
+      return set(dbRef, stripUndefined(data));
+    }
+
     return () => {
       unsubscribers.forEach(fn => fn());
       storeUnsubscribers.forEach(fn => fn());
       Object.values(debounceTimers.current).forEach(clearTimeout);
     };
-  }, [enabled, pendingAuth, clearOnDisable, readOnly]);
+  }, [enabled, pendingAuth, clearOnDisable, readOnly, childWriteKeys]);
 
   return status;
 }

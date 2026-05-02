@@ -287,4 +287,38 @@ describe('Realtime Database tournament data rules', () => {
     await assertSucceeds(update(ref(dbAs('editor'), 'matches/m1'), { id: 'm1', status: 'scheduled' }));
     await assertFails(update(ref(dbAs('viewer'), 'tournaments/t1'), { name: 'Viewer Update' }));
   });
+
+  it('lets admins create and delete tournaments while editors can only update existing tournaments', async () => {
+    await assertSucceeds(set(ref(dbAs('admin'), 'tournaments/admin-created'), {
+      id: 'admin-created',
+      name: 'Admin Created',
+    }));
+    await assertSucceeds(set(ref(dbAs('admin'), 'tournaments/admin-created'), null));
+
+    await assertSucceeds(update(ref(dbAs('editor'), 'tournaments/t1'), { status: 'group_stage' }));
+
+    await assertFails(set(ref(dbAs('editor'), 'tournaments/editor-created'), {
+      id: 'editor-created',
+      name: 'Editor Created',
+    }));
+    await assertFails(set(ref(dbAs('editor'), 'tournaments'), {
+      t1: { id: 't1', name: 'Editor Sync Update', status: 'group_stage' },
+      editorCreated: { id: 'editorCreated', name: 'Editor Created' },
+    }));
+    await assertFails(set(ref(dbAs('editor'), 'tournaments/t1'), null));
+  });
+
+  it('does not let editors change setup fields on existing tournaments', async () => {
+    await assertSucceeds(update(ref(dbAs('editor'), 'tournaments/t1'), { status: 'knockout' }));
+    await assertSucceeds(update(ref(dbAs('editor'), 'tournaments/t1'), {
+      knockoutBracket: {
+        tournamentId: 't1',
+        slots: [],
+        createdAt: '2026-05-01T00:00:00.000Z',
+      },
+    }));
+
+    await assertFails(update(ref(dbAs('editor'), 'tournaments/t1'), { name: 'Renamed by Editor' }));
+    await assertFails(update(ref(dbAs('editor'), 'tournaments/t1/settings'), { pointsPerSet: 15 }));
+  });
 });
