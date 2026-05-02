@@ -1,5 +1,33 @@
 import { KnockoutFormat, TournamentFormat } from '../types';
 
+export function formatUsesGroups(format: TournamentFormat | undefined): boolean {
+  return format === 'pool_to_bracket'
+    || format === 'round_robin'
+    || format === 'pool_to_round_robin_playoff';
+}
+
+export function formatUsesGroupQualifiers(format: TournamentFormat | undefined): boolean {
+  return format === 'pool_to_bracket' || format === 'pool_to_round_robin_playoff';
+}
+
+export function formatUsesKnockoutSettings(format: TournamentFormat | undefined): boolean {
+  return format === 'pool_to_bracket' || format === 'pool_to_round_robin_playoff';
+}
+
+export function normalizeFormatForSetup(
+  format: TournamentFormat | undefined,
+  knockoutFormat: KnockoutFormat | undefined
+): { format: TournamentFormat; knockoutFormat: KnockoutFormat } {
+  if (format === 'pool_to_round_robin_playoff') {
+    return { format: 'pool_to_bracket', knockoutFormat: 'round_robin_points' };
+  }
+
+  return {
+    format: format || 'pool_to_bracket',
+    knockoutFormat: knockoutFormat || 'bracket',
+  };
+}
+
 export function shouldUseRoundRobinKnockout(
   format: TournamentFormat | undefined,
   knockoutFormat: KnockoutFormat | undefined,

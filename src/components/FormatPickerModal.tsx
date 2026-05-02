@@ -1,6 +1,6 @@
 import { Modal } from './common/Modal';
 import { Badge } from './common/Badge';
-import { TournamentFormat, FORMAT_META } from '../types';
+import { TournamentFormat, FORMAT_META, SELECTABLE_TOURNAMENT_FORMATS } from '../types';
 import { Trophy, Layers, Target, Zap, Shuffle, Repeat, Settings, Lock } from 'lucide-react';
 import { LucideIcon } from 'lucide-react';
 
@@ -21,22 +21,12 @@ const ICONS: Record<TournamentFormat, LucideIcon> = {
   custom: Settings,
 };
 
-const ORDERED: TournamentFormat[] = [
-  'pool_to_bracket',
-  'round_robin',
-  'pool_to_round_robin_playoff',
-  'single_elimination',
-  'double_elimination',
-  'swiss_ladder',
-  'custom',
-];
-
 export function FormatPickerModal({ isOpen, onClose, current, onChange }: Props) {
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Select Format" size="xl">
       <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">Choose how teams will play each other. You can change this later before play starts.</p>
       <div className="grid gap-3 sm:grid-cols-2">
-        {ORDERED.map((f) => {
+        {SELECTABLE_TOURNAMENT_FORMATS.map((f) => {
           const meta = FORMAT_META[f];
           const Icon = ICONS[f];
           const selected = current === f;
@@ -59,7 +49,7 @@ export function FormatPickerModal({ isOpen, onClose, current, onChange }: Props)
                 <Badge variant="success" size="sm" className="absolute top-2 right-2">Recommended</Badge>
               )}
               {disabled && (
-                <Badge variant="default" size="sm" className="absolute top-2 right-2"><Lock size={10} className="inline mr-0.5" /> Coming soon</Badge>
+                <Badge variant="default" size="sm" className="absolute top-2 right-2"><Lock size={10} className="inline mr-0.5" /> Not ready</Badge>
               )}
               <div className="flex items-center gap-2.5 mb-2">
                 <span className={`flex items-center justify-center w-9 h-9 rounded-lg ${

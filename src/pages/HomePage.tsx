@@ -23,10 +23,11 @@ import { useToastStore } from '../stores/toastStore';
 import { useAuth } from '../components/AuthContext';
 import { usePermissions } from '../hooks/usePermissions';
 import { APP_VERSION } from '../version';
-import { TournamentStatus, TournamentTemplate, EventMode, TournamentFormat, FORMAT_META, DeuceRule, KnockoutFormat, CategoryConfig } from '../types';
+import { TournamentStatus, TournamentTemplate, EventMode, TournamentFormat, FORMAT_META, SELECTABLE_TOURNAMENT_FORMATS, DeuceRule, KnockoutFormat, CategoryConfig } from '../types';
 import { useSyncStatus } from '../components/FirebaseSyncProvider';
 import { VenueSearch } from '../components/VenueSearch';
 import { CategoryEditor } from '../components/CategoryEditor';
+import { formatUsesGroups as doesFormatUseGroups, formatUsesGroupQualifiers as doesFormatUseGroupQualifiers, formatUsesKnockoutSettings } from '../utils/tournamentFormats';
 
 const FORMAT_ICONS: Record<TournamentFormat, typeof Trophy> = {
   pool_to_bracket: Trophy,
@@ -37,16 +38,6 @@ const FORMAT_ICONS: Record<TournamentFormat, typeof Trophy> = {
   swiss_ladder: Layers,
   custom: Settings,
 };
-
-const FORMAT_ORDER: TournamentFormat[] = [
-  'pool_to_bracket',
-  'round_robin',
-  'pool_to_round_robin_playoff',
-  'single_elimination',
-  'double_elimination',
-  'swiss_ladder',
-  'custom',
-];
 
 const buildCourtNames = (count: number, input: string): string[] => {
   const parsed = input
@@ -242,15 +233,18 @@ export function HomePage() {
     const parsedCourtCount = Math.max(1, parseInt(courtCount) || 1);
     const courtNames = buildCourtNames(parsedCourtCount, courtNamesInput);
     const showKillGame = numberOfSets === '2';
+    const usesGroups = doesFormatUseGroups(format);
+    const usesGroupQualifiers = doesFormatUseGroupQualifiers(format);
+    const usesKnockoutPicker = formatUsesKnockoutSettings(format);
     const settings = {
       pointsPerSet: parseInt(pointsPerSet) || 21,
       numberOfSets: parseInt(numberOfSets) || 3,
       deuceRule,
-      pairsAdvancingPerGroup: parseInt(pairsAdvancing) || 1,
+      pairsAdvancingPerGroup: usesGroupQualifiers ? parseInt(pairsAdvancing) || 1 : 1,
       thirdPlacePlayoff: true,
-      numberOfGroups: parseInt(numberOfGroups) || 0,
+      numberOfGroups: usesGroups ? parseInt(numberOfGroups) || 0 : 0,
       killGamePoints: showKillGame ? parseInt(killGamePoints) || 3 : undefined,
-      knockoutFormat: format === 'pool_to_round_robin_playoff' ? 'round_robin_points' as const : knockoutFormat,
+      knockoutFormat: format === 'pool_to_round_robin_playoff' ? 'round_robin_points' as const : usesKnockoutPicker ? knockoutFormat : 'bracket' as const,
     };
     const startsAt = `${startDate}T${startTime}:00`;
     const endsAt = endDate ? `${endDate}T${endTime || '17:00'}:00` : undefined;
@@ -345,9 +339,9 @@ export function HomePage() {
   const pageShellWidth = showCreate || showTemplates ? 'max-w-6xl xl:max-w-[88rem]' : 'max-w-5xl';
   const selectedModeMeta = eventModes.find((option) => option.value === eventMode) ?? eventModes[0];
   const currentFormatMeta = FORMAT_META[format];
-  const formatUsesGroups = format !== 'single_elimination' && format !== 'swiss_ladder';
-  const formatUsesGroupQualifiers = format !== 'round_robin' && format !== 'single_elimination' && format !== 'swiss_ladder';
-  const formatUsesKnockout = format !== 'round_robin' && format !== 'swiss_ladder';
+  const formatUsesGroups = doesFormatUseGroups(format);
+  const formatUsesGroupQualifiers = doesFormatUseGroupQualifiers(format);
+  const formatUsesKnockout = formatUsesKnockoutSettings(format);
   const selectedFormatUsesRoundRobinPlayoff = format === 'pool_to_round_robin_playoff';
   const createCourtCount = Math.max(1, parseInt(courtCount) || 1);
   const createCourtNames = buildCourtNames(createCourtCount, courtNamesInput);
@@ -762,7 +756,7 @@ export function HomePage() {
                       <p className="text-xs text-slate-400 dark:text-slate-500">This drives the Teams, Groups, and Knockout flow.</p>
                     </div>
                     <div className="mt-4 grid gap-3 md:grid-cols-2">
-                      {FORMAT_ORDER.map((option) => {
+                      {SELECTABLE_TOURNAMENT_FORMATS.map((option) => {
                         const meta = FORMAT_META[option];
                         const Icon = FORMAT_ICONS[option];
                         const selected = format === option;
@@ -775,8 +769,11 @@ export function HomePage() {
                             onClick={() => {
                               if (disabled) return;
                               setFormat(option);
-                              if (option === 'pool_to_round_robin_playoff') setKnockoutFormat('round_robin_points');
-                              if (option === 'single_elimination' || option === 'swiss_ladder') setNumberOfGroups('0');
+                              if (option === 'single_elimination') {
+                                setNumberOfGroups('0');
+                                setPairsAdvancing('1');
+                                setKnockoutFormat('bracket');
+                              }
                             }}
                             className={`relative min-h-[8.25rem] overflow-hidden rounded-[1.35rem] border-2 p-4 text-left transition-all ${
                               disabled
@@ -790,7 +787,7 @@ export function HomePage() {
                               <span className="absolute right-3 top-3 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300">Recommended</span>
                             )}
                             {disabled && (
-                              <span className="absolute right-3 top-3 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-700 dark:text-slate-300">Coming soon</span>
+                              <span className="absolute right-3 top-3 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-700 dark:text-slate-300">Not ready</span>
                             )}
                             <div className="flex items-start gap-3">
                               <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${selected ? 'bg-primary-600 text-white' : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300'}`}>

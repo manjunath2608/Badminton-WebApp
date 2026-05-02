@@ -1,6 +1,16 @@
-export const APP_VERSION = '9.5.0';
+export const APP_VERSION = '9.5.1';
 export const BUILD_DATE = '2026-05-02';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '9.5.1',
+    date: '2026-05-02',
+    changes: [
+      'Top-level tournament format selection now only exposes event-ready formats: Pool Play to Bracket, Round Robin, and Single Elimination',
+      'Double Elimination, Swiss Ladder, and Custom manual formats are hidden from product selectors until their full workflows are complete',
+      'Single Elimination setup no longer shows group or qualifier controls and always saves with direct-bracket settings',
+      'Legacy pool-to-round-robin-playoff tournaments open as Pool Play with round-robin knockout selected, keeping the working flow without a separate product promise',
+    ],
+  },
   {
     version: '9.5.0',
     date: '2026-05-02',

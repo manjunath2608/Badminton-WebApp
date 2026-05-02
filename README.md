@@ -30,16 +30,17 @@ Fully supported in the app flow:
 
 - Pool Play -> Bracket
 - Round Robin
-- Pool Play -> Round-Robin Playoffs
 - Single Elimination
-- Custom
 
-Coming soon:
+Pool Play can use either a bracket playoff or a round-robin playoff from the knockout settings. The top-level format picker intentionally shows only event-ready formats.
+
+Not exposed in the product UI:
 
 - Double Elimination
 - Swiss Ladder
+- Custom manual format builder
 
-The double-elimination and Swiss algorithms exist in the codebase, but their full UI flow, scoring progression, placement handling, and event-day experience are not complete yet. They are intentionally marked unavailable in the format picker.
+The double-elimination and Swiss algorithms exist in the codebase as internal helpers, but their full UI flow, scoring progression, placement handling, and event-day experience are not complete yet.
 
 ## Local Development
 
@@ -147,4 +148,4 @@ Make sure the Firebase environment variables are configured in the hosting provi
 - Anonymous users can read only sanitized `publicTournaments/{id}` snapshots; private tournament collections require authentication.
 - If a public link shows stale or missing data after a rules/model deploy, open the tournament once as an owner or admin so the app republishes the public snapshot.
 - Score entry blocks stale saves if another device changes that match while the modal is open.
-- Do not enable unavailable formats until their full user-facing flows are complete and covered by tests.
+- Do not expose unavailable formats until their full user-facing flows are complete and covered by tests.

@@ -10,7 +10,7 @@ import { Select } from '../components/common/Select';
 import { Modal } from '../components/common/Modal';
 import { BookmarkPlus, ShieldAlert, Layers, Trophy, Pencil, Calendar, Clock, MapPin, Medal } from 'lucide-react';
 import { useState, useEffect } from 'react';
-import { KnockoutFormat, TOURNAMENT_TYPES, CategoryConfig, EventMode, TournamentFormat, FORMAT_META, getEventMode, DeuceRule } from '../types';
+import { KnockoutFormat, TOURNAMENT_TYPES, CategoryConfig, EventMode, TournamentFormat, FORMAT_META, getEventMode, isSelectableTournamentFormat, DeuceRule } from '../types';
 import { usePermissions } from '../hooks/usePermissions';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { reconcileChildTournaments, disableTournyStyleCascade } from '../utils/tournamentActions';
@@ -18,6 +18,7 @@ import { CategoryEditor } from '../components/CategoryEditor';
 import { FormatPickerModal } from '../components/FormatPickerModal';
 import { VenueSearch } from '../components/VenueSearch';
 import { VenueMap } from '../components/VenueMap';
+import { formatUsesGroups as doesFormatUseGroups, formatUsesGroupQualifiers as doesFormatUseGroupQualifiers, formatUsesKnockoutSettings, normalizeFormatForSetup } from '../utils/tournamentFormats';
 
 export function TournamentSetupPage() {
   const { id } = useParams<{ id: string }>();
@@ -111,7 +112,9 @@ export function TournamentSetupPage() {
       }
       // Event mode + format
       setEventMode(getEventMode(tournament));
-      setFormat(tournament.format || 'pool_to_bracket');
+      const normalizedFormat = normalizeFormatForSetup(tournament.format, tournament.settings.knockoutFormat);
+      setFormat(normalizedFormat.format);
+      setKnockoutFormat(normalizedFormat.knockoutFormat);
       // Categories — preserve user-named ones; legacy ones flow through unchanged
       if (tournament.tournyStyleCategories?.length) {
         setCategories(tournament.tournyStyleCategories);
@@ -143,7 +146,9 @@ export function TournamentSetupPage() {
   const sectionEyebrow = 'text-[11px] font-semibold uppercase tracking-[0.24em] text-slate-400 dark:text-slate-500';
   const currentFormatMeta = FORMAT_META[format];
   const activeCategoryCount = categories.filter(c => c.isActive).length;
-  const showKnockoutSettings = format !== 'round_robin' && format !== 'swiss_ladder';
+  const formatUsesGroups = doesFormatUseGroups(format);
+  const formatUsesGroupQualifiers = doesFormatUseGroupQualifiers(format);
+  const showKnockoutSettings = formatUsesKnockoutSettings(format);
   const selectedFormatUsesRoundRobinPlayoff = format === 'pool_to_round_robin_playoff';
 
   const buildCourtNames = (count: number) => {
@@ -155,8 +160,8 @@ export function TournamentSetupPage() {
   };
 
   const handleSave = () => {
-    if (!currentFormatMeta?.available) {
-      addToast({ type: 'error', message: `${currentFormatMeta?.label || 'This format'} is coming soon. Choose a supported format before saving.` });
+    if (!currentFormatMeta?.available || !isSelectableTournamentFormat(format)) {
+      addToast({ type: 'error', message: `${currentFormatMeta?.label || 'This format'} is not event-ready yet. Choose a supported format before saving.` });
       return false;
     }
 
@@ -206,11 +211,11 @@ export function TournamentSetupPage() {
         pointsPerSet: parseInt(pts),
         numberOfSets: parseInt(numSets),
         deuceRule: deuce as DeuceRule,
-        pairsAdvancingPerGroup: parseInt(pairsAdvancing) || 1,
+        pairsAdvancingPerGroup: formatUsesGroupQualifiers ? parseInt(pairsAdvancing) || 1 : 1,
         thirdPlacePlayoff: true,
-        numberOfGroups: parseInt(numGroups) || 0,
+        numberOfGroups: formatUsesGroups ? parseInt(numGroups) || 0 : 0,
         killGamePoints,
-        knockoutFormat,
+        knockoutFormat: showKnockoutSettings ? knockoutFormat : 'bracket',
       } });
     const ex = getCourtsByTournament(id);
     if (ex.length !== courtCount) {
@@ -409,24 +414,26 @@ export function TournamentSetupPage() {
             <p className={sectionEyebrow}>Operations</p>
             <div className="mt-3 grid gap-4 sm:grid-cols-2">
               <Input label="Number of Courts" type="number" min="1" max="10" value={courts} onChange={(e) => setCourts(e.target.value)} />
-              <div>
-                <Select label="Number of Groups" value={numGroups} onChange={(e) => setNumGroups(e.target.value)}
-                  options={[
-                  {value:'0',label:'Auto (recommended — ~3 teams per group)'},
-                  {value:'2',label:'2 groups'},
-                  {value:'3',label:'3 groups'},
-                  {value:'4',label:'4 groups'},
-                  {value:'5',label:'5 groups'},
-                  {value:'6',label:'6 groups'},
-                  {value:'7',label:'7 groups'},
-                  {value:'8',label:'8 groups'},
-                  {value:'9',label:'9 groups'},
-                  {value:'10',label:'10 groups'},
-                  {value:'11',label:'11 groups'},
-                  {value:'12',label:'12 groups'},
-                ]} />
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">More groups = fewer matches per team. Auto works best for most tournaments.</p>
-              </div>
+              {formatUsesGroups && (
+                <div>
+                  <Select label="Number of Groups" value={numGroups} onChange={(e) => setNumGroups(e.target.value)}
+                    options={[
+                    {value:'0',label:'Auto (recommended — ~3 teams per group)'},
+                    {value:'2',label:'2 groups'},
+                    {value:'3',label:'3 groups'},
+                    {value:'4',label:'4 groups'},
+                    {value:'5',label:'5 groups'},
+                    {value:'6',label:'6 groups'},
+                    {value:'7',label:'7 groups'},
+                    {value:'8',label:'8 groups'},
+                    {value:'9',label:'9 groups'},
+                    {value:'10',label:'10 groups'},
+                    {value:'11',label:'11 groups'},
+                    {value:'12',label:'12 groups'},
+                  ]} />
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">More groups = fewer matches per team. Auto works best for most tournaments.</p>
+                </div>
+              )}
               <div className="sm:col-span-2">
                 <Input
                   label="Court Names (comma separated)"
@@ -533,9 +540,9 @@ export function TournamentSetupPage() {
               </div>
               <div className="text-base font-semibold text-slate-900 dark:text-slate-100">{FORMAT_META[format]?.label || 'Pool Play → Bracket'}</div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">{FORMAT_META[format]?.description}</p>
-              {!FORMAT_META[format]?.available && (
+              {(!FORMAT_META[format]?.available || !isSelectableTournamentFormat(format)) && (
                 <p className="mt-2 inline-flex rounded-full bg-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">
-                  Coming soon - choose a supported format before saving
+                  Not event-ready - choose a supported format before saving
                 </p>
               )}
             </div>
@@ -684,7 +691,14 @@ export function TournamentSetupPage() {
         isOpen={showFormatPicker}
         onClose={() => setShowFormatPicker(false)}
         current={format}
-        onChange={(f) => setFormat(f)}
+        onChange={(f) => {
+          setFormat(f);
+          if (f === 'single_elimination') {
+            setNumGroups('0');
+            setPairsAdvancing('1');
+            setKnockoutFormat('bracket');
+          }
+        }}
       />
     </div>
   );

@@ -46,20 +46,31 @@ export const FORMAT_META: Record<TournamentFormat, { label: string; description:
     label: 'Double Elimination',
     description: 'Lose twice before being eliminated. The bracket engine exists, but the full event flow is not ready yet.',
     available: false,
-    unavailableReason: 'Coming soon: bracket UI, scoring flow, and placement rules still need full product integration.',
+    unavailableReason: 'Not exposed: bracket UI, scoring flow, and placement rules still need full product integration.',
   },
   swiss_ladder: {
     label: 'Swiss Ladder',
     description: 'Teams play opponents with similar records each round. The pairing engine exists, but the full event flow is not ready yet.',
     available: false,
-    unavailableReason: 'Coming soon: round generation, standings, and event-day workflow still need full product integration.',
+    unavailableReason: 'Not exposed: round generation, standings, and event-day workflow still need full product integration.',
   },
   custom: {
     label: 'Custom',
-    description: 'Configure each setting yourself — full manual control.',
-    available: true,
+    description: 'Manual format builder for bespoke events.',
+    available: false,
+    unavailableReason: 'Manual format setup is not productized yet.',
   },
 };
+
+export const SELECTABLE_TOURNAMENT_FORMATS = [
+  'pool_to_bracket',
+  'round_robin',
+  'single_elimination',
+] as const satisfies readonly TournamentFormat[];
+
+export function isSelectableTournamentFormat(format: TournamentFormat | undefined): boolean {
+  return !!format && (SELECTABLE_TOURNAMENT_FORMATS as readonly TournamentFormat[]).includes(format);
+}
 
 export const TOURNAMENT_TYPES: { value: TournamentType; label: string; emoji: string; description: string }[] = [
   { value: 'random_partner', label: 'Random Partner', emoji: '🎲', description: 'Partners are randomly assigned to each player' },
