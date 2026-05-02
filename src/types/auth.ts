@@ -5,12 +5,13 @@
  * - owner:   Full access. Can manage users and all tournament operations.
  * - admin:   Tournament admin. Can create/delete tournaments and manage operations, but not users.
  * - editor:  Existing-tournament operator. Can manage teams, groups, courts, knockout, and scores.
+ * - scorekeeper: Match-day scoring. Can enter scores and trigger automatic score progression only.
  * - viewer:  Read-only. Can view tournaments, scores, stats, and scoreboard.
  */
 
-export type UserRole = 'owner' | 'admin' | 'editor' | 'viewer';
+export type UserRole = 'owner' | 'admin' | 'editor' | 'scorekeeper' | 'viewer';
 
-export const ROLE_ORDER: UserRole[] = ['owner', 'admin', 'editor', 'viewer'];
+export const ROLE_ORDER: UserRole[] = ['owner', 'admin', 'editor', 'scorekeeper', 'viewer'];
 
 export interface AppUser {
   uid: string;
@@ -100,6 +101,22 @@ export const ROLE_PERMISSIONS: Record<UserRole, {
     canManageUsers: false,
     canViewTournament: true,
     canShareTournament: true,
+  },
+  scorekeeper: {
+    label: 'Scorekeeper',
+    emoji: '🎯',
+    description: 'Match-day scoring — enter and correct scores only',
+    canCreateTournament: false,
+    canDeleteTournament: false,
+    canEditSettings: false,
+    canManageTeams: false,
+    canEditScores: true,
+    canManageGroups: false,
+    canManageKnockout: false,
+    canManageCourts: false,
+    canManageUsers: false,
+    canViewTournament: true,
+    canShareTournament: false,
   },
   viewer: {
     label: 'Viewer',

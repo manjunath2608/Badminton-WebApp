@@ -11,13 +11,14 @@ import { useScoreHistoryStore } from '../stores/scoreHistoryStore';
 import { useAnnouncementStore } from '../stores/announcementStore';
 
 export type SyncStatus = 'disconnected' | 'syncing' | 'synced' | 'offline';
-type SyncStoreKey = 'tournaments' | 'pairs' | 'matches' | 'groups' | 'courts' | 'scoreHistory' | 'announcements';
+export type SyncStoreKey = 'tournaments' | 'pairs' | 'matches' | 'groups' | 'courts' | 'scoreHistory' | 'announcements';
 
 interface FirebaseSyncOptions {
   enabled?: boolean;
   pendingAuth?: boolean;
   clearOnDisable?: boolean;
   readOnly?: boolean;
+  writableKeys?: SyncStoreKey[];
   childWriteKeys?: SyncStoreKey[];
 }
 
@@ -189,6 +190,7 @@ export function useFirebaseSync({
   pendingAuth = false,
   clearOnDisable = false,
   readOnly = false,
+  writableKeys,
   childWriteKeys = [],
 }: FirebaseSyncOptions = {}) {
   const [status, setStatus] = useState<SyncStatus>('disconnected');
@@ -340,8 +342,11 @@ export function useFirebaseSync({
     const storeUnsubscribers: (() => void)[] = [];
 
     if (!readOnly) {
+      const canWriteStore = (key: SyncStoreKey) => !writableKeys || writableKeys.includes(key);
+
       // Zustand → Firebase (outgoing local changes)
       stores.forEach(({ key, path }) => {
+        if (!canWriteStore(key)) return;
         let storeUnsub: (() => void) | null = null;
 
         switch (key) {
@@ -396,6 +401,7 @@ export function useFirebaseSync({
       if (!initialized.current) {
         initialized.current = true;
         stores.forEach(({ key: _key, getState, path }) => {
+          if (!canWriteStore(_key)) return;
           const localData = getState();
           if (localData && Object.keys(localData).length > 0) {
             const dbRef = ref(db, path);
@@ -442,7 +448,7 @@ export function useFirebaseSync({
       storeUnsubscribers.forEach(fn => fn());
       Object.values(debounceTimers.current).forEach(clearTimeout);
     };
-  }, [enabled, pendingAuth, clearOnDisable, readOnly, childWriteKeys]);
+  }, [enabled, pendingAuth, clearOnDisable, readOnly, writableKeys, childWriteKeys]);
 
   return status;
 }

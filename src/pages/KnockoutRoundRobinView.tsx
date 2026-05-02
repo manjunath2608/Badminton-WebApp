@@ -43,7 +43,7 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
   const pairs = getPairsByTournament(tournamentId);
   const allTournamentMatches = getMatchesByTournament(tournamentId);
   const addToast = useToastStore((s) => s.addToast);
-  const { canEditScores } = usePermissions();
+  const { canEditScores, canManageKnockout } = usePermissions();
 
   const [scoringId, setScoringId] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
@@ -86,6 +86,10 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
 
   const handleGenerate = () => {
     if (!tournament) return;
+    if (!canManageKnockout) {
+      addToast({ type: 'error', message: 'Only owners, admins, or editors can generate knockout matches.' });
+      return;
+    }
     const gate = getKnockoutStageGate(tournament, groups, allTournamentMatches, pairs, knockoutAdvancersPerGroup);
     if (!gate.allowed) {
       addToast({ type: 'error', message: gate.reason || 'Finish the previous stage first' });
@@ -214,9 +218,15 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
             Qualified teams will play each other in a round-robin. Each match is a single game to {effectiveSettings.pointsPerSet} points.
             The team with the highest total points scored wins! 🏆
           </p>
-          <Button onClick={handleGenerate} size="lg" loading={generating}>
-            <Trophy size={18} /> Generate Knockout Matches
-          </Button>
+          {canManageKnockout ? (
+            <Button onClick={handleGenerate} size="lg" loading={generating}>
+              <Trophy size={18} /> Generate Knockout Matches
+            </Button>
+          ) : (
+            <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
+              Waiting for an owner, admin, or editor to generate the knockout matches.
+            </p>
+          )}
         </Card>
       </div>
     );

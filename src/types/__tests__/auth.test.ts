@@ -17,11 +17,12 @@ describe('auth role compatibility helpers', () => {
   it('clears the owner marker when a user is assigned any non-owner role', () => {
     expect(roleStoragePatch('admin')).toEqual({ role: 'admin', isOwner: false });
     expect(roleStoragePatch('editor')).toEqual({ role: 'editor', isOwner: false });
+    expect(roleStoragePatch('scorekeeper')).toEqual({ role: 'scorekeeper', isOwner: false });
     expect(roleStoragePatch('viewer')).toEqual({ role: 'viewer', isOwner: false });
   });
 
   it('keeps the visible role order stable for user management', () => {
-    expect(ROLE_ORDER).toEqual(['owner', 'admin', 'editor', 'viewer']);
+    expect(ROLE_ORDER).toEqual(['owner', 'admin', 'editor', 'scorekeeper', 'viewer']);
   });
 
   it('keeps owner access fully open', () => {
@@ -59,6 +60,19 @@ describe('auth role compatibility helpers', () => {
     expect(ROLE_PERMISSIONS.editor.canManageGroups).toBe(true);
     expect(ROLE_PERMISSIONS.editor.canManageKnockout).toBe(true);
     expect(ROLE_PERMISSIONS.editor.canManageCourts).toBe(true);
+  });
+
+  it('keeps scorekeepers limited to match-day scoring', () => {
+    expect(ROLE_PERMISSIONS.scorekeeper.canManageUsers).toBe(false);
+    expect(ROLE_PERMISSIONS.scorekeeper.canCreateTournament).toBe(false);
+    expect(ROLE_PERMISSIONS.scorekeeper.canDeleteTournament).toBe(false);
+    expect(ROLE_PERMISSIONS.scorekeeper.canEditSettings).toBe(false);
+    expect(ROLE_PERMISSIONS.scorekeeper.canManageTeams).toBe(false);
+    expect(ROLE_PERMISSIONS.scorekeeper.canEditScores).toBe(true);
+    expect(ROLE_PERMISSIONS.scorekeeper.canManageGroups).toBe(false);
+    expect(ROLE_PERMISSIONS.scorekeeper.canManageKnockout).toBe(false);
+    expect(ROLE_PERMISSIONS.scorekeeper.canManageCourts).toBe(false);
+    expect(ROLE_PERMISSIONS.scorekeeper.canShareTournament).toBe(false);
   });
 
   it('keeps viewers read-only', () => {

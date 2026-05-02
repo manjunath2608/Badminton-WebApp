@@ -37,7 +37,7 @@ function ownerProfile(uid = 'owner') {
   };
 }
 
-function userProfile(uid: string, role: 'admin' | 'editor' | 'viewer') {
+function userProfile(uid: string, role: 'admin' | 'editor' | 'scorekeeper' | 'viewer') {
   return {
     uid,
     email: `${uid}@example.com`,
@@ -71,6 +71,7 @@ beforeEach(async () => {
         legacyOwner: { ...ownerProfile('legacyOwner'), role: 'owner', isOwner: false },
         admin: userProfile('admin', 'admin'),
         editor: userProfile('editor', 'editor'),
+        scorekeeper: userProfile('scorekeeper', 'scorekeeper'),
         viewer: userProfile('viewer', 'viewer'),
         legacyMissingUid: {
           email: 'legacy-missing-uid@example.com',
@@ -99,13 +100,31 @@ beforeEach(async () => {
         p1: { id: 'p1', tournamentId: 't1', teamName: 'Team One' },
       },
       matches: {
-        m1: { id: 'm1', tournamentId: 't1', status: 'scheduled' },
+        m1: {
+          id: 'm1',
+          tournamentId: 't1',
+          pair1Id: 'p1',
+          pair2Id: 'p2',
+          status: 'scheduled',
+          score: {
+            sets: [],
+            setsWonByPair1: 0,
+            setsWonByPair2: 0,
+            totalPointsPair1: 0,
+            totalPointsPair2: 0,
+            isComplete: false,
+          },
+          stage: 'group',
+          groupId: 'g1',
+          round: 1,
+          createdAt: '2026-05-01T00:00:00.000Z',
+        },
       },
       groups: {
         g1: { id: 'g1', tournamentId: 't1', name: 'A', pairIds: ['p1'], matchIds: ['m1'] },
       },
       courts: {
-        c1: { id: 'c1', tournamentId: 't1', name: 'Court 1' },
+        c1: { id: 'c1', tournamentId: 't1', name: 'Court 1', status: 'available', matchesPlayed: 0 },
       },
       scoreHistory: {
         e1: { id: 'e1', tournamentId: 't1', matchId: 'm1' },
@@ -144,6 +163,10 @@ describe('Realtime Database owner/user profile rules', () => {
 
   it('does not let admins read the full user list', async () => {
     await assertFails(get(ref(dbAs('admin'), 'users')));
+  });
+
+  it('does not let scorekeepers read the full user list', async () => {
+    await assertFails(get(ref(dbAs('scorekeeper'), 'users')));
   });
 
   it('lets admins read their own profile but not other user profiles', async () => {
@@ -221,6 +244,7 @@ describe('Realtime Database owner/user profile rules', () => {
   it('lets users create only their own viewer profile', async () => {
     await assertSucceeds(set(ref(dbAs('new-user'), 'users/new-user'), userProfile('new-user', 'viewer')));
     await assertFails(set(ref(dbAs('second-user'), 'users/second-user'), userProfile('second-user', 'admin')));
+    await assertFails(set(ref(dbAs('third-user'), 'users/third-user'), userProfile('third-user', 'scorekeeper')));
   });
 });
 
@@ -320,5 +344,85 @@ describe('Realtime Database tournament data rules', () => {
 
     await assertFails(update(ref(dbAs('editor'), 'tournaments/t1'), { name: 'Renamed by Editor' }));
     await assertFails(update(ref(dbAs('editor'), 'tournaments/t1/settings'), { pointsPerSet: 15 }));
+  });
+
+  it('lets scorekeepers enter scores without creating tournaments or changing setup fields', async () => {
+    await assertSucceeds(update(ref(dbAs('scorekeeper'), 'tournaments/t1'), {
+      status: 'knockout',
+      knockoutBracket: {
+        tournamentId: 't1',
+        slots: [],
+        createdAt: '2026-05-01T00:00:00.000Z',
+      },
+    }));
+
+    await assertFails(set(ref(dbAs('scorekeeper'), 'tournaments/scorekeeper-created'), {
+      id: 'scorekeeper-created',
+      name: 'Scorekeeper Created',
+    }));
+    await assertFails(set(ref(dbAs('scorekeeper'), 'tournaments/t1'), null));
+    await assertFails(update(ref(dbAs('scorekeeper'), 'tournaments/t1'), { name: 'Renamed by Scorekeeper' }));
+    await assertFails(update(ref(dbAs('scorekeeper'), 'tournaments/t1/settings'), { pointsPerSet: 15 }));
+  });
+
+  it('limits scorekeepers to score-adjacent match, court, and score history writes', async () => {
+    const completedScore = {
+      sets: {
+        0: { pair1Points: 21, pair2Points: 12, isComplete: true, winnerId: 'p1' },
+      },
+      setsWonByPair1: 1,
+      setsWonByPair2: 0,
+      totalPointsPair1: 21,
+      totalPointsPair2: 12,
+      winnerId: 'p1',
+      isComplete: true,
+    };
+
+    await assertSucceeds(update(ref(dbAs('scorekeeper'), 'matches/m1'), {
+      status: 'completed',
+      score: completedScore,
+      completedAt: '2026-05-01T00:30:00.000Z',
+    }));
+    await assertSucceeds(update(ref(dbAs('scorekeeper'), 'courts/c1'), {
+      status: 'available',
+      currentMatchId: null,
+      matchesPlayed: 1,
+    }));
+    await assertSucceeds(set(ref(dbAs('scorekeeper'), 'scoreHistory/e2'), {
+      id: 'e2',
+      matchId: 'm1',
+      tournamentId: 't1',
+      timestamp: '2026-05-01T00:30:00.000Z',
+      type: 'match_complete',
+      previousScore: {
+        sets: [],
+        setsWonByPair1: 0,
+        setsWonByPair2: 0,
+        totalPointsPair1: 0,
+        totalPointsPair2: 0,
+        isComplete: false,
+      },
+      newScore: completedScore,
+      previousStatus: 'scheduled',
+      newStatus: 'completed',
+      description: 'Match completed',
+    }));
+
+    await assertFails(set(ref(dbAs('scorekeeper'), 'matches/scorekeeper-created'), {
+      id: 'scorekeeper-created',
+      tournamentId: 't1',
+      pair1Id: 'p1',
+      pair2Id: 'p2',
+      status: 'scheduled',
+      score: { sets: [], setsWonByPair1: 0, setsWonByPair2: 0, totalPointsPair1: 0, totalPointsPair2: 0, isComplete: false },
+      stage: 'group',
+      createdAt: '2026-05-01T00:00:00.000Z',
+    }));
+    await assertFails(set(ref(dbAs('scorekeeper'), 'matches/m1'), null));
+    await assertFails(update(ref(dbAs('scorekeeper'), 'matches/m1'), { tournamentId: 'other' }));
+    await assertFails(update(ref(dbAs('scorekeeper'), 'courts/c1'), { name: 'Renamed Court' }));
+    await assertFails(set(ref(dbAs('scorekeeper'), 'pairs/p2'), { id: 'p2', tournamentId: 't1', teamName: 'New Pair' }));
+    await assertFails(set(ref(dbAs('scorekeeper'), 'groups/g2'), { id: 'g2', tournamentId: 't1', name: 'B' }));
+    await assertFails(set(ref(dbAs('scorekeeper'), 'announcements/a2'), { id: 'a2', tournamentId: 't1', title: 'Nope' }));
   });
 });

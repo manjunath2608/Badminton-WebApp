@@ -67,7 +67,7 @@ export function HomePage() {
   const templateRecord = useTemplateStore((s) => s.templates);
   const templates = useMemo(() => getVisibleTemplates(templateRecord), [templateRecord]);
   const { user, appUser, signOut, isConfigured } = useAuth();
-  const { canCreateTournament, canDeleteTournament, canManageUsers } = usePermissions();
+  const { canCreateTournament, canDeleteTournament, canManageUsers, label: currentRoleLabel } = usePermissions();
   const syncStatus = useSyncStatus();
   const defaultEventDate = useMemo(() => new Date().toISOString().split('T')[0], []);
 
@@ -1163,7 +1163,7 @@ export function HomePage() {
           <Card className="text-center py-12">
             <p className="text-lg text-slate-500 dark:text-slate-400 mb-2">No tournaments yet</p>
             <p className="text-sm text-slate-400 dark:text-slate-500">
-              You have <span className="font-medium">Viewer</span> access. Ask an Admin to create a tournament.
+              You have <span className="font-medium">{currentRoleLabel}</span> access. Ask an Admin to create a tournament.
             </p>
           </Card>
         )}

@@ -1,6 +1,15 @@
-export const APP_VERSION = '9.3.2';
+export const APP_VERSION = '9.3.3';
 export const BUILD_DATE = '2026-05-02';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '9.3.3',
+    date: '2026-05-02',
+    changes: [
+      'Scorekeeper role added for match-day score entry without tournament creation, setup, user, team, group-generation, court-admin, or announcement access',
+      'Firebase sync now supports role-scoped write keys so scorekeepers only push tournament progression, match, court-release, and score-history records needed by scoring',
+      'Firebase rules now cover scorekeeper access: no user management, no tournament create/delete/setup edits, and score-adjacent writes only',
+    ],
+  },
   {
     version: '9.3.2',
     date: '2026-05-02',

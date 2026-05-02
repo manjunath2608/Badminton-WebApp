@@ -78,7 +78,7 @@ export function GroupStagePage() {
   const courts = getCourtsByTournament(tid || '');
   const [activeTab, setActiveTab] = useState<string>('overview');
   const addToast = useToastStore((s) => s.addToast);
-  const { canEditScores, canManageCourts } = usePermissions();
+  const { canEditScores, canManageCourts, canManageGroups, canManageKnockout } = usePermissions();
   const [scoringId, setScoringId] = useState<string | null>(null);
   const emptySet = (): SetScore => ({ pair1Points: 0, pair2Points: 0, isComplete: false });
   const [sets, setSets] = useState<SetScore[]>([emptySet(), emptySet(), emptySet()]);
@@ -487,6 +487,25 @@ export function GroupStagePage() {
   const showKillGame = getShowKillGame();
 
   if (groups.length === 0) {
+    if (!canManageGroups) {
+      return (
+        <div className="space-y-6">
+          <PageHeader
+            eyebrow="Group Stage"
+            title="Groups Not Ready"
+            description="An owner, admin, or editor needs to generate groups before scorekeepers can enter match results."
+            icon={Grid3X3}
+            meta={<HeaderChip>{pairs.length} pairs ready</HeaderChip>}
+          />
+          <EmptyState
+            icon={Grid3X3}
+            title="Waiting for groups"
+            description="Once groups and matches are generated, score entry will be available here."
+          />
+        </div>
+      );
+    }
+
     // Check if we're in manual assignment mode
     if (assignMode === 'manual' && manualGroups.length > 0) {
       return (
@@ -614,7 +633,7 @@ export function GroupStagePage() {
         description="Manage group standings, match scoring, and court assignments."
         icon={Grid3X3}
         meta={<HeaderChip>{completedGroupMatches}/{totalGroupMatches} matches completed</HeaderChip>}
-        actions={
+        actions={canManageKnockout ? (
           <div className="text-right">
           <Button
             variant="success"
@@ -636,7 +655,7 @@ export function GroupStagePage() {
               : `${completedGroupMatches}/${totalGroupMatches} matches completed`}
           </p>
           </div>
-        }
+        ) : undefined}
       />
 
       <div className="flex gap-2 overflow-x-auto pb-2">

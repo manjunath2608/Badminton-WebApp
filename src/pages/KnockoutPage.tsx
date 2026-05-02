@@ -193,7 +193,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   const pairs = getPairsByTournament(tournamentId);
   const allTournamentMatches = getMatchesByTournament(tournamentId);
   const addToast = useToastStore((s) => s.addToast);
-  const { canEditScores } = usePermissions();
+  const { canEditScores, canManageKnockout } = usePermissions();
   const [bracket, setBracket] = useState<KnockoutBracket | null>(null);
   const [scoringId, setScoringId] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
@@ -322,14 +322,20 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
         return;
       }
       setBracket(localBracket);
-      updateTournament(tournamentId, { knockoutBracket: localBracket });
+      if (canManageKnockout) {
+        updateTournament(tournamentId, { knockoutBracket: localBracket });
+      }
     } catch {
       setBracket(null);
     }
-  }, [tournament?.knockoutBracket, tournamentId, updateTournament]);
+  }, [canManageKnockout, tournament?.knockoutBracket, tournamentId, updateTournament]);
 
   const handleGenerate = useCallback(() => {
     if (!tournament) return;
+    if (!canManageKnockout) {
+      addToast({ type: 'error', message: 'Only owners, admins, or editors can generate knockout brackets.' });
+      return;
+    }
     const gate = getKnockoutStageGate(tournament, groups, allTournamentMatches, pairs, knockoutAdvancersPerGroup);
     if (!gate.allowed) {
       addToast({ type: 'error', message: gate.reason || 'Finish the previous stage first' });
@@ -370,7 +376,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
         setGenerating(false);
       }
     }, 50);
-  }, [tournamentId, tournament, pairs, groups, allTournamentMatches, pairNames, knockoutAdvancersPerGroup, getMatchesByGroup, addMatches, addToast, updateTournament]);
+  }, [tournamentId, tournament, pairs, groups, allTournamentMatches, pairNames, knockoutAdvancersPerGroup, getMatchesByGroup, addMatches, addToast, updateTournament, canManageKnockout]);
 
   const openScoring = (mid: string) => {
     const m = getMatch(mid);
@@ -541,15 +547,21 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
               ? ` Top ${knockoutAdvancersPerGroup} teams from each group will advance to the quarter-finals.`
               : ' Top team from each group will advance.'}
           </p>
-          <Button onClick={() => setConfirmAction({
-            action: handleGenerate,
-            title: 'Generate Knockout Bracket',
-            message: knockoutAdvancersPerGroup >= 2
-              ? `This will create a Super 8 knockout bracket. Top ${knockoutAdvancersPerGroup} teams from each group advance to quarter-finals → semi-finals → final.`
-              : 'This will create the knockout bracket from group stage results. Top teams from each group will advance to the elimination rounds.',
-          })} size="lg" loading={generating}>
-            <Trophy size={18} /> Generate Bracket
-          </Button>
+          {canManageKnockout ? (
+            <Button onClick={() => setConfirmAction({
+              action: handleGenerate,
+              title: 'Generate Knockout Bracket',
+              message: knockoutAdvancersPerGroup >= 2
+                ? `This will create a Super 8 knockout bracket. Top ${knockoutAdvancersPerGroup} teams from each group advance to quarter-finals → semi-finals → final.`
+                : 'This will create the knockout bracket from group stage results. Top teams from each group will advance to the elimination rounds.',
+            })} size="lg" loading={generating}>
+              <Trophy size={18} /> Generate Bracket
+            </Button>
+          ) : (
+            <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
+              Waiting for an owner, admin, or editor to generate the bracket.
+            </p>
+          )}
         </Card>
 
         {/* ConfirmDialog must render here — otherwise it's unreachable due to early return */}

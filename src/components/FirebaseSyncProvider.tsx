@@ -1,5 +1,5 @@
 import { createContext, useContext, ReactNode, useEffect, useMemo, useState } from 'react';
-import { useFirebaseSync, SyncStatus } from '../hooks/useFirebaseSync';
+import { useFirebaseSync, SyncStatus, type SyncStoreKey } from '../hooks/useFirebaseSync';
 import { useAuth } from './AuthContext';
 import { isPublicSpectatorHash } from '../utils/publicRoutes';
 
@@ -17,9 +17,15 @@ export function FirebaseSyncProvider({ children }: { children: ReactNode }) {
   ));
   const shouldUsePublicRead = isConfigured && !loading && !user && isPublicSpectatorRoute;
   const shouldUseAuthenticatedReadOnly = isConfigured && !loading && !!user && (!appUser || appUser.role === 'viewer');
-  const childWriteKeys = useMemo(() => (
-    appUser?.role === 'editor' ? ['tournaments' as const] : []
-  ), [appUser?.role]);
+  const scorekeeperWriteKeys = useMemo<SyncStoreKey[]>(() => ['tournaments', 'matches', 'courts', 'scoreHistory'], []);
+  const writableKeys = useMemo<SyncStoreKey[] | undefined>(() => (
+    appUser?.role === 'scorekeeper' ? scorekeeperWriteKeys : undefined
+  ), [appUser?.role, scorekeeperWriteKeys]);
+  const childWriteKeys = useMemo<SyncStoreKey[]>(() => {
+    if (appUser?.role === 'editor') return ['tournaments'];
+    if (appUser?.role === 'scorekeeper') return scorekeeperWriteKeys;
+    return [];
+  }, [appUser?.role, scorekeeperWriteKeys]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -38,6 +44,7 @@ export function FirebaseSyncProvider({ children }: { children: ReactNode }) {
     pendingAuth: isConfigured && loading,
     clearOnDisable: isConfigured && !loading && !user && !isPublicSpectatorRoute,
     readOnly: shouldUsePublicRead || shouldUseAuthenticatedReadOnly,
+    writableKeys,
     childWriteKeys,
   });
 

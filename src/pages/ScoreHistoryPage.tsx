@@ -10,6 +10,7 @@ import { useState, useMemo } from 'react';
 import { useToastStore } from '../stores/toastStore';
 import { History } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
+import { usePermissions } from '../hooks/usePermissions';
 
 export function ScoreHistoryPage() {
   const { id: tid } = useParams<{ id: string }>();
@@ -18,6 +19,7 @@ export function ScoreHistoryPage() {
   const { getMatch, updateMatchScore, setMatchStatus } = useMatchStore();
   const { getPair } = usePairStore();
   const addToast = useToastStore((s) => s.addToast);
+  const { canEditScores } = usePermissions();
   const [filterMatch, setFilterMatch] = useState<string>('all');
 
   const events = getEventsByTournament(tid || '');
@@ -156,14 +158,16 @@ export function ScoreHistoryPage() {
                     <span>After: {formatMatchScoreLine(event.newScore.sets)}</span>
                   </div>
                 </div>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => handleUndo(event.id)}
-                  className="shrink-0"
-                >
-                  Undo
-                </Button>
+                {canEditScores && (
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => handleUndo(event.id)}
+                    className="shrink-0"
+                  >
+                    Undo
+                  </Button>
+                )}
               </div>
             </Card>
           ))}

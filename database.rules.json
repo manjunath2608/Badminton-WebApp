@@ -5,7 +5,7 @@
       "$uid": {
         ".read": "auth != null && ($uid === auth.uid || root.child('users').child(auth.uid).child('role').val() === 'owner' || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true))",
         ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true) || ($uid === auth.uid && !data.exists() && newData.child('uid').val() === $uid && newData.child('role').val() === 'viewer' && (!newData.child('isOwner').exists() || newData.child('isOwner').val() === false)) || ($uid === auth.uid && data.exists() && newData.child('role').val() === data.child('role').val() && ((!newData.child('isOwner').exists() && !data.child('isOwner').exists()) || newData.child('isOwner').val() === data.child('isOwner').val())))",
-        ".validate": "newData.hasChildren(['uid', 'role']) && newData.child('uid').val() === $uid && (newData.child('role').val() === 'viewer' || newData.child('role').val() === 'editor' || newData.child('role').val() === 'admin' || (data.exists() && data.child('role').val() === 'owner' && newData.child('role').val() === 'owner')) && (!newData.child('isOwner').exists() || newData.child('isOwner').isBoolean())"
+        ".validate": "newData.hasChildren(['uid', 'role']) && newData.child('uid').val() === $uid && (newData.child('role').val() === 'viewer' || newData.child('role').val() === 'scorekeeper' || newData.child('role').val() === 'editor' || newData.child('role').val() === 'admin' || (data.exists() && data.child('role').val() === 'owner' && newData.child('role').val() === 'owner')) && (!newData.child('isOwner').exists() || newData.child('isOwner').isBoolean())"
       }
     },
     "adminRequests": {
@@ -20,8 +20,8 @@
       ".read": true,
       ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true) || root.child('users').child(auth.uid).child('role').val() === 'admin')",
       "$tid": {
-        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true) || root.child('users').child(auth.uid).child('role').val() === 'admin' || (root.child('users').child(auth.uid).child('role').val() === 'editor' && data.exists() && newData.exists()))",
-        ".validate": "root.child('users').child(auth.uid).child('role').val() !== 'editor' || (data.exists() && newData.exists() && newData.child('id').val() === data.child('id').val() && newData.child('name').val() === data.child('name').val() && newData.child('date').val() === data.child('date').val() && newData.child('startsAt').val() === data.child('startsAt').val() && newData.child('endsAt').val() === data.child('endsAt').val() && newData.child('venue').val() === data.child('venue').val() && newData.child('venueLat').val() === data.child('venueLat').val() && newData.child('venueLon').val() === data.child('venueLon').val() && newData.child('numberOfCourts').val() === data.child('numberOfCourts').val() && newData.child('tournamentType').val() === data.child('tournamentType').val() && newData.child('eventMode').val() === data.child('eventMode').val() && newData.child('format').val() === data.child('format').val() && newData.child('tournyStyleEnabled').val() === data.child('tournyStyleEnabled').val() && newData.child('tournyStyleCategories').val() === data.child('tournyStyleCategories').val() && newData.child('parentTournamentId').val() === data.child('parentTournamentId').val() && newData.child('childTournamentIds').val() === data.child('childTournamentIds').val() && newData.child('categoryId').val() === data.child('categoryId').val() && newData.child('categoryLabel').val() === data.child('categoryLabel').val() && newData.child('settings').val() === data.child('settings').val() && newData.child('createdAt').val() === data.child('createdAt').val())"
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true) || root.child('users').child(auth.uid).child('role').val() === 'admin' || ((root.child('users').child(auth.uid).child('role').val() === 'editor' || root.child('users').child(auth.uid).child('role').val() === 'scorekeeper') && data.exists() && newData.exists()))",
+        ".validate": "!(root.child('users').child(auth.uid).child('role').val() === 'editor' || root.child('users').child(auth.uid).child('role').val() === 'scorekeeper') || (data.exists() && newData.exists() && newData.child('id').val() === data.child('id').val() && newData.child('name').val() === data.child('name').val() && newData.child('date').val() === data.child('date').val() && newData.child('startsAt').val() === data.child('startsAt').val() && newData.child('endsAt').val() === data.child('endsAt').val() && newData.child('venue').val() === data.child('venue').val() && newData.child('venueLat').val() === data.child('venueLat').val() && newData.child('venueLon').val() === data.child('venueLon').val() && newData.child('numberOfCourts').val() === data.child('numberOfCourts').val() && newData.child('tournamentType').val() === data.child('tournamentType').val() && newData.child('eventMode').val() === data.child('eventMode').val() && newData.child('format').val() === data.child('format').val() && newData.child('tournyStyleEnabled').val() === data.child('tournyStyleEnabled').val() && newData.child('tournyStyleCategories').val() === data.child('tournyStyleCategories').val() && newData.child('parentTournamentId').val() === data.child('parentTournamentId').val() && newData.child('childTournamentIds').val() === data.child('childTournamentIds').val() && newData.child('categoryId').val() === data.child('categoryId').val() && newData.child('categoryLabel').val() === data.child('categoryLabel').val() && newData.child('settings').val() === data.child('settings').val() && newData.child('createdAt').val() === data.child('createdAt').val())"
       }
     },
     "pairs": {
@@ -30,7 +30,11 @@
     },
     "matches": {
       ".read": true,
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'editor')"
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'editor')",
+      "$mid": {
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'editor' || (root.child('users').child(auth.uid).child('role').val() === 'scorekeeper' && data.exists() && newData.exists()))",
+        ".validate": "root.child('users').child(auth.uid).child('role').val() !== 'scorekeeper' || (data.exists() && newData.exists() && newData.child('id').val() === data.child('id').val() && newData.child('tournamentId').val() === data.child('tournamentId').val() && newData.child('stage').val() === data.child('stage').val() && newData.child('groupId').val() === data.child('groupId').val() && newData.child('round').val() === data.child('round').val() && newData.child('createdAt').val() === data.child('createdAt').val())"
+      }
     },
     "groups": {
       ".read": true,
@@ -38,11 +42,19 @@
     },
     "courts": {
       ".read": true,
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'editor')"
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'editor')",
+      "$cid": {
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'editor' || (root.child('users').child(auth.uid).child('role').val() === 'scorekeeper' && data.exists() && newData.exists()))",
+        ".validate": "root.child('users').child(auth.uid).child('role').val() !== 'scorekeeper' || (data.exists() && newData.exists() && newData.child('id').val() === data.child('id').val() && newData.child('tournamentId').val() === data.child('tournamentId').val() && newData.child('name').val() === data.child('name').val())"
+      }
     },
     "scoreHistory": {
       ".read": true,
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'editor')"
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'editor')",
+      "$eid": {
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'editor' || (root.child('users').child(auth.uid).child('role').val() === 'scorekeeper' && newData.exists()))",
+        ".validate": "root.child('users').child(auth.uid).child('role').val() !== 'scorekeeper' || (newData.hasChildren(['id', 'matchId', 'tournamentId', 'timestamp', 'type', 'previousScore', 'newScore', 'previousStatus', 'newStatus', 'description']) && newData.child('id').val() === $eid && (newData.child('type').val() === 'score_update' || newData.child('type').val() === 'match_complete' || newData.child('type').val() === 'match_start' || newData.child('type').val() === 'match_forfeit' || newData.child('type').val() === 'score_undo'))"
+      }
     },
     "announcements": {
       ".read": true,
