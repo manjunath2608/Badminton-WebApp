@@ -1,6 +1,15 @@
-export const APP_VERSION = '9.6.0';
+export const APP_VERSION = '9.6.1';
 export const BUILD_DATE = '2026-05-03';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '9.6.1',
+    date: '2026-05-03',
+    changes: [
+      'Knockout round-robin finals now use a cleaner finals board instead of the dense matchup matrix',
+      'Final-pool matches are grouped into visual waves so each column reads like a playable event flow',
+      'The next match, score actions, live standings, top-three preview, and match status states are easier to scan on the knockout screen',
+    ],
+  },
   {
     version: '9.6.0',
     date: '2026-05-03',

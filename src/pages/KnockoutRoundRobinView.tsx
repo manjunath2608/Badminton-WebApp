@@ -5,13 +5,13 @@ import { useGroupStore } from '../stores/groupStore';
 import { useMatchStore } from '../stores/matchStore';
 import { usePairStore } from '../stores/pairStore';
 import { useCourtStore } from '../stores/courtStore';
-import { Card, CardHeader } from '../components/common/Card';
+import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
 import { ScoringModal } from '../components/ScoringModal';
-import { Trophy, Play, CheckCircle, Crown, Eye, CircleDot, Grid3X3, Swords } from 'lucide-react';
+import { Trophy, Play, CheckCircle, Crown, Eye, Swords, CalendarClock, Route, ListChecks } from 'lucide-react';
 import { useToastStore } from '../stores/toastStore';
 import { usePermissions } from '../hooks/usePermissions';
 import { generateKnockoutRoundRobin } from '../utils/algorithms/knockoutRoundRobinGenerator';
@@ -30,10 +30,6 @@ interface Props {
   tournamentId: string;
 }
 
-function matchPairKey(pair1Id: string, pair2Id: string): string {
-  return [pair1Id, pair2Id].sort().join('__');
-}
-
 function shortTeamName(teamName: string): string {
   const clean = teamName.trim();
   if (!clean) return '?';
@@ -48,16 +44,64 @@ function getMatchStatusLabel(match: Match): string {
   return 'Pending';
 }
 
-function formatScoreFromPerspective(match: Match, perspectivePairId: string): string {
-  const sets = ensureArray(match.score.sets);
-  if (sets.length === 0) return '';
-  return sets
-    .map(set => {
-      const own = match.pair1Id === perspectivePairId ? set.pair1Points : set.pair2Points;
-      const other = match.pair1Id === perspectivePairId ? set.pair2Points : set.pair1Points;
-      return `${own}-${other}`;
-    })
-    .join(', ');
+function compareFinalPoolMatches(a: Match, b: Match): number {
+  return (a.scheduledTime || '').localeCompare(b.scheduledTime || '')
+    || (a.round || 0) - (b.round || 0)
+    || a.createdAt.localeCompare(b.createdAt)
+    || a.id.localeCompare(b.id);
+}
+
+function buildFinalPoolColumns(matches: Match[]): Match[][] {
+  const columns: { matches: Match[]; pairIds: Set<string> }[] = [];
+
+  [...matches].sort(compareFinalPoolMatches).forEach((match) => {
+    const column = columns.find(candidate => (
+      !candidate.pairIds.has(match.pair1Id) && !candidate.pairIds.has(match.pair2Id)
+    ));
+
+    if (column) {
+      column.matches.push(match);
+      column.pairIds.add(match.pair1Id);
+      column.pairIds.add(match.pair2Id);
+      return;
+    }
+
+    columns.push({
+      matches: [match],
+      pairIds: new Set([match.pair1Id, match.pair2Id]),
+    });
+  });
+
+  return columns.map(column => column.matches);
+}
+
+function getRankBadgeClass(rank: number): string {
+  if (rank === 1) return 'bg-amber-100 text-amber-700 ring-amber-200 dark:bg-amber-900/45 dark:text-amber-300 dark:ring-amber-800/60';
+  if (rank === 2) return 'bg-slate-200 text-slate-700 ring-slate-300 dark:bg-slate-700 dark:text-slate-200 dark:ring-slate-600';
+  if (rank === 3) return 'bg-orange-100 text-orange-700 ring-orange-200 dark:bg-orange-900/40 dark:text-orange-300 dark:ring-orange-800/60';
+  return 'bg-slate-100 text-slate-500 ring-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:ring-slate-700';
+}
+
+function getTeamScore(match: Match, pairId: string): number | null {
+  const set = ensureArray(match.score.sets)[0];
+  if (!set) return null;
+  return match.pair1Id === pairId ? set.pair1Points : set.pair2Points;
+}
+
+function getMatchCardClass(match: Match, isNext: boolean): string {
+  if (match.status === 'completed' || match.status === 'forfeit') {
+    return 'border-emerald-200 bg-emerald-50/70 dark:border-emerald-800/60 dark:bg-emerald-900/12';
+  }
+
+  if (match.status === 'in_progress') {
+    return 'border-blue-300 bg-blue-50 shadow-sm shadow-blue-100/70 dark:border-blue-700/70 dark:bg-blue-900/24 dark:shadow-blue-950/30';
+  }
+
+  if (isNext) {
+    return 'border-primary-300 bg-primary-50 shadow-sm shadow-primary-100/70 dark:border-primary-700/70 dark:bg-primary-900/22 dark:shadow-primary-950/30';
+  }
+
+  return 'border-slate-200 bg-white hover:border-primary-200 hover:bg-primary-50/35 dark:border-slate-700 dark:bg-slate-900/65 dark:hover:border-primary-800 dark:hover:bg-primary-900/16';
 }
 
 export function KnockoutRoundRobinView({ tournamentId }: Props) {
@@ -282,15 +326,11 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
   const pendingCount = rrMatches.length - completedCount - liveCount;
   const nextMatch = rrMatches.find(m => m.status === 'in_progress')
     || rrMatches.find(m => m.status === 'scheduled');
-  const matchByPair = new Map<string, Match>();
-  rrMatches.forEach(match => {
-    matchByPair.set(matchPairKey(match.pair1Id, match.pair2Id), match);
-  });
-  const finalistRows = standings.map(s => ({
-    pairId: s.pairId,
-    teamName: s.teamName,
-    rank: s.rank,
-  }));
+  const finalPoolColumns = buildFinalPoolColumns(rrMatches);
+  const progressPercent = rrMatches.length > 0 ? Math.round((completedCount / rrMatches.length) * 100) : 0;
+  const nextMatchSchedule = nextMatch
+    ? formatMatchSchedule(nextMatch.scheduledTime, nextMatch.courtId ? courtNames.get(nextMatch.courtId) : undefined)
+    : '';
 
   const scoringMatch = scoringId ? getMatch(scoringId) : null;
   const scoreConflictWarning = scoringMatch && scoringBaseRevision && getMatchScoreRevision(scoringMatch) !== scoringBaseRevision
@@ -303,326 +343,317 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
       <PageHeader
         eyebrow="Finals"
         title="Knockout Stage"
-        description="Track the final pool through a compact fixture map and score matches in place."
+        description="Run the final pool from a match-flow board with live standings and direct score entry."
         icon={Trophy}
         meta={<HeaderChip>{completedCount}/{rrMatches.length} matches complete</HeaderChip>}
       />
 
       {/* Winners Podium */}
       {champion && (
-        <Card className="relative overflow-hidden border-2 border-amber-300 dark:border-amber-600 bg-gradient-to-br from-amber-100/90 via-yellow-100/70 to-orange-100/80 dark:from-amber-900/40 dark:via-yellow-900/30 dark:to-orange-900/40 animate-scaleIn">
-          <div className="absolute inset-0 pointer-events-none">
-            <div className="absolute -top-10 -left-8 h-28 w-28 rounded-full bg-amber-300/40 blur-2xl" />
-            <div className="absolute -bottom-10 right-0 h-32 w-32 rounded-full bg-yellow-300/30 blur-2xl" />
-            <div className="absolute top-1/3 left-1/2 h-20 w-20 -translate-x-1/2 rounded-full bg-orange-300/30 blur-2xl" />
-          </div>
-
-          <div className="relative">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-yellow-500 flex items-center justify-center shadow-lg shadow-amber-200/50 dark:shadow-amber-900/30">
-                <Crown size={24} className="text-white" />
-              </div>
+        <Card className="border-amber-200 bg-amber-50/80 dark:border-amber-800/60 dark:bg-amber-900/18 animate-scaleIn">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex items-center gap-3">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-amber-400 text-white shadow-sm shadow-amber-900/10">
+                <Crown size={24} />
+              </span>
               <div>
                 <div className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-700 dark:text-amber-300">Tournament Complete</div>
-                <h3 className="text-2xl font-black text-amber-900 dark:text-amber-200">Winners Podium</h3>
+                <h3 className="text-2xl font-black text-amber-950 dark:text-amber-100">Winners Podium</h3>
               </div>
             </div>
-
-            <div className="grid gap-3 md:grid-cols-3 animate-stagger">
-              <div className="rounded-xl border border-amber-300/70 dark:border-amber-700/70 bg-white/60 dark:bg-slate-900/30 p-4">
-                <div className="text-xs uppercase tracking-wider text-amber-700 dark:text-amber-300 font-semibold">1st Place</div>
-                <div className="mt-1 text-xl font-extrabold text-amber-900 dark:text-amber-100">{podium[0]?.teamName || 'TBD'}</div>
-              </div>
-              <div className="rounded-xl border border-slate-300/70 dark:border-slate-600/70 bg-white/60 dark:bg-slate-900/30 p-4">
-                <div className="text-xs uppercase tracking-wider text-slate-600 dark:text-slate-300 font-semibold">2nd Place</div>
-                <div className="mt-1 text-xl font-extrabold text-slate-900 dark:text-slate-100">{podium[1]?.teamName || 'TBD'}</div>
-              </div>
-              <div className="rounded-xl border border-orange-300/70 dark:border-orange-700/70 bg-white/60 dark:bg-slate-900/30 p-4">
-                <div className="text-xs uppercase tracking-wider text-orange-700 dark:text-orange-300 font-semibold">3rd Place</div>
-                <div className="mt-1 text-xl font-extrabold text-orange-900 dark:text-orange-100">{podium[2]?.teamName || 'TBD'}</div>
-              </div>
+            <div className="grid min-w-0 flex-1 gap-3 md:grid-cols-3">
+              {podium.map((standing, index) => (
+                <div key={standing.pairId} className="rounded-lg border border-white/80 bg-white/75 p-3 dark:border-slate-700 dark:bg-slate-900/45">
+                  <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
+                    {index + 1}{index === 0 ? 'st' : index === 1 ? 'nd' : 'rd'} Place
+                  </div>
+                  <div className="mt-1 truncate text-base font-black text-slate-950 dark:text-slate-100">{standing.teamName}</div>
+                </div>
+              ))}
             </div>
           </div>
         </Card>
       )}
 
       <Card padding={false} className="overflow-hidden">
-        <div className="border-b border-slate-200/70 bg-white/76 p-5 dark:border-slate-700/70 dark:bg-slate-900/40">
-          <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+        <div className="border-b border-slate-200/70 bg-white p-5 dark:border-slate-700/70 dark:bg-slate-900">
+          <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
             <div className="flex items-start gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary-100 text-primary-700 dark:bg-primary-900/35 dark:text-primary-300">
-                <Grid3X3 size={20} />
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-700 ring-1 ring-primary-100 dark:bg-primary-900/35 dark:text-primary-300 dark:ring-primary-800/60">
+                <Route size={20} />
               </span>
               <div>
-                <div className="text-[11px] font-semibold uppercase tracking-[0.24em] text-slate-400 dark:text-slate-500">Final Pool Map</div>
-                <h3 className="mt-1 text-xl font-black text-slate-950 dark:text-slate-100">Every matchup at a glance</h3>
+                <div className="text-[11px] font-semibold uppercase tracking-[0.24em] text-slate-400 dark:text-slate-500">Finals Board</div>
+                <h3 className="mt-1 text-xl font-black text-slate-950 dark:text-slate-100">Match flow and live table</h3>
                 <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                  Ranked by points scored. Each square is one final-stage match.
+                  Matches are grouped into waves so the bracket reads like an event map, not a spreadsheet.
                 </p>
               </div>
             </div>
-            <div className="flex flex-wrap gap-2">
-              <Badge variant="success" size="md">{completedCount} done</Badge>
-              {liveCount > 0 && <Badge variant="live" size="md">{liveCount} live</Badge>}
-              <Badge variant="default" size="md">{pendingCount} pending</Badge>
+            <div className="w-full max-w-md shrink-0">
+              <div className="flex flex-wrap justify-start gap-2 xl:justify-end">
+                <Badge variant="success" size="md">{completedCount} done</Badge>
+                {liveCount > 0 && <Badge variant="live" size="md">{liveCount} live</Badge>}
+                <Badge variant="default" size="md">{pendingCount} pending</Badge>
+              </div>
+              <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                <div
+                  className="h-full rounded-full bg-primary-600 transition-all duration-300 dark:bg-primary-400"
+                  style={{ width: `${progressPercent}%` }}
+                />
+              </div>
+              <div className="mt-1 text-right text-[11px] font-semibold text-slate-400 dark:text-slate-500">
+                {progressPercent}% complete
+              </div>
             </div>
           </div>
         </div>
 
-        {nextMatch && (
-          <div className="border-b border-slate-200/70 bg-primary-50/70 px-5 py-4 dark:border-slate-700/70 dark:bg-primary-900/18">
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-              <div className="flex min-w-0 items-center gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white text-primary-700 shadow-sm dark:bg-slate-900 dark:text-primary-300">
-                  <Swords size={18} />
-                </span>
-                <div className="min-w-0">
-                  <div className="text-xs font-bold uppercase tracking-[0.18em] text-primary-600 dark:text-primary-300">
-                    {nextMatch.status === 'in_progress' ? 'Live match' : 'Next match'}
-                  </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-2 text-sm font-bold text-slate-950 dark:text-slate-100">
-                    <span className="min-w-0 truncate">{getPair(nextMatch.pair1Id)?.teamName || 'Team 1'}</span>
-                    <span className="text-slate-400">vs</span>
-                    <span className="min-w-0 truncate">{getPair(nextMatch.pair2Id)?.teamName || 'Team 2'}</span>
-                  </div>
-                  {formatMatchSchedule(nextMatch.scheduledTime, nextMatch.courtId ? courtNames.get(nextMatch.courtId) : undefined) && (
-                    <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                      {formatMatchSchedule(nextMatch.scheduledTime, nextMatch.courtId ? courtNames.get(nextMatch.courtId) : undefined)}
+        <div className="grid xl:grid-cols-[minmax(0,1fr)_23rem]">
+          <div className="min-w-0 space-y-5 p-4 sm:p-5">
+            {nextMatch ? (
+              <div className="rounded-lg border border-primary-200 bg-primary-50 p-4 dark:border-primary-800/70 dark:bg-primary-900/18">
+                <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-white text-primary-700 shadow-sm dark:bg-slate-900 dark:text-primary-300">
+                      <Swords size={21} />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary-600 dark:text-primary-300">
+                        {nextMatch.status === 'in_progress' ? 'Live now' : 'Up next'}
+                      </div>
+                      <div className="mt-2 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-center">
+                        <div className="min-w-0 rounded-lg bg-white px-3 py-2 shadow-sm dark:bg-slate-900/75">
+                          <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Team 1</div>
+                          <div className="truncate text-base font-black text-slate-950 dark:text-slate-100">
+                            {getPair(nextMatch.pair1Id)?.teamName || 'Team 1'}
+                          </div>
+                        </div>
+                        <span className="text-center text-xs font-black uppercase tracking-[0.16em] text-slate-400">vs</span>
+                        <div className="min-w-0 rounded-lg bg-white px-3 py-2 shadow-sm dark:bg-slate-900/75">
+                          <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Team 2</div>
+                          <div className="truncate text-base font-black text-slate-950 dark:text-slate-100">
+                            {getPair(nextMatch.pair2Id)?.teamName || 'Team 2'}
+                          </div>
+                        </div>
+                      </div>
+                      {nextMatchSchedule && (
+                        <div className="mt-2 flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+                          <CalendarClock size={13} /> {nextMatchSchedule}
+                        </div>
+                      )}
                     </div>
+                  </div>
+                  {canEditScores ? (
+                    <Button size="lg" variant={nextMatch.status === 'in_progress' ? 'success' : 'primary'} onClick={() => openScoring(nextMatch.id)} className="shrink-0">
+                      <Play size={16} /> {nextMatch.status === 'in_progress' ? 'Continue Scoring' : 'Score Match'}
+                    </Button>
+                  ) : (
+                    <Badge variant={nextMatch.status === 'in_progress' ? 'live' : 'info'} size="md">
+                      <Eye size={12} /> {getMatchStatusLabel(nextMatch)}
+                    </Badge>
                   )}
                 </div>
               </div>
-              {canEditScores ? (
-                <Button size="sm" variant={nextMatch.status === 'in_progress' ? 'success' : 'primary'} onClick={() => openScoring(nextMatch.id)}>
-                  <Play size={14} /> {nextMatch.status === 'in_progress' ? 'Continue' : 'Score'}
-                </Button>
-              ) : (
-                <Badge variant={nextMatch.status === 'in_progress' ? 'live' : 'info'} size="md">
-                  <Eye size={12} /> {getMatchStatusLabel(nextMatch)}
-                </Badge>
-              )}
-            </div>
-          </div>
-        )}
-
-        <div className="grid xl:grid-cols-[minmax(0,1fr)_25rem]">
-          <div className="min-w-0 p-4 sm:p-5">
-            <div className="overflow-x-auto pb-2">
-              <div className="min-w-[46rem] rounded-2xl border border-slate-200 bg-white/72 dark:border-slate-700 dark:bg-slate-900/40">
-                <div
-                  className="grid border-b border-slate-200 bg-slate-50/90 text-xs font-bold uppercase tracking-[0.16em] text-slate-500 dark:border-slate-700 dark:bg-slate-800/72 dark:text-slate-400"
-                  style={{ gridTemplateColumns: `minmax(11rem, 1.35fr) repeat(${finalistRows.length}, minmax(5.25rem, 1fr))` }}
-                >
-                  <div className="sticky left-0 z-10 bg-slate-50/95 px-3 py-3 dark:bg-slate-800/95">Team</div>
-                  {finalistRows.map(team => (
-                    <div key={team.pairId} className="border-l border-slate-200 px-2 py-3 text-center dark:border-slate-700" title={team.teamName}>
-                      <div className="mx-auto flex h-8 w-8 items-center justify-center rounded-xl bg-white text-[11px] font-black text-slate-700 shadow-sm dark:bg-slate-900 dark:text-slate-200">
-                        {shortTeamName(team.teamName)}
-                      </div>
-                      <div className="mt-1 text-[10px] font-semibold text-slate-400">#{team.rank}</div>
-                    </div>
-                  ))}
-                </div>
-
-                {finalistRows.map(row => (
-                  <div
-                    key={row.pairId}
-                    className="grid border-b border-slate-100 last:border-b-0 dark:border-slate-800"
-                    style={{ gridTemplateColumns: `minmax(11rem, 1.35fr) repeat(${finalistRows.length}, minmax(5.25rem, 1fr))` }}
-                  >
-                    <div className="sticky left-0 z-10 flex items-center gap-2 bg-white/95 px-3 py-3 dark:bg-slate-900/95">
-                      <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-black ${
-                        row.rank === 1 ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/45 dark:text-amber-300' :
-                        row.rank === 2 ? 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200' :
-                        row.rank === 3 ? 'bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300' :
-                        'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
-                      }`}>{row.rank}</span>
-                      <span className="min-w-0 truncate text-sm font-bold text-slate-900 dark:text-slate-100" title={row.teamName}>{row.teamName}</span>
-                    </div>
-                    {finalistRows.map(col => {
-                      if (row.pairId === col.pairId) {
-                        return (
-                          <div key={col.pairId} className="flex min-h-[4.6rem] items-center justify-center border-l border-slate-100 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-800/35">
-                            <span className="h-1.5 w-1.5 rounded-full bg-slate-300 dark:bg-slate-600" />
-                          </div>
-                        );
-                      }
-
-                      const match = matchByPair.get(matchPairKey(row.pairId, col.pairId));
-                      if (!match) {
-                        return (
-                          <div key={col.pairId} className="min-h-[4.6rem] border-l border-slate-100 dark:border-slate-800" />
-                        );
-                      }
-
-                      const done = match.status === 'completed' || match.status === 'forfeit';
-                      const live = match.status === 'in_progress';
-                      const won = match.score.winnerId === row.pairId;
-                      const cellClass = done
-                        ? won
-                          ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800/70 dark:bg-emerald-900/22 dark:text-emerald-200'
-                          : 'border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-400'
-                        : live
-                        ? 'border-blue-300 bg-blue-50 text-blue-700 shadow-sm shadow-blue-100/60 dark:border-blue-700/70 dark:bg-blue-900/24 dark:text-blue-200'
-                        : 'border-slate-200 bg-white text-slate-600 hover:border-primary-300 hover:bg-primary-50/60 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-300 dark:hover:border-primary-700 dark:hover:bg-primary-900/20';
-                      const content = (
-                        <>
-                          <span className="text-[11px] font-bold">
-                            {done ? (won ? 'W' : 'L') : live ? 'Live' : 'Score'}
-                          </span>
-                          {done && (
-                            <span className="mt-1 block text-[10px] font-mono text-current opacity-80">
-                              {formatScoreFromPerspective(match, row.pairId)}
-                            </span>
-                          )}
-                          {!done && !canEditScores && (
-                            <span className="mt-1 block text-[10px] text-current opacity-70">Pending</span>
-                          )}
-                        </>
-                      );
-
-                      return (
-                        <div key={col.pairId} className="flex min-h-[4.6rem] items-center justify-center border-l border-slate-100 p-1.5 dark:border-slate-800">
-                          {!done && canEditScores ? (
-                            <button
-                              type="button"
-                              onClick={() => openScoring(match.id)}
-                              className={`h-full min-h-12 w-full rounded-xl border px-2 text-center transition-colors ${cellClass}`}
-                              title={`${row.teamName} vs ${col.teamName}`}
-                            >
-                              {content}
-                            </button>
-                          ) : (
-                            <div className={`flex h-full min-h-12 w-full flex-col items-center justify-center rounded-xl border px-2 text-center ${cellClass}`} title={`${row.teamName} vs ${col.teamName}`}>
-                              {content}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
+            ) : (
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-800/60 dark:bg-emerald-900/18">
+                <div className="flex items-center gap-3">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-white text-emerald-700 shadow-sm dark:bg-slate-900 dark:text-emerald-300">
+                    <CheckCircle size={20} />
+                  </span>
+                  <div>
+                    <div className="text-sm font-black text-emerald-950 dark:text-emerald-100">All final-pool matches are complete</div>
+                    <p className="mt-1 text-sm text-emerald-700 dark:text-emerald-300">The live table below now represents the final podium order.</p>
                   </div>
-                ))}
+                </div>
+              </div>
+            )}
+
+            <div>
+              <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                  <div className="flex items-center gap-2 text-sm font-black text-slate-950 dark:text-slate-100">
+                    <ListChecks size={17} className="text-primary-600 dark:text-primary-300" />
+                    Match waves
+                  </div>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    Each column is a clean pass through the final pool. No team appears twice in the same wave.
+                  </p>
+                </div>
+                <span className="text-xs font-semibold text-slate-400 dark:text-slate-500">
+                  {finalPoolColumns.length} wave{finalPoolColumns.length === 1 ? '' : 's'} · {rrMatches.length} matches
+                </span>
+              </div>
+
+              <div className="overflow-x-auto pb-2">
+                <div className="flex min-w-max gap-4">
+                  {finalPoolColumns.map((column, columnIndex) => {
+                    const columnDone = column.filter(match => match.status === 'completed' || match.status === 'forfeit').length;
+                    const columnLive = column.some(match => match.status === 'in_progress');
+                    return (
+                      <section key={columnIndex} className="w-[18.5rem] shrink-0 rounded-lg border border-slate-200 bg-slate-50/75 p-3 dark:border-slate-700 dark:bg-slate-800/35">
+                        <div className="mb-3 flex items-center justify-between gap-2">
+                          <div>
+                            <div className="text-[10px] font-bold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">Wave {columnIndex + 1}</div>
+                            <div className="mt-0.5 text-sm font-black text-slate-950 dark:text-slate-100">
+                              {columnDone}/{column.length} done
+                            </div>
+                          </div>
+                          <Badge variant={columnLive ? 'live' : columnDone === column.length ? 'success' : 'default'}>
+                            {columnLive ? 'Live' : columnDone === column.length ? 'Clear' : 'Queue'}
+                          </Badge>
+                        </div>
+
+                        <div className="space-y-3">
+                          {column.map((match) => {
+                            const p1 = getPair(match.pair1Id);
+                            const p2 = getPair(match.pair2Id);
+                            const done = match.status === 'completed' || match.status === 'forfeit';
+                            const live = match.status === 'in_progress';
+                            const isNext = nextMatch?.id === match.id;
+                            const scheduleLabel = formatMatchSchedule(match.scheduledTime, match.courtId ? courtNames.get(match.courtId) : undefined);
+                            const p1Score = getTeamScore(match, match.pair1Id);
+                            const p2Score = getTeamScore(match, match.pair2Id);
+
+                            return (
+                              <div key={match.id} className={`rounded-lg border p-3 transition-all ${getMatchCardClass(match, isNext)}`}>
+                                <div className="mb-3 flex items-center justify-between gap-2">
+                                  <Badge variant={done ? 'success' : live ? 'live' : isNext ? 'info' : 'default'}>
+                                    {done ? 'Done' : live ? 'Live' : isNext ? 'Next' : 'Pending'}
+                                  </Badge>
+                                  {scheduleLabel && (
+                                    <span className="min-w-0 truncate text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                                      {scheduleLabel}
+                                    </span>
+                                  )}
+                                </div>
+
+                                <div className="space-y-2">
+                                  {[
+                                    { pairId: match.pair1Id, name: p1?.teamName || 'Team 1', score: p1Score },
+                                    { pairId: match.pair2Id, name: p2?.teamName || 'Team 2', score: p2Score },
+                                  ].map(team => {
+                                    const winner = match.score.winnerId === team.pairId;
+                                    return (
+                                      <div
+                                        key={team.pairId}
+                                        className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 ${
+                                          winner
+                                            ? 'border-emerald-200 bg-white text-emerald-800 dark:border-emerald-800/70 dark:bg-slate-950/35 dark:text-emerald-200'
+                                            : 'border-slate-200 bg-white/75 text-slate-900 dark:border-slate-700 dark:bg-slate-950/25 dark:text-slate-100'
+                                        }`}
+                                      >
+                                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-slate-100 text-[10px] font-black text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                          {shortTeamName(team.name)}
+                                        </span>
+                                        <span className="min-w-0 flex-1 truncate text-sm font-bold">{team.name}</span>
+                                        {team.score !== null && <span className="shrink-0 text-sm font-black tabular-nums">{team.score}</span>}
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+
+                                <div className="mt-3 flex items-center justify-between gap-3">
+                                  <div className="min-w-0">
+                                    {done ? (
+                                      <div className="truncate text-xs font-mono font-bold text-slate-700 dark:text-slate-300">
+                                        {formatMatchScoreLine(match.score.sets)}
+                                      </div>
+                                    ) : (
+                                      <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                                        Single game to {effectiveSettings.pointsPerSet}
+                                      </div>
+                                    )}
+                                  </div>
+                                  {done && canEditScores ? (
+                                    <Button size="sm" variant="ghost" onClick={() => openScoring(match.id)}>
+                                      Edit
+                                    </Button>
+                                  ) : !done && canEditScores ? (
+                                    <Button size="sm" variant={live ? 'success' : isNext ? 'primary' : 'secondary'} onClick={() => openScoring(match.id)}>
+                                      <Play size={12} /> {live ? 'Continue' : 'Score'}
+                                    </Button>
+                                  ) : null}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </section>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           </div>
 
-          <div className="border-t border-slate-200 bg-slate-50/70 p-4 dark:border-slate-700 dark:bg-slate-900/35 sm:p-5 xl:border-l xl:border-t-0">
-            <div className="mb-3 flex items-center justify-between gap-3">
+          <aside className="border-t border-slate-200 bg-slate-50/75 p-4 dark:border-slate-700 dark:bg-slate-900/35 sm:p-5 xl:border-l xl:border-t-0">
+            <div className="mb-4 flex items-center justify-between gap-3">
               <div>
                 <div className="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-400 dark:text-slate-500">Live Table</div>
                 <h4 className="mt-1 text-base font-black text-slate-950 dark:text-slate-100">Standings</h4>
               </div>
               <Badge variant="info">{effectiveSettings.pointsPerSet} pts</Badge>
             </div>
-            <div className="max-h-[34rem] space-y-2 overflow-y-auto pr-1">
+
+            <div className="grid grid-cols-3 gap-2">
+              {standings.slice(0, 3).map((standing) => (
+                <div key={standing.pairId} className="rounded-lg border border-slate-200 bg-white p-2 text-center dark:border-slate-700 dark:bg-slate-900/70">
+                  <span className={`mx-auto flex h-7 w-7 items-center justify-center rounded-full text-xs font-black ring-1 ${getRankBadgeClass(standing.rank)}`}>
+                    {standing.rank}
+                  </span>
+                  <div className="mt-1 truncate text-[11px] font-bold text-slate-900 dark:text-slate-100" title={standing.teamName}>
+                    {standing.teamName}
+                  </div>
+                  <div className="mt-1 text-sm font-black text-slate-950 dark:text-slate-100">{standing.pointsFor}</div>
+                  <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">PF</div>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-4 max-h-[36rem] space-y-2 overflow-y-auto pr-1">
               {standings.map(s => (
-                <div key={s.pairId} className={`rounded-2xl border p-3 ${
-                  s.rank === 1 && allDone
-                    ? 'border-amber-300 bg-amber-50/80 dark:border-amber-700/70 dark:bg-amber-900/20'
-                    : 'border-slate-200 bg-white/80 dark:border-slate-700 dark:bg-slate-800/58'
-                }`}>
-                  <div className="flex items-start justify-between gap-3">
+                <div
+                  key={s.pairId}
+                  className={`rounded-lg border p-3 transition-colors ${
+                    s.rank <= 3
+                      ? 'border-primary-100 bg-white dark:border-primary-900/50 dark:bg-slate-900/65'
+                      : 'border-slate-200 bg-white/80 dark:border-slate-700 dark:bg-slate-800/58'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-2">
-                      <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-black ${
-                        s.rank === 1 ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/45 dark:text-amber-300' :
-                        s.rank === 2 ? 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200' :
-                        s.rank === 3 ? 'bg-orange-100 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300' :
-                        'bg-slate-100 text-slate-500 dark:bg-slate-900 dark:text-slate-400'
-                      }`}>{s.rank}</span>
+                      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-black ring-1 ${getRankBadgeClass(s.rank)}`}>
+                        {s.rank}
+                      </span>
                       <div className="min-w-0">
                         <div className="truncate text-sm font-bold text-slate-900 dark:text-slate-100">{s.teamName}</div>
                         <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{s.wins}W - {s.losses}L - {s.played} played</div>
                       </div>
                     </div>
-                    <div className="text-right">
-                      <div className="text-sm font-black text-slate-900 dark:text-slate-100">{s.pointsFor}</div>
+                    <div className="shrink-0 text-right">
+                      <div className="text-lg font-black tabular-nums text-slate-950 dark:text-slate-100">{s.pointsFor}</div>
                       <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">PF</div>
                     </div>
                   </div>
-                  <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs">
-                    <div className="rounded-xl bg-slate-100 px-2 py-1.5 dark:bg-slate-900/70">
-                      <div className="font-bold text-slate-800 dark:text-slate-200">{s.pointsAgainst}</div>
-                      <div className="text-[10px] text-slate-400">PA</div>
+                  <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+                    <div className="rounded-md bg-slate-100 px-2 py-1.5 dark:bg-slate-900/70">
+                      <div className="text-xs font-black text-slate-800 dark:text-slate-200">{s.pointsAgainst}</div>
+                      <div className="text-[10px] font-medium text-slate-400">PA</div>
                     </div>
-                    <div className="rounded-xl bg-slate-100 px-2 py-1.5 dark:bg-slate-900/70">
-                      <div className="font-bold text-slate-800 dark:text-slate-200">{s.pointDifference > 0 ? '+' : ''}{s.pointDifference}</div>
-                      <div className="text-[10px] text-slate-400">PD</div>
+                    <div className="rounded-md bg-slate-100 px-2 py-1.5 dark:bg-slate-900/70">
+                      <div className="text-xs font-black text-slate-800 dark:text-slate-200">{s.pointDifference > 0 ? '+' : ''}{s.pointDifference}</div>
+                      <div className="text-[10px] font-medium text-slate-400">PD</div>
                     </div>
-                    <div className="rounded-xl bg-slate-100 px-2 py-1.5 dark:bg-slate-900/70">
-                      <div className="font-bold text-slate-800 dark:text-slate-200">{s.played}</div>
-                      <div className="text-[10px] text-slate-400">P</div>
+                    <div className="rounded-md bg-slate-100 px-2 py-1.5 dark:bg-slate-900/70">
+                      <div className="text-xs font-black text-slate-800 dark:text-slate-200">{s.played}</div>
+                      <div className="text-[10px] font-medium text-slate-400">P</div>
                     </div>
                   </div>
                 </div>
               ))}
             </div>
-          </div>
-        </div>
-      </Card>
-
-      <Card padding={false}>
-        <div className="border-b border-slate-200/70 p-5 dark:border-slate-700/70">
-          <CardHeader title="Match Schedule" subtitle={`Single game to ${effectiveSettings.pointsPerSet} points`} />
-        </div>
-        <div className="grid gap-3 p-4 sm:p-5 md:grid-cols-2 2xl:grid-cols-3">
-          {rrMatches.map(match => {
-            const p1 = getPair(match.pair1Id);
-            const p2 = getPair(match.pair2Id);
-            const done = match.status === 'completed';
-            const live = match.status === 'in_progress';
-            const scheduleLabel = formatMatchSchedule(match.scheduledTime, match.courtId ? courtNames.get(match.courtId) : undefined);
-            return (
-              <div key={match.id} className={`rounded-2xl border p-4 transition-all ${
-                done
-                  ? 'border-green-200 bg-green-50/50 dark:border-green-800/60 dark:bg-green-900/10'
-                  : live
-                  ? 'border-blue-300 bg-blue-50/60 shadow-sm shadow-blue-100/50 dark:border-blue-700/60 dark:bg-blue-900/20 dark:shadow-blue-900/20'
-                  : 'border-slate-200 bg-white/72 hover:border-primary-200 dark:border-slate-700 dark:bg-slate-800/62 dark:hover:border-primary-600'
-              }`}>
-                <div className="mb-3 flex items-center justify-between gap-2">
-                  <Badge variant={done ? 'success' : live ? 'live' : 'default'}>
-                    {match.round ? `Round ${match.round}` : getMatchStatusLabel(match)}
-                  </Badge>
-                  {scheduleLabel && <span className="truncate text-xs text-slate-500 dark:text-slate-400">{scheduleLabel}</span>}
-                </div>
-                <div className="space-y-2">
-                  <div className={`flex items-center justify-between rounded-xl px-3 py-2 ${
-                    match.score.winnerId === match.pair1Id ? 'bg-green-100/80 text-green-800 dark:bg-green-900/28 dark:text-green-200' : 'bg-slate-50 text-slate-900 dark:bg-slate-900/50 dark:text-slate-100'
-                  }`}>
-                    <span className="min-w-0 truncate text-sm font-bold">{p1?.teamName || '?'}</span>
-                    {done && <span className="ml-2 text-xs font-black">{match.score.setsWonByPair1 ?? 0}</span>}
-                  </div>
-                  <div className={`flex items-center justify-between rounded-xl px-3 py-2 ${
-                    match.score.winnerId === match.pair2Id ? 'bg-green-100/80 text-green-800 dark:bg-green-900/28 dark:text-green-200' : 'bg-slate-50 text-slate-900 dark:bg-slate-900/50 dark:text-slate-100'
-                  }`}>
-                    <span className="min-w-0 truncate text-sm font-bold">{p2?.teamName || '?'}</span>
-                    {done && <span className="ml-2 text-xs font-black">{match.score.setsWonByPair2 ?? 0}</span>}
-                  </div>
-                </div>
-                <div className="mt-4 flex items-center justify-between gap-3">
-                  {done ? (
-                    <div>
-                      <div className="text-xs font-mono font-bold text-slate-700 dark:text-slate-300">{formatMatchScoreLine(match.score.sets)}</div>
-                      <Badge variant="success" size="sm"><CheckCircle size={10} /> Done</Badge>
-                    </div>
-                  ) : (
-                    <Badge variant={live ? 'live' : 'info'} size="sm">
-                      <CircleDot size={10} /> {getMatchStatusLabel(match)}
-                    </Badge>
-                  )}
-                  {done && canEditScores ? (
-                    <Button size="sm" variant="ghost" onClick={() => openScoring(match.id)}>
-                      Edit Score
-                    </Button>
-                  ) : !done && canEditScores ? (
-                    <Button size="sm" variant={live ? 'success' : 'secondary'} onClick={() => openScoring(match.id)}>
-                      <Play size={12} /> {live ? 'Continue' : 'Score'}
-                    </Button>
-                  ) : null}
-                </div>
-              </div>
-            );
-          })}
+          </aside>
         </div>
       </Card>
 
