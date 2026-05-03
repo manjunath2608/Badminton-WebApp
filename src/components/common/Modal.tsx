@@ -26,12 +26,12 @@ export function Modal({ isOpen, onClose, title, children, size = 'md' }: { isOpe
   // anchor `position: fixed` to the parent instead of the viewport).
   return createPortal(
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={title || 'Dialog'}>
-      <div className="absolute inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-[2px] animate-fadeIn" onClick={onClose} />
-      <div className={`relative bg-white dark:bg-slate-800 rounded-2xl shadow-2xl shadow-slate-900/10 dark:shadow-black/30 w-full ${s[size] || s.md} max-h-[90vh] overflow-y-auto animate-scaleIn`}>
+      <div className="absolute inset-0 bg-slate-950/45 backdrop-blur-[2px] dark:bg-black/65 animate-fadeIn" onClick={onClose} />
+      <div className={`relative max-h-[90vh] w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-2xl shadow-slate-950/20 dark:border-slate-700 dark:bg-slate-900 dark:shadow-black/40 ${s[size] || s.md} animate-scaleIn`}>
         {title && (
-          <div className="sticky top-0 bg-white/95 dark:bg-slate-800/95 backdrop-blur-sm flex items-center justify-between p-5 border-b border-slate-100 dark:border-slate-700 rounded-t-2xl z-10">
-            <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">{title}</h2>
-            <button onClick={onClose} className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-xl transition-colors">
+          <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white/95 p-5 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95">
+            <h2 className="text-lg font-bold tracking-tight text-slate-950 dark:text-slate-100">{title}</h2>
+            <button onClick={onClose} className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-200">
               <X size={18} />
             </button>
           </div>

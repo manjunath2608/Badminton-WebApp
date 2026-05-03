@@ -1,6 +1,15 @@
-export const APP_VERSION = '9.5.1';
-export const BUILD_DATE = '2026-05-02';
+export const APP_VERSION = '9.5.2';
+export const BUILD_DATE = '2026-05-03';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '9.5.2',
+    date: '2026-05-03',
+    changes: [
+      'Design-system polish pass: shared cards, headers, buttons, inputs, selects, badges, modals, toasts, and empty states now use calmer production styling',
+      'Reduced heavy glass/shadow treatment on reusable primitives for cleaner tournament operations screens',
+      'Improved focus, hover, disabled, and active states across shared controls for better accessibility and consistency',
+    ],
+  },
   {
     version: '9.5.1',
     date: '2026-05-02',

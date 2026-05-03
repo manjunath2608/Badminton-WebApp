@@ -28,19 +28,19 @@ export function ToastContainer() {
   if (toasts.length === 0) return null;
 
   return (
-    <div className="fixed bottom-4 right-4 z-[110] flex flex-col gap-2 max-w-sm">
+    <div className="fixed bottom-4 right-4 z-[110] flex max-w-sm flex-col gap-2">
       {toasts.map((toast) => {
         const Icon = icons[toast.type];
         return (
           <div
             key={toast.id}
-            className={`flex items-center gap-3 px-4 py-3 rounded-xl border shadow-lg animate-slideIn ${styles[toast.type]}`}
+            className={`flex items-center gap-3 rounded-lg border px-4 py-3 shadow-lg shadow-slate-950/10 dark:shadow-black/30 animate-slideIn ${styles[toast.type]}`}
           >
             <Icon size={18} className={iconColors[toast.type]} />
-            <span className="text-sm font-medium flex-1">{toast.message}</span>
+            <span className="flex-1 text-sm font-semibold">{toast.message}</span>
             <button
               onClick={() => removeToast(toast.id)}
-              className="p-0.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+              className="rounded-md p-0.5 transition-colors hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current dark:hover:bg-white/10"
             >
               <X size={14} />
             </button>
