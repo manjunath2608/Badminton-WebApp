@@ -1,6 +1,17 @@
-export const APP_VERSION = '9.5.2';
+export const APP_VERSION = '9.6.0';
 export const BUILD_DATE = '2026-05-03';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '9.6.0',
+    date: '2026-05-03',
+    changes: [
+      'App-wide UX polish release: desktop sidebar, mobile navigation, category switcher, court operations, user management, scoring, and score history now use a cleaner production layout',
+      'Court Management now has clearer live, ready, maintenance, schedule preview, and next-match states without changing scheduling logic',
+      'User Management now has responsive directory rows, role legend badges, skeleton loading, clearer owner-only states, and grouped contact actions',
+      'Scoring now has larger controls, clearer active-set treatment, kill-game-aware styling, and more readable conflict/error panels',
+      'Score History now has a reusable action toolbar, cleaner audit filtering, and more scannable undo cards',
+    ],
+  },
   {
     version: '9.5.2',
     date: '2026-05-03',

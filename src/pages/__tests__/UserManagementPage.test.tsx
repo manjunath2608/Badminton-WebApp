@@ -1,10 +1,10 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthContext, AuthContextValue } from '../../components/AuthContext';
 import { UserManagementPage } from '../UserManagementPage';
 import { AppUser } from '../../types/auth';
-import { subscribeToUsers } from '../../stores/authStore';
+import { getAllUsers, subscribeToUsers } from '../../stores/authStore';
 
 vi.mock('../../components/AppBackground', () => ({
   AppBackground: () => null,
@@ -66,6 +66,7 @@ function renderPage(value: AuthContextValue) {
 describe('UserManagementPage', () => {
   beforeEach(() => {
     vi.mocked(subscribeToUsers).mockReset();
+    vi.mocked(getAllUsers).mockReset();
   });
 
   afterEach(() => {
@@ -131,5 +132,25 @@ describe('UserManagementPage', () => {
     await screen.findByText('Owner User');
     expect(screen.getByText('Full user list could not be loaded')).toBeTruthy();
     expect(screen.getByText(/owner-compatible admin shape/i)).toBeTruthy();
+  });
+
+  it('keeps the current owner visible when a manual refresh is denied', async () => {
+    const owner = makeUser();
+
+    vi.mocked(subscribeToUsers).mockImplementation((_callback, onError) => {
+      onError?.({ code: 'PERMISSION_DENIED', message: 'Permission denied' });
+      return vi.fn();
+    });
+    vi.mocked(getAllUsers).mockRejectedValue({ code: 'PERMISSION_DENIED', message: 'Permission denied' });
+
+    renderPage(authValue(owner));
+
+    await screen.findByText('Owner User');
+    fireEvent.click(screen.getByRole('button', { name: /refresh/i }));
+
+    await screen.findByText('Owner User');
+    await waitFor(() => {
+      expect(screen.getByText('Full user list could not be loaded')).toBeTruthy();
+    });
   });
 });

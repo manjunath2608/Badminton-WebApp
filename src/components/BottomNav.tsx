@@ -9,7 +9,7 @@ import { usePairStore } from '../stores/pairStore';
 import { getKnockoutStageGate } from '../utils/tournamentStageGates';
 
 const navItems = [
-  { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, path: '' },
+  { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, path: '/dashboard' },
   { key: 'registration', label: 'Teams', icon: Users, path: '/registration' },
   { key: 'groups', label: 'Groups', icon: Grid3X3, path: '/groups' },
   { key: 'knockout', label: 'Knockout', icon: Trophy, path: '/knockout' },
@@ -23,6 +23,9 @@ const allMoreItems: { key: string; label: string; icon: LucideIcon; path: string
   { key: 'history', label: 'History', icon: History, path: '/history' },
   { key: 'setup', label: 'Advanced Settings', icon: Settings, path: '/setup', adminOnly: true },
 ];
+
+const BOTTOM_ITEM_BASE = 'flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-400';
+const BOTTOM_ICON_BASE = 'flex h-8 w-11 items-center justify-center rounded-lg transition-all';
 
 export function BottomNav() {
   const { id } = useParams<{ id: string }>();
@@ -38,7 +41,8 @@ export function BottomNav() {
   if (!id) return null;
 
   const basePath = `/tournament/${id}`;
-  const currentPath = location.pathname.replace(basePath, '') || '';
+  const routeSuffix = location.pathname.replace(basePath, '');
+  const currentPath = !routeSuffix || routeSuffix === '/' ? '/dashboard' : routeSuffix;
   const moreItems = allMoreItems.filter(item => (
     (!item.adminOnly || canEditSettings)
     && (!item.shareOnly || canShareTournament)
@@ -64,20 +68,31 @@ export function BottomNav() {
     <>
       {/* More menu overlay */}
       {showMore && (
-        <div className="fixed inset-0 z-40 lg:hidden" onClick={() => setShowMore(false)}>
-          <div className="absolute right-3 bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 py-2 min-w-[160px] animate-fadeIn" style={{ bottom: 'calc(4rem + env(safe-area-inset-bottom, 0px))' }}>
+        <div className="fixed inset-0 z-40 bg-slate-950/10 backdrop-blur-[1px] lg:hidden" onClick={() => setShowMore(false)}>
+          <div
+            className="absolute inset-x-3 rounded-lg border border-slate-200 bg-white p-1.5 shadow-2xl shadow-slate-950/15 animate-fadeIn dark:border-slate-700 dark:bg-slate-900 dark:shadow-black/40 sm:left-auto sm:w-72"
+            style={{ bottom: 'calc(4.75rem + env(safe-area-inset-bottom, 0px))' }}
+            onClick={(event) => event.stopPropagation()}
+          >
             {moreItems.map(item => (
               <button
                 key={item.key}
+                type="button"
                 onClick={() => { navigate(`${basePath}${item.path}`); setShowMore(false); }}
-                className={`w-full flex items-center gap-3 px-4 py-2.5 text-sm font-medium transition-colors ${
+                className={`flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 ${
                   currentPath === item.path
-                    ? 'text-primary-600 dark:text-primary-400 bg-primary-50 dark:bg-primary-900/20'
-                    : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
+                    ? 'bg-primary-50 text-primary-700 ring-1 ring-primary-100 dark:bg-primary-900/30 dark:text-primary-300 dark:ring-primary-800/60'
+                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100'
                 }`}
               >
-                <item.icon size={18} />
-                {item.label}
+                <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                  currentPath === item.path
+                    ? 'bg-white text-primary-700 shadow-sm dark:bg-primary-950/40 dark:text-primary-200'
+                    : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
+                }`}>
+                  <item.icon size={17} />
+                </span>
+                <span className="min-w-0 flex-1 truncate">{item.label}</span>
               </button>
             ))}
           </div>
@@ -85,41 +100,59 @@ export function BottomNav() {
       )}
 
       {/* Bottom navigation bar */}
-      <nav className="fixed bottom-0 left-0 right-0 z-50 lg:hidden bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700 safe-area-pb">
-        <div className="flex items-center justify-around h-16">
+      <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-slate-200/80 bg-white/95 shadow-[0_-10px_28px_rgba(15,23,42,0.08)] backdrop-blur-xl safe-area-pb dark:border-slate-800 dark:bg-slate-950/95 lg:hidden">
+        <div className="flex h-16 items-center justify-around px-1">
           {navItems.map(item => {
             const isActive = currentPath === item.path;
             const lockReason = item.key === 'knockout' && !knockoutGate.allowed ? knockoutGate.reason : undefined;
             return (
               <button
                 key={item.key}
+                type="button"
                 disabled={!!lockReason}
                 title={lockReason || item.label}
                 onClick={() => navigate(`${basePath}${item.path}`)}
-                className={`flex flex-col items-center justify-center gap-0.5 flex-1 h-full transition-colors ${
+                className={`${BOTTOM_ITEM_BASE} ${
                   lockReason
                     ? 'cursor-not-allowed text-slate-300 dark:text-slate-700'
                     : isActive
-                    ? 'text-primary-600 dark:text-primary-400'
-                    : 'text-slate-400 dark:text-slate-500'
+                    ? 'text-primary-700 dark:text-primary-300'
+                    : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
                 }`}
               >
-                <item.icon size={20} strokeWidth={isActive ? 2.5 : 2} />
-                <span className={`text-[10px] ${isActive ? 'font-semibold' : 'font-medium'}`}>{item.label}</span>
+                <span className={`${BOTTOM_ICON_BASE} ${
+                  lockReason
+                    ? 'bg-transparent'
+                    : isActive
+                    ? 'bg-primary-50 shadow-sm ring-1 ring-primary-100 dark:bg-primary-900/35 dark:ring-primary-800/60'
+                    : 'bg-transparent'
+                }`}>
+                  <item.icon size={20} strokeWidth={isActive ? 2.5 : 2} />
+                </span>
+                <span className={`max-w-full truncate text-[10px] leading-tight ${isActive ? 'font-bold' : 'font-semibold'}`}>{item.label}</span>
               </button>
             );
           })}
           {/* More button */}
           <button
+            type="button"
             onClick={() => setShowMore(!showMore)}
-            className={`flex flex-col items-center justify-center gap-0.5 flex-1 h-full transition-colors ${
+            aria-expanded={showMore}
+            title="More"
+            className={`${BOTTOM_ITEM_BASE} ${
               moreItems.some(i => currentPath === i.path) || showMore
-                ? 'text-primary-600 dark:text-primary-400'
-                : 'text-slate-400 dark:text-slate-500'
+                ? 'text-primary-700 dark:text-primary-300'
+                : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
             }`}
           >
-            <MoreHorizontal size={20} />
-            <span className="text-[10px] font-medium">More</span>
+            <span className={`${BOTTOM_ICON_BASE} ${
+              moreItems.some(i => currentPath === i.path) || showMore
+                ? 'bg-primary-50 shadow-sm ring-1 ring-primary-100 dark:bg-primary-900/35 dark:ring-primary-800/60'
+                : 'bg-transparent'
+            }`}>
+              <MoreHorizontal size={20} />
+            </span>
+            <span className="max-w-full truncate text-[10px] font-semibold leading-tight">More</span>
           </button>
         </div>
       </nav>

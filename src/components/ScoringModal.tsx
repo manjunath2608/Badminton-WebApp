@@ -1,6 +1,6 @@
 import { Modal } from './common/Modal';
 import { Button } from './common/Button';
-import { Plus, Minus } from 'lucide-react';
+import { AlertTriangle, Minus, Plus } from 'lucide-react';
 import { SetScore } from '../types';
 import { formatSetLabel } from '../utils/formatters';
 
@@ -25,6 +25,62 @@ interface ScoringModalProps {
   conflictWarning?: string;
   saveDisabled?: boolean;
   swipeHandlers?: Record<string, unknown>;
+}
+
+const scoreButtonBase =
+  'flex h-12 w-12 shrink-0 items-center justify-center rounded-full border transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 active:translate-y-px dark:focus-visible:ring-offset-slate-900';
+
+const scoreInputBase =
+  'h-12 w-full min-w-0 rounded-xl border bg-white px-2 text-center text-xl font-black tabular-nums text-slate-950 shadow-inner shadow-slate-900/5 outline-none transition-all duration-150 sm:text-2xl dark:bg-slate-950/70 dark:text-slate-100';
+
+function getScoreButtonClass(kind: 'increase' | 'decrease', isKillGame: boolean) {
+  if (kind === 'increase') {
+    return `${scoreButtonBase} ${
+      isKillGame
+        ? 'border-orange-500 bg-orange-500 text-white shadow-sm shadow-orange-900/10 hover:bg-orange-600 focus-visible:ring-orange-500'
+        : 'border-primary-600 bg-primary-600 text-white shadow-sm shadow-primary-900/10 hover:bg-primary-700 focus-visible:ring-primary-500'
+    }`;
+  }
+
+  return `${scoreButtonBase} ${
+    isKillGame
+      ? 'border-orange-200 bg-white text-orange-700 shadow-sm hover:border-orange-300 hover:bg-orange-50 focus-visible:ring-orange-500 dark:border-orange-800/70 dark:bg-slate-900 dark:text-orange-300 dark:hover:border-orange-700 dark:hover:bg-orange-950/30'
+      : 'border-slate-200 bg-white text-slate-700 shadow-sm hover:border-slate-300 hover:bg-slate-50 focus-visible:ring-primary-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-slate-500 dark:hover:bg-slate-700'
+  }`;
+}
+
+function getScoreInputClass(isKillGame: boolean) {
+  return `${scoreInputBase} ${
+    isKillGame
+      ? 'border-orange-300 hover:border-orange-400 focus:border-orange-500 focus:ring-2 focus:ring-orange-100 dark:border-orange-700 dark:focus:ring-orange-900/40'
+      : 'border-slate-200 hover:border-slate-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:border-slate-600 dark:hover:border-slate-500 dark:focus:ring-primary-900/40'
+  }`;
+}
+
+function getSetRowClass(isKillGame: boolean, isActive: boolean) {
+  const base = 'rounded-2xl border p-3 transition-all duration-150 sm:p-4';
+
+  if (isKillGame) {
+    return `${base} ${
+      isActive
+        ? 'border-orange-400 bg-orange-50/90 shadow-sm ring-2 ring-orange-200 dark:border-orange-500/80 dark:bg-orange-950/30 dark:ring-orange-900/50'
+        : 'border-orange-200 bg-orange-50/70 dark:border-orange-800/70 dark:bg-orange-950/20'
+    }`;
+  }
+
+  return `${base} ${
+    isActive
+      ? 'border-primary-400 bg-primary-50/80 shadow-sm ring-2 ring-primary-200 dark:border-primary-500/80 dark:bg-primary-950/30 dark:ring-primary-900/50'
+      : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70 dark:border-slate-700 dark:bg-slate-900/70 dark:hover:border-slate-600 dark:hover:bg-slate-800/70'
+  }`;
+}
+
+function getScorePanelClass(isKillGame: boolean) {
+  return `rounded-xl border p-2.5 transition-colors duration-150 ${
+    isKillGame
+      ? 'border-orange-200 bg-white/85 dark:border-orange-800/60 dark:bg-slate-950/50'
+      : 'border-slate-200 bg-white/90 dark:border-slate-700 dark:bg-slate-950/50'
+  }`;
 }
 
 export function ScoringModal({
@@ -55,15 +111,29 @@ export function ScoringModal({
     <Modal isOpen={isOpen} onClose={onClose} title="Enter Match Score" size="lg">
       <div {...(swipeHandlers ?? {})}>
         {/* Team names header */}
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex-1 text-center">
-            <div className="font-bold text-slate-900 dark:text-slate-100 text-lg">{pair1Name}</div>
-          </div>
-          <div className="px-4">
-            <span className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider bg-slate-100 dark:bg-slate-700 px-3 py-1 rounded-full">vs</span>
-          </div>
-          <div className="flex-1 text-center">
-            <div className="font-bold text-slate-900 dark:text-slate-100 text-lg">{pair2Name}</div>
+        <div className="mb-5 rounded-2xl border border-slate-200 bg-slate-50/80 p-2.5 dark:border-slate-700 dark:bg-slate-800/40">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-2">
+            <div className="min-w-0 rounded-xl border border-white bg-white p-3 text-center shadow-sm shadow-slate-900/5 dark:border-slate-700 dark:bg-slate-900">
+              <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary-600 dark:text-primary-300">
+                Team 1
+              </span>
+              <div className="mt-1 break-words text-base font-black leading-tight text-slate-950 sm:text-xl dark:text-slate-100">
+                {pair1Name}
+              </div>
+            </div>
+            <div className="flex items-center">
+              <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-500 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
+                vs
+              </span>
+            </div>
+            <div className="min-w-0 rounded-xl border border-white bg-white p-3 text-center shadow-sm shadow-slate-900/5 dark:border-slate-700 dark:bg-slate-900">
+              <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary-600 dark:text-primary-300">
+                Team 2
+              </span>
+              <div className="mt-1 break-words text-base font-black leading-tight text-slate-950 sm:text-xl dark:text-slate-100">
+                {pair2Name}
+              </div>
+            </div>
           </div>
         </div>
 
@@ -74,118 +144,132 @@ export function ScoringModal({
             const shouldShow = i < regularSetsToShow || (isKillGame && showKillGame);
             if (!shouldShow) return null;
             const setLabel = formatSetLabel(i, killGamePoints);
+            const isActive = i === activeSetIndex;
 
             return (
               <div
                 key={i}
-                className={`flex items-center gap-3 sm:gap-4 rounded-xl p-3 transition-shadow ${
-                  isKillGame
-                    ? 'bg-gradient-to-r from-red-50 dark:from-red-900/30 to-orange-50 dark:to-orange-900/20 border-2 border-orange-300 dark:border-orange-700/60'
-                    : i === activeSetIndex
-                    ? 'bg-slate-50 dark:bg-slate-700/50 ring-2 ring-primary-300 dark:ring-primary-700'
-                    : 'bg-slate-50 dark:bg-slate-700/50'
-                }`}
+                className={getSetRowClass(isKillGame, isActive)}
                 role="group"
                 aria-label={`${setLabel} score row`}
+                aria-current={isActive ? 'true' : undefined}
               >
-                <span
-                  className={`text-sm font-semibold w-20 sm:w-24 shrink-0 ${
-                    isKillGame ? 'text-orange-600 dark:text-orange-400' : 'text-slate-400 dark:text-slate-500'
-                  }`}
-                >
-                  {setLabel}
-                </span>
-
-                {/* Pair 1 score */}
-                <button
-                  type="button"
-                  onClick={() => incrementScore(i, 'pair1', -1)}
-                  aria-label={`Decrease ${pair1Name} ${setLabel} score`}
-                  className="w-10 h-10 sm:w-8 sm:h-8 rounded-full bg-slate-200 dark:bg-slate-600 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-slate-300 dark:hover:bg-slate-500 transition-colors shrink-0 active:scale-95"
-                >
-                  <Minus size={14} aria-hidden="true" />
-                </button>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  min="0"
-                  max={isKillGame ? killGamePoints : 30}
-                  value={set.pair1Points}
-                  onFocus={() => setActiveSetIndex(i)}
-                  onChange={(e) => {
-                    const n = [...sets];
-                    n[i] = { ...n[i], pair1Points: parseInt(e.target.value) || 0 };
-                    setSets(n);
-                  }}
-                  aria-label={`${pair1Name} ${setLabel} points`}
-                  className={`w-14 sm:w-16 px-2 py-2.5 border rounded-xl text-center text-base sm:text-lg font-bold outline-none transition-shadow ${
-                    isKillGame
-                      ? 'border-orange-300 dark:border-orange-600 focus:border-orange-500 focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/40 bg-white dark:bg-slate-800 dark:text-slate-100'
-                      : 'border-slate-200 dark:border-slate-600 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40 bg-white dark:bg-slate-800 dark:text-slate-100'
-                  }`}
-                />
-                <button
-                  type="button"
-                  onClick={() => incrementScore(i, 'pair1', 1)}
-                  aria-label={`Increase ${pair1Name} ${setLabel} score`}
-                  className="w-10 h-10 sm:w-8 sm:h-8 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-400 flex items-center justify-center hover:bg-primary-200 dark:hover:bg-primary-800/40 transition-colors shrink-0 active:scale-95"
-                >
-                  <Plus size={14} aria-hidden="true" />
-                </button>
-
-                <span aria-hidden="true" className={`font-bold hidden sm:block ${isKillGame ? 'text-orange-300 dark:text-orange-600' : 'text-slate-300 dark:text-slate-600'}`}>—</span>
-
-                {/* Pair 2 score */}
-                <button
-                  type="button"
-                  onClick={() => incrementScore(i, 'pair2', -1)}
-                  aria-label={`Decrease ${pair2Name} ${setLabel} score`}
-                  className="w-10 h-10 sm:w-8 sm:h-8 rounded-full bg-slate-200 dark:bg-slate-600 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-slate-300 dark:hover:bg-slate-500 transition-colors shrink-0 active:scale-95"
-                >
-                  <Minus size={14} aria-hidden="true" />
-                </button>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  pattern="[0-9]*"
-                  min="0"
-                  max={isKillGame ? killGamePoints : 30}
-                  value={set.pair2Points}
-                  onFocus={() => setActiveSetIndex(i)}
-                  onChange={(e) => {
-                    const n = [...sets];
-                    n[i] = { ...n[i], pair2Points: parseInt(e.target.value) || 0 };
-                    setSets(n);
-                  }}
-                  aria-label={`${pair2Name} ${setLabel} points`}
-                  className={`w-14 sm:w-16 px-2 py-2.5 border rounded-xl text-center text-base sm:text-lg font-bold outline-none transition-shadow ${
-                    isKillGame
-                      ? 'border-orange-300 dark:border-orange-600 focus:border-orange-500 focus:ring-2 focus:ring-orange-100 dark:focus:ring-orange-900/40 bg-white dark:bg-slate-800 dark:text-slate-100'
-                      : 'border-slate-200 dark:border-slate-600 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40 bg-white dark:bg-slate-800 dark:text-slate-100'
-                  }`}
-                />
-                <button
-                  type="button"
-                  onClick={() => incrementScore(i, 'pair2', 1)}
-                  aria-label={`Increase ${pair2Name} ${setLabel} score`}
-                  className="w-10 h-10 sm:w-8 sm:h-8 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-400 flex items-center justify-center hover:bg-primary-200 dark:hover:bg-primary-800/40 transition-colors shrink-0 active:scale-95"
-                >
-                  <Plus size={14} aria-hidden="true" />
-                </button>
-
-                {isKillGame && (
-                  <span className="text-xs text-orange-500 dark:text-orange-400 font-medium shrink-0">
-                    First to {killGamePoints}
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <span
+                    className={`text-sm font-black uppercase tracking-wide ${
+                      isKillGame ? 'text-orange-700 dark:text-orange-300' : 'text-slate-700 dark:text-slate-200'
+                    }`}
+                  >
+                    {setLabel}
                   </span>
-                )}
+                  <div className="flex items-center gap-2">
+                    {isActive && (
+                      <span className="rounded-full bg-primary-600 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-white shadow-sm dark:bg-primary-500">
+                        Active set
+                      </span>
+                    )}
+                    {isKillGame && killGamePoints && (
+                      <span className="rounded-full border border-orange-200 bg-white/80 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-orange-700 dark:border-orange-800 dark:bg-orange-950/40 dark:text-orange-300">
+                        First to {killGamePoints}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {/* Pair 1 score */}
+                  <div className={getScorePanelClass(isKillGame)}>
+                    <div className="mb-2 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
+                      Team 1
+                    </div>
+                    <div className="grid grid-cols-[3rem_minmax(4.5rem,1fr)_3rem] items-center gap-2">
+                      <button
+                        type="button"
+                        onFocus={() => setActiveSetIndex(i)}
+                        onClick={() => incrementScore(i, 'pair1', -1)}
+                        aria-label={`Decrease ${pair1Name} ${setLabel} score`}
+                        className={getScoreButtonClass('decrease', isKillGame)}
+                      >
+                        <Minus size={18} aria-hidden="true" />
+                      </button>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        min="0"
+                        max={isKillGame ? killGamePoints : 30}
+                        value={set.pair1Points}
+                        onFocus={() => setActiveSetIndex(i)}
+                        onChange={(e) => {
+                          const n = [...sets];
+                          n[i] = { ...n[i], pair1Points: parseInt(e.target.value) || 0 };
+                          setSets(n);
+                        }}
+                        aria-label={`${pair1Name} ${setLabel} points`}
+                        className={getScoreInputClass(isKillGame)}
+                      />
+                      <button
+                        type="button"
+                        onFocus={() => setActiveSetIndex(i)}
+                        onClick={() => incrementScore(i, 'pair1', 1)}
+                        aria-label={`Increase ${pair1Name} ${setLabel} score`}
+                        className={getScoreButtonClass('increase', isKillGame)}
+                      >
+                        <Plus size={18} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Pair 2 score */}
+                  <div className={getScorePanelClass(isKillGame)}>
+                    <div className="mb-2 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
+                      Team 2
+                    </div>
+                    <div className="grid grid-cols-[3rem_minmax(4.5rem,1fr)_3rem] items-center gap-2">
+                      <button
+                        type="button"
+                        onFocus={() => setActiveSetIndex(i)}
+                        onClick={() => incrementScore(i, 'pair2', -1)}
+                        aria-label={`Decrease ${pair2Name} ${setLabel} score`}
+                        className={getScoreButtonClass('decrease', isKillGame)}
+                      >
+                        <Minus size={18} aria-hidden="true" />
+                      </button>
+                      <input
+                        type="number"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        min="0"
+                        max={isKillGame ? killGamePoints : 30}
+                        value={set.pair2Points}
+                        onFocus={() => setActiveSetIndex(i)}
+                        onChange={(e) => {
+                          const n = [...sets];
+                          n[i] = { ...n[i], pair2Points: parseInt(e.target.value) || 0 };
+                          setSets(n);
+                        }}
+                        aria-label={`${pair2Name} ${setLabel} points`}
+                        className={getScoreInputClass(isKillGame)}
+                      />
+                      <button
+                        type="button"
+                        onFocus={() => setActiveSetIndex(i)}
+                        onClick={() => incrementScore(i, 'pair2', 1)}
+                        aria-label={`Increase ${pair2Name} ${setLabel} score`}
+                        className={getScoreButtonClass('increase', isKillGame)}
+                      >
+                        <Plus size={18} aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
               </div>
             );
           })}
 
           {hasKillGame && !showKillGame && sets.length >= 2 && (
-            <div className="text-center text-xs text-slate-400 dark:text-slate-500 py-2">
-              🔥 Tiebreaker game appears when sets are tied 1-1
+            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-3 py-2 text-center text-xs font-medium text-slate-500 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-400">
+              Tiebreaker game appears when sets are tied 1-1
             </div>
           )}
         </div>
@@ -209,27 +293,43 @@ export function ScoringModal({
         {/* Validation errors */}
         {scoreErrors.length > 0 && (
           <div
-            className="mt-3 p-3 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800"
+            className="mt-4 rounded-2xl border border-red-200 bg-red-50 p-3.5 shadow-sm shadow-red-900/5 dark:border-red-800/80 dark:bg-red-950/25"
             role="alert"
             aria-live="polite"
           >
-            {scoreErrors.map((err, i) => (
-              <p key={i} className="text-sm text-red-700 dark:text-red-400">
-                <span aria-hidden="true">⚠️ </span>{err}
-              </p>
-            ))}
+            <div className="flex gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-red-100 text-red-700 dark:bg-red-900/50 dark:text-red-300">
+                <AlertTriangle size={18} aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-red-800 dark:text-red-200">Score needs attention</p>
+                <div className="mt-1.5 space-y-1">
+                  {scoreErrors.map((err, i) => (
+                    <p key={i} className="text-sm leading-5 text-red-700 dark:text-red-300">
+                      {err}
+                    </p>
+                  ))}
+                </div>
+              </div>
+            </div>
           </div>
         )}
 
         {conflictWarning && (
           <div
-            className="mt-3 p-3 rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800"
+            className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 shadow-sm shadow-amber-900/5 dark:border-amber-800/80 dark:bg-amber-950/25"
             role="alert"
             aria-live="polite"
           >
-            <p className="text-sm text-amber-800 dark:text-amber-300">
-              <span aria-hidden="true">⚠️ </span>{conflictWarning}
-            </p>
+            <div className="flex gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">
+                <AlertTriangle size={18} aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-amber-900 dark:text-amber-200">Score changed elsewhere</p>
+                <p className="mt-1.5 text-sm leading-5 text-amber-800 dark:text-amber-300">{conflictWarning}</p>
+              </div>
+            </div>
           </div>
         )}
 

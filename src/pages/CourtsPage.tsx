@@ -11,7 +11,7 @@ import { Input } from '../components/common/Input';
 import { EmptyState } from '../components/common/EmptyState';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
-import { Timer, Play, Pause, Wrench, RefreshCw, CalendarClock } from 'lucide-react';
+import { Timer, Play, Pause, Wrench, RefreshCw, CalendarClock, Activity, AlertTriangle } from 'lucide-react';
 import { useToastStore } from '../stores/toastStore';
 import { formatCourtStatus, formatMatchSchedule, formatMatchScoreLine } from '../utils/formatters';
 import { ensureArray } from '../utils/firebaseSanitize';
@@ -35,6 +35,9 @@ export function CourtsPage() {
   if (!tid) return null;
   const courts = getCourtsByTournament(tid);
   const allMatches = getMatchesByTournament(tid);
+  const availableCourts = courts.filter((court) => court.status === 'available').length;
+  const inUseCourts = courts.filter((court) => court.status === 'in_use').length;
+  const maintenanceCourts = courts.filter((court) => court.status === 'maintenance').length;
   const schedulableMatches = allMatches.filter((match) => match.status === 'scheduled');
   const scheduledWithTimes = schedulableMatches.filter((match) => match.scheduledTime).length;
   const defaultScheduleStart = (tournament?.startsAt || `${tournament?.date || new Date().toISOString().split('T')[0]}T09:00:00`).slice(0, 16);
@@ -103,7 +106,9 @@ export function CourtsPage() {
         description="Track court availability, release live assignments, and keep match flow moving."
         icon={Timer}
       />
-      <EmptyState icon={Timer} title="No courts configured" description="Set up courts in Tournament Settings first." />
+      <Card>
+        <EmptyState icon={Timer} title="No courts configured" description="Set up courts in Tournament Settings first." />
+      </Card>
     </div>
   );
 
@@ -114,7 +119,13 @@ export function CourtsPage() {
         title="Court Management"
         description="Track court availability, release live assignments, and keep match flow moving."
         icon={Timer}
-        meta={<HeaderChip>{courts.filter(c=>c.status==='available').length} of {courts.length} available</HeaderChip>}
+        meta={
+          <>
+            <HeaderChip>{availableCourts} available</HeaderChip>
+            <HeaderChip>{inUseCourts} in use</HeaderChip>
+            <HeaderChip>{maintenanceCourts} maintenance</HeaderChip>
+          </>
+        }
         actions={canManageCourts && courts.some(c => c.status !== 'available') ? (
           <Button
             variant="secondary"
@@ -142,7 +153,7 @@ export function CourtsPage() {
       />
       {canManageCourts && (
         <Card className="border-primary-100 dark:border-primary-900/40">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
             <div className="min-w-0">
               <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
                 <CalendarClock size={18} className="text-primary-600 dark:text-primary-400" />
@@ -155,17 +166,24 @@ export function CourtsPage() {
                 {scheduledWithTimes}/{schedulableMatches.length} upcoming matches have times
               </p>
             </div>
-            <div className="grid gap-3 sm:grid-cols-3 lg:min-w-[34rem]">
-              <Input label="First Match" type="datetime-local" value={scheduleStartValue} onChange={(e) => updateScheduleStart(e.target.value)} />
-              <Input label="Match Min" type="number" min="5" value={matchMinutes} onChange={(e) => updateMatchMinutes(e.target.value)} />
-              <Input label="Break Min" type="number" min="0" value={breakMinutes} onChange={(e) => updateBreakMinutes(e.target.value)} />
+            <div className="flex flex-col gap-3 xl:min-w-[38rem]">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <Input label="First Match" type="datetime-local" value={scheduleStartValue} onChange={(e) => updateScheduleStart(e.target.value)} />
+                <Input label="Match Min" type="number" min="5" value={matchMinutes} onChange={(e) => updateMatchMinutes(e.target.value)} />
+                <Input label="Break Min" type="number" min="0" value={breakMinutes} onChange={(e) => updateBreakMinutes(e.target.value)} />
+              </div>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {schedulableMatches.length} match{schedulableMatches.length === 1 ? '' : 'es'} eligible · {courts.length - maintenanceCourts} active court{courts.length - maintenanceCourts === 1 ? '' : 's'}
+                </p>
+                <Button onClick={handleAutoSchedule} disabled={schedulableMatches.length === 0 || courts.every(court => court.status === 'maintenance')} className="sm:self-end">
+                  <CalendarClock size={16} /> Preview Schedule
+                </Button>
+              </div>
             </div>
-            <Button onClick={handleAutoSchedule} disabled={schedulableMatches.length === 0 || courts.every(court => court.status === 'maintenance')}>
-              <CalendarClock size={16} /> Preview Schedule
-            </Button>
           </div>
           {schedulePreview && (
-            <div className="mt-5 rounded-2xl border border-primary-100 bg-primary-50/50 p-4 dark:border-primary-900/50 dark:bg-primary-900/15">
+            <div className="mt-5 rounded-lg border border-primary-100 bg-primary-50/50 p-4 dark:border-primary-900/50 dark:bg-primary-900/15">
               <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div>
                   <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -178,10 +196,10 @@ export function CourtsPage() {
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Button size="sm" onClick={handleApplySchedule}>
-                    Apply Schedule
+                    <CalendarClock size={14} /> Apply Schedule
                   </Button>
                   <Button size="sm" variant="secondary" onClick={handlePreviewSchedule}>
-                    Rebuild Preview
+                    <RefreshCw size={14} /> Rebuild
                   </Button>
                   <Button size="sm" variant="ghost" onClick={clearSchedulePreview}>
                     Cancel
@@ -190,7 +208,7 @@ export function CourtsPage() {
               </div>
               <div className="mt-4 grid gap-2 lg:grid-cols-2">
                 {schedulePreviewRows.slice(0, 8).map(({ match, courtName, scheduledTime, matchId }) => (
-                  <div key={matchId} className="rounded-xl border border-white/70 bg-white/80 p-3 text-xs shadow-sm dark:border-slate-700/70 dark:bg-slate-900/40">
+                  <div key={matchId} className="rounded-lg border border-white/70 bg-white/80 p-3 text-xs shadow-sm transition-colors hover:border-primary-200 dark:border-slate-700/70 dark:bg-slate-900/40 dark:hover:border-primary-800">
                     <div className="font-semibold text-slate-800 dark:text-slate-200">
                       {match ? `${getPair(match.pair1Id)?.teamName || '?'} vs ${getPair(match.pair2Id)?.teamName || '?'}` : 'Unknown match'}
                     </div>
@@ -223,19 +241,35 @@ export function CourtsPage() {
             ? 'border-amber-200 dark:border-amber-800/60 bg-amber-50/30 dark:bg-amber-900/20'
             : 'border-green-200 dark:border-green-800/60 bg-green-50/30 dark:bg-green-900/20';
           return (
-            <Card key={court.id} className={borderColor}>
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="font-semibold text-slate-900 dark:text-slate-100">{court.name}</h3>
+            <Card key={court.id} className={`${borderColor} transition-all duration-150 hover:-translate-y-0.5 hover:shadow-md`}>
+              <div className="mb-4 flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="truncate font-semibold text-slate-900 dark:text-slate-100">{court.name}</h3>
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{court.matchesPlayed} matches played</p>
+                </div>
                 <Badge variant={court.status==='available'?'success':court.status==='in_use'?'live':'warning'}>{formatCourtStatus(court.status)}</Badge>
               </div>
               {cm && p1 && p2 ? (
-                <div className="text-sm space-y-1 mb-3">
-                  <div className="font-medium text-slate-900 dark:text-slate-100">{p1.teamName} vs {p2.teamName}</div>
-                  {ensureArray(cm.score.sets).length > 0 && <div className="text-slate-500 dark:text-slate-400 font-mono">{formatMatchScoreLine(cm.score.sets)}</div>}
+                <div className="mb-3 rounded-lg border border-red-100 bg-white/75 p-3 text-sm dark:border-red-900/50 dark:bg-slate-950/30">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.16em] text-red-500 dark:text-red-300">
+                    <Activity size={12} /> Live Match
+                  </div>
+                  <div className="mt-1.5 font-medium text-slate-900 dark:text-slate-100">{p1.teamName} vs {p2.teamName}</div>
+                  {ensureArray(cm.score.sets).length > 0 && <div className="mt-1 font-mono text-slate-500 dark:text-slate-400">{formatMatchScoreLine(cm.score.sets)}</div>}
                 </div>
-              ) : <p className="text-sm text-slate-500 dark:text-slate-400 mb-3">{court.matchesPlayed} matches played</p>}
+              ) : (
+                <div className="mb-3 rounded-lg border border-dashed border-slate-200 bg-white/60 p-3 text-sm dark:border-slate-700 dark:bg-slate-950/20">
+                  <div className="flex items-center gap-1.5 font-medium text-slate-800 dark:text-slate-200">
+                    {court.status === 'maintenance' ? <AlertTriangle size={14} className="text-amber-500" /> : <Play size={14} className="text-green-500" />}
+                    {court.status === 'maintenance' ? 'Paused for maintenance' : 'Ready for assignment'}
+                  </div>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    {court.status === 'maintenance' ? 'Excluded from automatic scheduling.' : 'No live match on this court.'}
+                  </p>
+                </div>
+              )}
               {nextMatch && (
-                <div className="mb-3 rounded-xl border border-slate-100 bg-white/70 p-3 text-xs dark:border-slate-700 dark:bg-slate-900/40">
+                <div className="mb-3 rounded-lg border border-slate-100 bg-white/70 p-3 text-xs dark:border-slate-700 dark:bg-slate-900/40">
                   <div className="font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">Up Next</div>
                   <div className="mt-1 font-medium text-slate-800 dark:text-slate-200">
                     {getPair(nextMatch.pair1Id)?.teamName || '?'} vs {getPair(nextMatch.pair2Id)?.teamName || '?'}
@@ -246,7 +280,7 @@ export function CourtsPage() {
                 </div>
               )}
               {canManageCourts && (
-                <div className="flex gap-2">
+                <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-slate-200/70 pt-3 dark:border-slate-700/70">
                   {court.status === 'in_use' && (
                     <Button size="sm" variant="secondary" onClick={() => setConfirmAction({
                       action: () => releaseCourtFromMatch(court.id),

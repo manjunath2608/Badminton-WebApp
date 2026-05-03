@@ -23,7 +23,9 @@ import { deriveTournamentStatus, shouldSyncDerivedTournamentStatus } from '../ut
 import { getKnockoutStageGate } from '../utils/tournamentStageGates';
 import type { TournamentStatus } from '../types';
 
-const navItems: { to: string; label: string; icon: LucideIcon; adminOnly?: boolean; shareOnly?: boolean }[] = [
+type NavItem = { to: string; label: string; icon: LucideIcon; adminOnly?: boolean; shareOnly?: boolean };
+
+const navItems: NavItem[] = [
   { to: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: 'registration', label: 'Teams', icon: Users },
   { to: 'groups', label: 'Groups', icon: Grid3X3 },
@@ -36,8 +38,12 @@ const navItems: { to: string; label: string; icon: LucideIcon; adminOnly?: boole
   { to: 'setup', label: 'Advanced Settings', icon: Settings, adminOnly: true },
 ];
 
-const NAV_ITEM_BASE = 'flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150';
-const NAV_ITEM_INACTIVE = 'text-slate-500 hover:bg-slate-50 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200';
+const TOURNAMENT_NAV_KEYS = new Set(['registration', 'groups', 'knockout', 'courts']);
+const NAV_ITEM_BASE = 'group relative flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950';
+const NAV_ITEM_ACTIVE = 'bg-primary-50 text-primary-700 shadow-sm ring-1 ring-primary-100 dark:bg-primary-900/30 dark:text-primary-300 dark:ring-primary-800/60';
+const NAV_ITEM_INACTIVE = 'text-slate-500 ring-1 ring-transparent hover:bg-slate-50 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/80 dark:hover:text-slate-100';
+const NAV_ITEM_DISABLED = 'w-full cursor-not-allowed justify-start text-left text-slate-300 ring-1 ring-transparent dark:text-slate-600';
+const NAV_SECTION_LABEL = 'px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500';
 
 export function Layout() {
   const { id } = useParams<{ id: string }>();
@@ -109,52 +115,112 @@ export function Layout() {
     && (!item.shareOnly || canShareTournament)
   ));
   const primaryNavItems = visibleNavItems.filter(item => item.to === 'dashboard');
-  const secondaryNavItems = visibleNavItems.filter(item => item.to !== 'dashboard');
+  const tournamentNavItems = visibleNavItems.filter(item => TOURNAMENT_NAV_KEYS.has(item.to));
+  const toolsNavItems = visibleNavItems.filter(item => item.to !== 'dashboard' && !TOURNAMENT_NAV_KEYS.has(item.to));
   const lockedStepReasons: Partial<Record<TournamentStatus, string>> = {
     ...(!knockoutGate.allowed ? { knockout: knockoutGate.reason || 'Finish group stage first' } : {}),
     ...((displayStatus || tournament.status) !== 'completed' ? { completed: 'Complete the tournament first' } : {}),
   };
   const getNavLockReason = (to: string) => (to === 'knockout' && !knockoutGate.allowed ? knockoutGate.reason : undefined);
+  const renderNavItem = (item: NavItem) => {
+    const Icon = item.icon;
+    const lockReason = getNavLockReason(item.to);
+
+    if (lockReason) {
+      return (
+        <button
+          key={item.to}
+          type="button"
+          disabled
+          aria-disabled="true"
+          title={lockReason}
+          className={`${NAV_ITEM_BASE} ${NAV_ITEM_DISABLED}`}
+        >
+          <Icon size={18} className="shrink-0" />
+          <span className="truncate">{item.label}</span>
+        </button>
+      );
+    }
+
+    return (
+      <NavLink
+        key={item.to}
+        to={`/tournament/${id}/${item.to}`}
+        className={({ isActive }) => `${NAV_ITEM_BASE} ${isActive ? NAV_ITEM_ACTIVE : NAV_ITEM_INACTIVE}`}
+      >
+        <Icon size={18} className="shrink-0" />
+        <span className="truncate">{item.label}</span>
+      </NavLink>
+    );
+  };
 
   return (
     <div className="min-h-screen relative">
       <AppBackground />
-      {/* Mobile top bar — transparent so AppBackground shows through */}
-      <div className="lg:hidden fixed top-0 left-0 right-0 safe-top-bar backdrop-blur-md border-b border-slate-200/40 dark:border-slate-700/40 z-40 flex items-end px-4 pb-2">
-        <button onClick={() => navigate('/')} className="p-1.5 -ml-1.5 text-slate-500 dark:text-slate-400">
+      {/* Mobile top bar */}
+      <div className="fixed left-0 right-0 top-0 z-40 flex items-end gap-1 border-b border-slate-200/70 bg-white/90 px-3 pb-2 shadow-sm shadow-slate-950/5 backdrop-blur-xl safe-top-bar dark:border-slate-800/80 dark:bg-slate-950/90 lg:hidden">
+        <button
+          type="button"
+          onClick={() => navigate('/')}
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+          aria-label="All tournaments"
+        >
           <ChevronLeft size={20} />
         </button>
-        <span className="ml-2 font-semibold text-slate-800 dark:text-slate-200 truncate flex-1">{tournament.name}</span>
-        <NotificationBell />
-        <button onClick={() => navigate('/profile')} className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors" title="Profile">
+        <span className="min-w-0 flex-1 truncate px-1 text-sm font-bold text-slate-900 dark:text-slate-100">{tournament.name}</span>
+        <div className="shrink-0">
+          <NotificationBell />
+        </div>
+        <button
+          type="button"
+          onClick={() => navigate('/profile')}
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-primary-50 hover:text-primary-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 dark:text-slate-400 dark:hover:bg-primary-900/25 dark:hover:text-primary-300"
+          title="Profile"
+          aria-label="Profile"
+        >
           {appUser?.photoURL ? (
             <img src={appUser.photoURL} alt="" className="w-5 h-5 rounded-full object-cover border border-slate-200 dark:border-slate-700" referrerPolicy="no-referrer" />
           ) : (
             <UserCircle size={18} />
           )}
         </button>
-        <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ml-1 ${statusColors[displayStatus || tournament.status] || ''}`}>
+        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${statusColors[displayStatus || tournament.status] || ''}`}>
           {formatTournamentStatus(displayStatus || tournament.status)}
         </span>
       </div>
 
       {/* Desktop sidebar */}
-      <aside className="hidden lg:flex fixed top-0 left-0 h-full w-64 bg-white dark:bg-slate-900 border-r border-slate-200/80 dark:border-slate-700/80 z-50 shadow-none flex-col">
-        <div className="p-5 border-b border-slate-100 dark:border-slate-700">
-          <button onClick={() => navigate('/')} className="flex items-center gap-2 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 text-sm mb-3">
+      <aside className="fixed left-0 top-0 z-50 hidden h-full w-72 flex-col border-r border-slate-200/80 bg-white/95 shadow-none backdrop-blur dark:border-slate-800 dark:bg-slate-950/95 lg:flex">
+        <div className="shrink-0 border-b border-slate-100 p-4 dark:border-slate-800">
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            className="inline-flex min-h-9 items-center gap-2 rounded-lg px-2.5 text-sm font-semibold text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+          >
             <ChevronLeft size={16} /> All Tournaments
           </button>
-          <div className="flex items-center justify-between">
-            <h1 className="font-bold text-slate-900 dark:text-slate-100 truncate">{tournament.name}</h1>
-            <NotificationBell />
+          <div className="mt-3 flex items-start gap-3">
+            <div className="min-w-0 flex-1">
+              <h1 className="truncate text-base font-black tracking-tight text-slate-950 dark:text-slate-50">{tournament.name}</h1>
+              <span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${statusColors[displayStatus || tournament.status] || ''}`}>
+                {formatTournamentStatus(displayStatus || tournament.status)}
+              </span>
+            </div>
+            <div className="shrink-0">
+              <NotificationBell />
+            </div>
           </div>
-          <span className={`inline-block text-xs px-2 py-0.5 rounded-full font-medium mt-1 ${statusColors[displayStatus || tournament.status] || ''}`}>
-            {formatTournamentStatus(displayStatus || tournament.status)}
-          </span>
         </div>
 
+        <nav className="shrink-0 border-b border-slate-100 p-3 dark:border-slate-800">
+          {primaryNavItems.map(renderNavItem)}
+        </nav>
+
         {/* Tournament Progress Stepper */}
-        <div className="border-b border-slate-100 dark:border-slate-700">
+        <div className="shrink-0 border-b border-slate-100 dark:border-slate-800">
+          <div className="px-4 pt-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
+            Progress
+          </div>
           <TournamentStepper
             status={displayStatus || tournament.status}
             tournamentId={tournament.id}
@@ -165,95 +231,77 @@ export function Layout() {
           />
         </div>
 
-        <nav className="shrink-0 border-b border-slate-100 p-3 dark:border-slate-700">
-          {primaryNavItems.map((item) => (
-            <NavLink key={item.to} to={`/tournament/${id}/${item.to}`}
-              className={({ isActive }) => `${NAV_ITEM_BASE} ${isActive ? 'bg-primary-50 text-primary-700 shadow-sm shadow-primary-100/50 dark:bg-primary-900/30 dark:text-primary-400' : NAV_ITEM_INACTIVE}`}>
-              <item.icon size={18} />{item.label}
-            </NavLink>
-          ))}
-        </nav>
-
         {/* Category Switcher for Tourny Style tournaments */}
         <CategorySwitcher variant="sidebar" />
 
-        <nav className="min-h-0 flex-1 p-3 space-y-0.5 overflow-y-auto">
-          {secondaryNavItems.map((item) => (
-            (() => {
-              const lockReason = getNavLockReason(item.to);
-              if (lockReason) {
-                return (
-                  <button
-                    key={item.to}
-                    type="button"
-                    disabled
-                    title={lockReason}
-                    className={`${NAV_ITEM_BASE} w-full cursor-not-allowed text-left text-slate-300 dark:text-slate-600`}
-                  >
-                    <item.icon size={18} />{item.label}
-                  </button>
-                );
-              }
+        <nav className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
+          <div className="space-y-1">
+            <div className={NAV_SECTION_LABEL}>Tournament</div>
+            {tournamentNavItems.map(renderNavItem)}
+          </div>
 
-              return (
-                <NavLink key={item.to} to={`/tournament/${id}/${item.to}`}
-                  className={({ isActive }) => `${NAV_ITEM_BASE} ${isActive ? 'bg-primary-50 text-primary-700 shadow-sm shadow-primary-100/50 dark:bg-primary-900/30 dark:text-primary-400' : NAV_ITEM_INACTIVE}`}>
-                  <item.icon size={18} />{item.label}
-                </NavLink>
-              );
-            })()
-          ))}
-          {/* Scoreboard link (opens in new context) */}
-          <a
-            href={`#/tournament/${id}/scoreboard`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`${NAV_ITEM_BASE} ${NAV_ITEM_INACTIVE}`}
-          >
-            <Monitor size={18} /> Spectator View
-          </a>
+          <div className="space-y-1">
+            <div className={NAV_SECTION_LABEL}>Tools</div>
+            {toolsNavItems.map(renderNavItem)}
+            {/* Scoreboard link (opens in new context) */}
+            <a
+              href={`#/tournament/${id}/scoreboard`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`${NAV_ITEM_BASE} ${NAV_ITEM_INACTIVE}`}
+            >
+              <Monitor size={18} className="shrink-0" />
+              <span className="truncate">Spectator View</span>
+            </a>
+          </div>
 
-          {/* ── Account section (extends the same nav style) ── */}
+          {/* Account section */}
           {isConfigured && (appUser || user) && (
-            <>
-              <div className="pt-3 pb-1 px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                Account
-              </div>
+            <div className="space-y-1 border-t border-slate-100 pt-3 dark:border-slate-800">
+              <div className={NAV_SECTION_LABEL}>Account</div>
               <button
+                type="button"
                 onClick={() => navigate('/profile')}
-                className={`${NAV_ITEM_BASE} ${NAV_ITEM_INACTIVE} w-full text-left`}
+                className={`${NAV_ITEM_BASE} ${NAV_ITEM_INACTIVE} w-full justify-start text-left`}
               >
                 {appUser?.photoURL || user?.photoURL ? (
-                  <img src={appUser?.photoURL || user?.photoURL || ''} alt="" className="w-[18px] h-[18px] rounded-full object-cover" referrerPolicy="no-referrer" />
+                  <img src={appUser?.photoURL || user?.photoURL || ''} alt="" className="h-[18px] w-[18px] shrink-0 rounded-full object-cover" referrerPolicy="no-referrer" />
                 ) : (
-                  <UserCircle size={18} />
+                  <UserCircle size={18} className="shrink-0" />
                 )}
-                <span className="truncate">{appUser?.displayName || user?.displayName || 'Profile'}</span>
-                {roleInfo?.label && <span className="ml-auto text-[10px] text-slate-400 dark:text-slate-500">{roleInfo.label}</span>}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">{appUser?.displayName || user?.displayName || 'Profile'}</span>
+                  {roleInfo?.label && <span className="block truncate text-[10px] font-medium text-slate-400 dark:text-slate-500">{roleInfo.label}</span>}
+                </span>
               </button>
               <button
+                type="button"
                 onClick={handleSignOut}
-                className={`${NAV_ITEM_BASE} ${NAV_ITEM_INACTIVE} w-full text-left`}
+                className={`${NAV_ITEM_BASE} ${NAV_ITEM_INACTIVE} w-full justify-start text-left`}
               >
-                <LogOut size={18} /> Sign out
+                <LogOut size={18} className="shrink-0" />
+                <span className="truncate">Sign out</span>
               </button>
-            </>
+            </div>
           )}
         </nav>
 
-        {/* Compact footer: theme + version (no user card, no sync card) */}
-        <div className="shrink-0 p-3 border-t border-slate-100 dark:border-slate-700 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <SyncStatusIndicator status={syncStatus} compact />
-            <span className="text-[10px] text-slate-400 dark:text-slate-500 truncate">v{APP_VERSION}</span>
+        {/* Compact footer: sync + version */}
+        <div className="shrink-0 border-t border-slate-100 p-3 dark:border-slate-800">
+          <div className="flex h-9 items-center justify-between gap-3 rounded-lg bg-slate-50/80 px-3 ring-1 ring-slate-100 dark:bg-slate-900/80 dark:ring-slate-800">
+            <span className="inline-flex min-w-0 items-center gap-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              <SyncStatusIndicator status={syncStatus} compact />
+              <span className="truncate">Sync</span>
+            </span>
+            <span className="shrink-0 text-[10px] font-semibold text-slate-400 dark:text-slate-500">v{APP_VERSION}</span>
           </div>
         </div>
       </aside>
 
       {/* Main content */}
-      <main className="lg:ml-64 lg:pt-0 lg:pb-0 min-h-screen safe-main-offset">
+      <main className="min-h-screen safe-main-offset lg:ml-72 lg:pb-0 lg:pt-0">
         {/* Mobile Category Switcher (hidden on desktop since it's in sidebar) */}
-        <div className="lg:hidden border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+        <div className="lg:hidden">
           <CategorySwitcher variant="mobile" />
         </div>
         <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto animate-fadeIn"><Outlet /></div>

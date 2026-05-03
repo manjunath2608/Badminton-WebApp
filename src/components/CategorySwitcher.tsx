@@ -60,14 +60,16 @@ export function CategorySwitcher({ variant = 'sidebar' }: CategorySwitcherProps)
 
   if (variant === 'mobile') {
     return (
-      <div className="border-b border-slate-200/70 bg-white/82 px-3 py-2 backdrop-blur-xl dark:border-slate-700/70 dark:bg-slate-900/82">
-        <div className="flex items-center gap-2 overflow-x-auto pb-0.5 scrollbar-hide">
+      <div className="border-b border-slate-200/70 bg-white/90 px-3 py-2 shadow-sm shadow-slate-950/5 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-950/90">
+        <div className="flex items-center gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <button
+            type="button"
             onClick={() => handleSwitch(parentId)}
-            className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl border px-3 text-sm font-semibold transition-all ${
+            aria-pressed={id === parentId}
+            className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 ${
               id === parentId
-                ? 'border-primary-300 bg-primary-50 text-primary-700 dark:border-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
-                : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                ? 'border-primary-300 bg-primary-50 text-primary-700 shadow-sm ring-1 ring-primary-100 dark:border-primary-700 dark:bg-primary-900/30 dark:text-primary-300 dark:ring-primary-800/60'
+                : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:text-slate-100'
             }`}
           >
             <LayoutDashboard size={15} />
@@ -81,11 +83,13 @@ export function CategorySwitcher({ variant = 'sidebar' }: CategorySwitcherProps)
             return (
               <button
                 key={child.id}
+                type="button"
                 onClick={() => handleSwitch(child.id)}
-                className={`inline-flex min-h-10 max-w-[220px] shrink-0 items-center gap-2 rounded-xl border px-3 text-sm font-semibold transition-all ${
+                aria-pressed={isActive}
+                className={`inline-flex min-h-10 max-w-[220px] shrink-0 items-center gap-2 rounded-lg border px-3 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 ${
                   isActive
-                    ? 'border-primary-300 bg-primary-50 text-primary-700 dark:border-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
-                    : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                    ? 'border-primary-300 bg-primary-50 text-primary-700 shadow-sm ring-1 ring-primary-100 dark:border-primary-700 dark:bg-primary-900/30 dark:text-primary-300 dark:ring-primary-800/60'
+                    : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:text-slate-100'
                 }`}
               >
                 <Layers size={15} className="shrink-0" />
@@ -106,26 +110,28 @@ export function CategorySwitcher({ variant = 'sidebar' }: CategorySwitcherProps)
   }
 
   return (
-    <section className="border-b border-slate-100 px-3 py-3 dark:border-slate-700">
+    <section className="shrink-0 border-b border-slate-100 px-3 py-3 dark:border-slate-800">
       <div className="mb-2 flex items-center justify-between gap-2 px-1">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-slate-400 dark:text-slate-500">Categories</p>
           <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-            {children.length} lanes · {totalPairs} teams
+            {children.length} categories · {totalPairs} teams
           </p>
         </div>
-        <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary-50 text-primary-600 dark:bg-primary-900/25 dark:text-primary-300">
+        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary-50 text-primary-600 ring-1 ring-primary-100 dark:bg-primary-900/25 dark:text-primary-300 dark:ring-primary-800/60">
           <Layers size={15} />
         </span>
       </div>
 
-      <div className="space-y-1">
+      <div className="max-h-56 space-y-1 overflow-y-auto pr-1">
         <button
+          type="button"
           onClick={() => handleSwitch(parentId)}
-          className={`flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition-all ${
+          aria-pressed={id === parentId}
+          className={`flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 ${
             id === parentId
-              ? 'bg-primary-50 text-primary-700 shadow-sm shadow-primary-100/60 dark:bg-primary-900/30 dark:text-primary-300'
-              : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200'
+              ? 'bg-primary-50 text-primary-700 shadow-sm ring-1 ring-primary-100 dark:bg-primary-900/30 dark:text-primary-300 dark:ring-primary-800/60'
+              : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/80 dark:hover:text-slate-100'
           }`}
         >
           <LayoutDashboard size={16} className="shrink-0" />
@@ -143,16 +149,18 @@ export function CategorySwitcher({ variant = 'sidebar' }: CategorySwitcherProps)
           return (
             <button
               key={child.id}
+              type="button"
               onClick={() => handleSwitch(child.id)}
-              className={`group flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left transition-all ${
+              aria-pressed={isActive}
+              className={`group flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 ${
                 isActive
-                  ? 'bg-slate-900 text-white shadow-sm shadow-slate-900/10 dark:bg-primary-900/45 dark:text-primary-100'
-                  : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200'
+                  ? 'bg-primary-50 text-primary-700 shadow-sm ring-1 ring-primary-100 dark:bg-primary-900/30 dark:text-primary-200 dark:ring-primary-800/60'
+                  : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/80 dark:hover:text-slate-100'
               }`}
             >
-              <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+              <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
                 isActive
-                  ? 'bg-white/14 text-white'
+                  ? 'bg-white text-primary-700 shadow-sm dark:bg-primary-950/40 dark:text-primary-200'
                   : 'bg-slate-100 text-slate-500 group-hover:bg-white dark:bg-slate-800 dark:text-slate-400 dark:group-hover:bg-slate-700'
               }`}>
                 <Layers size={15} />
@@ -160,7 +168,7 @@ export function CategorySwitcher({ variant = 'sidebar' }: CategorySwitcherProps)
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-semibold">{child.categoryLabel || 'Category'}</span>
                 <span className={`mt-0.5 flex items-center gap-1 text-[10px] font-medium ${
-                  isActive ? 'text-white/70' : 'text-slate-400 dark:text-slate-500'
+                  isActive ? 'text-primary-600/75 dark:text-primary-200/75' : 'text-slate-400 dark:text-slate-500'
                 }`}>
                   <UsersRound size={11} />
                   {pairCount} pair{pairCount === 1 ? '' : 's'} · {tierLabel}

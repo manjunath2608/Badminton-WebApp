@@ -4,11 +4,13 @@ import { useMatchStore } from '../stores/matchStore';
 import { usePairStore } from '../stores/pairStore';
 import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
+import { Badge } from '../components/common/Badge';
+import { ActionToolbar } from '../components/common/ActionToolbar';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
 import { formatMatchScoreLine } from '../utils/formatters';
 import { useState, useMemo } from 'react';
 import { useToastStore } from '../stores/toastStore';
-import { History } from 'lucide-react';
+import { History, RotateCcw } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { usePermissions } from '../hooks/usePermissions';
 
@@ -63,12 +65,12 @@ export function ScoreHistoryPage() {
     return `${p1} vs ${p2}`;
   };
 
-  const typeColors: Record<string, string> = {
-    score_update: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400',
-    match_complete: 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400',
-    match_start: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400',
-    match_forfeit: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-400',
-    score_undo: 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-400',
+  const typeVariants: Record<string, string> = {
+    score_update: 'info',
+    match_complete: 'success',
+    match_start: 'warning',
+    match_forfeit: 'danger',
+    score_undo: 'purple',
   };
 
   const typeLabels: Record<string, string> = {
@@ -89,73 +91,91 @@ export function ScoreHistoryPage() {
         meta={<HeaderChip>{events.length} changes recorded</HeaderChip>}
       />
 
-      {/* Filter */}
       {matchIds.length > 1 && (
-        <div className="flex gap-2 overflow-x-auto pb-2">
-          <button
-            onClick={() => setFilterMatch('all')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
-              filterMatch === 'all'
-                ? 'bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-400'
-                : 'bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-400'
-            }`}
-          >
-            All Matches
-          </button>
-          {matchIds.slice(0, 10).map((mid) => (
-            <button
-              key={mid}
-              onClick={() => setFilterMatch(mid)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
-                filterMatch === mid
-                  ? 'bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-400'
-                  : 'bg-slate-100 text-slate-500 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-400'
-              }`}
-            >
-              {getMatchLabel(mid)}
-            </button>
-          ))}
-        </div>
+        <ActionToolbar
+          title="Filter audit trail"
+          description={`${filteredEvents.length} event${filteredEvents.length === 1 ? '' : 's'} shown`}
+          filters={
+            <div className="flex gap-2 overflow-x-auto pb-1 sm:pb-0">
+              <button
+                onClick={() => setFilterMatch('all')}
+                className={`whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+                  filterMatch === 'all'
+                    ? 'bg-primary-600 text-white shadow-sm'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                }`}
+              >
+                All Matches
+              </button>
+              {matchIds.slice(0, 10).map((mid) => (
+                <button
+                  key={mid}
+                  onClick={() => setFilterMatch(mid)}
+                  className={`max-w-[14rem] truncate whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+                    filterMatch === mid
+                      ? 'bg-primary-600 text-white shadow-sm'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                  }`}
+                >
+                  {getMatchLabel(mid)}
+                </button>
+              ))}
+            </div>
+          }
+        />
+      )}
+
+      {matchIds.length <= 1 && events.length > 0 && (
+        <ActionToolbar
+          title="Audit trail"
+          description={`${filteredEvents.length} event${filteredEvents.length === 1 ? '' : 's'} shown`}
+        />
       )}
 
       {/* Events Timeline */}
       {filteredEvents.length === 0 ? (
         <Card>
-          <div className="text-center py-10 text-slate-500 dark:text-slate-400">
-            <p className="text-lg mb-2">No score changes recorded yet</p>
-            <p className="text-sm">Score changes will appear here as matches are played</p>
+          <div className="py-12 text-center text-slate-500 dark:text-slate-400">
+            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+              <History size={24} />
+            </div>
+            <p className="mb-1 text-lg font-bold text-slate-900 dark:text-slate-100">No score changes recorded yet</p>
+            <p className="text-sm">Score changes will appear here as matches are played.</p>
           </div>
         </Card>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-2">
           {filteredEvents.map((event) => (
-            <Card key={event.id} className="hover:border-slate-300 dark:hover:border-slate-600 transition-colors">
+            <Card key={event.id} className="transition-colors hover:border-primary-200 hover:bg-primary-50/25 dark:hover:border-primary-800/70 dark:hover:bg-primary-950/10">
               <div className="flex items-start justify-between gap-4">
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${typeColors[event.type] || ''}`}>
-                      {typeLabels[event.type] || event.type}
-                    </span>
-                    <span className="text-xs text-slate-400 dark:text-slate-500">
-                      {new Date(event.timestamp).toLocaleString([], {
-                        month: 'short',
-                        day: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                        second: '2-digit',
-                      })}
-                    </span>
-                  </div>
-                  <div className="text-sm font-medium text-slate-900 dark:text-slate-100 mb-1">
-                    {getMatchLabel(event.matchId)}
-                  </div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400">
-                    {event.description}
-                  </div>
-                  <div className="flex items-center gap-2 mt-2 text-xs text-slate-400 dark:text-slate-500">
-                    <span>Before: {formatMatchScoreLine(event.previousScore.sets)}</span>
-                    <span>&rarr;</span>
-                    <span>After: {formatMatchScoreLine(event.newScore.sets)}</span>
+                <div className="flex min-w-0 flex-1 gap-3">
+                  <div className="mt-1 hidden h-full min-h-14 w-px bg-slate-200 dark:bg-slate-800 sm:block" />
+                  <div className="min-w-0 flex-1">
+                    <div className="mb-2 flex flex-wrap items-center gap-2">
+                      <Badge variant={typeVariants[event.type] || 'default'}>
+                        {typeLabels[event.type] || event.type}
+                      </Badge>
+                      <span className="text-xs text-slate-400 dark:text-slate-500">
+                        {new Date(event.timestamp).toLocaleString([], {
+                          month: 'short',
+                          day: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                          second: '2-digit',
+                        })}
+                      </span>
+                    </div>
+                    <div className="mb-1 truncate text-sm font-bold text-slate-950 dark:text-slate-100">
+                      {getMatchLabel(event.matchId)}
+                    </div>
+                    <div className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                      {event.description}
+                    </div>
+                    <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                      <span className="rounded-md bg-slate-100 px-2 py-1 font-mono dark:bg-slate-800">Before: {formatMatchScoreLine(event.previousScore.sets) || 'No score'}</span>
+                      <span>&rarr;</span>
+                      <span className="rounded-md bg-slate-100 px-2 py-1 font-mono dark:bg-slate-800">After: {formatMatchScoreLine(event.newScore.sets) || 'No score'}</span>
+                    </div>
                   </div>
                 </div>
                 {canEditScores && (
@@ -165,7 +185,7 @@ export function ScoreHistoryPage() {
                     onClick={() => handleUndo(event.id)}
                     className="shrink-0"
                   >
-                    Undo
+                    <RotateCcw size={13} /> Undo
                   </Button>
                 )}
               </div>
