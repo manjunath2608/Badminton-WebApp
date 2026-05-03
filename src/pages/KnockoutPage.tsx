@@ -9,7 +9,7 @@ import { Button } from '../components/common/Button';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
 import { ScoringModal } from '../components/ScoringModal';
-import { Trophy, Play, Crown, Printer, Eye, Lock } from 'lucide-react';
+import { Trophy, Play, Crown, Printer, Eye, Lock, GitBranch } from 'lucide-react';
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useKeyboardScoring } from '../hooks/useKeyboardScoring';
 import { generateKnockoutBracket, advanceWinner, getBracketPlacementStatus } from '../utils/algorithms/bracketGenerator';
@@ -681,50 +681,69 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
         </Card>
       )}
 
-      {/* Bracket - Simple Column Layout */}
-      <div className="overflow-x-auto pb-4 -mx-4 px-4 sm:mx-0 sm:px-0">
-        <div className="inline-flex gap-6 min-w-max">
-          {mainStages.map((stage, stageIdx) => {
-            const stageSlots = bracket.slots
-              .filter(s => s.stage === stage)
-              .sort((a, b) => a.position - b.position);
-
-            const visibleSlots = stageSlots.filter(slot => {
-              const match = slot.matchId ? getMatch(slot.matchId) : null;
-              return !(match?.status === 'completed' && (!slot.pair1Id || !slot.pair2Id));
-            });
-
-            const spacingFactor = Math.pow(2, stageIdx);
-            const cardGap = 12;
-            const topPad = (spacingFactor - 1) * (cardGap + 44);
-
-            return (
-              <div key={stage} className="w-[230px]">
-                <div className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-4 text-center">
-                  {formatStageName(stage)}
-                </div>
-                <div className="space-y-3" style={{ paddingTop: topPad > 0 ? `${topPad}px` : undefined }}>
-                  {visibleSlots.map(slot => {
-                    const gapStyle = { marginBottom: `${(spacingFactor - 1) * (cardGap + 44)}px` };
-                    return (
-                      <div key={slot.id} style={visibleSlots.length > 1 ? gapStyle : undefined}>
-                        <MatchCard
-                          slot={slot}
-                          getMatch={getMatch}
-                          pairNames={pairNames}
-                          courtNames={courtNames}
-                          onScore={openScoring}
-                          canEditScores={canEditScores}
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
+      <Card padding={false} className="overflow-hidden">
+        <div className="border-b border-slate-200/70 bg-white/76 p-5 dark:border-slate-700/70 dark:bg-slate-900/40">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary-100 text-primary-700 dark:bg-primary-900/35 dark:text-primary-300">
+                <GitBranch size={20} />
+              </span>
+              <div>
+                <div className="text-[11px] font-semibold uppercase tracking-[0.24em] text-slate-400 dark:text-slate-500">Bracket Map</div>
+                <h3 className="mt-1 text-xl font-black text-slate-950 dark:text-slate-100">Road to the final</h3>
+                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Follow winners left to right through each knockout round.</p>
               </div>
-            );
-          })}
+            </div>
+            <HeaderChip>{placementStatus.complete ? 'Placements resolved' : `${bracketMatches.filter(m => m.status === 'completed' || m.status === 'forfeit').length}/${bracketMatches.length} matches complete`}</HeaderChip>
+          </div>
         </div>
-      </div>
+        <div className="overflow-x-auto bg-slate-50/72 p-4 dark:bg-slate-900/30 sm:p-5">
+          <div className="inline-flex min-w-max gap-8">
+            {mainStages.map((stage, stageIdx) => {
+              const stageSlots = bracket.slots
+                .filter(s => s.stage === stage)
+                .sort((a, b) => a.position - b.position);
+
+              const visibleSlots = stageSlots.filter(slot => {
+                const match = slot.matchId ? getMatch(slot.matchId) : null;
+                return !(match?.status === 'completed' && (!slot.pair1Id || !slot.pair2Id));
+              });
+
+              const spacingFactor = Math.pow(2, stageIdx);
+              const cardGap = 14;
+              const topPad = (spacingFactor - 1) * (cardGap + 46);
+
+              return (
+                <div key={stage} className="w-[250px]">
+                  <div className="mb-4 rounded-2xl border border-slate-200 bg-white/86 px-3 py-2 text-center text-xs font-black uppercase tracking-[0.18em] text-slate-500 shadow-sm dark:border-slate-700 dark:bg-slate-800/78 dark:text-slate-300">
+                    {formatStageName(stage)}
+                  </div>
+                  <div className="space-y-3" style={{ paddingTop: topPad > 0 ? `${topPad}px` : undefined }}>
+                    {visibleSlots.map(slot => {
+                      const gapStyle = { marginBottom: `${(spacingFactor - 1) * (cardGap + 46)}px` };
+                      return (
+                        <div key={slot.id} className="relative" style={visibleSlots.length > 1 ? gapStyle : undefined}>
+                          {stageIdx < mainStages.length - 1 && (
+                            <div className="pointer-events-none absolute left-full top-1/2 hidden h-px w-8 -translate-y-1/2 bg-slate-300 dark:bg-slate-600 sm:block" />
+                          )}
+                          <MatchCard
+                            slot={slot}
+                            getMatch={getMatch}
+                            pairNames={pairNames}
+                            courtNames={courtNames}
+                            onScore={openScoring}
+                            canEditScores={canEditScores}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </Card>
 
       {/* Third Place Playoff */}
       {showThirdPlaceMatch && (
