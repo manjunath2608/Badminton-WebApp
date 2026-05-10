@@ -314,9 +314,9 @@ export function CategoryRegistrationView({ tournament }: Props) {
             <button
               key={child.id}
               onClick={() => setActiveTab(child.id)}
-              className={`group relative overflow-hidden rounded-2xl p-4 text-left transition-all border ${
+              className={`group relative overflow-hidden rounded-lg border p-4 text-left transition-all ${
                 isActive
-                  ? `${theme.border} bg-white shadow-[0_18px_42px_rgba(15,23,42,0.10)] ring-2 ring-primary-100 dark:bg-slate-800 dark:ring-primary-900/30`
+                  ? `${theme.border} bg-white shadow-md shadow-slate-950/10 ring-2 ring-primary-100 dark:bg-slate-800 dark:ring-primary-900/30`
                   : 'border-slate-200 bg-white/78 hover:border-slate-300 hover:bg-white dark:border-slate-700 dark:bg-slate-800/70 dark:hover:border-slate-600'
               }`}
             >
@@ -324,7 +324,7 @@ export function CategoryRegistrationView({ tournament }: Props) {
                 <div className="absolute inset-x-0 top-0 h-1 bg-primary-500" />
               )}
               <div className="mb-3 flex items-start justify-between gap-3">
-                <div className={`flex h-11 w-11 items-center justify-center rounded-xl border ${theme.border} ${theme.soft} text-primary-700 dark:text-primary-300`}>
+                <div className={`flex h-11 w-11 items-center justify-center rounded-lg border ${theme.border} ${theme.soft} text-primary-700 dark:text-primary-300`}>
                   <Users size={19} />
                 </div>
                 {ready && (
@@ -352,8 +352,8 @@ export function CategoryRegistrationView({ tournament }: Props) {
       {activeChild && (
         <div className="space-y-4">
           {/* Section header with category banner */}
-          <div className={`flex items-center gap-3 rounded-[1.5rem] border ${activeTheme.border} ${activeTheme.soft} p-4 shadow-sm`}>
-            <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border ${activeTheme.border} bg-white text-primary-700 shadow-sm dark:bg-slate-800 dark:text-primary-300`}>
+          <div className={`flex items-center gap-3 rounded-lg border ${activeTheme.border} ${activeTheme.soft} p-4 shadow-sm`}>
+            <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border ${activeTheme.border} bg-white text-primary-700 shadow-sm dark:bg-slate-800 dark:text-primary-300`}>
               <Users size={21} />
             </div>
             <div className="flex-1 min-w-0">
@@ -377,7 +377,7 @@ export function CategoryRegistrationView({ tournament }: Props) {
               <div className="grid gap-3 grid-cols-1 md:grid-cols-2">
                 {pairs.map((pair, i) => (
                   editingPairId === pair.id ? (
-                    <div key={pair.id} className={`md:col-span-2 p-5 rounded-2xl border-2 ${activeTheme.border} ${activeTheme.soft} animate-fadeIn`}>
+                    <div key={pair.id} className={`md:col-span-2 rounded-lg border-2 p-5 ${activeTheme.border} ${activeTheme.soft} animate-fadeIn`}>
                       <div className="grid gap-3 sm:grid-cols-2">
                         <div className="sm:col-span-2">
                           <Input label="Team Name" value={editTeamName} onChange={(e) => { setEditTeamName(e.target.value); setEditErrors(prev => { const { editTeamName: _, ...rest } = prev; return rest; }); }} required autoFocus error={editErrors.editTeamName} />
@@ -402,11 +402,11 @@ export function CategoryRegistrationView({ tournament }: Props) {
                   ) : (
                     <div
                       key={pair.id}
-                      className={`group relative overflow-hidden rounded-2xl border ${activeTheme.border} bg-white dark:bg-slate-800 p-5 hover:shadow-lg hover:-translate-y-0.5 transition-all`}
+                      className={`group relative overflow-hidden rounded-lg border ${activeTheme.border} bg-white p-5 transition-all hover:-translate-y-0.5 hover:shadow-lg dark:bg-slate-800`}
                     >
                       <div className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${activeTheme.grad}`} />
                       <div className="flex items-start gap-4">
-                        <div className={`flex items-center justify-center w-12 h-12 rounded-xl bg-gradient-to-br ${activeTheme.grad} text-white text-lg font-bold shrink-0 shadow-md`}>
+                        <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br ${activeTheme.grad} text-lg font-bold text-white shadow-md`}>
                           #{pair.seeding || i + 1}
                         </div>
                         <div className="flex-1 min-w-0">
@@ -465,12 +465,12 @@ export function CategoryRegistrationView({ tournament }: Props) {
                 ))}
               </div>
               {pairs.length >= 4 && canManageGroups && (
-                <div className={`flex flex-col sm:flex-row sm:items-center gap-3 p-4 rounded-2xl bg-gradient-to-r ${activeTheme.grad} text-white shadow-lg`}>
+                <div className={`flex flex-col gap-3 rounded-lg bg-gradient-to-r p-4 text-white shadow-lg sm:flex-row sm:items-center ${activeTheme.grad}`}>
                   <div className="flex-1">
                     <div className="text-xs uppercase tracking-wider opacity-80 font-semibold">Ready to start</div>
                     <div className="text-lg font-bold">{pairs.length} pairs registered in {activeChild.categoryLabel}</div>
                   </div>
-                  <button onClick={() => handleProceed(activeChild.id)} className="flex items-center gap-2 px-5 py-3 rounded-xl bg-white text-slate-900 font-semibold shadow-md hover:shadow-xl hover:-translate-y-0.5 transition-all whitespace-nowrap">
+                  <button onClick={() => handleProceed(activeChild.id)} className="flex items-center gap-2 whitespace-nowrap rounded-lg bg-white px-5 py-3 font-semibold text-slate-900 shadow-md transition-all hover:-translate-y-0.5 hover:shadow-lg">
                     Proceed to Groups <ArrowRight size={16} />
                   </button>
                 </div>

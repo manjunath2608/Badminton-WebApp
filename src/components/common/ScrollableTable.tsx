@@ -35,7 +35,12 @@ export function ScrollableTable({ children }: ScrollableTableProps) {
       {canScrollRight && (
         <div className="absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-white dark:from-slate-900 to-transparent pointer-events-none z-10" />
       )}
-      <div ref={ref} className="overflow-x-auto rounded-lg" onScroll={checkScroll}>
+      <div
+        ref={ref}
+        className="overflow-x-auto rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
+        onScroll={checkScroll}
+        tabIndex={0}
+      >
         {children}
       </div>
     </div>

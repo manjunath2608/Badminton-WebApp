@@ -703,7 +703,7 @@ export function GroupStagePage() {
                     <th className="text-center py-2 px-1 font-medium text-slate-500 dark:text-slate-400">PD</th>
                   </tr></thead>
                   <tbody>{st.map(s => (
-                    <tr key={s.pairId} className={`border-b border-slate-50 dark:border-slate-700/50 ${s.qualified ? 'bg-green-50/50 dark:bg-green-900/20' : ''}`}>
+                    <tr key={s.pairId} className={`border-b border-slate-50 transition-colors hover:bg-slate-50/70 dark:border-slate-700/50 dark:hover:bg-slate-800/40 ${s.qualified ? 'bg-green-50/50 dark:bg-green-900/20' : ''}`}>
                       <td className="py-2 px-2 text-slate-700 dark:text-slate-300">{s.rank}</td>
                       <td className="py-2 px-2 font-medium text-slate-900 dark:text-slate-100 truncate max-w-[120px]">{s.teamName}</td>
                       <td className="py-2 px-1 text-center text-green-600 dark:text-green-400 font-medium">{s.wins}</td>
@@ -741,7 +741,7 @@ export function GroupStagePage() {
                     <th className="text-center py-2.5 px-2 font-medium text-slate-500 dark:text-slate-400">PD</th>
                   </tr></thead>
                   <tbody>{st.map(s => (
-                    <tr key={s.pairId} className={`border-b border-slate-50 dark:border-slate-700/50 ${s.qualified ? 'bg-green-50/50 dark:bg-green-900/20' : ''}`}>
+                    <tr key={s.pairId} className={`border-b border-slate-50 transition-colors hover:bg-slate-50/70 dark:border-slate-700/50 dark:hover:bg-slate-800/40 ${s.qualified ? 'bg-green-50/50 dark:bg-green-900/20' : ''}`}>
                       <td className="py-2.5 px-3"><span className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold ${s.qualified ? 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400' : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-400'}`}>{s.rank}</span></td>
                       <td className="py-2.5 px-3 font-medium text-slate-900 dark:text-slate-100">{s.teamName}</td>
                       <td className="py-2.5 px-2 text-center text-slate-700 dark:text-slate-300">{s.played}</td>

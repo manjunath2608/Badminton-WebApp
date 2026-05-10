@@ -330,12 +330,12 @@ export function HomePage() {
 
   const featuredType = featured?.tournamentType ? formatTournamentType(featured.tournamentType) : null;
   const listSummary = `${filtered.length} tournament${filtered.length === 1 ? '' : 's'} shown`;
-  const heroActionBase = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm font-semibold transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 focus:ring-offset-white active:scale-[0.98]';
-  const floatingFormCard = 'relative overflow-hidden rounded-[2rem] border border-white/70 dark:border-slate-700/70 bg-white/76 dark:bg-slate-900/76 shadow-[0_24px_70px_rgba(15,23,42,0.12)] backdrop-blur-xl';
-  const formPanel = 'rounded-[1.4rem] border border-white/80 dark:border-slate-700/70 bg-white/82 dark:bg-slate-800/78 p-4 shadow-sm shadow-slate-900/5';
-  const sectionEyebrow = 'text-[11px] font-semibold uppercase tracking-[0.24em] text-slate-400 dark:text-slate-500';
-  const createInputClass = 'w-full min-w-0 px-4 py-3.5 rounded-2xl border border-slate-200 dark:border-slate-600 text-[15px] focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100 shadow-sm shadow-slate-900/5';
-  const compactInfoPanel = 'rounded-[1.25rem] border border-white/80 dark:border-slate-700/70 bg-white/80 dark:bg-slate-800/72 p-4 shadow-sm shadow-slate-900/5';
+  const heroActionBase = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-semibold transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 focus:ring-offset-white active:translate-y-px';
+  const floatingFormCard = 'relative overflow-hidden rounded-lg border border-slate-200/80 bg-white/94 shadow-lg shadow-slate-950/10 backdrop-blur-xl dark:border-slate-700/80 dark:bg-slate-900/94';
+  const formPanel = 'rounded-lg border border-slate-200/80 bg-white/95 p-4 shadow-sm shadow-slate-900/5 dark:border-slate-700/70 dark:bg-slate-800/80';
+  const sectionEyebrow = 'text-[11px] font-semibold uppercase tracking-[0.14em] text-primary-700 dark:text-primary-300';
+  const createInputClass = 'w-full min-w-0 rounded-lg border border-slate-200 bg-white px-4 py-3.5 text-[15px] text-slate-950 shadow-sm shadow-slate-900/5 outline-none transition-all hover:border-slate-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-200 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-slate-500 dark:focus:ring-primary-900/40';
+  const compactInfoPanel = 'rounded-lg border border-slate-200/80 bg-white/95 p-4 shadow-sm shadow-slate-900/5 dark:border-slate-700/70 dark:bg-slate-800/72';
   const pageShellWidth = showCreate || showTemplates ? 'max-w-6xl xl:max-w-[88rem]' : 'max-w-5xl';
   const selectedModeMeta = eventModes.find((option) => option.value === eventMode) ?? eventModes[0];
   const currentFormatMeta = FORMAT_META[format];
@@ -357,11 +357,11 @@ export function HomePage() {
       <AppBackground />
 
       {/* ═══ Top bar: transparent so AppBackground image shows through top-to-bottom ═══ */}
-      <header className="sticky top-0 z-30 border-b border-white/45 dark:border-slate-800/50 bg-white/36 dark:bg-slate-950/28 backdrop-blur-xl shadow-[0_8px_30px_rgba(15,23,42,0.06)] safe-area-pt">
+      <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/86 shadow-sm shadow-slate-950/5 backdrop-blur-xl safe-area-pt dark:border-slate-800/70 dark:bg-slate-950/86">
         <div className={`${pageShellWidth} mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3`}>
           <button
             onClick={handleHomeBrandClick}
-            className="flex min-w-0 items-center gap-2.5 rounded-2xl px-1.5 py-1 text-left transition-colors hover:bg-white/40 dark:hover:bg-slate-800/40 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 focus:ring-offset-white dark:focus:ring-offset-slate-900"
+            className="flex min-w-0 items-center gap-2.5 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-white dark:hover:bg-slate-800/70 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 focus:ring-offset-white dark:focus:ring-offset-slate-900"
             title="Go to home"
           >
             <img
@@ -414,16 +414,8 @@ export function HomePage() {
       {/* ═══ Main content (single light flow over photo bg) ═══ */}
       <div className={`${pageShellWidth} mx-auto px-4 sm:px-6 py-6 sm:py-10 relative`}>
         {!showCreate && !showTemplates && (
-          <section className="relative mb-10 overflow-hidden rounded-[2rem] border border-white/60 dark:border-slate-700/70 bg-white/72 dark:bg-slate-900/72 p-5 sm:p-8 shadow-[0_24px_70px_rgba(15,23,42,0.12)] backdrop-blur-xl">
-            <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-r from-primary-100/90 via-white/10 to-amber-100/80 dark:from-primary-900/30 dark:via-slate-900/0 dark:to-amber-900/20" />
-            <div className="absolute -right-12 top-6 h-44 w-44 rounded-full bg-primary-300/20 blur-3xl" />
-            <div className="absolute -left-12 bottom-0 h-40 w-40 rounded-full bg-amber-200/25 blur-3xl" />
-            <div
-              className="absolute inset-0 opacity-[0.06] dark:opacity-[0.08]"
-              style={{
-                backgroundImage: 'linear-gradient(135deg, rgba(37,99,235,0.18) 0%, transparent 30%), radial-gradient(circle at 20% 20%, rgba(245,158,11,0.22) 0, transparent 28%)',
-              }}
-            />
+          <section className="relative mb-10 overflow-hidden rounded-lg border border-slate-200/80 bg-white/90 p-5 shadow-lg shadow-slate-950/10 backdrop-blur-xl dark:border-slate-700/80 dark:bg-slate-900/90 sm:p-8">
+            <div className="absolute inset-x-0 top-0 h-1 bg-primary-500" />
 
             <div className="relative grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(300px,0.9fr)] lg:items-end">
               <div className="lg:pr-4">
@@ -431,7 +423,7 @@ export function HomePage() {
                   <Trophy size={12} />
                   Shuttle Smashers Club
                 </div>
-                <h2 className="mt-4 pb-1 text-4xl sm:text-5xl font-black tracking-tight leading-[0.94] bg-gradient-to-r from-slate-950 via-primary-800 to-slate-700 dark:from-white dark:via-primary-200 dark:to-slate-200 bg-clip-text text-transparent">
+                <h2 className="mt-4 pb-1 text-4xl font-black leading-[0.96] tracking-tight text-slate-950 dark:text-white sm:text-5xl">
                   Tournament Manager
                 </h2>
                 <p className="mt-4 max-w-2xl text-sm sm:text-base leading-relaxed text-slate-600 dark:text-slate-300">
@@ -443,7 +435,7 @@ export function HomePage() {
                     <>
                       <button
                         onClick={() => setShowCreate(true)}
-                        className={`${heroActionBase} bg-slate-900 text-white hover:bg-slate-950 shadow-[0_18px_30px_rgba(15,23,42,0.18)]`}
+                        className={`${heroActionBase} bg-primary-600 text-white shadow-sm shadow-primary-900/10 hover:bg-primary-700 hover:shadow-md`}
                       >
                         <Plus size={16} /> Create Tournament
                       </button>
@@ -475,9 +467,8 @@ export function HomePage() {
                   onClick={() => navigate(`/tournament/${featured.id}`)}
                   className="w-full text-left group"
                 >
-                  <div className="relative overflow-hidden rounded-[1.75rem] border border-slate-900/10 dark:border-white/10 bg-slate-950/92 dark:bg-slate-900/92 p-5 shadow-[0_28px_60px_rgba(15,23,42,0.28)] transition-all group-hover:-translate-y-0.5 group-hover:shadow-[0_32px_70px_rgba(15,23,42,0.32)]">
-                    <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-r from-primary-500/30 via-sky-400/15 to-amber-300/25" />
-                    <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-primary-400/20 blur-3xl" />
+                  <div className="relative overflow-hidden rounded-lg border border-slate-900/10 bg-slate-950/92 p-5 shadow-lg shadow-slate-950/20 transition-all group-hover:-translate-y-0.5 group-hover:shadow-xl dark:border-white/10 dark:bg-slate-900/92">
+                    <div className="absolute inset-x-0 top-0 h-1 bg-primary-400" />
                     <div className="relative flex flex-col gap-4">
                       <div className="flex items-start justify-between gap-4">
                         <div className="flex items-center gap-2 flex-wrap">
@@ -518,8 +509,8 @@ export function HomePage() {
                   </div>
                 </button>
               ) : (
-                <div className="rounded-[1.75rem] border border-dashed border-slate-300/80 dark:border-slate-700/80 bg-white/55 dark:bg-slate-900/55 p-5">
-                  <div className="w-11 h-11 rounded-2xl bg-primary-100 dark:bg-primary-900/30 text-primary-600 dark:text-primary-300 flex items-center justify-center">
+                <div className="rounded-lg border border-dashed border-slate-300/80 bg-white/70 p-5 dark:border-slate-700/80 dark:bg-slate-900/55">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary-100 text-primary-600 dark:bg-primary-900/30 dark:text-primary-300">
                     <Calendar size={20} />
                   </div>
                   <h3 className="mt-4 text-lg font-semibold text-slate-900 dark:text-slate-100">No spotlight tournament yet</h3>
@@ -536,7 +527,7 @@ export function HomePage() {
         {/* Templates picker / Create form (action buttons live up top now) */}
         {!showCreate && !showTemplates ? null : showTemplates ? (
           <Card className={`${floatingFormCard} mb-6 animate-fadeIn`} padding={false}>
-            <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-r from-primary-100/90 via-white/10 to-amber-100/75 dark:from-primary-900/30 dark:via-slate-900/0 dark:to-amber-900/20" />
+            <div className="absolute inset-x-0 top-0 h-1 bg-primary-500" />
             <div className="relative p-5 sm:p-6">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between mb-6">
                 <div>
@@ -557,7 +548,7 @@ export function HomePage() {
                     className={`${formPanel} text-left transition-all hover:-translate-y-0.5 hover:border-primary-300 dark:hover:border-primary-600 hover:bg-primary-50/40 dark:hover:bg-primary-900/16 group`}
                   >
                     <div className="flex items-start gap-3">
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary-100 dark:bg-primary-900/30 text-xl">
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary-100 text-xl dark:bg-primary-900/30">
                         {t.icon}
                       </div>
                       <div className="min-w-0 flex-1">
@@ -588,7 +579,7 @@ export function HomePage() {
           </Card>
         ) : (
           <Card className={`${floatingFormCard} mb-6 animate-fadeIn`} padding={false}>
-            <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-r from-primary-100/95 via-white/10 to-amber-100/80 dark:from-primary-900/30 dark:via-slate-900/0 dark:to-amber-900/20" />
+            <div className="absolute inset-x-0 top-0 h-1 bg-primary-500" />
             <div className="relative p-5 sm:p-6 xl:p-8">
               <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between xl:mb-8">
                 <div className="max-w-3xl">
@@ -719,16 +710,16 @@ export function HomePage() {
                             key={opt.value}
                             type="button"
                             onClick={() => setEventMode(opt.value)}
-                            className={`relative overflow-hidden rounded-[1.5rem] border-2 p-5 sm:p-6 text-left transition-all ${
+                            className={`relative overflow-hidden rounded-lg border-2 p-5 text-left transition-all sm:p-6 ${
                               selected
-                                ? 'border-primary-500 dark:border-primary-400 bg-primary-50/80 dark:bg-primary-900/22 shadow-[0_18px_40px_rgba(59,130,246,0.16)]'
+                                ? 'border-primary-500 bg-primary-50/80 shadow-md shadow-primary-900/10 dark:border-primary-400 dark:bg-primary-900/22'
                                 : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600 hover:-translate-y-0.5'
                             }`}
                           >
-                            <div className={`absolute inset-x-0 top-0 h-20 ${selected ? 'bg-gradient-to-r from-primary-100/95 via-white/20 to-transparent dark:from-primary-900/30 dark:via-slate-900/0 dark:to-transparent' : 'bg-gradient-to-r from-slate-100/70 via-white/0 to-transparent dark:from-slate-800/50 dark:via-slate-900/0 dark:to-transparent'}`} />
+                            <div className={`absolute inset-x-0 top-0 h-1 ${selected ? 'bg-primary-500' : 'bg-slate-200 dark:bg-slate-700'}`} />
                             <div className="relative flex h-full flex-col">
                               <div className="flex items-start gap-3">
-                                <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${selected ? 'bg-primary-600 text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400'}`}>
+                                <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg ${selected ? 'bg-primary-600 text-white' : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400'}`}>
                                   <opt.icon size={20} />
                                 </span>
                                 <div className="min-w-0 flex-1">
@@ -775,11 +766,11 @@ export function HomePage() {
                                 setKnockoutFormat('bracket');
                               }
                             }}
-                            className={`relative min-h-[8.25rem] overflow-hidden rounded-[1.35rem] border-2 p-4 text-left transition-all ${
+                            className={`relative min-h-[8.25rem] overflow-hidden rounded-lg border-2 p-4 text-left transition-all ${
                               disabled
                                 ? 'cursor-not-allowed border-slate-200 bg-slate-50/72 opacity-70 dark:border-slate-700 dark:bg-slate-800/48'
                                 : selected
-                                ? 'border-primary-500 bg-primary-50/86 shadow-[0_16px_34px_rgba(59,130,246,0.14)] dark:border-primary-400 dark:bg-primary-900/22'
+                                ? 'border-primary-500 bg-primary-50/86 shadow-md shadow-primary-900/10 dark:border-primary-400 dark:bg-primary-900/22'
                                 : 'border-slate-200 bg-white/88 hover:-translate-y-0.5 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800/76 dark:hover:border-slate-600'
                             }`}
                           >
@@ -790,7 +781,7 @@ export function HomePage() {
                               <span className="absolute right-3 top-3 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-700 dark:text-slate-300">Not ready</span>
                             )}
                             <div className="flex items-start gap-3">
-                              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${selected ? 'bg-primary-600 text-white' : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300'}`}>
+                              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${selected ? 'bg-primary-600 text-white' : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300'}`}>
                                 <Icon size={18} />
                               </span>
                               <div className="min-w-0 pr-16">
@@ -914,9 +905,8 @@ export function HomePage() {
                 </div>
 
                 <div className="space-y-4 xl:sticky xl:top-24 xl:self-start">
-                  <div className="relative overflow-hidden rounded-[1.7rem] border border-slate-900/10 dark:border-white/10 bg-slate-950/94 dark:bg-slate-900/92 shadow-[0_28px_60px_rgba(15,23,42,0.28)]">
-                    <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-r from-primary-500/30 via-sky-400/15 to-amber-300/25" />
-                    <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-primary-400/18 blur-3xl" />
+                  <div className="relative overflow-hidden rounded-lg border border-slate-900/10 bg-slate-950/94 shadow-lg shadow-slate-950/20 dark:border-white/10 dark:bg-slate-900/92">
+                    <div className="absolute inset-x-0 top-0 h-1 bg-primary-400" />
                     <div className="relative p-5 sm:p-6">
                       <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-sky-300">Ready to Create</p>
                       <h3 className="mt-3 text-2xl font-bold text-white break-words">{name.trim() || 'Your next tournament'}</h3>
@@ -925,7 +915,7 @@ export function HomePage() {
                       </p>
 
                       <div className="mt-5 space-y-3">
-                        <div className="rounded-2xl bg-white/8 px-4 py-3">
+                        <div className="rounded-lg bg-white/8 px-4 py-3">
                           <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400">
                             <Activity size={12} className="text-sky-300" />
                             Event Mode
@@ -934,7 +924,7 @@ export function HomePage() {
                           <p className="mt-1 text-xs leading-relaxed text-slate-300">{selectedModeMeta.detail}</p>
                         </div>
 
-                        <div className="rounded-2xl bg-white/8 px-4 py-3">
+                        <div className="rounded-lg bg-white/8 px-4 py-3">
                           <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400">
                             <Trophy size={12} className="text-sky-300" />
                             Format
@@ -945,7 +935,7 @@ export function HomePage() {
                           </p>
                         </div>
 
-                        <div className="rounded-2xl bg-white/8 px-4 py-3">
+                        <div className="rounded-lg bg-white/8 px-4 py-3">
                           <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400">
                             <Calendar size={12} className="text-sky-300" />
                             Schedule
@@ -954,7 +944,7 @@ export function HomePage() {
                           <p className="mt-1 text-xs leading-relaxed text-slate-300">You can still fine-tune the times later in setup if plans change.</p>
                         </div>
 
-                        <div className="rounded-2xl bg-white/8 px-4 py-3">
+                        <div className="rounded-lg bg-white/8 px-4 py-3">
                           <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400">
                             <MapPin size={12} className="text-sky-300" />
                             Venue
@@ -965,7 +955,7 @@ export function HomePage() {
                           </p>
                         </div>
 
-                        <div className="rounded-2xl bg-white/8 px-4 py-3">
+                        <div className="rounded-lg bg-white/8 px-4 py-3">
                           <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400">
                             <Grid3X3 size={12} className="text-sky-300" />
                             Courts & Categories
@@ -979,7 +969,7 @@ export function HomePage() {
                         </div>
 
                         {selectedTemplate && (
-                          <div className="rounded-2xl bg-primary-400/12 px-4 py-3">
+                          <div className="rounded-lg bg-primary-400/12 px-4 py-3">
                             <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-primary-200">
                               <LayoutTemplate size={12} />
                               Template
@@ -996,7 +986,7 @@ export function HomePage() {
                     </div>
                   </div>
 
-                  <div className="rounded-[1.5rem] border border-white/80 dark:border-slate-700/70 bg-white/78 dark:bg-slate-800/72 p-4 shadow-sm shadow-slate-900/5">
+                  <div className="rounded-lg border border-slate-200/80 bg-white/90 p-4 shadow-sm shadow-slate-900/5 dark:border-slate-700/70 dark:bg-slate-800/72">
                     <p className={sectionEyebrow}>What Happens Next</p>
                     <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
                       After this blueprint is saved, you’ll move into Teams for registration. Groups and Knockout stay separate and unlock when the previous stage is ready.
@@ -1011,7 +1001,7 @@ export function HomePage() {
                 </div>
               </div>
 
-              <div className="mt-6 rounded-[1.5rem] border border-white/70 dark:border-slate-700/60 bg-white/68 dark:bg-slate-900/55 p-4 sm:p-5">
+              <div className="mt-6 rounded-lg border border-slate-200/80 bg-white/80 p-4 dark:border-slate-700/60 dark:bg-slate-900/55 sm:p-5">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <p className="text-sm text-slate-500 dark:text-slate-400">
                     Create now, then add teams and generate groups in their own focused steps.
@@ -1036,7 +1026,7 @@ export function HomePage() {
         )}
 
         {list.length > 0 && (
-          <section className="rounded-[2rem] border border-white/60 dark:border-slate-700/70 bg-white/70 dark:bg-slate-900/68 p-4 sm:p-6 shadow-[0_24px_70px_rgba(15,23,42,0.10)] backdrop-blur-xl">
+          <section className="rounded-lg border border-slate-200/80 bg-white/90 p-4 shadow-lg shadow-slate-950/10 backdrop-blur-xl dark:border-slate-700/70 dark:bg-slate-900/80 sm:p-6">
             <div className="flex flex-col gap-4 mb-5">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
                 <div>
@@ -1045,7 +1035,7 @@ export function HomePage() {
                   <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{listSummary}</p>
                 </div>
               </div>
-              <div className="rounded-[1.5rem] border border-white/70 dark:border-slate-700/70 bg-white/78 dark:bg-slate-800/70 p-3 shadow-sm shadow-slate-900/5">
+              <div className="rounded-lg border border-slate-200/80 bg-white/95 p-3 shadow-sm shadow-slate-900/5 dark:border-slate-700/70 dark:bg-slate-800/70">
                 <div className="flex flex-col sm:flex-row gap-3">
                   <div className="relative flex-1">
                     <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
@@ -1053,7 +1043,7 @@ export function HomePage() {
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
                       placeholder="Search tournaments..."
-                      className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white/95 dark:bg-slate-900 dark:text-slate-100"
+                      className="w-full rounded-lg border border-slate-200 bg-white/95 py-2.5 pl-9 pr-3 text-sm outline-none transition-all focus:border-primary-500 focus:ring-2 focus:ring-primary-200 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div className="flex gap-1.5 overflow-x-auto">
@@ -1061,7 +1051,7 @@ export function HomePage() {
                       <button
                         key={f.key}
                         onClick={() => setStatusFilter(f.key)}
-                        className={`px-3 py-2 rounded-xl text-xs font-medium whitespace-nowrap transition-all ${
+                        className={`rounded-lg px-3 py-2 text-xs font-medium whitespace-nowrap transition-all ${
                           statusFilter === f.key
                             ? 'bg-slate-900 text-white shadow-sm'
                             : 'bg-slate-100/90 text-slate-600 hover:bg-slate-200 dark:bg-slate-700/80 dark:text-slate-300 dark:hover:bg-slate-600/90'
@@ -1079,12 +1069,12 @@ export function HomePage() {
               {filtered.length === 0 ? (
                 <EmptyState icon={Search} title="No tournaments found" description="Try adjusting your search or filter criteria." />
               ) : filtered.map((t) => (
-                <Card key={t.id} className="group hover:border-primary-300 dark:hover:border-primary-700 hover:shadow-[0_18px_38px_rgba(15,23,42,0.08)] transition-all cursor-pointer" padding={false}>
+                <Card key={t.id} className="group cursor-pointer transition-all hover:border-primary-300 hover:shadow-md dark:hover:border-primary-700" padding={false}>
                   <div
                     role="button"
                     tabIndex={0}
                     aria-label={`Open tournament ${t.name}`}
-                    className="p-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 rounded-2xl"
+                    className="rounded-lg p-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
                     onClick={() => navigate(`/tournament/${t.id}`)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
@@ -1095,7 +1085,7 @@ export function HomePage() {
                   >
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                       <div className="min-w-0 flex flex-1 items-start gap-3">
-                        <div className={`mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${
+                        <div className={`mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${
                           t.status === 'completed'
                             ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-300'
                             : t.status === 'group_stage' || t.status === 'knockout'

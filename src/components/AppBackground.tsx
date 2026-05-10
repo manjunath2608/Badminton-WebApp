@@ -17,7 +17,7 @@ export function AppBackground() {
           of the screen, leaving the left clear for content text. */}
       <img src={playerSmash} alt="" className="absolute inset-0 h-full w-full object-cover object-right" />
       {/* Tone-down overlay — matches the Hall of Fame strength so content is readable */}
-      <div className="absolute inset-0 bg-white/82 dark:bg-slate-950/82" />
+      <div className="absolute inset-0 bg-white/88 dark:bg-slate-950/88" />
       {/* Subtle dot-grid texture for tactile detail */}
       <div
         className="absolute inset-0 opacity-[0.04] dark:opacity-[0.06]"

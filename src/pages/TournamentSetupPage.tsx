@@ -141,9 +141,9 @@ export function TournamentSetupPage() {
   }
 
   const showKillGame = numSets === '2';
-  const surfaceCard = 'border-white/70 dark:border-slate-700/70 bg-white/78 dark:bg-slate-800/78 shadow-[0_20px_60px_rgba(15,23,42,0.10)] backdrop-blur-xl';
-  const insetPanel = 'rounded-[1.5rem] border border-white/80 dark:border-slate-700/70 bg-slate-50/88 dark:bg-slate-900/40 p-4 shadow-sm shadow-slate-900/5';
-  const sectionEyebrow = 'text-[11px] font-semibold uppercase tracking-[0.24em] text-slate-400 dark:text-slate-500';
+  const surfaceCard = 'border-slate-200/80 bg-white/94 shadow-lg shadow-slate-950/10 backdrop-blur-xl dark:border-slate-700/70 dark:bg-slate-900/88';
+  const insetPanel = 'rounded-lg border border-slate-200/80 bg-slate-50/88 p-4 shadow-sm shadow-slate-900/5 dark:border-slate-700/70 dark:bg-slate-900/40';
+  const sectionEyebrow = 'text-[11px] font-semibold uppercase tracking-[0.14em] text-primary-700 dark:text-primary-300';
   const currentFormatMeta = FORMAT_META[format];
   const activeCategoryCount = categories.filter(c => c.isActive).length;
   const formatUsesGroups = doesFormatUseGroups(format);
@@ -277,10 +277,8 @@ export function TournamentSetupPage() {
 
   return (
     <div className="space-y-6 pb-8">
-      <section className="relative overflow-hidden rounded-[2rem] border border-white/70 dark:border-slate-700/70 bg-white/76 dark:bg-slate-900/76 p-5 sm:p-7 shadow-[0_24px_70px_rgba(15,23,42,0.12)] backdrop-blur-xl">
-        <div className="absolute inset-x-0 top-0 h-24 bg-gradient-to-r from-primary-100/90 via-white/10 to-amber-100/75 dark:from-primary-900/28 dark:via-slate-900/0 dark:to-amber-900/18" />
-        <div className="absolute -right-10 top-4 h-36 w-36 rounded-full bg-primary-300/20 blur-3xl" />
-        <div className="absolute -left-10 bottom-0 h-32 w-32 rounded-full bg-amber-200/20 blur-3xl" />
+      <section className="relative overflow-hidden rounded-lg border border-slate-200/80 bg-white/90 p-5 shadow-lg shadow-slate-950/10 backdrop-blur-xl dark:border-slate-700/70 dark:bg-slate-900/88 sm:p-7">
+        <div className="absolute inset-x-0 top-0 h-1 bg-primary-500" />
 
         <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
@@ -294,21 +292,21 @@ export function TournamentSetupPage() {
           </div>
 
           <div className="grid grid-cols-2 gap-2 sm:min-w-[320px]">
-            <div className="rounded-2xl border border-white/80 dark:border-slate-700/70 bg-white/82 dark:bg-slate-800/78 p-3 shadow-sm shadow-slate-900/5">
+            <div className="rounded-lg border border-slate-200/80 bg-white/90 p-3 shadow-sm shadow-slate-900/5 dark:border-slate-700/70 dark:bg-slate-800/78">
               <p className={sectionEyebrow}>Mode</p>
               <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100">{eventMode === 'tourny_style' ? 'Tourny Style' : 'Shuttle Smashers'}</p>
             </div>
-            <div className="rounded-2xl border border-white/80 dark:border-slate-700/70 bg-white/82 dark:bg-slate-800/78 p-3 shadow-sm shadow-slate-900/5">
+            <div className="rounded-lg border border-slate-200/80 bg-white/90 p-3 shadow-sm shadow-slate-900/5 dark:border-slate-700/70 dark:bg-slate-800/78">
               <p className={sectionEyebrow}>Format</p>
               <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100">{currentFormatMeta?.label || 'Pool Play → Bracket'}</p>
             </div>
-            <div className="rounded-2xl border border-white/80 dark:border-slate-700/70 bg-white/82 dark:bg-slate-800/78 p-3 shadow-sm shadow-slate-900/5">
+            <div className="rounded-lg border border-slate-200/80 bg-white/90 p-3 shadow-sm shadow-slate-900/5 dark:border-slate-700/70 dark:bg-slate-800/78">
               <p className={sectionEyebrow}>{eventMode === 'tourny_style' ? 'Categories' : 'Courts'}</p>
               <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100">
                 {eventMode === 'tourny_style' ? `${activeCategoryCount} active` : `${courts} configured`}
               </p>
             </div>
-            <div className="rounded-2xl border border-white/80 dark:border-slate-700/70 bg-white/82 dark:bg-slate-800/78 p-3 shadow-sm shadow-slate-900/5">
+            <div className="rounded-lg border border-slate-200/80 bg-white/90 p-3 shadow-sm shadow-slate-900/5 dark:border-slate-700/70 dark:bg-slate-800/78">
               <p className={sectionEyebrow}>Venue</p>
               <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">{venue || 'Not set yet'}</p>
             </div>
@@ -337,14 +335,14 @@ export function TournamentSetupPage() {
                     setEventMode(opt.value);
                   }
                 }}
-                className={`text-left p-4 rounded-[1.3rem] border-2 transition-all ${
+                className={`rounded-lg border-2 p-4 text-left transition-all ${
                   selected
                     ? 'border-primary-500 dark:border-primary-400 bg-primary-50 dark:bg-primary-900/20 shadow-sm shadow-primary-200/40'
                     : 'border-slate-200 dark:border-slate-700 bg-white/85 dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600'
                 }`}
               >
                 <div className="flex items-center gap-2.5 mb-1">
-                  <span className={`flex items-center justify-center w-10 h-10 rounded-2xl ${selected ? 'bg-primary-600 text-white' : 'bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400'}`}>
+                  <span className={`flex h-10 w-10 items-center justify-center rounded-lg ${selected ? 'bg-primary-600 text-white' : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400'}`}>
                     <opt.icon size={18} />
                   </span>
                   <span className={`font-semibold text-sm ${selected ? 'text-primary-700 dark:text-primary-300' : 'text-slate-800 dark:text-slate-200'}`}>{opt.label}</span>
@@ -376,18 +374,18 @@ export function TournamentSetupPage() {
                     <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"><Calendar size={12} className="inline mr-1" /> Starts</label>
                     <div className="grid gap-2 sm:grid-cols-[minmax(9rem,1fr)_minmax(7.25rem,0.7fr)]">
                       <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)}
-                        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100" />
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition-all focus:border-primary-500 focus:ring-2 focus:ring-primary-200 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100" />
                       <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)}
-                        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100" />
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition-all focus:border-primary-500 focus:ring-2 focus:ring-primary-200 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100" />
                     </div>
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"><Clock size={12} className="inline mr-1" /> Ends</label>
                     <div className="grid gap-2 sm:grid-cols-[minmax(9rem,1fr)_minmax(7.25rem,0.7fr)]">
                       <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)}
-                        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100" />
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition-all focus:border-primary-500 focus:ring-2 focus:ring-primary-200 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100" />
                       <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)}
-                        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-200 outline-none bg-white dark:bg-slate-900 dark:text-slate-100" />
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition-all focus:border-primary-500 focus:ring-2 focus:ring-primary-200 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100" />
                     </div>
                   </div>
                 </div>
@@ -453,7 +451,7 @@ export function TournamentSetupPage() {
                   key={tt.value}
                   type="button"
                   onClick={() => { setTournamentType(tt.value); setCustomType(''); }}
-                  className={`flex flex-col items-center gap-1 p-3 rounded-[1.2rem] border-2 transition-all text-center ${
+                  className={`flex flex-col items-center gap-1 rounded-lg border-2 p-3 text-center transition-all ${
                     tournamentType === tt.value
                       ? 'border-primary-400 dark:border-primary-500 bg-primary-50 dark:bg-primary-900/30 ring-2 ring-primary-200 dark:ring-primary-800'
                       : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600'
@@ -467,7 +465,7 @@ export function TournamentSetupPage() {
               <button
                 type="button"
                 onClick={() => setTournamentType('custom')}
-                className={`flex flex-col items-center gap-1 p-3 rounded-[1.2rem] border-2 transition-all text-center ${
+                className={`flex flex-col items-center gap-1 rounded-lg border-2 p-3 text-center transition-all ${
                   tournamentType === 'custom'
                     ? 'border-primary-400 dark:border-primary-500 bg-primary-50 dark:bg-primary-900/30 ring-2 ring-primary-200 dark:ring-primary-800'
                     : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600'
@@ -498,7 +496,7 @@ export function TournamentSetupPage() {
           <div className="border-b border-slate-200/70 bg-slate-50/80 p-5 dark:border-slate-700/70 dark:bg-slate-900/35 sm:p-6">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex items-start gap-3">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary-100 text-primary-700 dark:bg-primary-900/35 dark:text-primary-300">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary-100 text-primary-700 dark:bg-primary-900/35 dark:text-primary-300">
                   <Layers size={20} />
                 </span>
                 <div>
@@ -531,7 +529,7 @@ export function TournamentSetupPage() {
         <button
           type="button"
           onClick={() => setShowFormatPicker(true)}
-          className="w-full text-left p-4 rounded-[1.4rem] border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 hover:border-primary-300 dark:hover:border-primary-600 hover:bg-primary-50/30 dark:hover:bg-primary-900/10 transition-colors group"
+          className="group w-full rounded-lg border-2 border-slate-200 bg-slate-50 p-4 text-left transition-colors hover:border-primary-300 hover:bg-primary-50/30 dark:border-slate-700 dark:bg-slate-800/50 dark:hover:border-primary-600 dark:hover:bg-primary-900/10"
         >
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
@@ -572,7 +570,7 @@ export function TournamentSetupPage() {
 
           {/* Tiebreaker Settings (shown when Best of 2 is selected) */}
           {showKillGame && (
-            <div className="mt-4 p-4 rounded-xl border border-orange-200 dark:border-orange-800/40 bg-orange-50/70 dark:bg-orange-900/15">
+            <div className="mt-4 rounded-lg border border-orange-200 bg-orange-50/70 p-4 dark:border-orange-800/40 dark:bg-orange-900/15">
               <div className="flex items-center gap-2 mb-3">
                 <span className="text-lg">🔥</span>
                 <h4 className="font-semibold text-slate-800 dark:text-slate-200">Tiebreaker Game (3rd Set Decider)</h4>
@@ -587,7 +585,7 @@ export function TournamentSetupPage() {
             </div>
           )}
 
-          <div className="mt-4 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-sm text-amber-900 dark:border-amber-800/50 dark:bg-amber-900/15 dark:text-amber-100">
+          <div className="mt-4 flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-sm text-amber-900 dark:border-amber-800/50 dark:bg-amber-900/15 dark:text-amber-100">
             <Medal size={18} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-300" />
             <div>
               <div className="font-semibold">3rd place is always awarded</div>
@@ -617,7 +615,7 @@ export function TournamentSetupPage() {
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">More teams advancing = more knockout matches and a longer tournament.</p>
               </div>
               {selectedFormatUsesRoundRobinPlayoff ? (
-                <div className="rounded-xl border border-primary-100 bg-primary-50/60 p-3 text-sm text-primary-900 dark:border-primary-800/50 dark:bg-primary-900/15 dark:text-primary-100">
+                <div className="rounded-lg border border-primary-100 bg-primary-50/60 p-3 text-sm text-primary-900 dark:border-primary-800/50 dark:bg-primary-900/15 dark:text-primary-100">
                   <div className="text-xs font-semibold uppercase tracking-[0.16em] text-primary-500 dark:text-primary-300">Playoff format</div>
                   <div className="mt-1 font-semibold">Round-Robin Playoffs</div>
                   <p className="mt-1 text-xs text-primary-800/75 dark:text-primary-100/70">All qualified teams play one final pool.</p>
@@ -631,7 +629,7 @@ export function TournamentSetupPage() {
                   ]} />
               )}
             </div>
-            <div className="mt-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-700/50 text-xs text-slate-500 dark:text-slate-400">
+            <div className="mt-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-500 dark:bg-slate-700/50 dark:text-slate-400">
               {selectedFormatUsesRoundRobinPlayoff ? (
                 <span>🎯 <strong>Round-Robin Playoffs:</strong> Every qualified team plays every other qualified team once. Final standings award 1st, 2nd, and 3rd place.</span>
               ) : pairsAdvancing === '2' ? (
@@ -646,7 +644,7 @@ export function TournamentSetupPage() {
         </Card>
       )}
 
-      <div className="rounded-[1.75rem] border border-white/70 dark:border-slate-700/70 bg-white/78 dark:bg-slate-900/76 p-4 shadow-[0_20px_60px_rgba(15,23,42,0.10)] backdrop-blur-xl">
+      <div className="rounded-lg border border-slate-200/80 bg-white/90 p-4 shadow-lg shadow-slate-950/10 backdrop-blur-xl dark:border-slate-700/70 dark:bg-slate-900/76">
         <div className="flex items-center gap-4 flex-wrap">
           <Button onClick={handleSave}>Save Settings</Button>
           <Button variant="secondary" onClick={handleSaveAndGoToRegistration}>Go to Registration →</Button>
