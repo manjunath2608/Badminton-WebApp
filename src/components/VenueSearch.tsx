@@ -212,7 +212,7 @@ export function VenueSearch({ value, onChange, onSelect, placeholder = 'e.g. Kis
   const dropdownOpen = showDropdown && results.length > 0;
 
   return (
-    <div ref={containerRef} className={`relative ${className}`}>
+    <div ref={containerRef} className={`relative ${dropdownOpen ? 'z-40' : 'z-10'} ${className}`}>
       <div className="relative">
         <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 pointer-events-none" />
         <input
@@ -244,7 +244,7 @@ export function VenueSearch({ value, onChange, onSelect, placeholder = 'e.g. Kis
           id={listboxId}
           role="listbox"
           aria-label="Venue suggestions"
-          className="absolute z-30 left-0 right-0 mt-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-lg max-h-72 overflow-y-auto"
+          className="absolute z-50 left-0 right-0 mt-1 max-h-72 overflow-y-auto rounded-lg border border-white/70 bg-white/95 shadow-2xl shadow-slate-950/20 backdrop-blur-xl dark:border-slate-700/80 dark:bg-slate-900/95"
         >
           {results.map((f, idx) => {
             const p = f.properties;
@@ -259,7 +259,7 @@ export function VenueSearch({ value, onChange, onSelect, placeholder = 'e.g. Kis
                 aria-selected={false}
                 aria-label={fullLabel}
                 onClick={() => handleSelect(f)}
-                className="w-full text-left px-3 py-2 hover:bg-primary-50 dark:hover:bg-primary-900/20 border-b border-slate-100 dark:border-slate-700 last:border-b-0 flex items-center gap-2"
+                className="flex w-full items-center gap-2 border-b border-slate-100 px-3 py-2 text-left transition-colors last:border-b-0 hover:bg-primary-50 dark:border-slate-700 dark:hover:bg-primary-900/20"
               >
                 <MapPin size={13} className="text-slate-400 shrink-0" aria-hidden="true" />
                 <div className="min-w-0 flex-1">
@@ -269,7 +269,7 @@ export function VenueSearch({ value, onChange, onSelect, placeholder = 'e.g. Kis
               </button>
             );
           })}
-          <div className="px-3 py-1 text-[10px] text-slate-400 dark:text-slate-500 bg-slate-50 dark:bg-slate-900/50 border-t border-slate-100 dark:border-slate-700">
+          <div className="border-t border-slate-100 bg-slate-50/90 px-3 py-1 text-[10px] text-slate-400 dark:border-slate-700 dark:bg-slate-950/70 dark:text-slate-500">
             Powered by Photon · OpenStreetMap
           </div>
         </div>

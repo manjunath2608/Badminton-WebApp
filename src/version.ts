@@ -1,6 +1,14 @@
-export const APP_VERSION = '9.6.3';
+export const APP_VERSION = '9.6.4';
 export const BUILD_DATE = '2026-05-10';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '9.6.4',
+    date: '2026-05-10',
+    changes: [
+      'Venue autocomplete suggestions now layer above the form feedback chips and are no longer clipped by glass panels',
+      'Glass surface overlays now preserve rounded styling without blocking dropdowns and popovers',
+    ],
+  },
   {
     version: '9.6.3',
     date: '2026-05-10',
