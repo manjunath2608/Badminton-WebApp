@@ -16,13 +16,13 @@ export function Button({
   className = '',
   ...props
 }: ButtonProps) {
-  const base = 'inline-flex items-center justify-center whitespace-nowrap rounded-lg font-semibold transition-all duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950 disabled:pointer-events-none disabled:opacity-50 motion-safe:hover:-translate-y-0.5 active:translate-y-px';
+  const base = 'inline-flex items-center justify-center whitespace-nowrap rounded-lg font-semibold transition-all duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950 disabled:pointer-events-none disabled:opacity-50 motion-safe:hover:-translate-y-0.5 active:translate-y-px';
   const variants: Record<string, string> = {
-    primary: 'bg-primary-600 text-white shadow-sm shadow-primary-900/10 hover:bg-primary-700 hover:shadow-md focus-visible:ring-primary-500',
-    secondary: 'border border-slate-200 bg-white/95 text-slate-700 shadow-sm hover:border-primary-200 hover:bg-primary-50/60 hover:text-slate-950 hover:shadow-md focus-visible:ring-primary-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-primary-800 dark:hover:bg-primary-900/20 dark:hover:text-slate-50',
-    danger: 'bg-red-600 text-white shadow-sm shadow-red-900/10 hover:bg-red-700 hover:shadow-md focus-visible:ring-red-500',
-    ghost: 'text-slate-600 hover:bg-slate-100 hover:text-slate-950 focus-visible:ring-slate-400 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100',
-    success: 'bg-emerald-600 text-white shadow-sm shadow-emerald-900/10 hover:bg-emerald-700 hover:shadow-md focus-visible:ring-emerald-500',
+    primary: 'border border-white/25 bg-[linear-gradient(135deg,#0d9488,#0ea5e9_55%,#f59e0b)] text-white shadow-lg shadow-primary-900/20 hover:shadow-xl hover:saturate-110 focus-visible:ring-primary-500',
+    secondary: 'border border-white/70 bg-white/60 text-slate-700 shadow-sm shadow-slate-950/5 backdrop-blur hover:border-primary-200 hover:bg-white/90 hover:text-slate-950 hover:shadow-md focus-visible:ring-primary-500 dark:border-slate-700/70 dark:bg-slate-800/60 dark:text-slate-200 dark:hover:border-primary-700 dark:hover:bg-slate-800/85 dark:hover:text-slate-50',
+    danger: 'border border-red-400/20 bg-[linear-gradient(135deg,#dc2626,#ef4444_58%,#f97316)] text-white shadow-lg shadow-red-900/20 hover:shadow-xl hover:saturate-110 focus-visible:ring-red-500',
+    ghost: 'text-slate-600 hover:bg-white/60 hover:text-slate-950 hover:shadow-sm focus-visible:ring-slate-400 dark:text-slate-300 dark:hover:bg-slate-800/70 dark:hover:text-slate-100',
+    success: 'border border-emerald-400/20 bg-[linear-gradient(135deg,#059669,#22c55e_56%,#84cc16)] text-white shadow-lg shadow-emerald-900/20 hover:shadow-xl hover:saturate-110 focus-visible:ring-emerald-500',
   };
   const sizes: Record<string, string> = {
     sm: 'min-h-9 px-3 py-1.5 text-xs gap-1.5',

@@ -93,6 +93,130 @@ html.dark body {
   color: #e2e8f0;
 }
 
+@layer components {
+  .surface-glass {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid rgb(255 255 255 / 0.68);
+    background:
+      linear-gradient(135deg, rgb(255 255 255 / 0.82), rgb(255 255 255 / 0.62)),
+      linear-gradient(110deg, rgb(20 184 166 / 0.10), rgb(56 189 248 / 0.08) 42%, rgb(245 158 11 / 0.10));
+    box-shadow:
+      0 22px 60px -36px rgb(15 23 42 / 0.46),
+      inset 0 1px 0 rgb(255 255 255 / 0.74);
+    backdrop-filter: blur(18px) saturate(1.22);
+  }
+
+  .surface-glass::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      linear-gradient(180deg, rgb(255 255 255 / 0.42), transparent 34%),
+      linear-gradient(90deg, rgb(20 184 166 / 0.08), transparent 34%, rgb(245 158 11 / 0.09));
+  }
+
+  .surface-glass > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  .surface-glass-strong {
+    background:
+      linear-gradient(135deg, rgb(255 255 255 / 0.88), rgb(255 255 255 / 0.70)),
+      linear-gradient(120deg, rgb(20 184 166 / 0.12), rgb(56 189 248 / 0.09), rgb(245 158 11 / 0.10));
+  }
+
+  .surface-glass-dark {
+    border-color: rgb(255 255 255 / 0.14);
+    background:
+      linear-gradient(145deg, rgb(15 23 42 / 0.94), rgb(30 41 59 / 0.86)),
+      linear-gradient(125deg, rgb(20 184 166 / 0.16), rgb(56 189 248 / 0.12) 48%, rgb(245 158 11 / 0.14));
+    box-shadow:
+      0 24px 70px -34px rgb(15 23 42 / 0.78),
+      inset 0 1px 0 rgb(255 255 255 / 0.12);
+  }
+
+  .accent-bar {
+    height: 3px;
+    background: linear-gradient(90deg, #14b8a6, #38bdf8 45%, #f59e0b 76%, #a855f7);
+  }
+
+  .icon-glass {
+    border-radius: 9999px;
+    color: white;
+    background: linear-gradient(135deg, #14b8a6, #38bdf8 54%, #f59e0b);
+    box-shadow:
+      0 14px 30px -18px rgb(14 116 144 / 0.9),
+      inset 0 1px 0 rgb(255 255 255 / 0.34);
+  }
+
+  .icon-glass-success {
+    border-radius: 9999px;
+    color: white;
+    background: linear-gradient(135deg, #10b981, #22c55e 52%, #facc15);
+    box-shadow: 0 14px 30px -18px rgb(22 101 52 / 0.9), inset 0 1px 0 rgb(255 255 255 / 0.32);
+  }
+
+  .icon-glass-warning {
+    border-radius: 9999px;
+    color: white;
+    background: linear-gradient(135deg, #f59e0b, #f97316 54%, #ef4444);
+    box-shadow: 0 14px 30px -18px rgb(180 83 9 / 0.9), inset 0 1px 0 rgb(255 255 255 / 0.32);
+  }
+
+  .icon-glass-purple {
+    border-radius: 9999px;
+    color: white;
+    background: linear-gradient(135deg, #8b5cf6, #38bdf8 56%, #14b8a6);
+    box-shadow: 0 14px 30px -18px rgb(91 33 182 / 0.9), inset 0 1px 0 rgb(255 255 255 / 0.32);
+  }
+
+  .icon-glass-muted {
+    border-radius: 9999px;
+    color: #0f766e;
+    background:
+      linear-gradient(135deg, rgb(255 255 255 / 0.82), rgb(255 255 255 / 0.46)),
+      linear-gradient(135deg, rgb(20 184 166 / 0.24), rgb(56 189 248 / 0.18), rgb(245 158 11 / 0.18));
+    box-shadow:
+      0 12px 28px -20px rgb(15 23 42 / 0.58),
+      inset 0 1px 0 rgb(255 255 255 / 0.76);
+  }
+
+  html.dark .surface-glass {
+    border-color: rgb(148 163 184 / 0.20);
+    background:
+      linear-gradient(135deg, rgb(15 23 42 / 0.82), rgb(30 41 59 / 0.64)),
+      linear-gradient(115deg, rgb(20 184 166 / 0.16), rgb(56 189 248 / 0.10) 45%, rgb(245 158 11 / 0.12));
+    box-shadow:
+      0 24px 70px -34px rgb(0 0 0 / 0.76),
+      inset 0 1px 0 rgb(255 255 255 / 0.10);
+  }
+
+  html.dark .surface-glass::after {
+    background:
+      linear-gradient(180deg, rgb(255 255 255 / 0.08), transparent 32%),
+      linear-gradient(90deg, rgb(20 184 166 / 0.10), transparent 36%, rgb(245 158 11 / 0.08));
+  }
+
+  html.dark .surface-glass-strong {
+    background:
+      linear-gradient(135deg, rgb(15 23 42 / 0.88), rgb(30 41 59 / 0.72)),
+      linear-gradient(120deg, rgb(20 184 166 / 0.16), rgb(56 189 248 / 0.12), rgb(245 158 11 / 0.12));
+  }
+
+  html.dark .icon-glass-muted {
+    color: #ccfbf1;
+    background:
+      linear-gradient(135deg, rgb(15 23 42 / 0.84), rgb(30 41 59 / 0.56)),
+      linear-gradient(135deg, rgb(20 184 166 / 0.34), rgb(56 189 248 / 0.20), rgb(245 158 11 / 0.18));
+    box-shadow:
+      0 12px 30px -20px rgb(0 0 0 / 0.88),
+      inset 0 1px 0 rgb(255 255 255 / 0.12);
+  }
+}
+
 /* ─── Reduced motion: respect OS preference ─── */
 @media (prefers-reduced-motion: reduce) {
   *,

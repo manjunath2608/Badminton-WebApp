@@ -2,7 +2,7 @@ import { ReactNode } from 'react';
 
 export function Card({ children, className = '', padding = true }: { children: ReactNode; className?: string; padding?: boolean }) {
   return (
-    <div className={`rounded-lg border border-slate-200/80 bg-white/95 shadow-sm shadow-slate-950/5 transition-all duration-200 dark:border-slate-800/90 dark:bg-slate-900/95 ${padding ? 'p-5 sm:p-6' : ''} ${className}`}>
+    <div className={`surface-glass surface-glass-strong rounded-lg transition-all duration-200 ${padding ? 'p-5 sm:p-6' : ''} ${className}`}>
       {children}
     </div>
   );

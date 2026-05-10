@@ -40,8 +40,8 @@ const navItems: NavItem[] = [
 
 const TOURNAMENT_NAV_KEYS = new Set(['registration', 'groups', 'knockout', 'courts']);
 const NAV_ITEM_BASE = 'group relative flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950';
-const NAV_ITEM_ACTIVE = 'bg-primary-50 text-primary-700 shadow-sm ring-1 ring-primary-100 dark:bg-primary-900/30 dark:text-primary-300 dark:ring-primary-800/60';
-const NAV_ITEM_INACTIVE = 'text-slate-500 ring-1 ring-transparent hover:bg-slate-50 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/80 dark:hover:text-slate-100';
+const NAV_ITEM_ACTIVE = 'bg-[linear-gradient(135deg,rgba(13,148,136,0.92),rgba(14,165,233,0.86)_58%,rgba(245,158,11,0.84))] text-white shadow-lg shadow-primary-900/20 ring-1 ring-white/35';
+const NAV_ITEM_INACTIVE = 'text-slate-600 ring-1 ring-transparent hover:bg-white/60 hover:text-slate-950 hover:shadow-sm dark:text-slate-300 dark:hover:bg-slate-800/70 dark:hover:text-slate-100';
 const NAV_ITEM_DISABLED = 'w-full cursor-not-allowed justify-start text-left text-slate-300 ring-1 ring-transparent dark:text-slate-600';
 const NAV_SECTION_LABEL = 'px-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500';
 
@@ -158,7 +158,7 @@ export function Layout() {
     <div className="min-h-screen relative">
       <AppBackground />
       {/* Mobile top bar */}
-      <div className="fixed left-0 right-0 top-0 z-40 flex items-end gap-1 border-b border-slate-200/70 bg-white/90 px-3 pb-2 shadow-sm shadow-slate-950/5 backdrop-blur-xl safe-top-bar dark:border-slate-800/80 dark:bg-slate-950/90 lg:hidden">
+      <div className="fixed left-0 right-0 top-0 z-40 flex items-end gap-1 border-b border-white/60 bg-white/76 px-3 pb-2 shadow-lg shadow-slate-950/10 backdrop-blur-xl safe-top-bar dark:border-slate-800/70 dark:bg-slate-950/76 lg:hidden">
         <button
           type="button"
           onClick={() => navigate('/')}
@@ -190,8 +190,8 @@ export function Layout() {
       </div>
 
       {/* Desktop sidebar */}
-      <aside className="fixed left-0 top-0 z-50 hidden h-full w-72 flex-col border-r border-slate-200/80 bg-white/95 shadow-none backdrop-blur dark:border-slate-800 dark:bg-slate-950/95 lg:flex">
-        <div className="shrink-0 border-b border-slate-100 p-4 dark:border-slate-800">
+      <aside className="fixed left-0 top-0 z-50 hidden h-full w-72 flex-col border-r border-white/60 bg-white/76 shadow-xl shadow-slate-950/10 backdrop-blur-xl dark:border-slate-800/70 dark:bg-slate-950/76 lg:flex">
+        <div className="shrink-0 border-b border-white/45 p-4 dark:border-slate-800/70">
           <button
             type="button"
             onClick={() => navigate('/')}
@@ -212,12 +212,12 @@ export function Layout() {
           </div>
         </div>
 
-        <nav className="shrink-0 border-b border-slate-100 p-3 dark:border-slate-800">
+        <nav className="shrink-0 border-b border-white/45 p-3 dark:border-slate-800/70">
           {primaryNavItems.map(renderNavItem)}
         </nav>
 
         {/* Tournament Progress Stepper */}
-        <div className="shrink-0 border-b border-slate-100 dark:border-slate-800">
+        <div className="shrink-0 border-b border-white/45 dark:border-slate-800/70">
           <div className="px-4 pt-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
             Progress
           </div>
@@ -257,7 +257,7 @@ export function Layout() {
 
           {/* Account section */}
           {isConfigured && (appUser || user) && (
-            <div className="space-y-1 border-t border-slate-100 pt-3 dark:border-slate-800">
+            <div className="space-y-1 border-t border-white/45 pt-3 dark:border-slate-800/70">
               <div className={NAV_SECTION_LABEL}>Account</div>
               <button
                 type="button"
@@ -287,8 +287,8 @@ export function Layout() {
         </nav>
 
         {/* Compact footer: sync + version */}
-        <div className="shrink-0 border-t border-slate-100 p-3 dark:border-slate-800">
-          <div className="flex h-9 items-center justify-between gap-3 rounded-lg bg-slate-50/80 px-3 ring-1 ring-slate-100 dark:bg-slate-900/80 dark:ring-slate-800">
+        <div className="shrink-0 border-t border-white/45 p-3 dark:border-slate-800/70">
+          <div className="flex h-9 items-center justify-between gap-3 rounded-lg bg-white/60 px-3 shadow-sm shadow-slate-950/5 ring-1 ring-white/60 backdrop-blur dark:bg-slate-900/60 dark:ring-slate-800/80">
             <span className="inline-flex min-w-0 items-center gap-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
               <SyncStatusIndicator status={syncStatus} compact />
               <span className="truncate">Sync</span>

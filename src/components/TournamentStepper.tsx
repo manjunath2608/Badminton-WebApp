@@ -79,14 +79,14 @@ export function TournamentStepper({
                 {/* Vertical line + circle */}
                 <div className="flex flex-col items-center">
                   <div
-                    className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-all ${
+                    className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-all shadow-sm ${
                       isCompleted
-                        ? 'bg-emerald-600 text-white'
+                        ? 'icon-glass-success'
                         : isCurrent
-                        ? 'bg-primary-600 text-white ring-4 ring-primary-200/60 dark:ring-primary-900/50'
+                        ? 'icon-glass ring-4 ring-primary-200/60 dark:ring-primary-900/50'
                         : lockedReason
-                        ? 'bg-slate-50 text-slate-300 dark:bg-slate-800 dark:text-slate-600'
-                        : 'bg-slate-100 dark:bg-slate-700 text-slate-400 dark:text-slate-500'
+                        ? 'bg-white/45 text-slate-300 ring-1 ring-white/60 dark:bg-slate-800/45 dark:text-slate-600 dark:ring-slate-700/70'
+                        : 'icon-glass-muted text-slate-500 dark:text-slate-300'
                     }`}
                   >
                     <Icon size={14} />

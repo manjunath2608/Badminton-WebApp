@@ -1,6 +1,15 @@
-export const APP_VERSION = '9.6.2';
+export const APP_VERSION = '9.6.3';
 export const BUILD_DATE = '2026-05-10';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '9.6.3',
+    date: '2026-05-10',
+    changes: [
+      'Restored richer glass surfaces across cards, headers, navigation, empty states, inputs, and tournament lists',
+      'Added colored circular icon wells and warmer accent bars so the UI keeps the Shuttle Smashers personality without losing structure',
+      'Reduced the global background wash so the badminton artwork and layered glass treatment show through more naturally',
+    ],
+  },
   {
     version: '9.6.2',
     date: '2026-05-10',

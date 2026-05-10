@@ -16,8 +16,9 @@ export function AppBackground() {
       {/* Image anchored right so the player figure sits on the right side
           of the screen, leaving the left clear for content text. */}
       <img src={playerSmash} alt="" className="absolute inset-0 h-full w-full object-cover object-right" />
-      {/* Tone-down overlay — matches the Hall of Fame strength so content is readable */}
-      <div className="absolute inset-0 bg-white/88 dark:bg-slate-950/88" />
+      {/* Tone-down overlay with a light color wash so glass surfaces keep depth. */}
+      <div className="absolute inset-0 bg-white/74 dark:bg-slate-950/78" />
+      <div className="absolute inset-0 bg-[linear-gradient(115deg,rgba(20,184,166,0.18),rgba(255,255,255,0.54)_34%,rgba(245,158,11,0.13)_68%,rgba(56,189,248,0.16))] dark:bg-[linear-gradient(115deg,rgba(20,184,166,0.14),rgba(15,23,42,0.58)_38%,rgba(168,85,247,0.12)_70%,rgba(245,158,11,0.10))]" />
       {/* Subtle dot-grid texture for tactile detail */}
       <div
         className="absolute inset-0 opacity-[0.04] dark:opacity-[0.06]"

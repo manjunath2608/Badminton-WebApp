@@ -330,12 +330,12 @@ export function HomePage() {
 
   const featuredType = featured?.tournamentType ? formatTournamentType(featured.tournamentType) : null;
   const listSummary = `${filtered.length} tournament${filtered.length === 1 ? '' : 's'} shown`;
-  const heroActionBase = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-semibold transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 focus:ring-offset-white active:translate-y-px';
-  const floatingFormCard = 'relative overflow-hidden rounded-lg border border-slate-200/80 bg-white/94 shadow-lg shadow-slate-950/10 backdrop-blur-xl dark:border-slate-700/80 dark:bg-slate-900/94';
-  const formPanel = 'rounded-lg border border-slate-200/80 bg-white/95 p-4 shadow-sm shadow-slate-900/5 dark:border-slate-700/70 dark:bg-slate-800/80';
+  const heroActionBase = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-4 py-3 text-sm font-semibold transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 focus:ring-offset-white active:translate-y-px';
+  const floatingFormCard = 'surface-glass surface-glass-strong relative overflow-hidden rounded-lg';
+  const formPanel = 'surface-glass rounded-lg p-4';
   const sectionEyebrow = 'text-[11px] font-semibold uppercase tracking-[0.14em] text-primary-700 dark:text-primary-300';
-  const createInputClass = 'w-full min-w-0 rounded-lg border border-slate-200 bg-white px-4 py-3.5 text-[15px] text-slate-950 shadow-sm shadow-slate-900/5 outline-none transition-all hover:border-slate-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-200 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:hover:border-slate-500 dark:focus:ring-primary-900/40';
-  const compactInfoPanel = 'rounded-lg border border-slate-200/80 bg-white/95 p-4 shadow-sm shadow-slate-900/5 dark:border-slate-700/70 dark:bg-slate-800/72';
+  const createInputClass = 'w-full min-w-0 rounded-lg border border-white/70 bg-white/72 px-4 py-3.5 text-[15px] text-slate-950 shadow-sm shadow-slate-900/5 outline-none backdrop-blur transition-all hover:border-primary-200 focus:border-primary-500 focus:ring-2 focus:ring-primary-200 dark:border-slate-700/70 dark:bg-slate-900/72 dark:text-slate-100 dark:hover:border-primary-700 dark:focus:ring-primary-900/40';
+  const compactInfoPanel = 'surface-glass rounded-lg p-4';
   const pageShellWidth = showCreate || showTemplates ? 'max-w-6xl xl:max-w-[88rem]' : 'max-w-5xl';
   const selectedModeMeta = eventModes.find((option) => option.value === eventMode) ?? eventModes[0];
   const currentFormatMeta = FORMAT_META[format];
@@ -357,11 +357,11 @@ export function HomePage() {
       <AppBackground />
 
       {/* ═══ Top bar: transparent so AppBackground image shows through top-to-bottom ═══ */}
-      <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-white/86 shadow-sm shadow-slate-950/5 backdrop-blur-xl safe-area-pt dark:border-slate-800/70 dark:bg-slate-950/86">
+      <header className="sticky top-0 z-30 border-b border-white/60 bg-white/74 shadow-lg shadow-slate-950/10 backdrop-blur-xl safe-area-pt dark:border-slate-800/70 dark:bg-slate-950/76">
         <div className={`${pageShellWidth} mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3`}>
           <button
             onClick={handleHomeBrandClick}
-            className="flex min-w-0 items-center gap-2.5 rounded-lg px-1.5 py-1 text-left transition-colors hover:bg-white dark:hover:bg-slate-800/70 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 focus:ring-offset-white dark:focus:ring-offset-slate-900"
+            className="flex min-w-0 items-center gap-2.5 rounded-full px-1.5 py-1 text-left transition-colors hover:bg-white/70 dark:hover:bg-slate-800/70 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 focus:ring-offset-white dark:focus:ring-offset-slate-900"
             title="Go to home"
           >
             <img
@@ -380,7 +380,7 @@ export function HomePage() {
               <NotificationBell />
               <button
                 onClick={() => navigate('/profile')}
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/70 dark:bg-slate-800/70 hover:bg-white dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 transition-colors"
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/60 dark:bg-slate-800/60 hover:bg-white/85 dark:hover:bg-slate-700 border border-white/70 dark:border-slate-700 transition-colors shadow-sm shadow-slate-950/5 backdrop-blur"
                 title="Profile"
               >
                 {appUser?.photoURL ? (
@@ -393,7 +393,7 @@ export function HomePage() {
               {canManageUsers && (
                 <button
                   onClick={() => navigate('/users')}
-                  className="p-1.5 rounded-full bg-white/70 dark:bg-slate-800/70 hover:bg-white dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
+                  className="p-1.5 rounded-full bg-white/60 dark:bg-slate-800/60 hover:bg-white/85 dark:hover:bg-slate-700 border border-white/70 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors shadow-sm shadow-slate-950/5 backdrop-blur"
                   title="Manage Users"
                 >
                   <ShieldCheck size={13} />
@@ -401,7 +401,7 @@ export function HomePage() {
               )}
               <button
                 onClick={handleSignOut}
-                className="p-1.5 rounded-full bg-white/70 dark:bg-slate-800/70 hover:bg-white dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
+                className="p-1.5 rounded-full bg-white/60 dark:bg-slate-800/60 hover:bg-white/85 dark:hover:bg-slate-700 border border-white/70 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors shadow-sm shadow-slate-950/5 backdrop-blur"
                 title="Sign out"
               >
                 <LogOut size={13} />
@@ -414,8 +414,8 @@ export function HomePage() {
       {/* ═══ Main content (single light flow over photo bg) ═══ */}
       <div className={`${pageShellWidth} mx-auto px-4 sm:px-6 py-6 sm:py-10 relative`}>
         {!showCreate && !showTemplates && (
-          <section className="relative mb-10 overflow-hidden rounded-lg border border-slate-200/80 bg-white/90 p-5 shadow-lg shadow-slate-950/10 backdrop-blur-xl dark:border-slate-700/80 dark:bg-slate-900/90 sm:p-8">
-            <div className="absolute inset-x-0 top-0 h-1 bg-primary-500" />
+          <section className="surface-glass surface-glass-strong relative mb-10 overflow-hidden rounded-lg p-5 sm:p-8">
+            <div className="accent-bar absolute inset-x-0 top-0" />
 
             <div className="relative grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(300px,0.9fr)] lg:items-end">
               <div className="lg:pr-4">
@@ -435,13 +435,13 @@ export function HomePage() {
                     <>
                       <button
                         onClick={() => setShowCreate(true)}
-                        className={`${heroActionBase} bg-primary-600 text-white shadow-sm shadow-primary-900/10 hover:bg-primary-700 hover:shadow-md`}
+                        className={`${heroActionBase} border border-white/25 bg-[linear-gradient(135deg,#0d9488,#0ea5e9_55%,#f59e0b)] text-white shadow-lg shadow-primary-900/20 hover:shadow-xl hover:saturate-110`}
                       >
                         <Plus size={16} /> Create Tournament
                       </button>
                       <button
                         onClick={() => setShowTemplates(true)}
-                        className={`${heroActionBase} border border-white/70 dark:border-slate-700/70 bg-white/72 dark:bg-slate-800/72 text-slate-700 dark:text-slate-200 hover:bg-white hover:border-slate-200 shadow-sm shadow-slate-900/5`}
+                        className={`${heroActionBase} border border-white/70 dark:border-slate-700/70 bg-white/60 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 hover:bg-white/90 hover:border-primary-200 shadow-sm shadow-slate-900/5 backdrop-blur`}
                       >
                         <LayoutTemplate size={16} /> Use Template
                       </button>
@@ -449,13 +449,13 @@ export function HomePage() {
                   )}
                   <button
                     onClick={() => navigate('/leaderboard')}
-                    className={`${heroActionBase} border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/88 dark:bg-amber-900/22 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/30 shadow-sm shadow-amber-200/25`}
+                    className={`${heroActionBase} border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/80 dark:bg-amber-900/25 text-amber-800 dark:text-amber-300 hover:bg-amber-100/90 dark:hover:bg-amber-900/30 shadow-sm shadow-amber-200/25 backdrop-blur`}
                   >
                     <Crown size={16} /> Hall of Fame
                   </button>
                   <button
                     onClick={() => navigate('/archives')}
-                    className={`${heroActionBase} border border-slate-200/80 dark:border-slate-700/70 bg-slate-50/88 dark:bg-slate-800/72 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/80 shadow-sm shadow-slate-900/5`}
+                    className={`${heroActionBase} border border-white/70 dark:border-slate-700/70 bg-white/60 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 hover:bg-white/85 dark:hover:bg-slate-700/80 shadow-sm shadow-slate-900/5 backdrop-blur`}
                   >
                     <Archive size={16} /> History
                   </button>
@@ -467,8 +467,8 @@ export function HomePage() {
                   onClick={() => navigate(`/tournament/${featured.id}`)}
                   className="w-full text-left group"
                 >
-                  <div className="relative overflow-hidden rounded-lg border border-slate-900/10 bg-slate-950/92 p-5 shadow-lg shadow-slate-950/20 transition-all group-hover:-translate-y-0.5 group-hover:shadow-xl dark:border-white/10 dark:bg-slate-900/92">
-                    <div className="absolute inset-x-0 top-0 h-1 bg-primary-400" />
+                  <div className="surface-glass surface-glass-dark relative overflow-hidden rounded-lg p-5 transition-all group-hover:-translate-y-0.5 group-hover:shadow-xl">
+                    <div className="accent-bar absolute inset-x-0 top-0" />
                     <div className="relative flex flex-col gap-4">
                       <div className="flex items-start justify-between gap-4">
                         <div className="flex items-center gap-2 flex-wrap">
@@ -509,8 +509,8 @@ export function HomePage() {
                   </div>
                 </button>
               ) : (
-                <div className="rounded-lg border border-dashed border-slate-300/80 bg-white/70 p-5 dark:border-slate-700/80 dark:bg-slate-900/55">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary-100 text-primary-600 dark:bg-primary-900/30 dark:text-primary-300">
+                <div className="surface-glass rounded-lg border-dashed p-5">
+                  <div className="icon-glass-muted flex h-11 w-11 items-center justify-center">
                     <Calendar size={20} />
                   </div>
                   <h3 className="mt-4 text-lg font-semibold text-slate-900 dark:text-slate-100">No spotlight tournament yet</h3>
@@ -545,10 +545,10 @@ export function HomePage() {
                   <button
                     key={t.id}
                     onClick={() => handleUseTemplate(t)}
-                    className={`${formPanel} text-left transition-all hover:-translate-y-0.5 hover:border-primary-300 dark:hover:border-primary-600 hover:bg-primary-50/40 dark:hover:bg-primary-900/16 group`}
+                    className={`${formPanel} text-left transition-all hover:-translate-y-0.5 hover:border-primary-300 dark:hover:border-primary-600 group`}
                   >
                     <div className="flex items-start gap-3">
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary-100 text-xl dark:bg-primary-900/30">
+                      <div className="icon-glass-muted flex h-11 w-11 shrink-0 items-center justify-center text-xl">
                         {t.icon}
                       </div>
                       <div className="min-w-0 flex-1">
@@ -560,10 +560,10 @@ export function HomePage() {
                       </div>
                     </div>
                     <div className="mt-4 flex flex-wrap gap-2 text-[11px]">
-                      <span className="rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">{t.settings.pointsPerSet} pts</span>
-                      <span className="rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">{t.settings.numberOfSets === 1 ? '1 set' : `Best of ${t.settings.numberOfSets}`}</span>
-                      <span className="rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">{t.numberOfCourts} courts</span>
-                      <span className="rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">{t.settings.numberOfGroups} groups</span>
+                      <span className="rounded-full bg-white/60 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">{t.settings.pointsPerSet} pts</span>
+                      <span className="rounded-full bg-white/60 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">{t.settings.numberOfSets === 1 ? '1 set' : `Best of ${t.settings.numberOfSets}`}</span>
+                      <span className="rounded-full bg-white/60 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">{t.numberOfCourts} courts</span>
+                      <span className="rounded-full bg-white/60 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">{t.settings.numberOfGroups} groups</span>
                     </div>
                   </button>
                 ))}
@@ -683,7 +683,7 @@ export function HomePage() {
                       placeholder="Type to search a venue or enter a custom one"
                     />
                     <div className="mt-3 flex flex-wrap gap-2 text-[11px]">
-                      <span className="inline-flex items-center rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">
+                      <span className="inline-flex items-center rounded-full bg-white/60 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">
                         {venue ? 'Venue captured' : 'Venue still optional'}
                       </span>
                       {venueLat !== undefined && venueLon !== undefined && (
@@ -712,14 +712,14 @@ export function HomePage() {
                             onClick={() => setEventMode(opt.value)}
                             className={`relative overflow-hidden rounded-lg border-2 p-5 text-left transition-all sm:p-6 ${
                               selected
-                                ? 'border-primary-500 bg-primary-50/80 shadow-md shadow-primary-900/10 dark:border-primary-400 dark:bg-primary-900/22'
-                                : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600 hover:-translate-y-0.5'
+                                ? 'border-primary-400 bg-primary-50/70 shadow-lg shadow-primary-900/10 dark:border-primary-400 dark:bg-primary-900/22'
+                                : 'border-white/70 dark:border-slate-700/70 bg-white/55 dark:bg-slate-800/60 hover:border-primary-200 dark:hover:border-primary-700 hover:-translate-y-0.5'
                             }`}
                           >
-                            <div className={`absolute inset-x-0 top-0 h-1 ${selected ? 'bg-primary-500' : 'bg-slate-200 dark:bg-slate-700'}`} />
+                            <div className={`absolute inset-x-0 top-0 h-1 ${selected ? 'accent-bar' : 'bg-white/60 dark:bg-slate-700'}`} />
                             <div className="relative flex h-full flex-col">
                               <div className="flex items-start gap-3">
-                                <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg ${selected ? 'bg-primary-600 text-white' : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-400'}`}>
+                                <span className={`flex h-12 w-12 shrink-0 items-center justify-center ${selected ? 'icon-glass' : 'icon-glass-muted'}`}>
                                   <opt.icon size={20} />
                                 </span>
                                 <div className="min-w-0 flex-1">
@@ -768,10 +768,10 @@ export function HomePage() {
                             }}
                             className={`relative min-h-[8.25rem] overflow-hidden rounded-lg border-2 p-4 text-left transition-all ${
                               disabled
-                                ? 'cursor-not-allowed border-slate-200 bg-slate-50/72 opacity-70 dark:border-slate-700 dark:bg-slate-800/48'
+                                ? 'cursor-not-allowed border-slate-200 bg-white/45 opacity-70 dark:border-slate-700 dark:bg-slate-800/50'
                                 : selected
-                                ? 'border-primary-500 bg-primary-50/86 shadow-md shadow-primary-900/10 dark:border-primary-400 dark:bg-primary-900/22'
-                                : 'border-slate-200 bg-white/88 hover:-translate-y-0.5 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800/76 dark:hover:border-slate-600'
+                                ? 'border-primary-400 bg-primary-50/75 shadow-lg shadow-primary-900/10 dark:border-primary-400 dark:bg-primary-900/22'
+                                : 'border-white/70 bg-white/55 hover:-translate-y-0.5 hover:border-primary-200 dark:border-slate-700/70 dark:bg-slate-800/60 dark:hover:border-primary-700'
                             }`}
                           >
                             {meta.recommended && (
@@ -781,7 +781,7 @@ export function HomePage() {
                               <span className="absolute right-3 top-3 rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-bold text-slate-600 dark:bg-slate-700 dark:text-slate-300">Not ready</span>
                             )}
                             <div className="flex items-start gap-3">
-                              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${selected ? 'bg-primary-600 text-white' : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300'}`}>
+                              <span className={`flex h-10 w-10 shrink-0 items-center justify-center ${selected ? 'icon-glass' : 'icon-glass-muted'}`}>
                                 <Icon size={18} />
                               </span>
                               <div className="min-w-0 pr-16">
@@ -851,7 +851,7 @@ export function HomePage() {
                         <p className={sectionEyebrow}>Court Setup</p>
                         <h3 className="mt-3 text-sm font-semibold text-slate-800 dark:text-slate-100">Prepare courts before scheduling</h3>
                       </div>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-[11px] font-semibold text-slate-600 dark:bg-slate-700/70 dark:text-slate-300">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-white/60 px-3 py-1 text-[11px] font-semibold text-slate-600 dark:bg-slate-700/70 dark:text-slate-300">
                         <Grid3X3 size={12} /> {createCourtCount} court{createCourtCount === 1 ? '' : 's'}
                       </span>
                     </div>
@@ -905,8 +905,8 @@ export function HomePage() {
                 </div>
 
                 <div className="space-y-4 xl:sticky xl:top-24 xl:self-start">
-                  <div className="relative overflow-hidden rounded-lg border border-slate-900/10 bg-slate-950/94 shadow-lg shadow-slate-950/20 dark:border-white/10 dark:bg-slate-900/92">
-                    <div className="absolute inset-x-0 top-0 h-1 bg-primary-400" />
+                  <div className="surface-glass surface-glass-dark relative overflow-hidden rounded-lg">
+                    <div className="accent-bar absolute inset-x-0 top-0" />
                     <div className="relative p-5 sm:p-6">
                       <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-sky-300">Ready to Create</p>
                       <h3 className="mt-3 text-2xl font-bold text-white break-words">{name.trim() || 'Your next tournament'}</h3>
@@ -986,22 +986,22 @@ export function HomePage() {
                     </div>
                   </div>
 
-                  <div className="rounded-lg border border-slate-200/80 bg-white/90 p-4 shadow-sm shadow-slate-900/5 dark:border-slate-700/70 dark:bg-slate-800/72">
+                  <div className="surface-glass rounded-lg p-4">
                     <p className={sectionEyebrow}>What Happens Next</p>
                     <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
                       After this blueprint is saved, you’ll move into Teams for registration. Groups and Knockout stay separate and unlock when the previous stage is ready.
                     </p>
                     <div className="mt-4 flex flex-wrap gap-2 text-[11px]">
-                      <span className="rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">Teams</span>
-                      <span className="rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">Groups</span>
-                      <span className="rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">Knockout</span>
-                      <span className="rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">Advanced Settings</span>
+                      <span className="rounded-full bg-white/60 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">Teams</span>
+                      <span className="rounded-full bg-white/60 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">Groups</span>
+                      <span className="rounded-full bg-white/60 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">Knockout</span>
+                      <span className="rounded-full bg-white/60 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">Advanced Settings</span>
                     </div>
                   </div>
                 </div>
               </div>
 
-              <div className="mt-6 rounded-lg border border-slate-200/80 bg-white/80 p-4 dark:border-slate-700/60 dark:bg-slate-900/55 sm:p-5">
+              <div className="surface-glass mt-6 rounded-lg p-4 sm:p-5">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <p className="text-sm text-slate-500 dark:text-slate-400">
                     Create now, then add teams and generate groups in their own focused steps.
@@ -1026,7 +1026,7 @@ export function HomePage() {
         )}
 
         {list.length > 0 && (
-          <section className="rounded-lg border border-slate-200/80 bg-white/90 p-4 shadow-lg shadow-slate-950/10 backdrop-blur-xl dark:border-slate-700/70 dark:bg-slate-900/80 sm:p-6">
+          <section className="surface-glass surface-glass-strong rounded-lg p-4 sm:p-6">
             <div className="flex flex-col gap-4 mb-5">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
                 <div>
@@ -1035,7 +1035,7 @@ export function HomePage() {
                   <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{listSummary}</p>
                 </div>
               </div>
-              <div className="rounded-lg border border-slate-200/80 bg-white/95 p-3 shadow-sm shadow-slate-900/5 dark:border-slate-700/70 dark:bg-slate-800/70">
+              <div className="surface-glass rounded-lg p-3">
                 <div className="flex flex-col sm:flex-row gap-3">
                   <div className="relative flex-1">
                     <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
@@ -1043,7 +1043,7 @@ export function HomePage() {
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
                       placeholder="Search tournaments..."
-                      className="w-full rounded-lg border border-slate-200 bg-white/95 py-2.5 pl-9 pr-3 text-sm outline-none transition-all focus:border-primary-500 focus:ring-2 focus:ring-primary-200 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
+                      className="w-full rounded-lg border border-white/70 bg-white/72 py-2.5 pl-9 pr-3 text-sm outline-none backdrop-blur transition-all focus:border-primary-500 focus:ring-2 focus:ring-primary-200 dark:border-slate-700/70 dark:bg-slate-900/72 dark:text-slate-100"
                     />
                   </div>
                   <div className="flex gap-1.5 overflow-x-auto">
@@ -1053,8 +1053,8 @@ export function HomePage() {
                         onClick={() => setStatusFilter(f.key)}
                         className={`rounded-lg px-3 py-2 text-xs font-medium whitespace-nowrap transition-all ${
                           statusFilter === f.key
-                            ? 'bg-slate-900 text-white shadow-sm'
-                            : 'bg-slate-100/90 text-slate-600 hover:bg-slate-200 dark:bg-slate-700/80 dark:text-slate-300 dark:hover:bg-slate-600/90'
+                            ? 'bg-[linear-gradient(135deg,#0d9488,#0ea5e9_58%,#f59e0b)] text-white shadow-sm'
+                            : 'bg-white/60 text-slate-600 hover:bg-white/85 dark:bg-slate-700/70 dark:text-slate-300 dark:hover:bg-slate-600/90'
                         }`}
                       >
                         {f.label}
@@ -1069,7 +1069,7 @@ export function HomePage() {
               {filtered.length === 0 ? (
                 <EmptyState icon={Search} title="No tournaments found" description="Try adjusting your search or filter criteria." />
               ) : filtered.map((t) => (
-                <Card key={t.id} className="group cursor-pointer transition-all hover:border-primary-300 hover:shadow-md dark:hover:border-primary-700" padding={false}>
+                <Card key={t.id} className="group cursor-pointer transition-all hover:-translate-y-0.5 hover:border-primary-300 hover:shadow-xl dark:hover:border-primary-700" padding={false}>
                   <div
                     role="button"
                     tabIndex={0}
@@ -1085,12 +1085,12 @@ export function HomePage() {
                   >
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                       <div className="min-w-0 flex flex-1 items-start gap-3">
-                        <div className={`mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${
+                        <div className={`mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center ${
                           t.status === 'completed'
-                            ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-300'
+                            ? 'icon-glass-success'
                             : t.status === 'group_stage' || t.status === 'knockout'
-                              ? 'bg-primary-100 text-primary-600 dark:bg-primary-900/30 dark:text-primary-300'
-                              : 'bg-amber-100 text-amber-600 dark:bg-amber-900/30 dark:text-amber-300'
+                              ? 'icon-glass-purple'
+                              : 'icon-glass-warning'
                         }`}>
                           {t.status === 'completed' ? <Trophy size={18} /> : t.status === 'group_stage' || t.status === 'knockout' ? <Activity size={18} /> : <Calendar size={18} />}
                         </div>
@@ -1111,12 +1111,12 @@ export function HomePage() {
 
                           <div className="mt-3 flex flex-wrap gap-2">
                             {t.venue && (
-                              <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-[11px] text-slate-600 dark:text-slate-300">
+                              <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-white/60 dark:bg-slate-700/70 px-2.5 py-1 text-[11px] text-slate-600 dark:text-slate-300">
                                 <MapPin size={12} className="shrink-0 text-primary-500" />
                                 <span className="min-w-0 break-words">{t.venue}</span>
                               </span>
                             )}
-                            <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-[11px] text-slate-600 dark:text-slate-300">
+                            <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-white/60 dark:bg-slate-700/70 px-2.5 py-1 text-[11px] text-slate-600 dark:text-slate-300">
                               <Calendar size={12} className="shrink-0 text-primary-500" />
                               <span className="min-w-0 break-words">{formatDateRange(t.startsAt, t.endsAt, t.date) || formatDate(t.date)}</span>
                             </span>
