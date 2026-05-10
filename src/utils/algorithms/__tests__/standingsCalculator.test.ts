@@ -62,6 +62,52 @@ describe('calculateGroupStandings', () => {
     expect(standings[1].qualified).toBe(false);
   });
 
+  it('counts recorded forfeit sets and points in group standings', () => {
+    const standings = calculateGroupStandings(
+      ['a', 'b'],
+      [makeMatch({
+        id: 'm-forfeit',
+        pair1Id: 'a',
+        pair2Id: 'b',
+        status: 'forfeit',
+        score: {
+          sets: [
+            { pair1Points: 21, pair2Points: 0, isComplete: true, winnerId: 'a' },
+            { pair1Points: 21, pair2Points: 0, isComplete: true, winnerId: 'a' },
+          ],
+          setsWonByPair1: 2,
+          setsWonByPair2: 0,
+          totalPointsPair1: 42,
+          totalPointsPair2: 0,
+          winnerId: 'a',
+          isComplete: true,
+        },
+      })],
+      pairNames,
+      1
+    );
+
+    const teamA = standings.find((standing) => standing.pairId === 'a');
+    const teamB = standings.find((standing) => standing.pairId === 'b');
+
+    expect(teamA).toMatchObject({
+      played: 1,
+      wins: 1,
+      setsWon: 2,
+      pointsFor: 42,
+      pointsAgainst: 0,
+      pointDifference: 42,
+    });
+    expect(teamB).toMatchObject({
+      played: 1,
+      losses: 1,
+      setsLost: 2,
+      pointsFor: 0,
+      pointsAgainst: 42,
+      pointDifference: -42,
+    });
+  });
+
   it('uses tiebreakers: set difference then point difference', () => {
     const matches: Match[] = [
       makeMatch({ id: 'm1', pair1Id: 'a', pair2Id: 'b', score: { sets: [], setsWonByPair1: 2, setsWonByPair2: 1, totalPointsPair1: 60, totalPointsPair2: 55, winnerId: 'a', isComplete: true } }),

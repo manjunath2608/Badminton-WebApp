@@ -125,17 +125,26 @@ export function calculateGroupStandings(
       s1.played++;
       s2.played++;
 
+      s1.pointsFor += match.score.totalPointsPair1;
+      s1.pointsAgainst += match.score.totalPointsPair2;
+      s2.pointsFor += match.score.totalPointsPair2;
+      s2.pointsAgainst += match.score.totalPointsPair1;
+
       if (match.status === 'forfeit') {
+        const setsWonByPair1 = match.score.setsWonByPair1 || (match.score.winnerId === match.pair1Id ? 2 : 0);
+        const setsWonByPair2 = match.score.setsWonByPair2 || (match.score.winnerId === match.pair2Id ? 2 : 0);
+
+        s1.setsWon += setsWonByPair1;
+        s1.setsLost += setsWonByPair2;
+        s2.setsWon += setsWonByPair2;
+        s2.setsLost += setsWonByPair1;
+
         if (match.score.winnerId === match.pair1Id) {
           s1.wins++;
           s2.losses++;
-          s1.setsWon += 2;
-          s2.setsLost += 2;
-        } else {
+        } else if (match.score.winnerId === match.pair2Id) {
           s2.wins++;
           s1.losses++;
-          s2.setsWon += 2;
-          s1.setsLost += 2;
         }
         return;
       }
@@ -144,11 +153,6 @@ export function calculateGroupStandings(
       s1.setsLost += match.score.setsWonByPair2;
       s2.setsWon += match.score.setsWonByPair2;
       s2.setsLost += match.score.setsWonByPair1;
-
-      s1.pointsFor += match.score.totalPointsPair1;
-      s1.pointsAgainst += match.score.totalPointsPair2;
-      s2.pointsFor += match.score.totalPointsPair2;
-      s2.pointsAgainst += match.score.totalPointsPair1;
 
       if (match.score.winnerId === match.pair1Id) {
         s1.wins++;

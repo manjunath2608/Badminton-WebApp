@@ -75,6 +75,10 @@ export const useMatchStore = create<MatchState>()(
         set((state) => {
           const updated = { ...state.matches };
           matches.forEach((m) => {
+            if (m.pair1Id && m.pair2Id && m.pair1Id === m.pair2Id) {
+              console.error('Cannot create match: pair1 and pair2 are the same');
+              return;
+            }
             updated[m.id] = m;
           });
           return { matches: updated };

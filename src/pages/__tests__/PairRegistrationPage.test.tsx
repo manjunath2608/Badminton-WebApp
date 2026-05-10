@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
 import { PairRegistrationPage } from '../PairRegistrationPage';
@@ -87,6 +87,7 @@ function renderRegistrationPage(tournament: Tournament, role?: UserRole) {
     <MemoryRouter initialEntries={[`/tournament/${tournament.id}/registration`]}>
       <Routes>
         <Route path="/tournament/:id/registration" element={<PairRegistrationPage />} />
+        <Route path="/tournament/:id/knockout" element={<div>Knockout Route</div>} />
       </Routes>
     </MemoryRouter>
   );
@@ -161,5 +162,23 @@ describe('PairRegistrationPage', () => {
     expect(screen.getByRole('button', { name: /Auto Seed/i })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Shuffle/i })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Proceed to Group Stage/i })).toBeTruthy();
+  });
+
+  it('lets editors advance single-elimination tournaments directly to knockout with two teams', () => {
+    const tournament = makeTournament({ format: 'single_elimination' });
+    usePairStore.setState({
+      pairs: {
+        p1: makePair({ id: 'p1', tournamentId: tournament.id, teamName: 'Alpha' }),
+        p2: makePair({ id: 'p2', tournamentId: tournament.id, teamName: 'Bravo' }),
+      },
+    });
+
+    renderRegistrationPage(tournament, 'editor');
+
+    expect(screen.queryByRole('button', { name: /Proceed to Group Stage/i })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Proceed to Knockout/i }));
+
+    expect(useTournamentStore.getState().tournaments[tournament.id].status).toBe('knockout');
+    expect(screen.getByText('Knockout Route')).toBeTruthy();
   });
 });

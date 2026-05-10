@@ -48,6 +48,19 @@ describe('matchStore', () => {
     consoleSpy.mockRestore();
   });
 
+  it('rejects self-pair matches when adding in bulk', () => {
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    useMatchStore.getState().addMatches([
+      createTestMatch({ id: 'm-valid', pair1Id: 'a', pair2Id: 'b' }),
+      createTestMatch({ id: 'm-self-bulk', pair1Id: 'same', pair2Id: 'same' }),
+    ]);
+
+    expect(useMatchStore.getState().matches['m-valid']).toBeDefined();
+    expect(useMatchStore.getState().matches['m-self-bulk']).toBeUndefined();
+    expect(consoleSpy).toHaveBeenCalledWith('Cannot create match: pair1 and pair2 are the same');
+    consoleSpy.mockRestore();
+  });
+
   it('adds multiple matches', () => {
     const matches = [
       createTestMatch({ id: 'm1', pair1Id: 'a', pair2Id: 'b' }),

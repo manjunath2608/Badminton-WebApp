@@ -32,7 +32,7 @@ export function PairRegistrationPage() {
   const setStatus = useTournamentStore((s) => s.setTournamentStatus);
   const pairs = useMemo(() => getActivePairsForTournament(pairsRecord, tid || ''), [pairsRecord, tid]);
   const addToast = useToastStore((s) => s.addToast);
-  const { canManageTeams, canManageGroups, canEditSettings } = usePermissions();
+  const { canManageTeams, canManageGroups, canManageKnockout, canEditSettings } = usePermissions();
   const [showForm, setShowForm] = useState(false);
   const [teamName, setTeamName] = useState('');
   const [p1, setP1] = useState(''); const [p2, setP2] = useState('');
@@ -67,6 +67,8 @@ export function PairRegistrationPage() {
 
   const checkedInCount = pairs.filter((pair) => pair.checkedIn).length;
   const needsCategorySetup = tournament.eventMode === 'tourny_style' && !tournament.childTournamentIds?.length;
+  const minimumTeams = tournament.format === 'single_elimination' ? 2 : 4;
+  const canProceed = tournament.format === 'single_elimination' ? canManageKnockout : canManageGroups;
 
   const handleAdd = () => {
     if (!canManageTeams) return;
@@ -153,6 +155,13 @@ export function PairRegistrationPage() {
   };
 
   const handleProceed = () => {
+    if (pairs.length < minimumTeams) return;
+    if (tournament.format === 'single_elimination') {
+      if (!canManageKnockout) return;
+      if (tournament.status === 'registration' || tournament.status === 'setup') setStatus(tid, 'knockout');
+      navigate(`/tournament/${tid}/knockout`);
+      return;
+    }
     if (!canManageGroups) return;
     if (tournament.status === 'registration' || tournament.status === 'setup') setStatus(tid, 'group_stage');
     navigate(`/tournament/${tid}/groups`);
@@ -306,10 +315,12 @@ export function PairRegistrationPage() {
                   ))}
                 </div>
               </Card>
-              {pairs.length >= 4 && canManageGroups && (
+              {pairs.length >= minimumTeams && canProceed && (
                 <div className="flex items-center gap-4">
-                  <Button onClick={handleProceed} size="lg">Proceed to Group Stage →</Button>
-                  <span className="text-sm text-slate-500 dark:text-slate-400">{checkedInCount}/{pairs.length} pairs checked in</span>
+                  <Button onClick={handleProceed} size="lg">
+                    {tournament.format === 'single_elimination' ? 'Proceed to Knockout →' : 'Proceed to Group Stage →'}
+                  </Button>
+                  <span className="text-sm text-slate-500 dark:text-slate-400">{checkedInCount}/{pairs.length} teams checked in</span>
                 </div>
               )}
             </>

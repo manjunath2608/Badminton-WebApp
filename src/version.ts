@@ -1,6 +1,16 @@
-export const APP_VERSION = '9.6.1';
-export const BUILD_DATE = '2026-05-03';
+export const APP_VERSION = '9.6.2';
+export const BUILD_DATE = '2026-05-10';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '9.6.2',
+    date: '2026-05-10',
+    changes: [
+      'Single-elimination registration now advances directly to Knockout once two teams are registered',
+      'Group standings now include recorded walkover/forfeit set and point totals so tiebreakers match saved scores',
+      'Bulk match creation now rejects self-pair matches to prevent corrupt generated schedules',
+      'Knockout generation now refuses to create a second bracket when bracket or knockout match data already exists',
+    ],
+  },
   {
     version: '9.6.1',
     date: '2026-05-03',

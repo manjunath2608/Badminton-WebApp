@@ -334,6 +334,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
 
   const handleGenerate = useCallback(() => {
     if (!tournament) return;
+    if (generating) return;
     if (!canManageKnockout) {
       addToast({ type: 'error', message: 'Only owners, admins, or editors can generate knockout brackets.' });
       return;
@@ -341,6 +342,14 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     const gate = getKnockoutStageGate(tournament, groups, allTournamentMatches, pairs, knockoutAdvancersPerGroup);
     if (!gate.allowed) {
       addToast({ type: 'error', message: gate.reason || 'Finish the previous stage first' });
+      return;
+    }
+    if (bracket || normalizeBracket(tournament.knockoutBracket, tournamentId)) {
+      addToast({ type: 'error', message: 'A knockout bracket already exists for this tournament.' });
+      return;
+    }
+    if (allTournamentMatches.some((match) => match.stage !== 'group')) {
+      addToast({ type: 'error', message: 'Knockout matches already exist. Resolve or reset them before generating a new bracket.' });
       return;
     }
 
@@ -378,7 +387,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
         setGenerating(false);
       }
     }, 50);
-  }, [tournamentId, tournament, pairs, groups, allTournamentMatches, pairNames, knockoutAdvancersPerGroup, getMatchesByGroup, addMatches, addToast, updateTournament, canManageKnockout]);
+  }, [tournamentId, tournament, pairs, groups, allTournamentMatches, pairNames, knockoutAdvancersPerGroup, getMatchesByGroup, addMatches, addToast, updateTournament, canManageKnockout, bracket, generating]);
 
   const openScoring = (mid: string) => {
     const m = getMatch(mid);
@@ -544,7 +553,9 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
         <PageHeader
           eyebrow="Finals"
           title="Knockout Stage"
-          description="Generate the elimination bracket from group standings when the field is ready."
+          description={tournament.format === 'single_elimination'
+            ? 'Generate the elimination bracket directly from registered teams when the field is ready.'
+            : 'Generate the elimination bracket from group standings when the field is ready.'}
           icon={Trophy}
         />
         <Card className="text-center py-12">
@@ -553,16 +564,24 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
           </div>
           <h3 className="text-lg font-semibold text-slate-800 dark:text-slate-200 mb-2">Ready to Generate Bracket</h3>
           <p className="text-slate-500 dark:text-slate-400 mb-6 max-w-md mx-auto text-sm">
-            Generate the knockout bracket from group stage results.
-            {knockoutAdvancersPerGroup >= 2
-              ? ` Top ${knockoutAdvancersPerGroup} teams from each group will advance to the quarter-finals.`
-              : ' Top team from each group will advance.'}
+            {tournament.format === 'single_elimination'
+              ? 'Generate a direct knockout bracket for all registered teams.'
+              : (
+                <>
+                  Generate the knockout bracket from group stage results.
+                  {knockoutAdvancersPerGroup >= 2
+                    ? ` Top ${knockoutAdvancersPerGroup} teams from each group will advance to the quarter-finals.`
+                    : ' Top team from each group will advance.'}
+                </>
+              )}
           </p>
           {canManageKnockout ? (
             <Button onClick={() => setConfirmAction({
               action: handleGenerate,
               title: 'Generate Knockout Bracket',
-              message: knockoutAdvancersPerGroup >= 2
+              message: tournament.format === 'single_elimination'
+                ? 'This will seed all registered teams into a direct elimination bracket.'
+                : knockoutAdvancersPerGroup >= 2
                 ? `This will create a Super 8 knockout bracket. Top ${knockoutAdvancersPerGroup} teams from each group advance to quarter-finals → semi-finals → final.`
                 : 'This will create the knockout bracket from group stage results. Top teams from each group will advance to the elimination rounds.',
             })} size="lg" loading={generating}>
