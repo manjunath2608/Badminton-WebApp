@@ -353,8 +353,8 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
       addToast({ type: 'error', message: 'A knockout bracket already exists for this tournament.' });
       return;
     }
-    if (allTournamentMatches.some((match) => match.stage !== 'group')) {
-      addToast({ type: 'error', message: 'Knockout matches already exist. Resolve or reset them before generating a new bracket.' });
+    if (getKnockoutMatchIds(allTournamentMatches).length > 0) {
+      addToast({ type: 'error', message: 'Old knockout records exist. Use Reset Old Finals before generating a new bracket.' });
       return;
     }
     if (tournament.format === 'single_elimination' && competingPairs.length < 2) {
@@ -618,6 +618,9 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
 
   /* ─── Empty State ─── */
   if (!bracket) {
+    const staleKnockoutMatchCount = getKnockoutMatchIds(allTournamentMatches).length;
+    const hasStaleKnockoutMatches = staleKnockoutMatchCount > 0;
+
     return (
       <div className="space-y-6 animate-fadeIn">
         <PageHeader
@@ -632,9 +635,13 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
           <div className="w-16 h-16 bg-purple-100 dark:bg-purple-900/40 rounded-2xl flex items-center justify-center mx-auto mb-5">
             <Trophy size={32} className="text-purple-500 dark:text-purple-400" />
           </div>
-          <h3 className="text-lg font-semibold text-slate-800 dark:text-slate-200 mb-2">Ready to Generate Bracket</h3>
+          <h3 className="text-lg font-semibold text-slate-800 dark:text-slate-200 mb-2">
+            {hasStaleKnockoutMatches ? 'Old Finals Need Reset' : 'Ready to Generate Bracket'}
+          </h3>
           <p className="text-slate-500 dark:text-slate-400 mb-6 max-w-md mx-auto text-sm">
-            {tournament.format === 'single_elimination'
+            {hasStaleKnockoutMatches
+              ? `${staleKnockoutMatchCount} old knockout match record${staleKnockoutMatchCount === 1 ? '' : 's'} still exist for this tournament, but no bracket is attached. Reset old finals to regenerate cleanly from the current group results.`
+              : tournament.format === 'single_elimination'
               ? 'Generate a direct knockout bracket for all registered teams.'
               : (
                 <>
@@ -646,17 +653,23 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
               )}
           </p>
           {canManageKnockout ? (
-            <Button onClick={() => setConfirmAction({
-              action: handleGenerate,
-              title: 'Generate Knockout Bracket',
-              message: tournament.format === 'single_elimination'
-                ? 'This will seed all registered teams into a direct elimination bracket.'
-                : knockoutAdvancersPerGroup >= 2
-                ? `This will create a Super 8 knockout bracket. Top ${knockoutAdvancersPerGroup} teams from each group advance to quarter-finals → semi-finals → final.`
-                : 'This will create the knockout bracket from group stage results. Top teams from each group will advance to the elimination rounds.',
-            })} size="lg" loading={generating}>
-              <Trophy size={18} /> Generate Bracket
-            </Button>
+            hasStaleKnockoutMatches ? (
+              <Button variant="secondary" onClick={requestResetKnockoutStage} size="lg">
+                <RotateCcw size={18} /> Reset Old Finals
+              </Button>
+            ) : (
+              <Button onClick={() => setConfirmAction({
+                action: handleGenerate,
+                title: 'Generate Knockout Bracket',
+                message: tournament.format === 'single_elimination'
+                  ? 'This will seed all registered teams into a direct elimination bracket.'
+                  : knockoutAdvancersPerGroup >= 2
+                  ? `This will create a Super 8 knockout bracket. Top ${knockoutAdvancersPerGroup} teams from each group advance to quarter-finals → semi-finals → final.`
+                  : 'This will create the knockout bracket from group stage results. Top teams from each group will advance to the elimination rounds.',
+              })} size="lg" loading={generating}>
+                <Trophy size={18} /> Generate Bracket
+              </Button>
+            )
           ) : (
             <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
               Waiting for an owner, admin, or editor to generate the bracket.

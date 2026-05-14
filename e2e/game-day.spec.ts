@@ -13,6 +13,19 @@ function emptyScore() {
   };
 }
 
+function completedScore(pair1Id: string, pair2Id: string, pair1Points = 21, pair2Points = 10) {
+  const winnerId = pair1Points > pair2Points ? pair1Id : pair2Id;
+  return {
+    sets: [{ pair1Points, pair2Points, isComplete: true, winnerId }],
+    setsWonByPair1: winnerId === pair1Id ? 1 : 0,
+    setsWonByPair2: winnerId === pair2Id ? 1 : 0,
+    totalPointsPair1: pair1Points,
+    totalPointsPair2: pair2Points,
+    winnerId,
+    isComplete: true,
+  };
+}
+
 function pair(id: string, teamName: string, tournamentId: string) {
   return {
     id,
@@ -247,5 +260,42 @@ test('completes a knockout final and shows the podium', async ({ page }) => {
 
   await expect(page.getByText('Tournament Complete')).toBeVisible();
   await expect(page.getByText('Winners Podium')).toBeVisible();
+  await expect(page.getByText('Alpha').first()).toBeVisible();
+});
+
+test('repairs orphan knockout records before regenerating a bracket', async ({ page }) => {
+  const seed = groupStageSeed();
+  seed.tournaments[seed.activeTournamentId] = {
+    ...seed.tournaments[seed.activeTournamentId],
+    status: 'knockout',
+  };
+  seed.matches['m-group-1'] = {
+    ...seed.matches['m-group-1'],
+    score: completedScore('p1', 'p2'),
+    status: 'completed',
+    completedAt: now,
+  };
+  seed.matches['m-orphan-final'] = {
+    id: 'm-orphan-final',
+    tournamentId: seed.activeTournamentId,
+    pair1Id: 'p1',
+    pair2Id: 'p2',
+    score: emptyScore(),
+    status: 'scheduled',
+    stage: 'final',
+    createdAt: now,
+  };
+  await seedStores(page, seed);
+
+  await page.goto(`/#/tournament/${seed.activeTournamentId}/knockout`);
+  await expect(page.getByText('Old Finals Need Reset')).toBeVisible();
+  await page.getByRole('button', { name: /Reset Old Finals/i }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+
+  await expect(page.getByText('Ready to Generate Bracket')).toBeVisible();
+  await page.getByRole('button', { name: /^Generate Bracket$/ }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+
+  await expect(page.getByText('Road to the final')).toBeVisible();
   await expect(page.getByText('Alpha').first()).toBeVisible();
 });

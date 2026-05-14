@@ -1,6 +1,14 @@
-export const APP_VERSION = '10.0';
+export const APP_VERSION = '10.0.1';
 export const BUILD_DATE = '2026-05-14';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '10.0.1',
+    date: '2026-05-14',
+    changes: [
+      'Existing tournaments with orphan knockout records now show a Reset Old Finals repair action before regenerating a bracket',
+      'Added an E2E regression covering stale hidden knockout matches with no attached bracket',
+    ],
+  },
   {
     version: '10.0',
     date: '2026-05-14',
