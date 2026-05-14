@@ -9,7 +9,7 @@ import { formatTournamentStatus } from '../utils/formatters';
 import { TournamentStepper } from './TournamentStepper';
 import { ToastContainer } from './common/Toast';
 import { BottomNav } from './BottomNav';
-import { SyncStatusIndicator, getSyncStatusLabel } from './SyncStatusIndicator';
+import { SyncStatusIndicator } from './SyncStatusIndicator';
 import { NotificationBell } from './NotificationBell';
 import { useSyncStatus } from './FirebaseSyncProvider';
 import { useAuth } from './AuthContext';
@@ -21,6 +21,7 @@ import { CategorySwitcher } from './CategorySwitcher';
 import { AppBackground } from './AppBackground';
 import { deriveTournamentStatus, shouldSyncDerivedTournamentStatus } from '../utils/tournamentProgress';
 import { getKnockoutStageGate } from '../utils/tournamentStageGates';
+import { getSyncStatusLabel } from '../utils/syncStatus';
 import type { TournamentStatus } from '../types';
 
 type NavItem = { to: string; label: string; icon: LucideIcon; adminOnly?: boolean; shareOnly?: boolean };

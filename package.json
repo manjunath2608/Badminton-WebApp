@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "test": "vitest",
     "test:run": "vitest run",
-    "test:rules": "firebase emulators:exec --only database --project badminton-rules-test \"vitest run --config vitest.rules.config.ts\""
+    "test:rules": "firebase emulators:exec --only database --project badminton-rules-test \"vitest run --config vitest.rules.config.ts\"",
+    "test:live-rules": "node scripts/check-live-database-rules.mjs",
+    "test:full": "npm run lint && npm run test:run && npm run test:rules && npm run test:live-rules && npm run build"
   },
   "dependencies": {
     "date-fns": "^4.1.0",
