@@ -13,6 +13,10 @@ const statusConfig: Record<SyncStatus, { color: string; label: string; dot: stri
   offline: { color: 'text-slate-400 dark:text-slate-500', label: 'Local only', dot: 'bg-slate-400' },
 };
 
+export function getSyncStatusLabel(status: SyncStatus) {
+  return statusConfig[status].label;
+}
+
 export function SyncStatusIndicator({ status, compact = false }: SyncStatusIndicatorProps) {
   const config = statusConfig[status];
 

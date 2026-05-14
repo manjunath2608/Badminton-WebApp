@@ -9,7 +9,7 @@ import { formatTournamentStatus } from '../utils/formatters';
 import { TournamentStepper } from './TournamentStepper';
 import { ToastContainer } from './common/Toast';
 import { BottomNav } from './BottomNav';
-import { SyncStatusIndicator } from './SyncStatusIndicator';
+import { SyncStatusIndicator, getSyncStatusLabel } from './SyncStatusIndicator';
 import { NotificationBell } from './NotificationBell';
 import { useSyncStatus } from './FirebaseSyncProvider';
 import { useAuth } from './AuthContext';
@@ -54,6 +54,7 @@ export function Layout() {
   const matchesRecord = useMatchStore((s) => s.matches);
   const pairsRecord = usePairStore((s) => s.pairs);
   const syncStatus = useSyncStatus();
+  const syncStatusLabel = getSyncStatusLabel(syncStatus);
   const { user, appUser, signOut, isConfigured } = useAuth();
   const { canEditSettings, canShareTournament } = usePermissions();
 
@@ -291,7 +292,7 @@ export function Layout() {
           <div className="flex h-9 items-center justify-between gap-3 rounded-lg bg-white/60 px-3 shadow-sm shadow-slate-950/5 ring-1 ring-white/60 backdrop-blur dark:bg-slate-900/60 dark:ring-slate-800/80">
             <span className="inline-flex min-w-0 items-center gap-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
               <SyncStatusIndicator status={syncStatus} compact />
-              <span className="truncate">Sync</span>
+              <span className="truncate">{syncStatusLabel}</span>
             </span>
             <span className="shrink-0 text-[10px] font-semibold text-slate-400 dark:text-slate-500">v{APP_VERSION}</span>
           </div>

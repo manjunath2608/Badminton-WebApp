@@ -17,6 +17,9 @@ import {
 export type SyncStatus = 'disconnected' | 'syncing' | 'synced' | 'offline';
 export type SyncStoreKey = 'tournaments' | 'pairs' | 'matches' | 'groups' | 'courts' | 'scoreHistory' | 'announcements';
 
+const INITIAL_CONNECTION_GRACE_MS = 8000;
+const RECONNECT_GRACE_MS = 3000;
+
 interface FirebaseSyncOptions {
   enabled?: boolean;
   pendingAuth?: boolean;
@@ -272,13 +275,31 @@ export function useFirebaseSync({
       resetSyncedStores();
 
       let isConnected = false;
+      let hasConnected = false;
       let publicSnapshotLoaded = false;
+      let disconnectTimer: ReturnType<typeof setTimeout> | null = null;
+
+      const clearDisconnectTimer = () => {
+        if (disconnectTimer) {
+          clearTimeout(disconnectTimer);
+          disconnectTimer = null;
+        }
+      };
+
+      const waitForConnectionBeforeDisconnecting = () => {
+        clearDisconnectTimer();
+        setStatus('syncing');
+        disconnectTimer = setTimeout(() => {
+          if (!isConnected) setStatus('disconnected');
+        }, hasConnected ? RECONNECT_GRACE_MS : INITIAL_CONNECTION_GRACE_MS);
+      };
 
       const syncPublicStatus = () => {
         if (!isConnected) {
-          setStatus('disconnected');
+          waitForConnectionBeforeDisconnecting();
           return;
         }
+        clearDisconnectTimer();
         setStatus(publicSnapshotLoaded ? 'synced' : 'syncing');
       };
 
@@ -287,10 +308,12 @@ export function useFirebaseSync({
         connectedRef,
         (snap) => {
           isConnected = snap.val() === true;
+          if (isConnected) hasConnected = true;
           syncPublicStatus();
         },
         (err) => {
           console.error('Firebase connection status listener error:', err);
+          clearDisconnectTimer();
           setStatus('disconnected');
         }
       );
@@ -313,11 +336,13 @@ export function useFirebaseSync({
         },
         (err) => {
           console.error(`Firebase public listener error for ${publicTournamentId}:`, err);
+          clearDisconnectTimer();
           setStatus('disconnected');
         }
       );
 
       return () => {
+        clearDisconnectTimer();
         unsubscribeConnection();
         unsubscribePublicSnapshot();
         Object.values(debounceTimers.current).forEach(clearTimeout);
@@ -376,13 +401,31 @@ export function useFirebaseSync({
 
     const initialLoads = new Set<string>();
     let isConnected = false;
+    let hasConnected = false;
     let hasPublishedAfterInitialLoad = false;
+    let disconnectTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const clearDisconnectTimer = () => {
+      if (disconnectTimer) {
+        clearTimeout(disconnectTimer);
+        disconnectTimer = null;
+      }
+    };
+
+    const waitForConnectionBeforeDisconnecting = () => {
+      clearDisconnectTimer();
+      setStatus('syncing');
+      disconnectTimer = setTimeout(() => {
+        if (!isConnected) setStatus('disconnected');
+      }, hasConnected ? RECONNECT_GRACE_MS : INITIAL_CONNECTION_GRACE_MS);
+    };
 
     const syncStatusFromProgress = () => {
       if (!isConnected) {
-        setStatus('disconnected');
+        waitForConnectionBeforeDisconnecting();
         return;
       }
+      clearDisconnectTimer();
       setStatus(initialLoads.size === stores.length ? 'synced' : 'syncing');
     };
 
@@ -392,10 +435,12 @@ export function useFirebaseSync({
       connectedRef,
       (snap) => {
         isConnected = snap.val() === true;
+        if (isConnected) hasConnected = true;
         syncStatusFromProgress();
       },
       (err) => {
         console.error('Firebase connection status listener error:', err);
+        clearDisconnectTimer();
         setStatus('disconnected');
       }
     );
@@ -428,6 +473,7 @@ export function useFirebaseSync({
         },
         (err) => {
           console.error(`Firebase listener error for ${key}:`, err);
+          clearDisconnectTimer();
           setStatus('disconnected');
         }
       );
@@ -532,6 +578,7 @@ export function useFirebaseSync({
           .then(() => setStatus('synced'))
           .catch((err) => {
             console.error(`Firebase sync error for ${key}:`, err);
+            clearDisconnectTimer();
             setStatus('disconnected');
           });
       }, 300);
@@ -555,6 +602,7 @@ export function useFirebaseSync({
           .then(() => setStatus('synced'))
           .catch((err) => {
             console.error(`Firebase atomic child sync error for ${key}:`, err);
+            clearDisconnectTimer();
             setStatus('disconnected');
           });
       }, 300);
@@ -570,6 +618,7 @@ export function useFirebaseSync({
           .then(() => setStatus('synced'))
           .catch((err) => {
             console.error('Firebase public snapshot sync error:', err);
+            clearDisconnectTimer();
             setStatus('disconnected');
           });
       }, 300);
@@ -609,6 +658,7 @@ export function useFirebaseSync({
     }
 
     return () => {
+      clearDisconnectTimer();
       unsubscribers.forEach(fn => fn());
       storeUnsubscribers.forEach(fn => fn());
       Object.values(debounceTimers.current).forEach(clearTimeout);
