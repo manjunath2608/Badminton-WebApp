@@ -1,0 +1,251 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const now = '2026-05-14T08:00:00.000Z';
+
+function emptyScore() {
+  return {
+    sets: [],
+    setsWonByPair1: 0,
+    setsWonByPair2: 0,
+    totalPointsPair1: 0,
+    totalPointsPair2: 0,
+    isComplete: false,
+  };
+}
+
+function pair(id: string, teamName: string, tournamentId: string) {
+  return {
+    id,
+    teamName,
+    player1: { id: `${id}-p1`, name: `${teamName} One` },
+    player2: { id: `${id}-p2`, name: `${teamName} Two` },
+    tournamentId,
+    isActive: true,
+    checkedIn: true,
+    createdAt: now,
+  };
+}
+
+async function seedStores(page: Page, seed: {
+  activeTournamentId: string;
+  tournaments: Record<string, unknown>;
+  pairs: Record<string, unknown>;
+  matches?: Record<string, unknown>;
+  groups?: Record<string, unknown>;
+  courts?: Record<string, unknown>;
+}) {
+  await page.addInitScript((payload) => {
+    Object.keys(localStorage)
+      .filter((key) => key.startsWith('badminton-'))
+      .forEach((key) => localStorage.removeItem(key));
+
+    const wrap = (state: unknown) => JSON.stringify({ state, version: 0 });
+    localStorage.setItem('badminton-tournaments', wrap({
+      tournaments: payload.tournaments,
+      activeTournamentId: payload.activeTournamentId,
+    }));
+    localStorage.setItem('badminton-pairs', wrap({ pairs: payload.pairs }));
+    localStorage.setItem('badminton-matches', wrap({ matches: payload.matches || {} }));
+    localStorage.setItem('badminton-groups', wrap({ groups: payload.groups || {} }));
+    localStorage.setItem('badminton-courts', wrap({ courts: payload.courts || {} }));
+    localStorage.setItem('badminton-score-history', wrap({ events: {} }));
+    localStorage.setItem('badminton-announcements', wrap({ announcements: {} }));
+  }, seed);
+}
+
+function groupStageSeed() {
+  const tid = 't-e2e-group';
+  const tournaments = {
+    [tid]: {
+      id: tid,
+      name: 'Game Day E2E Group',
+      date: '2026-05-14',
+      startsAt: '2026-05-14T09:00:00',
+      endsAt: '2026-05-14T17:00:00',
+      venue: 'Kista Racket Center',
+      numberOfCourts: 1,
+      status: 'group_stage',
+      eventMode: 'shuttle_smashers',
+      format: 'pool_to_bracket',
+      settings: {
+        pointsPerSet: 21,
+        numberOfSets: 1,
+        deuceRule: 'standard',
+        pairsAdvancingPerGroup: 1,
+        thirdPlacePlayoff: true,
+        numberOfGroups: 1,
+        knockoutFormat: 'bracket',
+      },
+      createdAt: now,
+      updatedAt: now,
+    },
+  };
+  const pairs = {
+    p1: pair('p1', 'Alpha', tid),
+    p2: pair('p2', 'Bravo', tid),
+  };
+  return {
+    activeTournamentId: tid,
+    tournaments,
+    pairs,
+    groups: {
+      g1: {
+        id: 'g1',
+        tournamentId: tid,
+        name: 'A',
+        pairIds: ['p1', 'p2'],
+        matchIds: ['m-group-1'],
+        createdAt: now,
+      },
+    },
+    matches: {
+      'm-group-1': {
+        id: 'm-group-1',
+        tournamentId: tid,
+        pair1Id: 'p1',
+        pair2Id: 'p2',
+        score: emptyScore(),
+        status: 'scheduled',
+        stage: 'group',
+        groupId: 'g1',
+        courtId: 'c1',
+        createdAt: now,
+      },
+    },
+    courts: {
+      c1: {
+        id: 'c1',
+        tournamentId: tid,
+        name: 'Court 1',
+        status: 'available',
+        matchesPlayed: 0,
+      },
+    },
+  };
+}
+
+function completionSeed() {
+  const tid = 't-e2e-complete';
+  const tournaments = {
+    [tid]: {
+      id: tid,
+      name: 'Game Day E2E Finals',
+      date: '2026-05-14',
+      startsAt: '2026-05-14T09:00:00',
+      endsAt: '2026-05-14T17:00:00',
+      venue: 'Kista Racket Center',
+      numberOfCourts: 2,
+      status: 'knockout',
+      eventMode: 'shuttle_smashers',
+      format: 'single_elimination',
+      settings: {
+        pointsPerSet: 21,
+        numberOfSets: 1,
+        deuceRule: 'standard',
+        pairsAdvancingPerGroup: 1,
+        thirdPlacePlayoff: true,
+        numberOfGroups: 0,
+        knockoutFormat: 'bracket',
+      },
+      knockoutBracket: {
+        id: 'bracket-final',
+        tournamentId: tid,
+        createdAt: now,
+        slots: [{
+          id: 'slot-final',
+          stage: 'final',
+          position: 0,
+          pair1Id: 'p1',
+          pair2Id: 'p2',
+          matchId: 'm-final',
+        }],
+      },
+      createdAt: now,
+      updatedAt: now,
+    },
+  };
+  const pairs = {
+    p1: pair('p1', 'Alpha', tid),
+    p2: pair('p2', 'Bravo', tid),
+  };
+  return {
+    activeTournamentId: tid,
+    tournaments,
+    pairs,
+    matches: {
+      'm-final': {
+        id: 'm-final',
+        tournamentId: tid,
+        pair1Id: 'p1',
+        pair2Id: 'p2',
+        score: emptyScore(),
+        status: 'scheduled',
+        stage: 'final',
+        createdAt: now,
+      },
+    },
+    courts: {},
+  };
+}
+
+test('persists tournament state across reloads', async ({ page }) => {
+  const seed = groupStageSeed();
+  await seedStores(page, seed);
+
+  await page.goto(`/#/tournament/${seed.activeTournamentId}/dashboard`);
+  await expect(page.getByRole('heading', { name: 'Game Day E2E Group', level: 2 })).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Game Day E2E Group', level: 2 })).toBeVisible();
+  await expect(page.getByText('Alpha').first()).toBeVisible();
+});
+
+test('scores a live group match from a mobile viewport', async ({ page }) => {
+  const seed = groupStageSeed();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seedStores(page, seed);
+
+  await page.goto(`/#/tournament/${seed.activeTournamentId}/groups`);
+  await page.getByRole('button', { name: /Score/i }).first().click();
+
+  await page.getByLabel('Alpha Set 1 points').fill('21');
+  await page.getByLabel('Bravo Set 1 points').fill('10');
+  await page.getByRole('button', { name: 'Save Score' }).click();
+
+  await expect(page.getByText('1/1 matches completed').first()).toBeVisible();
+  await expect(page.getByRole('row', { name: /1 Alpha 1 0 \+11/ })).toBeVisible();
+});
+
+test('keeps seeded data usable through offline and recovery events', async ({ page, context }) => {
+  const seed = groupStageSeed();
+  await seedStores(page, seed);
+
+  await page.goto(`/#/tournament/${seed.activeTournamentId}/dashboard`);
+  await expect(page.getByRole('heading', { name: 'Game Day E2E Group', level: 2 })).toBeVisible();
+
+  await context.setOffline(true);
+  await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+  await expect(page.getByRole('heading', { name: 'Game Day E2E Group', level: 2 })).toBeVisible();
+
+  await context.setOffline(false);
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Game Day E2E Group', level: 2 })).toBeVisible();
+});
+
+test('completes a knockout final and shows the podium', async ({ page }) => {
+  const seed = completionSeed();
+  await seedStores(page, seed);
+
+  await page.goto(`/#/tournament/${seed.activeTournamentId}/knockout`);
+  await expect(page.getByText('Road to the final')).toBeVisible();
+  await page.getByRole('button', { name: /Enter Score/i }).click();
+
+  await page.getByLabel('Alpha Set 1 points').fill('21');
+  await page.getByLabel('Bravo Set 1 points').fill('12');
+  await page.getByRole('button', { name: 'Save Score' }).click();
+
+  await expect(page.getByText('Tournament Complete')).toBeVisible();
+  await expect(page.getByText('Winners Podium')).toBeVisible();
+  await expect(page.getByText('Alpha').first()).toBeVisible();
+});

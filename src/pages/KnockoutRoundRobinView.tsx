@@ -11,7 +11,7 @@ import { Badge } from '../components/common/Badge';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
 import { ScoringModal } from '../components/ScoringModal';
-import { Trophy, Play, CheckCircle, Crown, Eye, Swords, CalendarClock, Route, ListChecks } from 'lucide-react';
+import { Trophy, Play, CheckCircle, Crown, Eye, Swords, CalendarClock, Route, ListChecks, RotateCcw } from 'lucide-react';
 import { useToastStore } from '../stores/toastStore';
 import { usePermissions } from '../hooks/usePermissions';
 import { generateKnockoutRoundRobin } from '../utils/algorithms/knockoutRoundRobinGenerator';
@@ -25,6 +25,8 @@ import { Match, SetScore } from '../types';
 import { ensureArray } from '../utils/firebaseSanitize';
 import { getKnockoutStageGate } from '../utils/tournamentStageGates';
 import { getMatchScoreRevision } from '../utils/scoreRevision';
+import { getKnockoutMatchIds, hasManualKnockoutResults } from '../utils/knockoutMaintenance';
+import { getWithdrawnPairIds, removeWithdrawnFromStandings } from '../utils/tournamentEligibility';
 
 interface Props {
   tournamentId: string;
@@ -108,13 +110,16 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
   const tournament = useTournamentStore((s) => s.tournaments[tournamentId]);
   const parentTournament = useTournamentStore((s) => tournament?.parentTournamentId ? s.tournaments[tournament.parentTournamentId] : undefined);
   const setTournamentStatus = useTournamentStore((s) => s.setTournamentStatus);
+  const updateTournament = useTournamentStore((s) => s.updateTournament);
   const { getGroupsByTournament } = useGroupStore();
-  const { addMatches, getMatch, startMatch, completeMatch, getMatchesByGroup, getMatchesByStage, getMatchesByTournament } = useMatchStore();
+  const { addMatches, getMatch, startMatch, completeMatch, getMatchesByGroup, getMatchesByStage, getMatchesByTournament, deleteMatchesByIds } = useMatchStore();
   const { getPairsByTournament, getPair } = usePairStore();
   const getCourtsByTournament = useCourtStore((s) => s.getCourtsByTournament);
+  const clearStaleCourtAssignment = useCourtStore((s) => s.clearStaleCourtAssignment);
   const courts = getCourtsByTournament(tournamentId);
   const groups = getGroupsByTournament(tournamentId);
   const pairs = getPairsByTournament(tournamentId);
+  const withdrawnPairIds = useMemo(() => getWithdrawnPairIds(pairs), [pairs]);
   const allTournamentMatches = getMatchesByTournament(tournamentId);
   const addToast = useToastStore((s) => s.addToast);
   const { canEditScores, canManageKnockout } = usePermissions();
@@ -122,6 +127,7 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
   const [scoringId, setScoringId] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
   const [scoreErrors, setScoreErrors] = useState<string[]>([]);
+  const [confirmAction, setConfirmAction] = useState<{ action: () => void; title: string; message: string } | null>(null);
   const es = (): SetScore => ({ pair1Points: 0, pair2Points: 0, isComplete: false });
   const [sets, setSets] = useState<SetScore[]>([es()]);
   const [initialScoringSets, setInitialScoringSets] = useState<SetScore[]>([]);
@@ -154,6 +160,7 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
   // Get knockout round-robin matches
   const rrMatches = getMatchesByStage(tournamentId, 'knockout_round_robin')
     .sort((a, b) => (a.scheduledTime || '').localeCompare(b.scheduledTime || '') || (a.round || 0) - (b.round || 0));
+  const hasOtherKnockoutMatches = allTournamentMatches.some((match) => match.stage !== 'group' && match.stage !== 'knockout_round_robin');
   const getNextScoringMatchId = (excludeId?: string) => rrMatches
     .filter(match => match.id !== excludeId)
     .filter(match => match.status === 'scheduled' || match.status === 'in_progress')
@@ -170,6 +177,10 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
       addToast({ type: 'error', message: gate.reason || 'Finish the previous stage first' });
       return;
     }
+    if (hasOtherKnockoutMatches) {
+      addToast({ type: 'error', message: 'A different knockout format already has matches. Reset finals before generating a final pool.' });
+      return;
+    }
 
     setGenerating(true);
     setTimeout(() => {
@@ -178,11 +189,16 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
         const gn: string[] = [];
         groups.forEach(g => {
           const ms = getMatchesByGroup(g.id);
-          sbg.set(g.name, calculateGroupStandings(g.pairIds, ms, pairNames, knockoutAdvancersPerGroup));
+          const standings = calculateGroupStandings(g.pairIds, ms, pairNames, knockoutAdvancersPerGroup);
+          sbg.set(g.name, removeWithdrawnFromStandings(standings, withdrawnPairIds, knockoutAdvancersPerGroup));
           gn.push(g.name);
         });
         gn.sort();
         const matches = generateKnockoutRoundRobin(tournamentId, sbg, gn);
+        if (matches.length === 0) {
+          addToast({ type: 'error', message: 'At least 2 non-withdrawn teams must qualify before generating the final pool.' });
+          return;
+        }
         addMatches(matches);
         addToast({ type: 'success', message: `🎯 Knockout round-robin generated! ${matches.length} matches` });
       } catch (err) {
@@ -192,6 +208,32 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
         setGenerating(false);
       }
     }, 50);
+  };
+
+  const resetKnockoutRoundRobin = () => {
+    if (!canManageKnockout) return;
+    const knockoutMatchIds = getKnockoutMatchIds(allTournamentMatches);
+    allTournamentMatches
+      .filter((match) => knockoutMatchIds.includes(match.id) && match.courtId)
+      .forEach((match) => clearStaleCourtAssignment(match.courtId!));
+    deleteMatchesByIds(knockoutMatchIds);
+    updateTournament(tournamentId, { knockoutBracket: undefined });
+    if (tournament.status === 'completed') setTournamentStatus(tournamentId, 'knockout');
+    setScoringId(null);
+    setScoringBaseRevision(null);
+    setInitialScoringSets([]);
+    addToast({ type: 'warning', message: 'Knockout round-robin reset. Generate finals again when ready.' });
+  };
+
+  const requestResetKnockoutRoundRobin = () => {
+    const hasResults = hasManualKnockoutResults(allTournamentMatches);
+    setConfirmAction({
+      action: resetKnockoutRoundRobin,
+      title: hasResults ? 'Reset Final-Pool Results?' : 'Reset Final Pool?',
+      message: hasResults
+        ? 'This clears every final-pool match and score. Group results and registered teams stay intact.'
+        : 'This clears the generated final-pool matches so you can regenerate the knockout format.',
+    });
   };
 
   const openScoring = (mid: string) => {
@@ -303,15 +345,32 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
             The team with the highest total points scored wins! 🏆
           </p>
           {canManageKnockout ? (
-            <Button onClick={handleGenerate} size="lg" loading={generating}>
-              <Trophy size={18} /> Generate Knockout Matches
-            </Button>
+            <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
+              {hasOtherKnockoutMatches ? (
+                <Button variant="secondary" onClick={requestResetKnockoutRoundRobin} size="lg">
+                  <RotateCcw size={18} /> Reset Old Finals
+                </Button>
+              ) : (
+                <Button onClick={handleGenerate} size="lg" loading={generating}>
+                  <Trophy size={18} /> Generate Knockout Matches
+                </Button>
+              )}
+            </div>
           ) : (
             <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
               Waiting for an owner, admin, or editor to generate the knockout matches.
             </p>
           )}
         </Card>
+        <ConfirmDialog
+          isOpen={!!confirmAction}
+          title={confirmAction?.title || ''}
+          message={confirmAction?.message || ''}
+          confirmLabel="Continue"
+          variant="warning"
+          onConfirm={() => { confirmAction?.action(); setConfirmAction(null); }}
+          onCancel={() => setConfirmAction(null)}
+        />
       </div>
     );
   }
@@ -346,6 +405,11 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
         description="Run the final pool from a match-flow board with live standings and direct score entry."
         icon={Trophy}
         meta={<HeaderChip>{completedCount}/{rrMatches.length} matches complete</HeaderChip>}
+        actions={canManageKnockout ? (
+          <Button variant="secondary" size="sm" onClick={requestResetKnockoutRoundRobin}>
+            <RotateCcw size={14} /> Reset Finals
+          </Button>
+        ) : undefined}
       />
 
       {/* Winners Podium */}
@@ -687,6 +751,16 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
         variant="warning"
         onConfirm={() => closeScoring(true)}
         onCancel={() => setShowDiscardScoreConfirm(false)}
+      />
+
+      <ConfirmDialog
+        isOpen={!!confirmAction}
+        title={confirmAction?.title || ''}
+        message={confirmAction?.message || ''}
+        confirmLabel="Continue"
+        variant="warning"
+        onConfirm={() => { confirmAction?.action(); setConfirmAction(null); }}
+        onCancel={() => setConfirmAction(null)}
       />
     </div>
   );

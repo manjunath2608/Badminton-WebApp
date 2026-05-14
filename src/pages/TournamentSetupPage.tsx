@@ -1,6 +1,7 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { useCourtStore } from '../stores/courtStore';
+import { useMatchStore } from '../stores/matchStore';
 import { useTemplateStore } from '../stores/templateStore';
 import { useToastStore } from '../stores/toastStore';
 import { Card, CardHeader } from '../components/common/Card';
@@ -18,7 +19,8 @@ import { CategoryEditor } from '../components/CategoryEditor';
 import { FormatPickerModal } from '../components/FormatPickerModal';
 import { VenueSearch } from '../components/VenueSearch';
 import { VenueMap } from '../components/VenueMap';
-import { formatUsesGroups as doesFormatUseGroups, formatUsesGroupQualifiers as doesFormatUseGroupQualifiers, formatUsesKnockoutSettings, normalizeFormatForSetup } from '../utils/tournamentFormats';
+import { formatUsesGroups as doesFormatUseGroups, formatUsesGroupQualifiers as doesFormatUseGroupQualifiers, formatUsesKnockoutSettings, getDefaultKnockoutFormatForCourts, normalizeFormatForSetup } from '../utils/tournamentFormats';
+import { getKnockoutMatchIds, hasManualKnockoutResults } from '../utils/knockoutMaintenance';
 
 export function TournamentSetupPage() {
   const { id } = useParams<{ id: string }>();
@@ -28,6 +30,7 @@ export function TournamentSetupPage() {
   const updateTournament = useTournamentStore((s) => s.updateTournament);
   const setStatus = useTournamentStore((s) => s.setTournamentStatus);
   const { createCourts, getCourtsByTournament, deleteCourtsByTournament, updateCourtName } = useCourtStore();
+  const { getMatchesByTournament, deleteMatchesByIds } = useMatchStore();
   const { addTemplate } = useTemplateStore();
   const addToast = useToastStore((s) => s.addToast);
 
@@ -159,6 +162,13 @@ export function TournamentSetupPage() {
     return Array.from({ length: count }, (_, i) => parsed[i] || `Court ${i + 1}`);
   };
 
+  const handleCourtCountChange = (value: string) => {
+    setCourts(value);
+    if (eventMode === 'shuttle_smashers') {
+      setKnockoutFormat(getDefaultKnockoutFormatForCourts(eventMode, Math.max(1, parseInt(value) || 1)));
+    }
+  };
+
   const handleSave = () => {
     if (!currentFormatMeta?.available || !isSelectableTournamentFormat(format)) {
       addToast({ type: 'error', message: `${currentFormatMeta?.label || 'This format'} is not event-ready yet. Choose a supported format before saving.` });
@@ -189,6 +199,9 @@ export function TournamentSetupPage() {
     const killGamePoints = showKillGame ? parseInt(killGamePts) || 3 : undefined;
     const courtCount = Math.max(1, parseInt(courts) || 1);
     const targetCourtNames = buildCourtNames(courtCount);
+    const resolvedKnockoutFormat = eventMode === 'shuttle_smashers'
+      ? getDefaultKnockoutFormatForCourts(eventMode, courtCount)
+      : knockoutFormat;
     const existingCourts = getCourtsByTournament(id);
     if (existingCourts.length !== courtCount && existingCourts.some(court => court.status === 'in_use')) {
       addToast({ type: 'error', message: 'Cannot change court count while a match is live. Finish or release live courts first.' });
@@ -198,6 +211,22 @@ export function TournamentSetupPage() {
     const startsAt = startDate ? `${startDate}T${startTime || '09:00'}:00` : undefined;
     const endsAt = endDate ? `${endDate}T${endTime || '17:00'}:00` : undefined;
     const tournyStyleEnabled = eventMode === 'tourny_style' && categories.some(c => c.isActive);
+    const existingMatches = getMatchesByTournament(id);
+    const knockoutMatchIds = getKnockoutMatchIds(existingMatches);
+    const oldKnockoutFormat = tournament.settings.knockoutFormat || 'bracket';
+    const nextKnockoutFormat = showKnockoutSettings ? resolvedKnockoutFormat : 'bracket';
+    const knockoutFormatChanged = oldKnockoutFormat !== nextKnockoutFormat;
+    const shouldResetUnscoredKnockout = knockoutFormatChanged && knockoutMatchIds.length > 0;
+
+    if (shouldResetUnscoredKnockout) {
+      if (hasManualKnockoutResults(existingMatches)) {
+        addToast({ type: 'error', message: 'Knockout results already exist. Reset or correct finals before changing the knockout format.' });
+        return false;
+      }
+      deleteMatchesByIds(knockoutMatchIds);
+      try { localStorage.removeItem(`badminton-bracket-${id}`); } catch { /* ignore storage cleanup errors */ }
+    }
+
     updateTournament(id, {
       name,
       date: startDate || date,
@@ -220,8 +249,12 @@ export function TournamentSetupPage() {
         thirdPlacePlayoff: true,
         numberOfGroups: formatUsesGroups ? parseInt(numGroups) || 0 : 0,
         killGamePoints,
-        knockoutFormat: showKnockoutSettings ? knockoutFormat : 'bracket',
+        knockoutFormat: nextKnockoutFormat,
       } });
+    if (shouldResetUnscoredKnockout) {
+      updateTournament(id, { knockoutBracket: undefined });
+      addToast({ type: 'warning', message: 'Unscored knockout matches were reset for the new format.' });
+    }
     const ex = existingCourts;
     if (ex.length !== courtCount) {
       deleteCourtsByTournament(id);
@@ -338,6 +371,9 @@ export function TournamentSetupPage() {
                     setShowDisableTournyConfirm(true);
                   } else {
                     setEventMode(opt.value);
+                    if (opt.value === 'shuttle_smashers') {
+                      setKnockoutFormat(getDefaultKnockoutFormatForCourts(opt.value, Math.max(1, parseInt(courts) || 1)));
+                    }
                   }
                 }}
                 className={`rounded-lg border-2 p-4 text-left transition-all ${
@@ -416,7 +452,7 @@ export function TournamentSetupPage() {
           <div className={insetPanel}>
             <p className={sectionEyebrow}>Operations</p>
             <div className="mt-3 grid gap-4 sm:grid-cols-2">
-              <Input label="Number of Courts" type="number" min="1" max="10" value={courts} onChange={(e) => setCourts(e.target.value)} />
+              <Input label="Number of Courts" type="number" min="1" max="10" value={courts} onChange={(e) => handleCourtCountChange(e.target.value)} />
               {formatUsesGroups && (
                 <div>
                   <Select label="Number of Groups" value={numGroups} onChange={(e) => setNumGroups(e.target.value)}
@@ -683,6 +719,7 @@ export function TournamentSetupPage() {
         onConfirm={() => {
           disableTournyStyleCascade(id);
           setEventMode('shuttle_smashers');
+          setKnockoutFormat(getDefaultKnockoutFormatForCourts('shuttle_smashers', Math.max(1, parseInt(courts) || 1)));
           setCategories([]);
           setShowDisableTournyConfirm(false);
           addToast({ type: 'success', message: 'Switched to Shuttle Smashers — categories removed' });

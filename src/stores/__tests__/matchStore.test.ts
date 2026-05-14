@@ -270,6 +270,20 @@ describe('matchStore', () => {
     expect(useMatchStore.getState().matches['m3']).toBeDefined();
   });
 
+  it('deletes selected matches by id', () => {
+    useMatchStore.getState().addMatches([
+      createTestMatch({ id: 'm1', tournamentId: 't1' }),
+      createTestMatch({ id: 'm2', tournamentId: 't1' }),
+      createTestMatch({ id: 'm3', tournamentId: 't1' }),
+    ]);
+
+    useMatchStore.getState().deleteMatchesByIds(['m1', 'm3']);
+
+    expect(useMatchStore.getState().matches.m1).toBeUndefined();
+    expect(useMatchStore.getState().matches.m2).toBeDefined();
+    expect(useMatchStore.getState().matches.m3).toBeUndefined();
+  });
+
   it('forfeits a match', () => {
     const match = createTestMatch({ id: 'm1' });
     useMatchStore.getState().addMatch(match);

@@ -11,7 +11,7 @@ import { EmptyState } from '../components/common/EmptyState';
 import { Badge } from '../components/common/Badge';
 import { Select } from '../components/common/Select';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
-import { Users, Plus, Trash2, ArrowUpDown, Pencil, Check, X } from 'lucide-react';
+import { Users, Plus, Trash2, ArrowUpDown, Pencil, Check, X, UserX } from 'lucide-react';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { useToastStore } from '../stores/toastStore';
 import { Pair, SkillLevel } from '../types';
@@ -20,6 +20,7 @@ import { CategoryRegistrationView } from '../components/CategoryRegistrationView
 import { getActivePairsForTournament, hasDuplicatePlayerInPairs, normalizePlayerName } from '../utils/pairs';
 import { getMinimumTeamsForFormat } from '../utils/tournamentFormats';
 import { usePermissions } from '../hooks/usePermissions';
+import { WithdrawalForfeitWizard } from '../components/WithdrawalForfeitWizard';
 
 export function PairRegistrationPage() {
   const { id: tid } = useParams<{ id: string }>();
@@ -44,6 +45,7 @@ export function PairRegistrationPage() {
   const [ph1, setPh1] = useState(''); const [ph2, setPh2] = useState('');
   const [skillLevel, setSkillLevel] = useState<SkillLevel | ''>('');
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [withdrawPairId, setWithdrawPairId] = useState<string | null>(null);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
   // ── Edit state ──
@@ -316,7 +318,8 @@ export function PairRegistrationPage() {
                             {skillLevelEmoji(pair.skillLevel)} {formatSkillLevel(pair.skillLevel)}
                           </Badge>
                         )}
-                        {canManageTeams && (
+                        {pair.withdrawnAt && <Badge variant="danger">Withdrawn</Badge>}
+                        {canManageTeams && !pair.withdrawnAt && (
                           <Button
                             type="button"
                             size="sm"
@@ -334,6 +337,13 @@ export function PairRegistrationPage() {
                               title="Edit pair" aria-label={`Edit pair ${pair.teamName}`}>
                               <Pencil size={15} />
                             </button>
+                            {!pair.withdrawnAt && (
+                              <button type="button" onClick={() => setWithdrawPairId(pair.id)}
+                                className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-amber-600 dark:hover:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded-lg transition-colors shrink-0"
+                                title="Withdraw pair" aria-label={`Withdraw pair ${pair.teamName}`}>
+                                <UserX size={15} />
+                              </button>
+                            )}
                             <button type="button" onClick={() => setDeleteConfirmId(pair.id)}
                               className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors shrink-0"
                               title="Remove pair" aria-label={`Remove pair ${pair.teamName}`}>
@@ -380,6 +390,11 @@ export function PairRegistrationPage() {
           setDeleteConfirmId(null);
         }}
         onCancel={() => setDeleteConfirmId(null)}
+      />
+      <WithdrawalForfeitWizard
+        pair={withdrawPairId ? pairs.find((pair) => pair.id === withdrawPairId) || null : null}
+        isOpen={!!withdrawPairId}
+        onClose={() => setWithdrawPairId(null)}
       />
     </div>
   );

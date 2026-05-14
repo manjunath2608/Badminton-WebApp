@@ -11,7 +11,7 @@ import { Badge } from './common/Badge';
 import { EmptyState } from './common/EmptyState';
 import { ConfirmDialog } from './common/ConfirmDialog';
 import { HeaderChip, PageHeader } from './common/PageHeader';
-import { Users, Plus, Trash2, Pencil, Check, X, Phone, Trophy, Sparkles, ArrowRight } from 'lucide-react';
+import { Users, Plus, Trash2, Pencil, Check, X, Phone, Trophy, Sparkles, ArrowRight, UserX } from 'lucide-react';
 import { useToastStore } from '../stores/toastStore';
 import { Tournament, Pair, SkillLevel } from '../types';
 import { formatSkillLevel, skillLevelEmoji } from '../utils/formatters';
@@ -19,6 +19,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { usePermissions } from '../hooks/usePermissions';
 import { comparePairsForRegistration, hasDuplicatePlayerInPairs, normalizePlayerName } from '../utils/pairs';
 import { getMinimumTeamsForFormat } from '../utils/tournamentFormats';
+import { WithdrawalForfeitWizard } from './WithdrawalForfeitWizard';
 
 interface Props {
   tournament: Tournament; // The PARENT tournament
@@ -72,6 +73,7 @@ export function CategoryRegistrationView({ tournament }: Props) {
   const [editErrors, setEditErrors] = useState<Record<string, string>>({});
 
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [withdrawPairId, setWithdrawPairId] = useState<string | null>(null);
 
   const childPairMap = useMemo(() => {
     const childIds = new Set(children.map((child) => child.id));
@@ -459,6 +461,7 @@ export function CategoryRegistrationView({ tournament }: Props) {
                             <Badge variant={pair.checkedIn ? 'success' : 'default'} size="sm">
                               {pair.checkedIn ? 'Checked in' : 'Not checked in'}
                             </Badge>
+                            {pair.withdrawnAt && <Badge variant="danger" size="sm">Withdrawn</Badge>}
                           </div>
                           <div className="text-xs text-slate-500 dark:text-slate-400 mb-3">Pair #{pair.seeding || i + 1}</div>
 
@@ -484,14 +487,22 @@ export function CategoryRegistrationView({ tournament }: Props) {
 
                         {canManageTeams && (
                           <div className="flex flex-col gap-1 shrink-0 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100">
-                            <button onClick={() => setPairCheckIn(pair.id, !pair.checkedIn)}
-                              className="p-2 text-slate-400 dark:text-slate-500 hover:text-green-600 dark:hover:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/20 rounded-lg transition-colors" title={pair.checkedIn ? 'Undo check-in' : 'Check in pair'}>
-                              <Check size={15} />
-                            </button>
+                            {!pair.withdrawnAt && (
+                              <button onClick={() => setPairCheckIn(pair.id, !pair.checkedIn)}
+                                className="p-2 text-slate-400 dark:text-slate-500 hover:text-green-600 dark:hover:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/20 rounded-lg transition-colors" title={pair.checkedIn ? 'Undo check-in' : 'Check in pair'}>
+                                <Check size={15} />
+                              </button>
+                            )}
                             <button onClick={() => handleStartEdit(pair)}
                               className="p-2 text-slate-400 dark:text-slate-500 hover:text-primary-500 dark:hover:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg transition-colors" title="Edit pair">
                               <Pencil size={15} />
                             </button>
+                            {!pair.withdrawnAt && (
+                              <button onClick={() => setWithdrawPairId(pair.id)}
+                                className="p-2 text-slate-400 dark:text-slate-500 hover:text-amber-600 dark:hover:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded-lg transition-colors" title="Withdraw pair">
+                                <UserX size={15} />
+                              </button>
+                            )}
                             <button onClick={() => setDeleteConfirmId(pair.id)}
                               className="p-2 text-slate-400 dark:text-slate-500 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors" title="Remove pair">
                               <Trash2 size={15} />
@@ -540,6 +551,11 @@ export function CategoryRegistrationView({ tournament }: Props) {
           setDeleteConfirmId(null);
         }}
         onCancel={() => setDeleteConfirmId(null)}
+      />
+      <WithdrawalForfeitWizard
+        pair={withdrawPairId ? pairs.find((pair) => pair.id === withdrawPairId) || null : null}
+        isOpen={!!withdrawPairId}
+        onClose={() => setWithdrawPairId(null)}
       />
     </div>
   );

@@ -1,8 +1,18 @@
-import { KnockoutFormat, TournamentFormat } from '../types';
+import { EventMode, KnockoutFormat, TournamentFormat } from '../types';
 
 export function getMinimumTeamsForFormat(format: TournamentFormat | undefined): number {
   if (format === 'single_elimination' || format === 'round_robin') return 2;
   return 3;
+}
+
+export function getDefaultKnockoutFormatForCourts(
+  eventMode: EventMode | undefined,
+  courtCount: number
+): KnockoutFormat {
+  if (eventMode === 'shuttle_smashers' && courtCount % 2 === 1) {
+    return 'round_robin_points';
+  }
+  return 'bracket';
 }
 
 export function formatUsesGroups(format: TournamentFormat | undefined): boolean {

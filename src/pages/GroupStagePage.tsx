@@ -30,6 +30,7 @@ import { Match, SetScore, TournamentSettings } from '../types';
 import { ensureArray } from '../utils/firebaseSanitize';
 import { getMatchScoreRevision } from '../utils/scoreRevision';
 import { getMinimumTeamsForFormat } from '../utils/tournamentFormats';
+import { getCompetingPairs } from '../utils/tournamentEligibility';
 import { v4 as uuidv4 } from 'uuid';
 
 const DEFAULT_GROUP_SETTINGS: TournamentSettings = {
@@ -77,6 +78,7 @@ export function GroupStagePage() {
   const getCourtsByTournament = useCourtStore((s) => s.getCourtsByTournament);
   const groups = getGroupsByTournament(tid || '');
   const pairs = getPairsByTournament(tid || '');
+  const competingPairs = useMemo(() => getCompetingPairs(pairs), [pairs]);
   const courts = getCourtsByTournament(tid || '');
   const allTournamentMatches = getMatchesByTournament(tid || '');
   const [activeTab, setActiveTab] = useState<string>('overview');
@@ -211,7 +213,7 @@ export function GroupStagePage() {
 
   const handleAutoGenerate = () => {
     if (!tid) return;
-    const ids = pairs.map(p => p.id);
+    const ids = competingPairs.map(p => p.id);
     const ng = getDesiredGroupCount(ids.length);
     const dist = distributeIntoGroups(ids, ng);
     const newGroups = createGroups(tid, dist);
@@ -236,7 +238,7 @@ export function GroupStagePage() {
   };
 
   const handleStartManual = () => {
-    const count = getDesiredGroupCount(pairs.length);
+    const count = getDesiredGroupCount(competingPairs.length);
     const newGroups = Array.from({ length: count }, (_, i) => ({
       id: uuidv4(),
       name: String.fromCharCode(65 + i),
@@ -329,7 +331,7 @@ export function GroupStagePage() {
     );
   };
 
-  const allAssigned = pairs.every(p => assignments[p.id]);
+  const allAssigned = competingPairs.every(p => assignments[p.id]);
   const groupOrder = new Map(groups.map((group, index) => [group.id, index]));
 
   const getNextPlayableMatchId = (excludeId?: string) => groups
@@ -519,7 +521,7 @@ export function GroupStagePage() {
             title="Groups Not Ready"
             description="An owner, admin, or editor needs to generate groups before scorekeepers can enter match results."
             icon={Grid3X3}
-            meta={<HeaderChip>{pairs.length} pairs ready</HeaderChip>}
+            meta={<HeaderChip>{competingPairs.length} pairs ready</HeaderChip>}
           />
           <EmptyState
             icon={Grid3X3}
@@ -539,11 +541,11 @@ export function GroupStagePage() {
             title="Manual Group Assignment"
             description="Assign each team to a group and court before generating round-robin matches."
             icon={Grid3X3}
-            meta={<HeaderChip>{Object.keys(assignments).length}/{pairs.length} teams assigned</HeaderChip>}
+            meta={<HeaderChip>{Object.keys(assignments).length}/{competingPairs.length} teams assigned</HeaderChip>}
           />
 
           <Card>
-            <CardHeader title="Assign Teams to Groups" subtitle={`${Object.keys(assignments).length}/${pairs.length} teams assigned`} />
+            <CardHeader title="Assign Teams to Groups" subtitle={`${Object.keys(assignments).length}/${competingPairs.length} teams assigned`} />
             {courts.length > 0 && (
               <div className="grid gap-2 sm:grid-cols-2 mb-4">
                 {manualGroups.map((g) => (
@@ -564,7 +566,7 @@ export function GroupStagePage() {
               </div>
             )}
             <div className="space-y-2">
-              {pairs.map(pair => (
+              {competingPairs.map(pair => (
                 <div key={pair.id} className="flex items-center gap-3 p-3 rounded-lg border border-slate-100 dark:border-slate-700">
                   <div className="flex-1 min-w-0">
                     <div className="text-sm font-medium text-slate-900 dark:text-slate-100">{pair.teamName}</div>
@@ -608,21 +610,21 @@ export function GroupStagePage() {
           title="Generate Groups"
           description="Create balanced group-stage matches once enough pairs are registered."
           icon={Grid3X3}
-          meta={<HeaderChip>{pairs.length} pairs ready</HeaderChip>}
+          meta={<HeaderChip>{competingPairs.length} pairs ready</HeaderChip>}
         />
-        {pairs.length < minimumTeams ? (
+        {competingPairs.length < minimumTeams ? (
           <EmptyState icon={Grid3X3} title="Not enough pairs" description={`You need at least ${minimumTeams} pairs to generate this stage.`} />
         ) : (
           <Card className="text-center py-10">
-            <p className="text-slate-600 dark:text-slate-400 mb-2">{pairs.length} pairs ready to be divided into groups</p>
+            <p className="text-slate-600 dark:text-slate-400 mb-2">{competingPairs.length} pairs ready to be divided into groups</p>
             <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
-              Using {getDesiredGroupCount(pairs.length)} balanced group{getDesiredGroupCount(pairs.length) === 1 ? '' : 's'} with no 2-team groups where possible
+              Using {getDesiredGroupCount(competingPairs.length)} balanced group{getDesiredGroupCount(competingPairs.length) === 1 ? '' : 's'} with no 2-team groups where possible
             </p>
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <Button onClick={() => setConfirmAction({
                 action: handleAutoGenerate,
                 title: 'Auto Generate Groups',
-                message: `This will randomly distribute ${pairs.length} pairs into ${getDesiredGroupCount(pairs.length)} group${getDesiredGroupCount(pairs.length) === 1 ? '' : 's'} and generate all round-robin matches. Continue?`,
+                message: `This will randomly distribute ${competingPairs.length} pairs into ${getDesiredGroupCount(competingPairs.length)} group${getDesiredGroupCount(competingPairs.length) === 1 ? '' : 's'} and generate all round-robin matches. Continue?`,
               })} size="lg"><Grid3X3 size={18} /> Auto Generate Groups</Button>
               <Button onClick={handleStartManual} size="lg" variant="secondary"><Users size={18} /> Manual Assignment</Button>
             </div>

@@ -27,7 +27,7 @@ import { TournamentStatus, TournamentTemplate, EventMode, TournamentFormat, FORM
 import { useSyncStatus } from '../components/FirebaseSyncProvider';
 import { VenueSearch } from '../components/VenueSearch';
 import { CategoryEditor } from '../components/CategoryEditor';
-import { formatUsesGroups as doesFormatUseGroups, formatUsesGroupQualifiers as doesFormatUseGroupQualifiers, formatUsesKnockoutSettings } from '../utils/tournamentFormats';
+import { formatUsesGroups as doesFormatUseGroups, formatUsesGroupQualifiers as doesFormatUseGroupQualifiers, formatUsesKnockoutSettings, getDefaultKnockoutFormatForCourts } from '../utils/tournamentFormats';
 
 const FORMAT_ICONS: Record<TournamentFormat, typeof Trophy> = {
   pool_to_bracket: Trophy,
@@ -236,6 +236,9 @@ export function HomePage() {
     const usesGroups = doesFormatUseGroups(format);
     const usesGroupQualifiers = doesFormatUseGroupQualifiers(format);
     const usesKnockoutPicker = formatUsesKnockoutSettings(format);
+    const resolvedKnockoutFormat = eventMode === 'shuttle_smashers'
+      ? getDefaultKnockoutFormatForCourts(eventMode, parsedCourtCount)
+      : knockoutFormat;
     const settings = {
       pointsPerSet: parseInt(pointsPerSet) || 21,
       numberOfSets: parseInt(numberOfSets) || 3,
@@ -244,7 +247,7 @@ export function HomePage() {
       thirdPlacePlayoff: true,
       numberOfGroups: usesGroups ? parseInt(numberOfGroups) || 0 : 0,
       killGamePoints: showKillGame ? parseInt(killGamePoints) || 3 : undefined,
-      knockoutFormat: format === 'pool_to_round_robin_playoff' ? 'round_robin_points' as const : usesKnockoutPicker ? knockoutFormat : 'bracket' as const,
+      knockoutFormat: format === 'pool_to_round_robin_playoff' ? 'round_robin_points' as const : usesKnockoutPicker ? resolvedKnockoutFormat : 'bracket' as const,
     };
     const startsAt = `${startDate}T${startTime}:00`;
     const endsAt = endDate ? `${endDate}T${endTime || '17:00'}:00` : undefined;
@@ -303,6 +306,20 @@ export function HomePage() {
     setCourtNamesInput(Array.from({ length: template.numberOfCourts }, (_, index) => `Court ${index + 1}`).join(', '));
     setShowTemplates(false);
     setShowCreate(true);
+  };
+
+  const handleEventModeChange = (nextMode: EventMode) => {
+    setEventMode(nextMode);
+    if (nextMode === 'shuttle_smashers') {
+      setKnockoutFormat(getDefaultKnockoutFormatForCourts(nextMode, Math.max(1, parseInt(courtCount) || 1)));
+    }
+  };
+
+  const handleCourtCountChange = (value: string) => {
+    setCourtCount(value);
+    if (eventMode === 'shuttle_smashers') {
+      setKnockoutFormat(getDefaultKnockoutFormatForCourts(eventMode, Math.max(1, parseInt(value) || 1)));
+    }
   };
 
   const handleSignOut = async () => {
@@ -709,7 +726,7 @@ export function HomePage() {
                           <button
                             key={opt.value}
                             type="button"
-                            onClick={() => setEventMode(opt.value)}
+                            onClick={() => handleEventModeChange(opt.value)}
                             className={`relative overflow-hidden rounded-lg border-2 p-5 text-left transition-all sm:p-6 ${
                               selected
                                 ? 'border-primary-400 bg-primary-50/70 shadow-lg shadow-primary-900/10 dark:border-primary-400 dark:bg-primary-900/22'
@@ -863,7 +880,7 @@ export function HomePage() {
                           min="1"
                           max="12"
                           value={courtCount}
-                          onChange={(e) => setCourtCount(e.target.value)}
+                          onChange={(e) => handleCourtCountChange(e.target.value)}
                           className={createInputClass}
                         />
                       </div>

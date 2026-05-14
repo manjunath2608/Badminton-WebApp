@@ -4,6 +4,7 @@ import {
   formatUsesGroupQualifiers,
   formatUsesGroups,
   formatUsesKnockoutSettings,
+  getDefaultKnockoutFormatForCourts,
   getMinimumTeamsForFormat,
   normalizeFormatForSetup,
   shouldUseRoundRobinKnockout,
@@ -65,6 +66,13 @@ describe('tournament format helpers', () => {
     expect(getMinimumTeamsForFormat('single_elimination')).toBe(2);
     expect(getMinimumTeamsForFormat('round_robin')).toBe(2);
     expect(getMinimumTeamsForFormat('pool_to_bracket')).toBe(3);
+  });
+
+  it('defaults Shuttle Smashers finals by court parity', () => {
+    expect(getDefaultKnockoutFormatForCourts('shuttle_smashers', 3)).toBe('round_robin_points');
+    expect(getDefaultKnockoutFormatForCourts('shuttle_smashers', 5)).toBe('round_robin_points');
+    expect(getDefaultKnockoutFormatForCourts('shuttle_smashers', 4)).toBe('bracket');
+    expect(getDefaultKnockoutFormatForCourts('tourny_style', 3)).toBe('bracket');
   });
 
   it('normalizes legacy playoff format into the supported pool format with round-robin playoff selected', () => {

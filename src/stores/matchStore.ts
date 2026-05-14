@@ -53,6 +53,7 @@ interface MatchState {
   getMatchesByCourt: (courtId: string) => Match[];
   getUpcomingMatches: (tournamentId: string, limit?: number) => Match[];
   getRecentResults: (tournamentId: string, limit?: number) => Match[];
+  deleteMatchesByIds: (ids: string[]) => void;
   deleteMatchesByTournament: (tournamentId: string) => void;
 }
 
@@ -299,6 +300,17 @@ export const useMatchStore = create<MatchState>()(
           .filter((m) => m.tournamentId === tournamentId && (m.status === 'completed' || m.status === 'forfeit'))
           .sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''))
           .slice(0, limit),
+
+      deleteMatchesByIds: (ids) => {
+        const idsToDelete = new Set(ids);
+        set((state) => {
+          const updated: Record<string, Match> = {};
+          Object.values(state.matches).forEach((m) => {
+            if (!idsToDelete.has(m.id)) updated[m.id] = m;
+          });
+          return { matches: updated };
+        });
+      },
 
       deleteMatchesByTournament: (tournamentId) => {
         set((state) => {

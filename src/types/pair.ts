@@ -13,5 +13,7 @@ export interface Pair {
   isActive: boolean;
   checkedIn?: boolean;
   checkedInAt?: string;
+  withdrawnAt?: string;
+  withdrawalReason?: string;
   createdAt: string;
 }

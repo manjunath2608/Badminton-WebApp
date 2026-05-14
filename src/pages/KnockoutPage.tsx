@@ -9,7 +9,7 @@ import { Button } from '../components/common/Button';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
 import { ScoringModal } from '../components/ScoringModal';
-import { Trophy, Play, Crown, Printer, Eye, Lock, GitBranch } from 'lucide-react';
+import { Trophy, Play, Crown, Printer, Eye, Lock, GitBranch, RotateCcw } from 'lucide-react';
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useKeyboardScoring } from '../hooks/useKeyboardScoring';
 import { generateKnockoutBracket, advanceWinner, getBracketPlacementStatus, getLockedDependentBracketSlot } from '../utils/algorithms/bracketGenerator';
@@ -26,6 +26,8 @@ import { usePermissions } from '../hooks/usePermissions';
 import { shouldUseRoundRobinKnockout } from '../utils/tournamentFormats';
 import { getKnockoutStageGate } from '../utils/tournamentStageGates';
 import { getMatchScoreRevision } from '../utils/scoreRevision';
+import { getKnockoutMatchIds, hasManualKnockoutResults, resetBracketProgressFromSlot } from '../utils/knockoutMaintenance';
+import { getCompetingPairs, getWithdrawnPairIds, removeWithdrawnFromStandings } from '../utils/tournamentEligibility';
 import type { StageGate } from '../utils/tournamentStageGates';
 
 export function KnockoutPage() {
@@ -186,12 +188,15 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   const setTournamentStatus = useTournamentStore((s) => s.setTournamentStatus);
   const updateTournament = useTournamentStore((s) => s.updateTournament);
   const { getGroupsByTournament } = useGroupStore();
-  const { addMatches, getMatch, startMatch, completeMatch, getMatchesByGroup, getMatchesByTournament } = useMatchStore();
+  const { addMatches, getMatch, startMatch, completeMatch, getMatchesByGroup, getMatchesByTournament, deleteMatchesByIds } = useMatchStore();
   const { getPairsByTournament, getPair } = usePairStore();
   const getCourtsByTournament = useCourtStore((s) => s.getCourtsByTournament);
+  const clearStaleCourtAssignment = useCourtStore((s) => s.clearStaleCourtAssignment);
   const courts = getCourtsByTournament(tournamentId);
   const groups = getGroupsByTournament(tournamentId);
   const pairs = getPairsByTournament(tournamentId);
+  const competingPairs = useMemo(() => getCompetingPairs(pairs), [pairs]);
+  const withdrawnPairIds = useMemo(() => getWithdrawnPairIds(pairs), [pairs]);
   const allTournamentMatches = getMatchesByTournament(tournamentId);
   const addToast = useToastStore((s) => s.addToast);
   const { canEditScores, canManageKnockout } = usePermissions();
@@ -352,6 +357,10 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
       addToast({ type: 'error', message: 'Knockout matches already exist. Resolve or reset them before generating a new bracket.' });
       return;
     }
+    if (tournament.format === 'single_elimination' && competingPairs.length < 2) {
+      addToast({ type: 'error', message: 'At least 2 non-withdrawn teams are required to generate a bracket.' });
+      return;
+    }
 
     setGenerating(true);
     setTimeout(() => {
@@ -362,19 +371,24 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
         let advancersPerGroup = knockoutAdvancersPerGroup;
 
         if (directSingleElimination) {
-          sbg.set('All Teams', pairs.map((pair, idx) => directBracketStanding(pair.id, pair.teamName, idx + 1)));
+          sbg.set('All Teams', competingPairs.map((pair, idx) => directBracketStanding(pair.id, pair.teamName, idx + 1)));
           gn = ['All Teams'];
-          advancersPerGroup = pairs.length;
+          advancersPerGroup = competingPairs.length;
         } else {
           groups.forEach(g => {
             const ms = getMatchesByGroup(g.id);
-            sbg.set(g.name, calculateGroupStandings(g.pairIds, ms, pairNames, knockoutAdvancersPerGroup));
+            const standings = calculateGroupStandings(g.pairIds, ms, pairNames, knockoutAdvancersPerGroup);
+            sbg.set(g.name, removeWithdrawnFromStandings(standings, withdrawnPairIds, knockoutAdvancersPerGroup));
             gn.push(g.name);
           });
           gn.sort();
         }
 
         const { bracket: nb, matches } = generateKnockoutBracket(tournamentId, sbg, gn, true, advancersPerGroup);
+        if (matches.length === 0 || nb.slots.length === 0) {
+          addToast({ type: 'error', message: 'At least 2 non-withdrawn teams must qualify before generating the bracket.' });
+          return;
+        }
         addMatches(matches);
         setBracket(nb);
         updateTournament(tournamentId, { knockoutBracket: nb });
@@ -387,7 +401,57 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
         setGenerating(false);
       }
     }, 50);
-  }, [tournamentId, tournament, pairs, groups, allTournamentMatches, pairNames, knockoutAdvancersPerGroup, getMatchesByGroup, addMatches, addToast, updateTournament, canManageKnockout, bracket, generating]);
+  }, [tournamentId, tournament, pairs, competingPairs, groups, allTournamentMatches, pairNames, knockoutAdvancersPerGroup, withdrawnPairIds, getMatchesByGroup, addMatches, addToast, updateTournament, canManageKnockout, bracket, generating]);
+
+  const resetKnockoutStage = () => {
+    if (!canManageKnockout) return;
+    const knockoutMatchIds = getKnockoutMatchIds(allTournamentMatches);
+    allTournamentMatches
+      .filter((match) => knockoutMatchIds.includes(match.id) && match.courtId)
+      .forEach((match) => clearStaleCourtAssignment(match.courtId!));
+    deleteMatchesByIds(knockoutMatchIds);
+    setBracket(null);
+    setScoringId(null);
+    setScoringBaseRevision(null);
+    setInitialScoringSets([]);
+    updateTournament(tournamentId, { knockoutBracket: undefined });
+    if (tournament.status === 'completed') setTournamentStatus(tournamentId, 'knockout');
+    try { localStorage.removeItem(`badminton-bracket-${tournamentId}`); } catch { /* ignore storage cleanup errors */ }
+    addToast({ type: 'warning', message: 'Knockout stage reset. Generate the finals again when ready.' });
+  };
+
+  const requestResetKnockoutStage = () => {
+    const hasResults = hasManualKnockoutResults(allTournamentMatches);
+    setConfirmAction({
+      action: resetKnockoutStage,
+      title: hasResults ? 'Reset Knockout Results?' : 'Reset Knockout Stage?',
+      message: hasResults
+        ? 'This clears every knockout match, score, and advancement path. Group results and registered teams stay intact.'
+        : 'This clears the generated knockout bracket and unscored finals matches so you can generate a new format.',
+    });
+  };
+
+  const resetBracketFromSlot = (slot: BracketSlot) => {
+    if (!bracket || !canManageKnockout) return;
+    const result = resetBracketProgressFromSlot(bracket, slot, bracketMatches);
+    result.matches
+      .filter((match) => result.affectedMatchIds.includes(match.id) && match.courtId)
+      .forEach((match) => clearStaleCourtAssignment(match.courtId!));
+    addMatches(result.matches);
+    setBracket(result.bracket);
+    updateTournament(tournamentId, { knockoutBracket: result.bracket });
+    if (tournament.status === 'completed') setTournamentStatus(tournamentId, 'knockout');
+    try { localStorage.setItem(`badminton-bracket-${tournamentId}`, JSON.stringify(result.bracket)); } catch { /* ignore storage cleanup errors */ }
+    addToast({ type: 'warning', message: `${result.affectedMatchIds.length} bracket match${result.affectedMatchIds.length === 1 ? '' : 'es'} reset for correction.` });
+  };
+
+  const requestResetBracketFromSlot = (slot: BracketSlot) => {
+    setConfirmAction({
+      action: () => resetBracketFromSlot(slot),
+      title: `Reset ${formatStageName(slot.stage)} Path?`,
+      message: 'This clears this match result and every downstream match that depends on it. Use this before correcting a bracket result.',
+    });
+  };
 
   const openScoring = (mid: string) => {
     const m = getMatch(mid);
@@ -633,9 +697,16 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
         icon={Trophy}
         meta={<HeaderChip>{mainStages.length} active round{mainStages.length === 1 ? '' : 's'}</HeaderChip>}
         actions={
-          <Button variant="ghost" size="sm" onClick={() => window.print()} data-print-hide>
-            <Printer size={16} /> Print
-          </Button>
+          <div className="flex flex-wrap items-center justify-end gap-2" data-print-hide>
+            {canManageKnockout && (
+              <Button variant="secondary" size="sm" onClick={requestResetKnockoutStage}>
+                <RotateCcw size={14} /> Reset Finals
+              </Button>
+            )}
+            <Button variant="ghost" size="sm" onClick={() => window.print()}>
+              <Printer size={16} /> Print
+            </Button>
+          </div>
         }
       />
 
@@ -744,12 +815,21 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
                     {formatStageName(stage)}
                   </div>
                   <div className="space-y-3" style={{ paddingTop: topPad > 0 ? `${topPad}px` : undefined }}>
-                    {visibleSlots.map(slot => {
+                    {visibleSlots.map((slot, slotIdx) => {
                       const gapStyle = { marginBottom: `${(spacingFactor - 1) * (cardGap + 46)}px` };
+                      const connectorHeight = Math.max(52, spacingFactor * 96);
                       return (
                         <div key={slot.id} className="relative" style={visibleSlots.length > 1 ? gapStyle : undefined}>
                           {stageIdx < mainStages.length - 1 && (
-                            <div className="pointer-events-none absolute left-full top-1/2 hidden h-px w-8 -translate-y-1/2 bg-slate-300 dark:bg-slate-600 sm:block" />
+                            <>
+                              <div className="pointer-events-none absolute left-full top-1/2 hidden h-px w-8 -translate-y-1/2 bg-slate-300 dark:bg-slate-600 sm:block" />
+                              {slotIdx % 2 === 0 && visibleSlots[slotIdx + 1] && (
+                                <div
+                                  className="pointer-events-none absolute left-[calc(100%+2rem)] top-1/2 hidden w-px bg-slate-300 dark:bg-slate-600 sm:block"
+                                  style={{ height: `${connectorHeight}px` }}
+                                />
+                              )}
+                            </>
                           )}
                           <MatchCard
                             slot={slot}
@@ -757,6 +837,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
                             pairNames={pairNames}
                             courtNames={courtNames}
                             onScore={openScoring}
+                            onReset={canManageKnockout ? requestResetBracketFromSlot : undefined}
                             canEditScores={canEditScores}
                           />
                         </div>
@@ -783,6 +864,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
               pairNames={pairNames}
               courtNames={courtNames}
               onScore={openScoring}
+              onReset={canManageKnockout ? requestResetBracketFromSlot : undefined}
               canEditScores={canEditScores}
             />
           </div>
@@ -852,6 +934,7 @@ function MatchCard({
   pairNames,
   courtNames,
   onScore,
+  onReset,
   canEditScores = true,
 }: {
   slot: BracketSlot;
@@ -859,6 +942,7 @@ function MatchCard({
   pairNames: Map<string, string>;
   courtNames: Map<string, string>;
   onScore: (matchId: string) => void;
+  onReset?: (slot: BracketSlot) => void;
   canEditScores?: boolean;
 }) {
   const match = slot.matchId ? getMatch(slot.matchId) : undefined;
@@ -936,21 +1020,41 @@ function MatchCard({
             <span className="text-[11px] font-mono text-slate-400 dark:text-slate-500">{formatMatchScoreLine(match.score.sets)}</span>
           </div>
           {canEditScores && (
-            <button
-              onClick={() => onScore(match.id)}
-              className="w-full px-2 py-1 rounded-lg bg-slate-200/60 dark:bg-slate-600/40 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 text-[11px] font-semibold transition-colors cursor-pointer"
-            >
-              Edit Score
-            </button>
+            <div className="grid gap-1 sm:grid-cols-2">
+              <button
+                onClick={() => onScore(match.id)}
+                className="w-full px-2 py-1 rounded-lg bg-slate-200/60 dark:bg-slate-600/40 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 text-[11px] font-semibold transition-colors cursor-pointer"
+              >
+                Edit Score
+              </button>
+              {onReset && (
+                <button
+                  onClick={() => onReset(slot)}
+                  className="w-full px-2 py-1 rounded-lg bg-amber-100/80 text-amber-800 hover:bg-amber-200 dark:bg-amber-900/30 dark:text-amber-200 dark:hover:bg-amber-900/50 text-[11px] font-semibold transition-colors cursor-pointer"
+                >
+                  Correct Path
+                </button>
+              )}
+            </div>
           )}
         </div>
       ) : ready && match && canEditScores ? (
-        <button
-          onClick={() => onScore(match.id)}
-          className="w-full px-3 py-2 bg-primary-50 dark:bg-primary-900/30 hover:bg-primary-100 dark:hover:bg-primary-900/50 border-t border-primary-100 dark:border-primary-800/50 text-primary-700 dark:text-primary-400 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
-        >
-          <Play size={11} /> {isLive ? 'Continue Scoring' : 'Enter Score'}
-        </button>
+        <div className="border-t border-primary-100 dark:border-primary-800/50">
+          <button
+            onClick={() => onScore(match.id)}
+            className="w-full px-3 py-2 bg-primary-50 dark:bg-primary-900/30 hover:bg-primary-100 dark:hover:bg-primary-900/50 text-primary-700 dark:text-primary-400 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+          >
+            <Play size={11} /> {isLive ? 'Continue Scoring' : 'Enter Score'}
+          </button>
+          {isLive && onReset && (
+            <button
+              onClick={() => onReset(slot)}
+              className="w-full px-3 py-1.5 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:bg-amber-900/20 dark:text-amber-200 dark:hover:bg-amber-900/40 text-[11px] font-semibold transition-colors cursor-pointer"
+            >
+              Reset Live Match
+            </button>
+          )}
+        </div>
       ) : ready && match && !canEditScores && (isLive || done) ? (
         <div className="px-3.5 py-1.5 bg-slate-50/80 dark:bg-slate-700/50 border-t border-slate-100 dark:border-slate-700 flex items-center justify-center gap-1 text-[11px] text-slate-400 dark:text-slate-500">
           <Eye size={10} /> {isLive ? 'In Progress' : 'View Only'}
