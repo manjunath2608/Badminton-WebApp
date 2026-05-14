@@ -108,6 +108,47 @@ describe('calculateGroupStandings', () => {
     });
   });
 
+  it('counts completed 1-1 group matches as draws when no winner is stored', () => {
+    const standings = calculateGroupStandings(
+      ['a', 'b'],
+      [makeMatch({
+        id: 'm-draw',
+        pair1Id: 'a',
+        pair2Id: 'b',
+        score: {
+          sets: [
+            { pair1Points: 21, pair2Points: 18, isComplete: true, winnerId: 'a' },
+            { pair1Points: 19, pair2Points: 21, isComplete: true, winnerId: 'b' },
+          ],
+          setsWonByPair1: 1,
+          setsWonByPair2: 1,
+          totalPointsPair1: 40,
+          totalPointsPair2: 39,
+          isComplete: true,
+        },
+      })],
+      pairNames,
+      1
+    );
+
+    expect(standings.find((standing) => standing.pairId === 'a')).toMatchObject({
+      played: 1,
+      wins: 0,
+      draws: 1,
+      losses: 0,
+      setsWon: 1,
+      setsLost: 1,
+    });
+    expect(standings.find((standing) => standing.pairId === 'b')).toMatchObject({
+      played: 1,
+      wins: 0,
+      draws: 1,
+      losses: 0,
+      setsWon: 1,
+      setsLost: 1,
+    });
+  });
+
   it('uses tiebreakers: set difference then point difference', () => {
     const matches: Match[] = [
       makeMatch({ id: 'm1', pair1Id: 'a', pair2Id: 'b', score: { sets: [], setsWonByPair1: 2, setsWonByPair2: 1, totalPointsPair1: 60, totalPointsPair2: 55, winnerId: 'a', isComplete: true } }),

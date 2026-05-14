@@ -124,8 +124,9 @@ export function GroupStagePage() {
 
   // Compute maxSets safely for the keyboard hook (tournament may be undefined)
   const _kbRawSets = rawSettings?.numberOfSets || 1;
-  const _kbSetCount = Math.max(1, _kbRawSets === 2 ? 3 : _kbRawSets);
-  const _kbKillGamePts = _kbRawSets === 2 ? (rawSettings?.killGamePoints || 3) : (rawSettings?.killGamePoints ?? 0);
+  const _kbUsesKillGame = _kbRawSets === 2 && !rawSettings?.allowMatchDraws;
+  const _kbSetCount = Math.max(1, _kbUsesKillGame ? 3 : _kbRawSets);
+  const _kbKillGamePts = _kbUsesKillGame ? (rawSettings?.killGamePoints || 3) : (rawSettings?.killGamePoints ?? 0);
   const _kbHasKillGame = _kbSetCount === 3 && _kbKillGamePts > 0;
 
   // Keyboard shortcuts for desktop scoring (must be called before any early returns)
@@ -150,9 +151,9 @@ export function GroupStagePage() {
     return courts[groupIndex % courts.length].id;
   };
 
-  // If best-of-2, auto-upgrade to best-of-3 with a kill game tiebreaker (same as knockout)
+  // If best-of-2 is not draw-enabled, auto-upgrade to best-of-3 with a kill game tiebreaker.
   const groupScoringSettings = useMemo(() => {
-    if (effectiveSettings.numberOfSets === 2) {
+    if (effectiveSettings.numberOfSets === 2 && !effectiveSettings.allowMatchDraws) {
       return {
         ...effectiveSettings,
         numberOfSets: 3,
@@ -421,6 +422,7 @@ export function GroupStagePage() {
     const ms = getMatchesByGroup(g.id);
     return ms.length > 0 && ms.every(m => m.status === 'completed' || m.status === 'forfeit');
   });
+  const showDrawColumn = !!groupScoringSettings.allowMatchDraws;
   const qualifiedPairCount = groups.reduce((sum, group) => sum + Math.min(knockoutAdvancersPerGroup, group.pairIds.length), 0);
   const canGenerateKnockout = hasKnockoutStage && allDone && qualifiedPairCount >= 2;
 
@@ -714,6 +716,7 @@ export function GroupStagePage() {
                     <th className="text-left py-2 px-2 font-medium text-slate-500 dark:text-slate-400">#</th>
                     <th className="text-left py-2 px-2 font-medium text-slate-500 dark:text-slate-400">Team</th>
                     <th className="text-center py-2 px-1 font-medium text-slate-500 dark:text-slate-400">W</th>
+                    {showDrawColumn && <th className="text-center py-2 px-1 font-medium text-slate-500 dark:text-slate-400">D</th>}
                     <th className="text-center py-2 px-1 font-medium text-slate-500 dark:text-slate-400">L</th>
                     <th className="text-center py-2 px-1 font-medium text-slate-500 dark:text-slate-400">PD</th>
                   </tr></thead>
@@ -722,6 +725,7 @@ export function GroupStagePage() {
                       <td className="py-2 px-2 text-slate-700 dark:text-slate-300">{s.rank}</td>
                       <td className="py-2 px-2 font-medium text-slate-900 dark:text-slate-100 truncate max-w-[120px]">{s.teamName}</td>
                       <td className="py-2 px-1 text-center text-green-600 dark:text-green-400 font-medium">{s.wins}</td>
+                      {showDrawColumn && <td className="py-2 px-1 text-center text-amber-600 dark:text-amber-400">{s.draws || 0}</td>}
                       <td className="py-2 px-1 text-center text-red-500 dark:text-red-400">{s.losses}</td>
                       <td className="py-2 px-1 text-center text-slate-700 dark:text-slate-300">{s.pointDifference > 0 ? '+' : ''}{s.pointDifference}</td>
                     </tr>
@@ -751,6 +755,7 @@ export function GroupStagePage() {
                     <th className="text-left py-2.5 px-3 font-medium text-slate-500 dark:text-slate-400">Team</th>
                     <th className="text-center py-2.5 px-2 font-medium text-slate-500 dark:text-slate-400">P</th>
                     <th className="text-center py-2.5 px-2 font-medium text-slate-500 dark:text-slate-400">W</th>
+                    {showDrawColumn && <th className="text-center py-2.5 px-2 font-medium text-slate-500 dark:text-slate-400">D</th>}
                     <th className="text-center py-2.5 px-2 font-medium text-slate-500 dark:text-slate-400">L</th>
                     <th className="text-center py-2.5 px-2 font-medium text-slate-500 dark:text-slate-400">Sets</th>
                     <th className="text-center py-2.5 px-2 font-medium text-slate-500 dark:text-slate-400">PD</th>
@@ -761,6 +766,7 @@ export function GroupStagePage() {
                       <td className="py-2.5 px-3 font-medium text-slate-900 dark:text-slate-100">{s.teamName}</td>
                       <td className="py-2.5 px-2 text-center text-slate-700 dark:text-slate-300">{s.played}</td>
                       <td className="py-2.5 px-2 text-center font-medium text-green-600 dark:text-green-400">{s.wins}</td>
+                      {showDrawColumn && <td className="py-2.5 px-2 text-center text-amber-600 dark:text-amber-400">{s.draws || 0}</td>}
                       <td className="py-2.5 px-2 text-center text-red-500 dark:text-red-400">{s.losses}</td>
                       <td className="py-2.5 px-2 text-center text-slate-700 dark:text-slate-300">{s.setsWon}-{s.setsLost}</td>
                       <td className="py-2.5 px-2 text-center text-slate-700 dark:text-slate-300">{s.pointDifference > 0 ? '+' : ''}{s.pointDifference}</td>

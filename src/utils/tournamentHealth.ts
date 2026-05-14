@@ -172,7 +172,13 @@ export function buildTournamentHealthReport({
       }));
     }
 
-    if ((match.status === 'completed' || match.status === 'forfeit') && !match.score.winnerId) {
+    const completedDrawAllowed = match.status === 'completed'
+      && match.stage === 'group'
+      && !!tournament.settings.allowMatchDraws
+      && match.score.isComplete
+      && match.score.setsWonByPair1 === match.score.setsWonByPair2;
+
+    if ((match.status === 'completed' || match.status === 'forfeit') && !match.score.winnerId && !completedDrawAllowed) {
       issues.push(issue({
         id: `match-${match.id}-missing-winner`,
         severity: 'warning',

@@ -34,8 +34,8 @@ export function StatsPage() {
     pairs.forEach(p => m.set(p.id, { pairId:p.id, teamName:p.teamName, played:0, won:0, lost:0, winRate:0, ptsFor:0, ptsAgn:0, avg:0, sw:0, sl:0 }));
     allM.filter(x => x.status==='completed'||x.status==='forfeit').forEach(x => {
       const a=m.get(x.pair1Id), b=m.get(x.pair2Id);
-      if(a){a.played++;a.ptsFor+=x.score.totalPointsPair1;a.ptsAgn+=x.score.totalPointsPair2;a.sw+=x.score.setsWonByPair1;a.sl+=x.score.setsWonByPair2;if(x.score.winnerId===x.pair1Id)a.won++;else a.lost++;}
-      if(b){b.played++;b.ptsFor+=x.score.totalPointsPair2;b.ptsAgn+=x.score.totalPointsPair1;b.sw+=x.score.setsWonByPair2;b.sl+=x.score.setsWonByPair1;if(x.score.winnerId===x.pair2Id)b.won++;else b.lost++;}
+      if(a){a.played++;a.ptsFor+=x.score.totalPointsPair1;a.ptsAgn+=x.score.totalPointsPair2;a.sw+=x.score.setsWonByPair1;a.sl+=x.score.setsWonByPair2;if(x.score.winnerId===x.pair1Id)a.won++;else if(x.score.winnerId)a.lost++;}
+      if(b){b.played++;b.ptsFor+=x.score.totalPointsPair2;b.ptsAgn+=x.score.totalPointsPair1;b.sw+=x.score.setsWonByPair2;b.sl+=x.score.setsWonByPair1;if(x.score.winnerId===x.pair2Id)b.won++;else if(x.score.winnerId)b.lost++;}
     });
     const r = Array.from(m.values());
     r.forEach(s => { s.winRate=s.played>0?s.won/s.played:0; s.avg=s.played>0?Math.round(s.ptsFor/s.played):0; });

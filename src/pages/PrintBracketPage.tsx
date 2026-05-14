@@ -202,6 +202,7 @@ export function PrintBracketPage() {
                           <th className="text-left py-1 px-1">#</th>
                           <th className="text-left py-1 px-1">Team</th>
                           <th className="text-center py-1 px-1">W</th>
+                          {tournament.settings.allowMatchDraws && <th className="text-center py-1 px-1">D</th>}
                           <th className="text-center py-1 px-1">L</th>
                           <th className="text-center py-1 px-1">PD</th>
                         </tr>
@@ -215,6 +216,7 @@ export function PrintBracketPage() {
                             <td className="py-1 px-1">{s.rank}</td>
                             <td className="py-1 px-1">{s.teamName}</td>
                             <td className="py-1 px-1 text-center">{s.wins}</td>
+                            {tournament.settings.allowMatchDraws && <td className="py-1 px-1 text-center">{s.draws || 0}</td>}
                             <td className="py-1 px-1 text-center">{s.losses}</td>
                             <td className="py-1 px-1 text-center">
                               {s.pointDifference > 0 ? '+' : ''}

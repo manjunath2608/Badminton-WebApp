@@ -183,4 +183,29 @@ describe('calculateMatchScore', () => {
     expect(result.isComplete).toBe(true);
     expect(result.winnerId).toBe('p1');
   });
+
+  it('allows a completed 2-game draw when match draws are enabled', () => {
+    const drawSettings: TournamentSettings = {
+      ...defaultSettings,
+      numberOfSets: 2,
+      deuceRule: 'no_deuce',
+      allowMatchDraws: true,
+      killGamePoints: undefined,
+    };
+
+    const result = calculateMatchScore(
+      [
+        { pair1Points: 21, pair2Points: 18, isComplete: false },
+        { pair1Points: 19, pair2Points: 21, isComplete: false },
+      ],
+      'p1',
+      'p2',
+      drawSettings
+    );
+
+    expect(result.isComplete).toBe(true);
+    expect(result.winnerId).toBeUndefined();
+    expect(result.setsWonByPair1).toBe(1);
+    expect(result.setsWonByPair2).toBe(1);
+  });
 });

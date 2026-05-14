@@ -4,6 +4,12 @@ import { v4 as uuidv4 } from 'uuid';
 import { Tournament, TournamentStatus, TournamentSettings, TournamentType, CategoryConfig, EventMode, TournamentFormat } from '../types';
 import { categoryDisplayName } from '../types/category';
 
+function categoryStartsAt(parent: Tournament, category: CategoryConfig): string | undefined {
+  if (!category.startTime) return parent.startsAt;
+  const datePart = (parent.startsAt || parent.date || new Date().toISOString()).split('T')[0];
+  return `${datePart}T${category.startTime}:00`;
+}
+
 interface TournamentState {
   tournaments: Record<string, Tournament>;
   activeTournamentId: string | null;
@@ -157,7 +163,7 @@ export const useTournamentStore = create<TournamentState>()(
             id: childId,
             name: `${parent.name} — ${label}`,
             date: parent.date,
-            startsAt: parent.startsAt,
+            startsAt: categoryStartsAt(parent, cat),
             endsAt: parent.endsAt,
             venue: parent.venue,
             numberOfCourts: parent.numberOfCourts,
@@ -204,13 +210,14 @@ export const useTournamentStore = create<TournamentState>()(
           const updated = { ...state.tournaments };
           for (const childId of parent.childTournamentIds!) {
             const child = updated[childId];
+            const category = parent.tournyStyleCategories?.find(c => c.id === child?.categoryId);
             if (child) {
               updated[childId] = {
                 ...child,
                 settings: { ...parent.settings },
                 venue: parent.venue,
                 date: parent.date,
-                startsAt: parent.startsAt,
+                startsAt: category ? categoryStartsAt(parent, category) : parent.startsAt,
                 endsAt: parent.endsAt,
                 format: parent.format,
                 numberOfCourts: parent.numberOfCourts,

@@ -232,19 +232,32 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
         pointsPerSet: 21,
         numberOfSets: 1,
         deuceRule: 'standard' as const,
+        allowMatchDraws: false,
         pairsAdvancingPerGroup: 1,
         thirdPlacePlayoff: false,
+        killGamePoints: undefined,
       };
     }
-    // Knockout tie-breaker rule: if base format is best-of-2, use a 3-point kill game as set 3.
-    if (baseSettings.numberOfSets === 2) {
+    const finalsSettings = baseSettings.knockoutSettings
+      ? {
+          ...baseSettings,
+          ...baseSettings.knockoutSettings,
+          allowMatchDraws: false,
+        }
+      : {
+          ...baseSettings,
+          allowMatchDraws: false,
+        };
+
+    // Knockout tie-breaker rule: if finals are best-of-2, use a kill game as set 3.
+    if (finalsSettings.numberOfSets === 2) {
       return {
-        ...baseSettings,
+        ...finalsSettings,
         numberOfSets: 3,
-        killGamePoints: baseSettings.killGamePoints || 3,
+        killGamePoints: finalsSettings.killGamePoints || 3,
       };
     }
-    return baseSettings;
+    return finalsSettings;
   }, [baseSettings, tournament]);
   const configuredSetCount = Math.max(1, knockoutScoringSettings.numberOfSets || 1);
   const killGamePoints = knockoutScoringSettings.killGamePoints;

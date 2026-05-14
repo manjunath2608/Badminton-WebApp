@@ -103,6 +103,7 @@ export function calculateGroupStandings(
       teamName: pairNames.get(pairId) || 'Unknown',
       played: 0,
       wins: 0,
+      draws: 0,
       losses: 0,
       setsWon: 0,
       setsLost: 0,
@@ -160,6 +161,9 @@ export function calculateGroupStandings(
       } else if (match.score.winnerId === match.pair2Id) {
         s2.wins++;
         s1.losses++;
+      } else {
+        s1.draws = (s1.draws || 0) + 1;
+        s2.draws = (s2.draws || 0) + 1;
       }
     });
 
@@ -170,6 +174,7 @@ export function calculateGroupStandings(
 
   const sorted = Array.from(standings.values()).sort((a, b) => {
     if (b.wins !== a.wins) return b.wins - a.wins;
+    if ((b.draws || 0) !== (a.draws || 0)) return (b.draws || 0) - (a.draws || 0);
     if (b.setDifference !== a.setDifference) return b.setDifference - a.setDifference;
     if (b.pointDifference !== a.pointDifference) return b.pointDifference - a.pointDifference;
     if (b.pointsFor !== a.pointsFor) return b.pointsFor - a.pointsFor;

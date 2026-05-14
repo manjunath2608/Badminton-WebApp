@@ -10,6 +10,7 @@ export interface CategoryConfig {
   id: string;             // unique (uuid-ish or namespaced legacy id)
   name?: string;          // user-named, e.g. "Mixed Doubles", "Men's A" (preferred)
   skillTier?: SkillTier;  // optional cosmetic tag
+  startTime?: string;     // optional category start time (HH:mm) for Tourny Style schedules
   isActive: boolean;
 
   // ── Legacy fields (read-only; v7.0–v7.2 tournaments) ──

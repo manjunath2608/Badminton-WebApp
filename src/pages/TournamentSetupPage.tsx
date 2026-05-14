@@ -46,12 +46,17 @@ export function TournamentSetupPage() {
   const [courts, setCourts] = useState('2');
   const [pts, setPts] = useState('21');
   const [numSets, setNumSets] = useState('3');
-  const [deuce, setDeuce] = useState('standard');
+  const [deuce, setDeuce] = useState<DeuceRule>('standard');
+  const [allowMatchDraws, setAllowMatchDraws] = useState(false);
   const [numGroups, setNumGroups] = useState('0');
   const [courtNamesInput, setCourtNamesInput] = useState('');
   const [pairsAdvancing, setPairsAdvancing] = useState('1');
   const [killGamePts, setKillGamePts] = useState('3');
   const [knockoutFormat, setKnockoutFormat] = useState<KnockoutFormat>('bracket');
+  const [knockoutPts, setKnockoutPts] = useState('21');
+  const [knockoutNumSets, setKnockoutNumSets] = useState('1');
+  const [knockoutDeuce, setKnockoutDeuce] = useState<DeuceRule>('standard');
+  const [knockoutKillGamePts, setKnockoutKillGamePts] = useState('3');
   const [tournamentType, setTournamentType] = useState('');
   const [customType, setCustomType] = useState('');
   const [showSaveTemplate, setShowSaveTemplate] = useState(false);
@@ -91,10 +96,15 @@ export function TournamentSetupPage() {
       }
       setCourts(String(tournament.numberOfCourts)); setPts(String(tournament.settings.pointsPerSet));
       setNumSets(String(tournament.settings.numberOfSets)); setDeuce(tournament.settings.deuceRule);
+      setAllowMatchDraws(!!tournament.settings.allowMatchDraws);
       setNumGroups(String(tournament.settings.numberOfGroups || 0));
       setPairsAdvancing(String(tournament.settings.pairsAdvancingPerGroup || 1));
       setKillGamePts(String(tournament.settings.killGamePoints || 3));
       setKnockoutFormat(tournament.settings.knockoutFormat || 'bracket');
+      setKnockoutPts(String(tournament.settings.knockoutSettings?.pointsPerSet || tournament.settings.pointsPerSet || 21));
+      setKnockoutNumSets(String(tournament.settings.knockoutSettings?.numberOfSets || 1));
+      setKnockoutDeuce(tournament.settings.knockoutSettings?.deuceRule || 'standard');
+      setKnockoutKillGamePts(String(tournament.settings.knockoutSettings?.killGamePoints || 3));
       // Tournament type
       const tt = tournament.tournamentType || '';
       const isBuiltIn = TOURNAMENT_TYPES.some(t => t.value === tt);
@@ -143,7 +153,8 @@ export function TournamentSetupPage() {
     );
   }
 
-  const showKillGame = numSets === '2';
+  const showKillGame = numSets === '2' && !allowMatchDraws;
+  const showKnockoutKillGame = knockoutNumSets === '2';
   const surfaceCard = 'border-slate-200/80 bg-white/94 shadow-lg shadow-slate-950/10 backdrop-blur-xl dark:border-slate-700/70 dark:bg-slate-900/88';
   const insetPanel = 'rounded-lg border border-slate-200/80 bg-slate-50/88 p-4 shadow-sm shadow-slate-900/5 dark:border-slate-700/70 dark:bg-slate-900/40';
   const sectionEyebrow = 'text-[11px] font-semibold uppercase tracking-[0.14em] text-primary-700 dark:text-primary-300';
@@ -197,6 +208,12 @@ export function TournamentSetupPage() {
     }
 
     const killGamePoints = showKillGame ? parseInt(killGamePts) || 3 : undefined;
+    const knockoutSettings = showKnockoutSettings ? {
+      pointsPerSet: parseInt(knockoutPts) || parseInt(pts) || 21,
+      numberOfSets: parseInt(knockoutNumSets) || 1,
+      deuceRule: knockoutDeuce,
+      ...(showKnockoutKillGame ? { killGamePoints: parseInt(knockoutKillGamePts) || 3 } : {}),
+    } : undefined;
     const courtCount = Math.max(1, parseInt(courts) || 1);
     const targetCourtNames = buildCourtNames(courtCount);
     const resolvedKnockoutFormat = eventMode === 'shuttle_smashers'
@@ -245,11 +262,13 @@ export function TournamentSetupPage() {
         pointsPerSet: parseInt(pts),
         numberOfSets: parseInt(numSets),
         deuceRule: deuce as DeuceRule,
+        allowMatchDraws: numSets === '2' ? allowMatchDraws : false,
         pairsAdvancingPerGroup: formatUsesGroupQualifiers ? parseInt(pairsAdvancing) || 1 : 1,
         thirdPlacePlayoff: true,
         numberOfGroups: formatUsesGroups ? parseInt(numGroups) || 0 : 0,
         killGamePoints,
         knockoutFormat: nextKnockoutFormat,
+        knockoutSettings,
       } });
     if (shouldResetUnscoredKnockout) {
       updateTournament(id, { knockoutBracket: undefined });
@@ -288,6 +307,12 @@ export function TournamentSetupPage() {
   const handleSaveTemplate = () => {
     if (!templateName.trim()) return;
     const killGamePoints = showKillGame ? parseInt(killGamePts) || 3 : undefined;
+    const knockoutSettings = showKnockoutSettings ? {
+      pointsPerSet: parseInt(knockoutPts) || parseInt(pts) || 21,
+      numberOfSets: parseInt(knockoutNumSets) || 1,
+      deuceRule: knockoutDeuce,
+      ...(showKnockoutKillGame ? { killGamePoints: parseInt(knockoutKillGamePts) || 3 } : {}),
+    } : undefined;
     addTemplate({
       id: `custom-${Date.now()}`,
       name: templateName.trim(),
@@ -298,11 +323,13 @@ export function TournamentSetupPage() {
         pointsPerSet: parseInt(pts),
         numberOfSets: parseInt(numSets),
         deuceRule: deuce as DeuceRule,
+        allowMatchDraws: numSets === '2' ? allowMatchDraws : false,
         pairsAdvancingPerGroup: parseInt(pairsAdvancing) || 1,
         thirdPlacePlayoff: true,
         numberOfGroups: parseInt(numGroups) || 0,
         killGamePoints,
         knockoutFormat,
+        knockoutSettings,
       },
       numberOfCourts: parseInt(courts),
       createdAt: new Date().toISOString(),
@@ -605,7 +632,14 @@ export function TournamentSetupPage() {
                 { value: '3', label: 'Best of 3' },
                 { value: '5', label: 'Best of 5' },
               ]} />
-            <Select label="Deuce Rule" value={deuce} onChange={(e) => setDeuce(e.target.value)}
+            {numSets === '2' && (
+              <Select label="2-game Result" value={allowMatchDraws ? 'draw' : 'tiebreaker'} onChange={(e) => setAllowMatchDraws(e.target.value === 'draw')}
+                options={[
+                  { value: 'draw', label: 'Allow 1-1 draw' },
+                  { value: 'tiebreaker', label: 'Use tiebreaker game' },
+                ]} />
+            )}
+            <Select label="Deuce Rule" value={deuce} onChange={(e) => setDeuce(e.target.value as DeuceRule)}
               options={[{value:'standard',label:'Standard (2pt lead, cap 30)'},{value:'no_deuce',label:'No deuce'}]} />
           </div>
 
@@ -681,6 +715,32 @@ export function TournamentSetupPage() {
                 <span>🎯 <strong>Round-Robin mode:</strong> All group winners play each other once. Team with the highest total points scored wins the tournament!</span>
               )}
             </div>
+
+            <div className="mt-4 rounded-lg border border-primary-100 bg-primary-50/55 p-4 dark:border-primary-800/50 dark:bg-primary-900/15">
+              <div className="mb-3">
+                <div className="text-xs font-semibold uppercase tracking-[0.16em] text-primary-600 dark:text-primary-300">Finals scoring</div>
+                <p className="mt-1 text-xs text-primary-900/75 dark:text-primary-100/70">
+                  Use this when group play allows draws but semifinals/finals must produce a winner with different rules.
+                </p>
+              </div>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <Select label="Finals Points" value={knockoutPts} onChange={(e) => setKnockoutPts(e.target.value)}
+                  options={[{value:'11',label:'11 points'},{value:'15',label:'15 points'},{value:'21',label:'21 points'}]} />
+                <Select label="Finals Sets" value={knockoutNumSets} onChange={(e) => setKnockoutNumSets(e.target.value)}
+                  options={[
+                    { value: '1', label: 'Single set' },
+                    { value: '2', label: 'Best of 2 + tiebreaker' },
+                    { value: '3', label: 'Best of 3' },
+                    { value: '5', label: 'Best of 5' },
+                  ]} />
+                <Select label="Finals Deuce" value={knockoutDeuce} onChange={(e) => setKnockoutDeuce(e.target.value as DeuceRule)}
+                  options={[{value:'standard',label:'Standard (2pt lead, cap 30)'},{value:'no_deuce',label:'No deuce'}]} />
+                {showKnockoutKillGame && (
+                  <Select label="Finals Tiebreaker" value={knockoutKillGamePts} onChange={(e) => setKnockoutKillGamePts(e.target.value)}
+                    options={[{value:'3',label:'3 points'},{value:'5',label:'5 points'},{value:'7',label:'7 points'},{value:'11',label:'11 points'}]} />
+                )}
+              </div>
+            </div>
           </div>
         </Card>
       )}
@@ -700,8 +760,9 @@ export function TournamentSetupPage() {
           <Input label="Template Name" value={templateName} onChange={(e) => setTemplateName(e.target.value)} placeholder="e.g. My Custom Format" required autoFocus />
           <Input label="Description (optional)" value={templateDesc} onChange={(e) => setTemplateDesc(e.target.value)} placeholder="Brief description of the format" />
           <div className="text-xs text-slate-500 dark:text-slate-400 p-3 bg-slate-50 dark:bg-slate-700/50 rounded-lg">
-            Settings: {pts}pts · {numSets === '1' ? '1 set' : `Best of ${numSets}`} · {deuce === 'standard' ? 'Standard deuce' : 'No deuce'} · {courts} courts · {numGroups === '0' ? 'Auto groups' : `${numGroups} groups`}
+            Settings: {pts}pts · {numSets === '1' ? '1 set' : numSets === '2' && allowMatchDraws ? '2 games, draws allowed' : `Best of ${numSets}`} · {deuce === 'standard' ? 'Standard deuce' : 'No deuce'} · {courts} courts · {numGroups === '0' ? 'Auto groups' : `${numGroups} groups`}
             {showKillGame && ` · Tiebreaker ${killGamePts}pts`}
+            {showKnockoutSettings && ` · Finals ${knockoutPts}pts ${knockoutDeuce === 'standard' ? 'with deuce' : 'no deuce'}`}
           </div>
           <div className="flex gap-3">
             <Button onClick={handleSaveTemplate} disabled={!templateName.trim()}>Save Template</Button>

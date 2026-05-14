@@ -351,6 +351,7 @@ export function ScoreboardPage() {
                             <th className="text-left py-2 px-3 font-semibold">#</th>
                             <th className="text-left py-2 px-3 font-semibold">Team</th>
                             <th className="text-center py-2 px-2 font-semibold">W</th>
+                            {tournament.settings.allowMatchDraws && <th className="text-center py-2 px-2 font-semibold">D</th>}
                             <th className="text-center py-2 px-2 font-semibold">L</th>
                             <th className="text-center py-2 px-2 font-semibold">PD</th>
                           </tr>
@@ -375,6 +376,7 @@ export function ScoreboardPage() {
                                 <SkillBadge pairId={s.pairId} />
                               </td>
                               <td className="py-2.5 px-2 text-center font-semibold text-green-600 dark:text-green-400">{s.wins}</td>
+                              {tournament.settings.allowMatchDraws && <td className="py-2.5 px-2 text-center text-amber-600 dark:text-amber-400">{s.draws || 0}</td>}
                               <td className="py-2.5 px-2 text-center text-red-500 dark:text-red-400">{s.losses}</td>
                               <td className="py-2.5 px-2 text-center text-slate-600 dark:text-slate-400 font-medium">
                                 {s.pointDifference > 0 ? '+' : ''}{s.pointDifference}

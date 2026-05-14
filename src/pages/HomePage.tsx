@@ -70,6 +70,7 @@ export function HomePage() {
   const [pointsPerSet, setPointsPerSet] = useState('21');
   const [numberOfSets, setNumberOfSets] = useState('3');
   const [deuceRule, setDeuceRule] = useState<DeuceRule>('standard');
+  const [allowMatchDraws, setAllowMatchDraws] = useState(false);
   const [pairsAdvancing, setPairsAdvancing] = useState('1');
   const [numberOfGroups, setNumberOfGroups] = useState('0');
   const [killGamePoints, setKillGamePoints] = useState('3');
@@ -179,6 +180,7 @@ export function HomePage() {
     pointsPerSet !== '21' ||
     numberOfSets !== '3' ||
     deuceRule !== 'standard' ||
+    allowMatchDraws ||
     pairsAdvancing !== '1' ||
     numberOfGroups !== '0' ||
     killGamePoints !== '3' ||
@@ -232,7 +234,7 @@ export function HomePage() {
 
     const parsedCourtCount = Math.max(1, parseInt(courtCount) || 1);
     const courtNames = buildCourtNames(parsedCourtCount, courtNamesInput);
-    const showKillGame = numberOfSets === '2';
+    const showKillGame = numberOfSets === '2' && !allowMatchDraws;
     const usesGroups = doesFormatUseGroups(format);
     const usesGroupQualifiers = doesFormatUseGroupQualifiers(format);
     const usesKnockoutPicker = formatUsesKnockoutSettings(format);
@@ -243,6 +245,7 @@ export function HomePage() {
       pointsPerSet: parseInt(pointsPerSet) || 21,
       numberOfSets: parseInt(numberOfSets) || 3,
       deuceRule,
+      allowMatchDraws: numberOfSets === '2' ? allowMatchDraws : false,
       pairsAdvancingPerGroup: usesGroupQualifiers ? parseInt(pairsAdvancing) || 1 : 1,
       thirdPlacePlayoff: true,
       numberOfGroups: usesGroups ? parseInt(numberOfGroups) || 0 : 0,
@@ -298,6 +301,7 @@ export function HomePage() {
     setPointsPerSet(String(template.settings.pointsPerSet));
     setNumberOfSets(String(template.settings.numberOfSets));
     setDeuceRule(template.settings.deuceRule);
+    setAllowMatchDraws(!!template.settings.allowMatchDraws);
     setPairsAdvancing(String(template.settings.pairsAdvancingPerGroup || 1));
     setNumberOfGroups(String(template.settings.numberOfGroups || 0));
     setKillGamePoints(String(template.settings.killGamePoints || 3));
@@ -362,7 +366,7 @@ export function HomePage() {
   const selectedFormatUsesRoundRobinPlayoff = format === 'pool_to_round_robin_playoff';
   const createCourtCount = Math.max(1, parseInt(courtCount) || 1);
   const createCourtNames = buildCourtNames(createCourtCount, courtNamesInput);
-  const createShowKillGame = numberOfSets === '2';
+  const createShowKillGame = numberOfSets === '2' && !allowMatchDraws;
   const startsAtDraft = `${startDate}T${startTime}:00`;
   const endsAtDraft = `${endDate}T${endTime || '17:00'}:00`;
   const draftSchedule = formatDateRange(startsAtDraft, endsAtDraft, startDate) || formatDate(startDate);
@@ -829,10 +833,17 @@ export function HomePage() {
                       <Select label="Sets per Match" value={numberOfSets} onChange={(e) => setNumberOfSets(e.target.value)}
                         options={[
                           { value: '1', label: 'Single set' },
-                          { value: '2', label: 'Best of 2 games + tiebreaker' },
+                          { value: '2', label: '2 games' },
                           { value: '3', label: 'Best of 3' },
                           { value: '5', label: 'Best of 5' },
                         ]} />
+                      {numberOfSets === '2' && (
+                        <Select label="2-game Result" value={allowMatchDraws ? 'draw' : 'tiebreaker'} onChange={(e) => setAllowMatchDraws(e.target.value === 'draw')}
+                          options={[
+                            { value: 'draw', label: 'Allow 1-1 draw' },
+                            { value: 'tiebreaker', label: 'Use tiebreaker game' },
+                          ]} />
+                      )}
                       <Select label="Deuce Rule" value={deuceRule} onChange={(e) => setDeuceRule(e.target.value as DeuceRule)}
                         options={[{ value: 'standard', label: 'Standard deuce' }, { value: 'no_deuce', label: 'No deuce' }]} />
                       {createShowKillGame && (
@@ -948,7 +959,7 @@ export function HomePage() {
                           </div>
                           <div className="mt-2 text-sm font-semibold text-white">{currentFormatMeta.label}</div>
                           <p className="mt-1 text-xs leading-relaxed text-slate-300">
-                            {pointsPerSet} pts · {numberOfSets === '1' ? '1 set' : numberOfSets === '2' ? `best of 2 + ${killGamePoints}-point tiebreaker` : `best of ${numberOfSets}`} · 3rd place awarded
+                            {pointsPerSet} pts · {numberOfSets === '1' ? '1 set' : numberOfSets === '2' ? (allowMatchDraws ? '2 games, draws allowed' : `best of 2 + ${killGamePoints}-point tiebreaker`) : `best of ${numberOfSets}`} · 3rd place awarded
                           </p>
                         </div>
 

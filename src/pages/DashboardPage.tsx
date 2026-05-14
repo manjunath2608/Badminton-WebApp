@@ -219,8 +219,8 @@ export function DashboardPage() {
     pairs.forEach(p => statsMap.set(p.id, { teamName: p.teamName, won: 0, lost: 0, winRate: 0, ptsFor: 0 }));
     allM.filter(m => m.status === 'completed' || m.status === 'forfeit').forEach(m => {
       const a = statsMap.get(m.pair1Id), b = statsMap.get(m.pair2Id);
-      if (a) { a.ptsFor += m.score.totalPointsPair1; if (m.score.winnerId === m.pair1Id) a.won++; else a.lost++; }
-      if (b) { b.ptsFor += m.score.totalPointsPair2; if (m.score.winnerId === m.pair2Id) b.won++; else b.lost++; }
+      if (a) { a.ptsFor += m.score.totalPointsPair1; if (m.score.winnerId === m.pair1Id) a.won++; else if (m.score.winnerId) a.lost++; }
+      if (b) { b.ptsFor += m.score.totalPointsPair2; if (m.score.winnerId === m.pair2Id) b.won++; else if (m.score.winnerId) b.lost++; }
     });
     const sorted = Array.from(statsMap.values());
     sorted.forEach(s => { const t = s.won + s.lost; s.winRate = t > 0 ? s.won / t : 0; });

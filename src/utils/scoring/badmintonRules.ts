@@ -206,13 +206,14 @@ export function calculateMatchScore(
       winnerId = pair1Id;
     } else if (setsWonByPair2 > setsWonByPair1) {
       winnerId = pair2Id;
-    } else if (totalPointsPair1 > totalPointsPair2) {
+    } else if (!settings.allowMatchDraws && totalPointsPair1 > totalPointsPair2) {
       winnerId = pair1Id;
-    } else if (totalPointsPair2 > totalPointsPair1) {
+    } else if (!settings.allowMatchDraws && totalPointsPair2 > totalPointsPair1) {
       winnerId = pair2Id;
     }
   }
-  const matchComplete = baseMatchComplete && !!winnerId;
+  const drawComplete = !!settings.allowMatchDraws && baseMatchComplete && setsWonByPair1 === setsWonByPair2;
+  const matchComplete = baseMatchComplete && (!!winnerId || drawComplete);
 
   return {
     sets: completeSets,

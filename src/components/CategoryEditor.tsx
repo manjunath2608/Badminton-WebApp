@@ -6,6 +6,7 @@ import {
   Check,
   ChevronRight,
   Circle,
+  Clock,
   Layers,
   Plus,
   Sparkles,
@@ -193,6 +194,7 @@ export function CategoryEditor({ categories, onChange }: Props) {
   const handleRemove = (id: string) => onChange(categories.filter(category => category.id !== id));
   const handleRename = (id: string, name: string) => onChange(categories.map(category => category.id === id ? { ...category, name } : category));
   const handleTier = (id: string, tier: SkillTier | '') => onChange(categories.map(category => category.id === id ? { ...category, skillTier: tier ? (tier as SkillTier) : undefined } : category));
+  const handleStartTime = (id: string, startTime: string) => onChange(categories.map(category => category.id === id ? { ...category, startTime: startTime || undefined } : category));
   const handleToggle = (id: string) => onChange(categories.map(category => category.id === id ? { ...category, isActive: !category.isActive } : category));
   const handleMove = (index: number, direction: -1 | 1) => {
     const nextIndex = index + direction;
@@ -423,6 +425,19 @@ export function CategoryEditor({ categories, onChange }: Props) {
                           {duplicate ? 'This name is already used.' : 'Category name is required.'}
                         </p>
                       )}
+                      <label className="mt-3 flex max-w-[12rem] flex-col gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Clock size={13} />
+                          Start time
+                        </span>
+                        <input
+                          type="time"
+                          value={cat.startTime || ''}
+                          onChange={(e) => handleStartTime(cat.id, e.target.value)}
+                          className="min-h-10 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 text-sm font-semibold text-slate-900 outline-none transition-all hover:border-slate-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-100 dark:hover:border-slate-500 dark:focus:ring-primary-900/40"
+                          aria-label={`${name} start time`}
+                        />
+                      </label>
                     </div>
 
                     <div className="flex shrink-0 items-center gap-1">

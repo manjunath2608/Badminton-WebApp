@@ -13,6 +13,7 @@ export interface GroupStanding {
   teamName: string;
   played: number;
   wins: number;
+  draws?: number;
   losses: number;
   setsWon: number;
   setsLost: number;

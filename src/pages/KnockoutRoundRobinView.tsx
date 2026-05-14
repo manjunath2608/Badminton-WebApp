@@ -211,6 +211,7 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
   const [showDiscardScoreConfirm, setShowDiscardScoreConfirm] = useState(false);
   const [activeSetIndex, setActiveSetIndex] = useState(0);
   const effectiveSettings = parentTournament?.settings ?? tournament.settings;
+  const finalsPointsPerSet = effectiveSettings.knockoutSettings?.pointsPerSet ?? effectiveSettings.pointsPerSet;
   const knockoutAdvancersPerGroup = effectiveSettings.pairsAdvancingPerGroup || 1;
 
   const incrementScore = useCallback((setIdx: number, pairSide: 'pair1' | 'pair2', delta: number) => {
@@ -351,10 +352,14 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
     }
 
     // For knockout RR, use single-set scoring (no kill game)
+    const finalsBaseSettings = effectiveSettings.knockoutSettings
+      ? { ...effectiveSettings, ...effectiveSettings.knockoutSettings }
+      : effectiveSettings;
     const rrSettings = {
-      ...effectiveSettings,
+      ...finalsBaseSettings,
       numberOfSets: 1,
       killGamePoints: undefined,
+      allowMatchDraws: false,
     };
     const validation = validateMatchSets(sets, rrSettings);
     if (!validation.valid) {
@@ -417,7 +422,7 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
           </div>
           <h3 className="text-lg font-semibold text-slate-800 dark:text-slate-200 mb-2">Round-Robin Knockout</h3>
           <p className="text-slate-500 dark:text-slate-400 mb-6 max-w-md mx-auto text-sm">
-            Qualified teams will play each other in a round-robin. Each match is a single game to {effectiveSettings.pointsPerSet} points.
+            Qualified teams will play each other in a round-robin. Each match is a single game to {finalsPointsPerSet} points.
             The team with the highest total points scored wins! 🏆
           </p>
           {canManageKnockout ? (
@@ -543,7 +548,7 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
                         match={match}
                         pairNames={pairNames}
                         courtNames={courtNames}
-                        pointsPerSet={effectiveSettings.pointsPerSet}
+                        pointsPerSet={finalsPointsPerSet}
                         isNext={nextMatch?.id === match.id}
                         onScore={openScoring}
                         canEditScores={canEditScores}
@@ -564,7 +569,7 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
               <div className="text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-400 dark:text-slate-500">Live Table</div>
               <h4 className="mt-1 text-base font-black text-slate-950 dark:text-slate-100">Final-pool standings</h4>
             </div>
-            <Badge variant="info">{effectiveSettings.pointsPerSet} pts</Badge>
+            <Badge variant="info">{finalsPointsPerSet} pts</Badge>
           </div>
         </div>
 

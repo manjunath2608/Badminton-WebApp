@@ -218,75 +218,77 @@ export function Layout() {
           {primaryNavItems.map(renderNavItem)}
         </nav>
 
-        {/* Tournament Progress Stepper */}
-        <div className="shrink-0 border-b border-white/45 dark:border-slate-800/70">
-          <div className="px-4 pt-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
-            Progress
-          </div>
-          <TournamentStepper
-            status={displayStatus || tournament.status}
-            tournamentId={tournament.id}
-            parentTournamentId={tournament.parentTournamentId}
-            categoryId={tournament.categoryId}
-            canEditSettings={canEditSettings}
-            lockedSteps={lockedStepReasons}
-          />
-        </div>
-
-        {/* Category Switcher for Tourny Style tournaments */}
-        <CategorySwitcher variant="sidebar" />
-
-        <nav className="min-h-0 flex-1 space-y-4 overflow-y-auto p-3">
-          <div className="space-y-1">
-            <div className={NAV_SECTION_LABEL}>Tournament</div>
-            {tournamentNavItems.map(renderNavItem)}
-          </div>
-
-          <div className="space-y-1">
-            <div className={NAV_SECTION_LABEL}>Tools</div>
-            {toolsNavItems.map(renderNavItem)}
-            {/* Scoreboard link (opens in new context) */}
-            <a
-              href={`#/tournament/${id}/scoreboard`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`${NAV_ITEM_BASE} ${NAV_ITEM_INACTIVE}`}
-            >
-              <Monitor size={18} className="shrink-0" />
-              <span className="truncate">Spectator View</span>
-            </a>
-          </div>
-
-          {/* Account section */}
-          {isConfigured && (appUser || user) && (
-            <div className="space-y-1 border-t border-white/45 pt-3 dark:border-slate-800/70">
-              <div className={NAV_SECTION_LABEL}>Account</div>
-              <button
-                type="button"
-                onClick={() => navigate('/profile')}
-                className={`${NAV_ITEM_BASE} ${NAV_ITEM_INACTIVE} w-full justify-start text-left`}
-              >
-                {appUser?.photoURL || user?.photoURL ? (
-                  <img src={appUser?.photoURL || user?.photoURL || ''} alt="" className="h-[18px] w-[18px] shrink-0 rounded-full object-cover" referrerPolicy="no-referrer" />
-                ) : (
-                  <UserCircle size={18} className="shrink-0" />
-                )}
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate">{appUser?.displayName || user?.displayName || 'Profile'}</span>
-                  {roleInfo?.label && <span className="block truncate text-[10px] font-medium text-slate-400 dark:text-slate-500">{roleInfo.label}</span>}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={handleSignOut}
-                className={`${NAV_ITEM_BASE} ${NAV_ITEM_INACTIVE} w-full justify-start text-left`}
-              >
-                <LogOut size={18} className="shrink-0" />
-                <span className="truncate">Sign out</span>
-              </button>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          {/* Tournament Progress Stepper */}
+          <div className="border-b border-white/45 dark:border-slate-800/70">
+            <div className="px-4 pt-3 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
+              Progress
             </div>
-          )}
-        </nav>
+            <TournamentStepper
+              status={displayStatus || tournament.status}
+              tournamentId={tournament.id}
+              parentTournamentId={tournament.parentTournamentId}
+              categoryId={tournament.categoryId}
+              canEditSettings={canEditSettings}
+              lockedSteps={lockedStepReasons}
+            />
+          </div>
+
+          {/* Category Switcher for Tourny Style tournaments */}
+          <CategorySwitcher variant="sidebar" />
+
+          <nav className="space-y-4 p-3">
+            <div className="space-y-1">
+              <div className={NAV_SECTION_LABEL}>Tournament</div>
+              {tournamentNavItems.map(renderNavItem)}
+            </div>
+
+            <div className="space-y-1">
+              <div className={NAV_SECTION_LABEL}>Tools</div>
+              {toolsNavItems.map(renderNavItem)}
+              {/* Scoreboard link (opens in new context) */}
+              <a
+                href={`#/tournament/${id}/scoreboard`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`${NAV_ITEM_BASE} ${NAV_ITEM_INACTIVE}`}
+              >
+                <Monitor size={18} className="shrink-0" />
+                <span className="truncate">Spectator View</span>
+              </a>
+            </div>
+
+            {/* Account section */}
+            {isConfigured && (appUser || user) && (
+              <div className="space-y-1 border-t border-white/45 pt-3 dark:border-slate-800/70">
+                <div className={NAV_SECTION_LABEL}>Account</div>
+                <button
+                  type="button"
+                  onClick={() => navigate('/profile')}
+                  className={`${NAV_ITEM_BASE} ${NAV_ITEM_INACTIVE} w-full justify-start text-left`}
+                >
+                  {appUser?.photoURL || user?.photoURL ? (
+                    <img src={appUser?.photoURL || user?.photoURL || ''} alt="" className="h-[18px] w-[18px] shrink-0 rounded-full object-cover" referrerPolicy="no-referrer" />
+                  ) : (
+                    <UserCircle size={18} className="shrink-0" />
+                  )}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{appUser?.displayName || user?.displayName || 'Profile'}</span>
+                    {roleInfo?.label && <span className="block truncate text-[10px] font-medium text-slate-400 dark:text-slate-500">{roleInfo.label}</span>}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className={`${NAV_ITEM_BASE} ${NAV_ITEM_INACTIVE} w-full justify-start text-left`}
+                >
+                  <LogOut size={18} className="shrink-0" />
+                  <span className="truncate">Sign out</span>
+                </button>
+              </div>
+            )}
+          </nav>
+        </div>
 
         {/* Compact footer: sync + version */}
         <div className="shrink-0 border-t border-white/45 p-3 dark:border-slate-800/70">

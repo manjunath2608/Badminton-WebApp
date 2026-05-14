@@ -1,5 +1,5 @@
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
-import { Layers, LayoutDashboard, UsersRound } from 'lucide-react';
+import { Clock, Layers, LayoutDashboard, UsersRound } from 'lucide-react';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { usePairStore } from '../stores/pairStore';
 import { Tournament } from '../types';
@@ -145,6 +145,7 @@ export function CategorySwitcher({ variant = 'sidebar' }: CategorySwitcherProps)
           const tierLabel = cat?.skillTier
             ? cat.skillTier === 'beginner_plus' ? 'Beginner+' : cat.skillTier[0].toUpperCase() + cat.skillTier.slice(1)
             : 'Category';
+          const startTime = cat?.startTime;
 
           return (
             <button
@@ -172,6 +173,12 @@ export function CategorySwitcher({ variant = 'sidebar' }: CategorySwitcherProps)
                 }`}>
                   <UsersRound size={11} />
                   {pairCount} pair{pairCount === 1 ? '' : 's'} · {tierLabel}
+                  {startTime && (
+                    <>
+                      <Clock size={11} className="ml-1" />
+                      {startTime}
+                    </>
+                  )}
                 </span>
               </span>
             </button>

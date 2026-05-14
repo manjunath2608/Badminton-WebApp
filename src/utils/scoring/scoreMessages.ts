@@ -8,6 +8,10 @@ export function describeScoringFormat(settings: TournamentSettings): string {
     return `${points}, best of 2 games + ${settings.killGamePoints}-point tiebreaker`;
   }
 
+  if (settings.numberOfSets === 2 && settings.allowMatchDraws) {
+    return `${points}, 2 games, draws allowed`;
+  }
+
   if (settings.numberOfSets === 1) {
     return `${points}, single set`;
   }

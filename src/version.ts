@@ -1,6 +1,15 @@
-export const APP_VERSION = '10.0.2';
+export const APP_VERSION = '10.0.3';
 export const BUILD_DATE = '2026-05-14';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '10.0.3',
+    date: '2026-05-14',
+    changes: [
+      'Desktop tournament sidebar now scrolls as one menu so Tourny Style category lists no longer hide Settings and tool links',
+      'Tourny Style categories now support individual start times that sync to their child category tournaments',
+      'Added true 2-game group scoring with 1-1 draws, draw-aware standings, and separate finals scoring for deuce/cap-30 knockout rules',
+    ],
+  },
   {
     version: '10.0.2',
     date: '2026-05-14',
