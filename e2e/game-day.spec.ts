@@ -201,6 +201,128 @@ function completionSeed() {
   };
 }
 
+function roundRobinKnockoutSeed() {
+  const tid = 't-e2e-rr-knockout';
+  const tournaments = {
+    [tid]: {
+      id: tid,
+      name: 'Game Day E2E Final Pool',
+      date: '2026-05-14',
+      startsAt: '2026-05-14T09:00:00',
+      endsAt: '2026-05-14T17:00:00',
+      venue: 'Kista Racket Center',
+      numberOfCourts: 3,
+      status: 'knockout',
+      eventMode: 'shuttle_smashers',
+      format: 'pool_to_round_robin_playoff',
+      settings: {
+        pointsPerSet: 21,
+        numberOfSets: 1,
+        deuceRule: 'standard',
+        pairsAdvancingPerGroup: 2,
+        thirdPlacePlayoff: false,
+        numberOfGroups: 2,
+        knockoutFormat: 'round_robin_points',
+      },
+      createdAt: now,
+      updatedAt: now,
+    },
+  };
+  const pairs = {
+    p1: pair('p1', 'Alpha', tid),
+    p2: pair('p2', 'Bravo', tid),
+    p3: pair('p3', 'Charlie', tid),
+    p4: pair('p4', 'Delta', tid),
+  };
+
+  return {
+    activeTournamentId: tid,
+    tournaments,
+    pairs,
+    groups: {
+      g1: {
+        id: 'g1',
+        tournamentId: tid,
+        name: 'A',
+        pairIds: ['p1', 'p2'],
+        matchIds: ['m-group-a'],
+        createdAt: now,
+      },
+      g2: {
+        id: 'g2',
+        tournamentId: tid,
+        name: 'B',
+        pairIds: ['p3', 'p4'],
+        matchIds: ['m-group-b'],
+        createdAt: now,
+      },
+    },
+    matches: {
+      'm-group-a': {
+        id: 'm-group-a',
+        tournamentId: tid,
+        pair1Id: 'p1',
+        pair2Id: 'p2',
+        score: completedScore('p1', 'p2', 21, 12),
+        status: 'completed',
+        stage: 'group',
+        groupId: 'g1',
+        completedAt: now,
+        createdAt: now,
+      },
+      'm-group-b': {
+        id: 'm-group-b',
+        tournamentId: tid,
+        pair1Id: 'p3',
+        pair2Id: 'p4',
+        score: completedScore('p3', 'p4', 21, 14),
+        status: 'completed',
+        stage: 'group',
+        groupId: 'g2',
+        completedAt: now,
+        createdAt: now,
+      },
+      'm-rr-1': {
+        id: 'm-rr-1',
+        tournamentId: tid,
+        pair1Id: 'p1',
+        pair2Id: 'p3',
+        score: emptyScore(),
+        status: 'scheduled',
+        stage: 'knockout_round_robin',
+        round: 1,
+        scheduledTime: '2026-05-14T12:00:00',
+        createdAt: now,
+      },
+      'm-rr-2': {
+        id: 'm-rr-2',
+        tournamentId: tid,
+        pair1Id: 'p2',
+        pair2Id: 'p4',
+        score: emptyScore(),
+        status: 'scheduled',
+        stage: 'knockout_round_robin',
+        round: 1,
+        scheduledTime: '2026-05-14T12:00:00',
+        createdAt: now,
+      },
+      'm-rr-3': {
+        id: 'm-rr-3',
+        tournamentId: tid,
+        pair1Id: 'p1',
+        pair2Id: 'p4',
+        score: emptyScore(),
+        status: 'scheduled',
+        stage: 'knockout_round_robin',
+        round: 2,
+        scheduledTime: '2026-05-14T12:20:00',
+        createdAt: now,
+      },
+    },
+    courts: {},
+  };
+}
+
 test('persists tournament state across reloads', async ({ page }) => {
   const seed = groupStageSeed();
   await seedStores(page, seed);
@@ -261,6 +383,20 @@ test('completes a knockout final and shows the podium', async ({ page }) => {
   await expect(page.getByText('Tournament Complete')).toBeVisible();
   await expect(page.getByText('Winners Podium')).toBeVisible();
   await expect(page.getByText('Alpha').first()).toBeVisible();
+});
+
+test('shows round-robin knockout finals in the bracket map structure', async ({ page }) => {
+  const seed = roundRobinKnockoutSeed();
+  await seedStores(page, seed);
+
+  await page.goto(`/#/tournament/${seed.activeTournamentId}/knockout`);
+
+  await expect(page.getByText('Bracket Map')).toBeVisible();
+  await expect(page.getByText('Road to the final')).toBeVisible();
+  await expect(page.getByText('Wave 1')).toBeVisible();
+  await expect(page.getByText('Wave 2')).toBeVisible();
+  await expect(page.getByText('Final-pool standings')).toBeVisible();
+  await expect(page.getByText('Finals Board')).toHaveCount(0);
 });
 
 test('repairs orphan knockout records before regenerating a bracket', async ({ page }) => {

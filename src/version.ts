@@ -1,6 +1,15 @@
-export const APP_VERSION = '10.0.1';
+export const APP_VERSION = '10.0.2';
 export const BUILD_DATE = '2026-05-14';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '10.0.2',
+    date: '2026-05-14',
+    changes: [
+      'Unified knockout finals around the Bracket Map / Road to the final structure for bracket and round-robin playoff formats',
+      'Updated printable knockout output to use the same stage and wave map structure organizers see in-app',
+      'Added E2E coverage for round-robin playoff finals rendering in the bracket-map structure',
+    ],
+  },
   {
     version: '10.0.1',
     date: '2026-05-14',

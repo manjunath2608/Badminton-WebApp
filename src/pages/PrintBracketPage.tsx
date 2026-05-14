@@ -9,6 +9,44 @@ import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator
 import { generateQRCodeDataURL } from '../utils/qrCode';
 import { useMemo } from 'react';
 import { useSyncStatus } from '../components/FirebaseSyncProvider';
+import type { BracketSlot, Match, MatchStage } from '../types';
+
+const PRINT_STAGE_ORDER: MatchStage[] = ['round_of_16', 'quarterfinal', 'semifinal', 'final'];
+const PRINT_MATCH_STAGE_ORDER: MatchStage[] = [...PRINT_STAGE_ORDER, 'third_place'];
+
+function comparePrintMatches(a: Match, b: Match): number {
+  const stageDiff = PRINT_MATCH_STAGE_ORDER.indexOf(a.stage) - PRINT_MATCH_STAGE_ORDER.indexOf(b.stage);
+  if (stageDiff !== 0) return stageDiff;
+
+  return (a.scheduledTime || '').localeCompare(b.scheduledTime || '')
+    || (a.round || 0) - (b.round || 0)
+    || a.createdAt.localeCompare(b.createdAt)
+    || a.id.localeCompare(b.id);
+}
+
+function buildPrintWaveColumns(matches: Match[]): Match[][] {
+  const columns: { matches: Match[]; pairIds: Set<string> }[] = [];
+
+  [...matches].sort(comparePrintMatches).forEach((match) => {
+    const column = columns.find(candidate => (
+      !candidate.pairIds.has(match.pair1Id) && !candidate.pairIds.has(match.pair2Id)
+    ));
+
+    if (column) {
+      column.matches.push(match);
+      column.pairIds.add(match.pair1Id);
+      column.pairIds.add(match.pair2Id);
+      return;
+    }
+
+    columns.push({
+      matches: [match],
+      pairIds: new Set([match.pair1Id, match.pair2Id]),
+    });
+  });
+
+  return columns.map(column => column.matches);
+}
 
 export function PrintBracketPage() {
   const { id: tid } = useParams<{ id: string }>();
@@ -33,6 +71,13 @@ export function PrintBracketPage() {
     return !!match.score.winnerId || !!(pair1Id && pair2Id);
   });
   const rrKnockoutMatches = getMatchesByStage(tid || '', 'knockout_round_robin');
+  const bracketMatchesById = new Map(knockoutMatches.map((match) => [match.id, match]));
+  const bracketStages = PRINT_STAGE_ORDER.filter((stage) => bracketSlots.some((slot) => slot.stage === stage));
+  const thirdPlaceSlots = bracketSlots
+    .filter((slot) => slot.stage === 'third_place')
+    .sort((a, b) => a.position - b.position);
+  const rrPrintColumns = buildPrintWaveColumns(rrKnockoutMatches);
+  const fallbackKnockoutMatches = bracketStages.length === 0 ? printableKnockoutMatches : [];
 
   const pairNames = new Map<string, string>();
   allMatches.forEach((match) => {
@@ -54,6 +99,60 @@ export function PrintBracketPage() {
   }
 
   const handlePrint = () => window.print();
+  const getTeamName = (pairId?: string) => pairId ? getPair(pairId)?.teamName || pairNames.get(pairId) || 'TBD' : 'TBD';
+  const getSlotPairIds = (slot: BracketSlot, match?: Match) => ({
+    pair1Id: slot.pair1Id || match?.pair1Id,
+    pair2Id: slot.pair2Id || match?.pair2Id,
+  });
+  const renderBracketSlotCard = (slot: BracketSlot) => {
+    const match = slot.matchId ? bracketMatchesById.get(slot.matchId) : undefined;
+    const { pair1Id, pair2Id } = getSlotPairIds(slot, match);
+    const winnerId = slot.winnerId || match?.score.winnerId;
+    const schedule = match ? formatMatchSchedule(match.scheduledTime, match.courtId ? getCourt(match.courtId)?.name : undefined) : '';
+    const scoreLine = match && (match.status === 'completed' || match.status === 'forfeit') ? formatMatchScoreLine(match.score.sets) : '–';
+
+    return (
+      <div key={slot.id} className="border-2 border-slate-200 rounded-lg overflow-hidden bg-white no-page-break">
+        {[pair1Id, pair2Id].map((pairId, index) => (
+          <div
+            key={`${slot.id}-${pairId || index}`}
+            className={`flex items-center justify-between gap-2 px-3 py-2 text-sm ${index === 1 ? 'border-t border-slate-100' : ''} ${winnerId && winnerId === pairId ? 'bg-green-50 font-bold text-green-700' : ''}`}
+          >
+            <span className="truncate">{getTeamName(pairId)}</span>
+          </div>
+        ))}
+        <div className="border-t border-slate-100 bg-slate-50 px-3 py-1.5 text-xs text-slate-500">
+          <div className="flex items-center justify-between gap-2">
+            <span>{schedule || formatStageName(slot.stage)}</span>
+            <span className="font-mono">{scoreLine}</span>
+          </div>
+        </div>
+      </div>
+    );
+  };
+  const renderPrintMatchCard = (match: Match) => {
+    const schedule = formatMatchSchedule(match.scheduledTime, match.courtId ? getCourt(match.courtId)?.name : undefined);
+    const done = match.status === 'completed' || match.status === 'forfeit';
+
+    return (
+      <div key={match.id} className="border-2 border-slate-200 rounded-lg overflow-hidden bg-white no-page-break">
+        {[match.pair1Id, match.pair2Id].map((pairId, index) => (
+          <div
+            key={`${match.id}-${pairId}`}
+            className={`flex items-center justify-between gap-2 px-3 py-2 text-sm ${index === 1 ? 'border-t border-slate-100' : ''} ${match.score.winnerId === pairId ? 'bg-green-50 font-bold text-green-700' : ''}`}
+          >
+            <span className="truncate">{getTeamName(pairId)}</span>
+          </div>
+        ))}
+        <div className="border-t border-slate-100 bg-slate-50 px-3 py-1.5 text-xs text-slate-500">
+          <div className="flex items-center justify-between gap-2">
+            <span>{schedule || formatStageName(match.stage)}</span>
+            <span className="font-mono">{done ? formatMatchScoreLine(match.score.sets) : '–'}</span>
+          </div>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className="bg-white text-slate-900 min-h-screen">
@@ -177,39 +276,52 @@ export function PrintBracketPage() {
         )}
 
         {/* Knockout Bracket */}
-        {printableKnockoutMatches.length > 0 && (
+        {bracketStages.length > 0 && (
           <div className="mb-8 page-break-before">
             <h2 className="text-xl font-bold mb-4">Knockout Bracket</h2>
-            <div className="space-y-3">
-              {printableKnockoutMatches
-                .sort((a, b) => {
-                  const stageOrder = ['round_of_16', 'quarterfinal', 'semifinal', 'final', 'third_place'];
-                  return stageOrder.indexOf(a.stage) - stageOrder.indexOf(b.stage);
-                })
-                .map((m) => (
-                  <div key={m.id} className="border rounded-lg p-3 no-page-break">
-                    <div className="text-xs text-slate-500 mb-1 font-semibold">{formatStageName(m.stage)}</div>
-                    {formatMatchSchedule(m.scheduledTime, m.courtId ? getCourt(m.courtId)?.name : undefined) && (
-                      <div className="text-[11px] text-slate-400 mb-1">
-                        {formatMatchSchedule(m.scheduledTime, m.courtId ? getCourt(m.courtId)?.name : undefined)}
+            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <div className="inline-flex min-w-max gap-6">
+                {bracketStages.map((stage) => {
+                  const stageSlots = bracketSlots
+                    .filter((slot) => slot.stage === stage)
+                    .sort((a, b) => a.position - b.position);
+
+                  return (
+                    <div key={stage} className="w-[210px]">
+                      <div className="mb-3 rounded-lg border border-slate-200 bg-white px-3 py-2 text-center text-xs font-black uppercase tracking-[0.16em] text-slate-500">
+                        {formatStageName(stage)}
                       </div>
-                    )}
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <span className={`font-medium ${m.score.winnerId === m.pair1Id ? 'text-green-700 font-bold' : ''}`}>
-                          {getPair(m.pair1Id)?.teamName || 'TBD'}
-                        </span>
-                        <span className="text-slate-400 mx-2">vs</span>
-                        <span className={`font-medium ${m.score.winnerId === m.pair2Id ? 'text-green-700 font-bold' : ''}`}>
-                          {getPair(m.pair2Id)?.teamName || 'TBD'}
-                        </span>
+                      <div className="space-y-3">
+                        {stageSlots.map((slot) => (
+                          <div key={slot.id} className="relative">
+                            {stage !== bracketStages[bracketStages.length - 1] && (
+                              <div className="pointer-events-none absolute left-full top-1/2 h-px w-6 -translate-y-1/2 bg-slate-300" />
+                            )}
+                            {renderBracketSlotCard(slot)}
+                          </div>
+                        ))}
                       </div>
-                      <span className="font-mono text-sm text-slate-600">
-                        {m.status === 'completed' ? formatMatchScoreLine(m.score.sets) : '–'}
-                      </span>
                     </div>
+                  );
+                })}
+              </div>
+              {thirdPlaceSlots.length > 0 && (
+                <div className="mt-5 border-t border-slate-200 pt-4">
+                  <div className="mb-3 text-xs font-black uppercase tracking-[0.16em] text-slate-500">3rd Place Playoff</div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {thirdPlaceSlots.map(renderBracketSlotCard)}
                   </div>
-                ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {fallbackKnockoutMatches.length > 0 && (
+          <div className="mb-8 page-break-before">
+            <h2 className="text-xl font-bold mb-4">Knockout Bracket</h2>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {[...fallbackKnockoutMatches].sort(comparePrintMatches).map(renderPrintMatchCard)}
             </div>
           </div>
         )}
@@ -218,28 +330,26 @@ export function PrintBracketPage() {
         {rrKnockoutMatches.length > 0 && (
           <div className="mb-8 page-break-before">
             <h2 className="text-xl font-bold mb-4">Knockout Round Robin</h2>
-            <div className="space-y-2">
-              {rrKnockoutMatches.map((m) => (
-                <div key={m.id} className="border rounded-lg p-3 flex items-center justify-between no-page-break">
-                  <div>
-                    <span className={m.score.winnerId === m.pair1Id ? 'font-bold text-green-700' : ''}>
-                      {getPair(m.pair1Id)?.teamName || 'TBD'}
-                    </span>
-                    <span className="text-slate-400 mx-2">vs</span>
-                    <span className={m.score.winnerId === m.pair2Id ? 'font-bold text-green-700' : ''}>
-                      {getPair(m.pair2Id)?.teamName || 'TBD'}
-                    </span>
-                    {formatMatchSchedule(m.scheduledTime, m.courtId ? getCourt(m.courtId)?.name : undefined) && (
-                      <div className="text-[11px] text-slate-400">
-                        {formatMatchSchedule(m.scheduledTime, m.courtId ? getCourt(m.courtId)?.name : undefined)}
-                      </div>
-                    )}
+            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <div className="inline-flex min-w-max gap-6">
+                {rrPrintColumns.map((column, columnIndex) => (
+                  <div key={columnIndex} className="w-[210px]">
+                    <div className="mb-3 rounded-lg border border-slate-200 bg-white px-3 py-2 text-center text-xs font-black uppercase tracking-[0.16em] text-slate-500">
+                      Wave {columnIndex + 1}
+                    </div>
+                    <div className="space-y-3">
+                      {column.map((match) => (
+                        <div key={match.id} className="relative">
+                          {columnIndex < rrPrintColumns.length - 1 && (
+                            <div className="pointer-events-none absolute left-full top-1/2 h-px w-6 -translate-y-1/2 bg-slate-300" />
+                          )}
+                          {renderPrintMatchCard(match)}
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                  <span className="font-mono text-sm text-slate-600">
-                    {m.status === 'completed' ? formatMatchScoreLine(m.score.sets) : '–'}
-                  </span>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           </div>
         )}
