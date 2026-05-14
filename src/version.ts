@@ -1,6 +1,16 @@
-export const APP_VERSION = '9.6.4';
-export const BUILD_DATE = '2026-05-10';
+export const APP_VERSION = '10.0';
+export const BUILD_DATE = '2026-05-14';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '10.0',
+    date: '2026-05-14',
+    changes: [
+      'Added game-day withdrawal and forfeit workflows that preserve audit history while resolving pending matches',
+      'Added controlled finals reset and bracket correction tools for safe live-tournament fixes',
+      'Improved knockout generation, tree-style bracket display, Shuttle Smashers odd/even court defaults, and withdrawn-team eligibility',
+      'Added Playwright coverage for reloads, mobile scoring, offline recovery, and tournament completion',
+    ],
+  },
   {
     version: '9.6.4',
     date: '2026-05-10',
