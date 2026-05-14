@@ -2,6 +2,8 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useEffect, useMemo, useState } from 'react';
 import { usePairStore } from '../stores/pairStore';
 import { useTournamentStore } from '../stores/tournamentStore';
+import { useGroupStore } from '../stores/groupStore';
+import { useMatchStore } from '../stores/matchStore';
 import { Card, CardHeader } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { Input } from '../components/common/Input';
@@ -15,7 +17,8 @@ import { useToastStore } from '../stores/toastStore';
 import { Pair, SkillLevel } from '../types';
 import { formatSkillLevel, skillLevelEmoji } from '../utils/formatters';
 import { CategoryRegistrationView } from '../components/CategoryRegistrationView';
-import { getActivePairsForTournament } from '../utils/pairs';
+import { getActivePairsForTournament, hasDuplicatePlayerInPairs, normalizePlayerName } from '../utils/pairs';
+import { getMinimumTeamsForFormat } from '../utils/tournamentFormats';
 import { usePermissions } from '../hooks/usePermissions';
 
 export function PairRegistrationPage() {
@@ -30,6 +33,8 @@ export function PairRegistrationPage() {
   const bulkSetCheckIn = usePairStore((s) => s.bulkSetCheckIn);
   const tournament = useTournamentStore((s) => tid ? s.tournaments[tid] : undefined);
   const setStatus = useTournamentStore((s) => s.setTournamentStatus);
+  const groupsRecord = useGroupStore((s) => s.groups);
+  const matchesRecord = useMatchStore((s) => s.matches);
   const pairs = useMemo(() => getActivePairsForTournament(pairsRecord, tid || ''), [pairsRecord, tid]);
   const addToast = useToastStore((s) => s.addToast);
   const { canManageTeams, canManageGroups, canManageKnockout, canEditSettings } = usePermissions();
@@ -67,8 +72,16 @@ export function PairRegistrationPage() {
 
   const checkedInCount = pairs.filter((pair) => pair.checkedIn).length;
   const needsCategorySetup = tournament.eventMode === 'tourny_style' && !tournament.childTournamentIds?.length;
-  const minimumTeams = tournament.format === 'single_elimination' ? 2 : 4;
+  const minimumTeams = getMinimumTeamsForFormat(tournament.format);
   const canProceed = tournament.format === 'single_elimination' ? canManageKnockout : canManageGroups;
+  const pairIsLocked = (pairId: string) => (
+    Object.values(groupsRecord).some((group) => group.tournamentId === tid && group.pairIds.includes(pairId))
+    || Object.values(matchesRecord).some((match) => (
+      match.tournamentId === tid && (match.pair1Id === pairId || match.pair2Id === pairId)
+    ))
+  );
+  const deleteCandidate = deleteConfirmId ? pairs.find((pair) => pair.id === deleteConfirmId) : undefined;
+  const deleteCandidateLocked = deleteCandidate ? pairIsLocked(deleteCandidate.id) : false;
 
   const handleAdd = () => {
     if (!canManageTeams) return;
@@ -76,6 +89,15 @@ export function PairRegistrationPage() {
     if (!teamName.trim()) errors.teamName = 'Team name is required';
     if (!p1.trim()) errors.p1 = 'Player 1 name is required';
     if (!p2.trim()) errors.p2 = 'Player 2 name is required';
+    if (p1.trim() && p2.trim() && normalizePlayerName(p1) === normalizePlayerName(p2)) {
+      errors.p2 = 'Player 2 must be a different player';
+    }
+    if (p1.trim() && hasDuplicatePlayerInPairs(pairs, p1)) {
+      errors.p1 = 'This player is already registered in another pair';
+    }
+    if (p2.trim() && hasDuplicatePlayerInPairs(pairs, p2)) {
+      errors.p2 = 'This player is already registered in another pair';
+    }
     // Check for duplicate team names
     if (teamName.trim() && pairs.some(p => p.teamName.toLowerCase() === teamName.trim().toLowerCase())) {
       errors.teamName = 'A team with this name already exists';
@@ -119,6 +141,15 @@ export function PairRegistrationPage() {
     if (!editTeamName.trim()) errors.editTeamName = 'Team name is required';
     if (!editP1.trim()) errors.editP1 = 'Player 1 name is required';
     if (!editP2.trim()) errors.editP2 = 'Player 2 name is required';
+    if (editP1.trim() && editP2.trim() && normalizePlayerName(editP1) === normalizePlayerName(editP2)) {
+      errors.editP2 = 'Player 2 must be a different player';
+    }
+    if (editP1.trim() && hasDuplicatePlayerInPairs(pairs, editP1, editingPairId)) {
+      errors.editP1 = 'This player is already registered in another pair';
+    }
+    if (editP2.trim() && hasDuplicatePlayerInPairs(pairs, editP2, editingPairId)) {
+      errors.editP2 = 'This player is already registered in another pair';
+    }
     // Check for duplicate team name (excluding self)
     if (editTeamName.trim() && pairs.some(p => p.id !== editingPairId && p.teamName.toLowerCase() === editTeamName.trim().toLowerCase())) {
       errors.editTeamName = 'A team with this name already exists';
@@ -331,13 +362,17 @@ export function PairRegistrationPage() {
       <ConfirmDialog
         isOpen={!!deleteConfirmId}
         title="Remove Pair"
-        message="Are you sure you want to remove this pair from the tournament?"
-        confirmLabel="Remove"
-        variant="danger"
+        message={deleteCandidateLocked
+          ? 'This pair is already used in generated groups or matches. Keep the record for standings integrity and mark remaining matches as forfeits if they withdraw.'
+          : 'Are you sure you want to remove this pair from the tournament?'}
+        confirmLabel={deleteCandidateLocked ? 'Keep Pair' : 'Remove'}
+        variant={deleteCandidateLocked ? 'warning' : 'danger'}
         onConfirm={() => {
           if (deleteConfirmId) {
             const pair = pairs.find(p => p.id === deleteConfirmId);
-            if (canManageTeams) {
+            if (deleteCandidateLocked) {
+              addToast({ type: 'error', message: 'Cannot remove a team after groups or matches are generated' });
+            } else if (canManageTeams) {
               deletePair(deleteConfirmId);
               addToast({ type: 'success', message: `"${pair?.teamName}" removed` });
             }

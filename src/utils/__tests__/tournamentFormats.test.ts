@@ -4,6 +4,7 @@ import {
   formatUsesGroupQualifiers,
   formatUsesGroups,
   formatUsesKnockoutSettings,
+  getMinimumTeamsForFormat,
   normalizeFormatForSetup,
   shouldUseRoundRobinKnockout,
 } from '../tournamentFormats';
@@ -58,6 +59,12 @@ describe('tournament format helpers', () => {
     expect(formatUsesGroups('round_robin')).toBe(true);
     expect(formatUsesGroupQualifiers('round_robin')).toBe(false);
     expect(formatUsesKnockoutSettings('round_robin')).toBe(false);
+  });
+
+  it('sets event-day minimum team counts by playable format', () => {
+    expect(getMinimumTeamsForFormat('single_elimination')).toBe(2);
+    expect(getMinimumTeamsForFormat('round_robin')).toBe(2);
+    expect(getMinimumTeamsForFormat('pool_to_bracket')).toBe(3);
   });
 
   it('normalizes legacy playoff format into the supported pool format with round-robin playoff selected', () => {

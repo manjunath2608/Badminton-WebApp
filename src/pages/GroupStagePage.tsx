@@ -22,13 +22,14 @@ import { useToastStore } from '../stores/toastStore';
 import { usePermissions } from '../hooks/usePermissions';
 import { distributeIntoGroups, generateRoundRobinMatches, getBalancedGroupCount } from '../utils/algorithms/roundRobinGenerator';
 import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
-import { calculateMatchScore } from '../utils/scoring/badmintonRules';
+import { calculateMatchScore, getSetWinner } from '../utils/scoring/badmintonRules';
 import { validateMatchSets } from '../utils/scoring/matchValidation';
 import { incompleteMatchMessage } from '../utils/scoring/scoreMessages';
 import { formatMatchSchedule, formatMatchScoreLine } from '../utils/formatters';
 import { Match, SetScore, TournamentSettings } from '../types';
 import { ensureArray } from '../utils/firebaseSanitize';
 import { getMatchScoreRevision } from '../utils/scoreRevision';
+import { getMinimumTeamsForFormat } from '../utils/tournamentFormats';
 import { v4 as uuidv4 } from 'uuid';
 
 const DEFAULT_GROUP_SETTINGS: TournamentSettings = {
@@ -71,12 +72,13 @@ export function GroupStagePage() {
   const setStatus = useTournamentStore((s) => s.setTournamentStatus);
   const { getGroupsByTournament, createGroups, updateGroupCourt } = useGroupStore();
   const addGroups = useGroupStore((s) => s.addGroups);
-  const { addMatches, getMatchesByGroup, startMatch, completeMatch, getMatch, assignCourt } = useMatchStore();
+  const { addMatches, getMatchesByGroup, getMatchesByTournament, startMatch, completeMatch, getMatch, assignCourt } = useMatchStore();
   const { getPairsByTournament, getPair } = usePairStore();
   const getCourtsByTournament = useCourtStore((s) => s.getCourtsByTournament);
   const groups = getGroupsByTournament(tid || '');
   const pairs = getPairsByTournament(tid || '');
   const courts = getCourtsByTournament(tid || '');
+  const allTournamentMatches = getMatchesByTournament(tid || '');
   const [activeTab, setActiveTab] = useState<string>('overview');
   const addToast = useToastStore((s) => s.addToast);
   const { canEditScores, canManageCourts, canManageGroups, canManageKnockout } = usePermissions();
@@ -164,6 +166,16 @@ export function GroupStagePage() {
   const knockoutAdvancersPerGroup = groups.length === 1
     ? Math.max(2, configuredAdvancersPerGroup)
     : configuredAdvancersPerGroup;
+  const minimumTeams = getMinimumTeamsForFormat(tournament?.format);
+  const hasKnockoutStage = tournament?.format !== 'round_robin';
+  const groupResultsLocked = !!(
+    tournament
+    && hasKnockoutStage
+    && (
+      (tournament.knockoutBracket?.slots?.length || 0) > 0
+      || allTournamentMatches.some(match => match.stage !== 'group')
+    )
+  );
 
   const getScoringSlotCount = () => (hasKillGame ? 3 : configuredSetCount);
   const createEmptySets = () => Array.from({ length: getScoringSlotCount() }, () => emptySet());
@@ -328,6 +340,10 @@ export function GroupStagePage() {
 
   const openScoring = (mid: string) => {
     const m = getMatch(mid);
+    if (groupResultsLocked) {
+      addToast({ type: 'error', message: 'Group-stage results are locked after knockout has been generated' });
+      return;
+    }
     const safeSets = m ? ensureArray(m.score.sets) : [];
     const nextSets = m && safeSets.length > 0 ? normalizeSets(safeSets) : createEmptySets();
     setSets(nextSets);
@@ -404,7 +420,7 @@ export function GroupStagePage() {
     return ms.length > 0 && ms.every(m => m.status === 'completed' || m.status === 'forfeit');
   });
   const qualifiedPairCount = groups.reduce((sum, group) => sum + Math.min(knockoutAdvancersPerGroup, group.pairIds.length), 0);
-  const canGenerateKnockout = allDone && qualifiedPairCount >= 2;
+  const canGenerateKnockout = hasKnockoutStage && allDone && qualifiedPairCount >= 2;
 
   const totalGroupMatches = groups.reduce((sum, g) => sum + getMatchesByGroup(g.id).length, 0);
   const completedGroupMatches = groups.reduce(
@@ -465,7 +481,7 @@ export function GroupStagePage() {
               )}
             </div>
           </div>
-          {canEditScores ? (
+          {canEditScores && !groupResultsLocked ? (
             <Button
               size="sm"
               variant={isLive ? 'success' : 'secondary'}
@@ -477,7 +493,7 @@ export function GroupStagePage() {
             </Button>
           ) : (
             <Badge variant="info" size="sm" className="self-start sm:self-center">
-              <Eye size={10} /> {isLive ? 'In Progress' : 'Pending'}
+              <Eye size={10} /> {groupResultsLocked ? 'Locked' : isLive ? 'In Progress' : 'Pending'}
             </Badge>
           )}
         </div>
@@ -488,12 +504,9 @@ export function GroupStagePage() {
   // Check if kill game should be shown (sets tied 1-1)
   const getShowKillGame = () => {
     if (!hasKillGame || sets.length < 3) return false;
-    let s1Won = 0, s2Won = 0;
-    for (let i = 0; i < 2; i++) {
-      if (sets[i].pair1Points > sets[i].pair2Points) s1Won++;
-      else if (sets[i].pair2Points > sets[i].pair1Points) s2Won++;
-    }
-    return s1Won === 1 && s2Won === 1;
+    const firstWinner = getSetWinner(sets[0], groupScoringSettings, 0);
+    const secondWinner = getSetWinner(sets[1], groupScoringSettings, 1);
+    return !!firstWinner && !!secondWinner && firstWinner !== secondWinner;
   };
   const showKillGame = getShowKillGame();
 
@@ -597,8 +610,8 @@ export function GroupStagePage() {
           icon={Grid3X3}
           meta={<HeaderChip>{pairs.length} pairs ready</HeaderChip>}
         />
-        {pairs.length < 4 ? (
-          <EmptyState icon={Grid3X3} title="Not enough pairs" description="You need at least 4 pairs to generate groups." />
+        {pairs.length < minimumTeams ? (
+          <EmptyState icon={Grid3X3} title="Not enough pairs" description={`You need at least ${minimumTeams} pairs to generate this stage.`} />
         ) : (
           <Card className="text-center py-10">
             <p className="text-slate-600 dark:text-slate-400 mb-2">{pairs.length} pairs ready to be divided into groups</p>
@@ -647,7 +660,7 @@ export function GroupStagePage() {
         description="Manage group standings, match scoring, and court assignments."
         icon={Grid3X3}
         meta={<HeaderChip>{completedGroupMatches}/{totalGroupMatches} matches completed</HeaderChip>}
-        actions={canManageKnockout ? (
+        actions={hasKnockoutStage && canManageKnockout ? (
           <div className="text-right">
           <Button
             variant="success"
@@ -774,7 +787,7 @@ export function GroupStagePage() {
                             <div className="text-right">
                               <div className="text-sm font-mono text-slate-700 dark:text-slate-300">{formatMatchScoreLine(match.score.sets)}</div>
                               <Badge variant="success" size="sm"><CheckCircle size={10} /> Done</Badge>
-                              {canEditScores && (
+                              {canEditScores && !groupResultsLocked && (
                                 <div className="mt-1">
                                   <Button size="sm" variant="ghost" onClick={() => openScoring(match.id)}>
                                     Edit Score
@@ -787,12 +800,12 @@ export function GroupStagePage() {
                               {ensureArray(match.score.sets).length > 0 && (
                                 <div className="text-xs font-mono text-slate-500 dark:text-slate-400">{formatMatchScoreLine(match.score.sets)}</div>
                               )}
-                              {canEditScores ? (
+                              {canEditScores && !groupResultsLocked ? (
                                 <Button size="sm" variant={match.status === 'in_progress' ? 'success' : 'secondary'} onClick={() => openScoring(match.id)}>
                                   <Play size={12} /> {match.status === 'in_progress' ? 'Continue' : 'Score'}
                                 </Button>
                               ) : (
-                                <Badge variant="info" size="sm"><Eye size={10} /> {match.status === 'in_progress' ? 'In Progress' : 'Pending'}</Badge>
+                                <Badge variant="info" size="sm"><Eye size={10} /> {groupResultsLocked ? 'Locked' : match.status === 'in_progress' ? 'In Progress' : 'Pending'}</Badge>
                               )}
                             </div>
                           )}

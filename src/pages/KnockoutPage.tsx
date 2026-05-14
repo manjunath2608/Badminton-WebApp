@@ -12,9 +12,9 @@ import { ScoringModal } from '../components/ScoringModal';
 import { Trophy, Play, Crown, Printer, Eye, Lock, GitBranch } from 'lucide-react';
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useKeyboardScoring } from '../hooks/useKeyboardScoring';
-import { generateKnockoutBracket, advanceWinner, getBracketPlacementStatus } from '../utils/algorithms/bracketGenerator';
+import { generateKnockoutBracket, advanceWinner, getBracketPlacementStatus, getLockedDependentBracketSlot } from '../utils/algorithms/bracketGenerator';
 import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
-import { calculateMatchScore } from '../utils/scoring/badmintonRules';
+import { calculateMatchScore, getSetWinner } from '../utils/scoring/badmintonRules';
 import { validateMatchSets } from '../utils/scoring/matchValidation';
 import { incompleteMatchMessage } from '../utils/scoring/scoreMessages';
 import { formatMatchSchedule, formatMatchScoreLine, formatStageName } from '../utils/formatters';
@@ -439,6 +439,15 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     const pair1Id = currentSlot?.pair1Id || m.pair1Id;
     const pair2Id = currentSlot?.pair2Id || m.pair2Id;
     const isThirdPlaceMatch = currentSlot?.stage === 'third_place';
+    if (currentSlot && m.status === 'completed') {
+      const lockedDependent = getLockedDependentBracketSlot(bracket, currentSlot, bracketMatches);
+      if (lockedDependent) {
+        setScoreErrors([
+          `${formatStageName(lockedDependent.stage)} has already started or been scored. Reopen downstream matches before changing this result.`,
+        ]);
+        return;
+      }
+    }
 
     const score = calculateMatchScore(sets, pair1Id, pair2Id, knockoutScoringSettings);
     const thirdPlaceReady = isThirdPlaceMatch
@@ -537,12 +546,9 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
 
   const getShowKillGame = () => {
     if (!hasKillGame || sets.length < 3) return false;
-    let s1Won = 0, s2Won = 0;
-    for (let i = 0; i < 2; i++) {
-      if (sets[i].pair1Points > sets[i].pair2Points) s1Won++;
-      else if (sets[i].pair2Points > sets[i].pair1Points) s2Won++;
-    }
-    return s1Won === 1 && s2Won === 1;
+    const firstWinner = getSetWinner(sets[0], knockoutScoringSettings, 0);
+    const secondWinner = getSetWinner(sets[1], knockoutScoringSettings, 1);
+    return !!firstWinner && !!secondWinner && firstWinner !== secondWinner;
   };
   const showKillGame = getShowKillGame();
 

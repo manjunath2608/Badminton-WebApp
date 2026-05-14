@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Pair } from '../../types';
-import { comparePairsForRegistration, getActivePairsForTournament } from '../pairs';
+import {
+  comparePairsForRegistration,
+  getActivePairsForTournament,
+  hasDuplicatePlayerInPairs,
+  normalizePlayerName,
+} from '../pairs';
 
 function pair(overrides: Partial<Pair>): Pair {
   return {
@@ -40,5 +45,20 @@ describe('pair utilities', () => {
     };
 
     expect(getActivePairsForTournament(pairs, 't1').map((p) => p.id)).toEqual(['active']);
+  });
+
+  it('normalizes player names for duplicate checks', () => {
+    expect(normalizePlayerName('  Ada   Lovelace ')).toBe('ada lovelace');
+  });
+
+  it('detects duplicate player entries across registered pairs', () => {
+    const pairs = [
+      pair({ id: 'p1', player1: { id: 'a', name: 'Ada Lovelace' }, player2: { id: 'b', name: 'Grace Hopper' } }),
+      pair({ id: 'p2', player1: { id: 'c', name: 'Alan Turing' }, player2: { id: 'd', name: 'Katherine Johnson' } }),
+    ];
+
+    expect(hasDuplicatePlayerInPairs(pairs, 'ada   lovelace')).toBe(true);
+    expect(hasDuplicatePlayerInPairs(pairs, 'Ada Lovelace', 'p1')).toBe(false);
+    expect(hasDuplicatePlayerInPairs(pairs, 'New Player')).toBe(false);
   });
 });

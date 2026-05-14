@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react';
 import { usePairStore } from '../stores/pairStore';
 import { useTournamentStore } from '../stores/tournamentStore';
+import { useGroupStore } from '../stores/groupStore';
+import { useMatchStore } from '../stores/matchStore';
 import { Card, CardHeader } from './common/Card';
 import { Button } from './common/Button';
 import { Input } from './common/Input';
@@ -15,7 +17,8 @@ import { Tournament, Pair, SkillLevel } from '../types';
 import { formatSkillLevel, skillLevelEmoji } from '../utils/formatters';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { usePermissions } from '../hooks/usePermissions';
-import { comparePairsForRegistration } from '../utils/pairs';
+import { comparePairsForRegistration, hasDuplicatePlayerInPairs, normalizePlayerName } from '../utils/pairs';
+import { getMinimumTeamsForFormat } from '../utils/tournamentFormats';
 
 interface Props {
   tournament: Tournament; // The PARENT tournament
@@ -33,8 +36,10 @@ export function CategoryRegistrationView({ tournament }: Props) {
   const bulkSetCheckIn = usePairStore((s) => s.bulkSetCheckIn);
   const tournamentRecord = useTournamentStore((s) => s.tournaments);
   const setStatus = useTournamentStore((s) => s.setTournamentStatus);
+  const groupsRecord = useGroupStore((s) => s.groups);
+  const matchesRecord = useMatchStore((s) => s.matches);
   const addToast = useToastStore((s) => s.addToast);
-  const { canManageTeams, canManageGroups } = usePermissions();
+  const { canManageTeams, canManageGroups, canManageKnockout } = usePermissions();
 
   const children = useMemo(
     () => Object.values(tournamentRecord)
@@ -85,6 +90,7 @@ export function CategoryRegistrationView({ tournament }: Props) {
 
   const getChildPairs = (childId: string) => childPairMap.get(childId) || [];
   const pairs = activeChild ? getChildPairs(activeChild.id) : [];
+  const activeMinimumTeams = getMinimumTeamsForFormat(activeChild?.format);
 
   // Total pairs across all children
   const totalPairs = children.reduce((sum, child) => sum + getChildPairs(child.id).length, 0);
@@ -95,6 +101,9 @@ export function CategoryRegistrationView({ tournament }: Props) {
     if (!teamName.trim()) errors.teamName = 'Team name is required';
     if (!p1.trim()) errors.p1 = 'Player 1 name is required';
     if (!p2.trim()) errors.p2 = 'Player 2 name is required';
+    if (p1.trim() && p2.trim() && normalizePlayerName(p1) === normalizePlayerName(p2)) {
+      errors.p2 = 'Player 2 must be a different player';
+    }
     if (selectedCategoryIds.length === 0) errors.categories = 'Select at least one category';
 
     // Check for duplicate team name within each selected category's child tournament
@@ -103,6 +112,16 @@ export function CategoryRegistrationView({ tournament }: Props) {
       if (teamName.trim() && childPairs.some(p => p.teamName.toLowerCase() === teamName.trim().toLowerCase())) {
         const child = children.find(c => c.id === childId);
         errors.teamName = `Team name already exists in ${child?.categoryLabel || 'a category'}`;
+        break;
+      }
+      if (p1.trim() && hasDuplicatePlayerInPairs(childPairs, p1)) {
+        const child = children.find(c => c.id === childId);
+        errors.p1 = `Player 1 is already registered in ${child?.categoryLabel || 'a category'}`;
+        break;
+      }
+      if (p2.trim() && hasDuplicatePlayerInPairs(childPairs, p2)) {
+        const child = children.find(c => c.id === childId);
+        errors.p2 = `Player 2 is already registered in ${child?.categoryLabel || 'a category'}`;
         break;
       }
     }
@@ -147,8 +166,17 @@ export function CategoryRegistrationView({ tournament }: Props) {
     if (!editTeamName.trim()) errors.editTeamName = 'Team name is required';
     if (!editP1.trim()) errors.editP1 = 'Player 1 name is required';
     if (!editP2.trim()) errors.editP2 = 'Player 2 name is required';
+    if (editP1.trim() && editP2.trim() && normalizePlayerName(editP1) === normalizePlayerName(editP2)) {
+      errors.editP2 = 'Player 2 must be a different player';
+    }
     if (editTeamName.trim() && pairs.some(p => p.id !== editingPairId && p.teamName.toLowerCase() === editTeamName.trim().toLowerCase())) {
       errors.editTeamName = 'A team with this name already exists';
+    }
+    if (editP1.trim() && hasDuplicatePlayerInPairs(pairs, editP1, editingPairId)) {
+      errors.editP1 = 'This player is already registered in another pair';
+    }
+    if (editP2.trim() && hasDuplicatePlayerInPairs(pairs, editP2, editingPairId)) {
+      errors.editP2 = 'This player is already registered in another pair';
     }
     if (Object.keys(errors).length > 0) { setEditErrors(errors); return; }
 
@@ -165,9 +193,9 @@ export function CategoryRegistrationView({ tournament }: Props) {
   const handleProceed = (childId: string) => {
     const child = children.find(c => c.id === childId);
     if (child && (child.status === 'registration' || child.status === 'setup')) {
-      setStatus(childId, 'group_stage');
+      setStatus(childId, child.format === 'single_elimination' ? 'knockout' : 'group_stage');
     }
-    navigate(`/tournament/${childId}/groups`);
+    navigate(`/tournament/${childId}/${child?.format === 'single_elimination' ? 'knockout' : 'groups'}`);
   };
 
   const toggleCategory = (childId: string) => {
@@ -209,8 +237,19 @@ export function CategoryRegistrationView({ tournament }: Props) {
     );
   }
 
-  const readyCategories = children.filter(c => getChildPairs(c.id).length >= 4).length;
+  const readyCategories = children.filter(c => getChildPairs(c.id).length >= getMinimumTeamsForFormat(c.format)).length;
   const activeTheme = tierTheme(activeChild?.categoryId);
+  const activeCanProceed = activeChild?.format === 'single_elimination' ? canManageKnockout : canManageGroups;
+  const pairIsLocked = (pairId: string) => {
+    const pair = pairs.find(candidate => candidate.id === pairId);
+    if (!pair) return false;
+    return Object.values(groupsRecord).some((group) => group.tournamentId === pair.tournamentId && group.pairIds.includes(pairId))
+      || Object.values(matchesRecord).some((match) => (
+        match.tournamentId === pair.tournamentId && (match.pair1Id === pairId || match.pair2Id === pairId)
+      ));
+  };
+  const deleteCandidate = deleteConfirmId ? pairs.find((pair) => pair.id === deleteConfirmId) : undefined;
+  const deleteCandidateLocked = deleteCandidate ? pairIsLocked(deleteCandidate.id) : false;
 
   return (
     <div className="space-y-6">
@@ -309,7 +348,7 @@ export function CategoryRegistrationView({ tournament }: Props) {
           const childPairCount = getChildPairs(child.id).length;
           const isActive = activeChild?.id === child.id;
           const theme = tierTheme(child.categoryId);
-          const ready = childPairCount >= 4;
+          const ready = childPairCount >= getMinimumTeamsForFormat(child.format);
           return (
             <button
               key={child.id}
@@ -361,7 +400,7 @@ export function CategoryRegistrationView({ tournament }: Props) {
               <div className="text-xs text-slate-600 dark:text-slate-400">
                 {pairs.length} pair{pairs.length !== 1 ? 's' : ''} registered
                 {pairs.length > 0 ? ` · ${pairs.filter(pair => pair.checkedIn).length}/${pairs.length} checked in` : ''}
-                {pairs.length >= 4 ? ' · Ready for groups' : pairs.length > 0 ? ` · ${4 - pairs.length} more for minimum` : ''}
+                {pairs.length >= activeMinimumTeams ? ` · Ready for ${activeChild.format === 'single_elimination' ? 'knockout' : 'groups'}` : pairs.length > 0 ? ` · ${activeMinimumTeams - pairs.length} more for minimum` : ''}
               </div>
             </div>
           </div>
@@ -464,14 +503,14 @@ export function CategoryRegistrationView({ tournament }: Props) {
                   )
                 ))}
               </div>
-              {pairs.length >= 4 && canManageGroups && (
+              {pairs.length >= activeMinimumTeams && activeCanProceed && (
                 <div className={`flex flex-col gap-3 rounded-lg bg-gradient-to-r p-4 text-white shadow-lg sm:flex-row sm:items-center ${activeTheme.grad}`}>
                   <div className="flex-1">
                     <div className="text-xs uppercase tracking-wider opacity-80 font-semibold">Ready to start</div>
                     <div className="text-lg font-bold">{pairs.length} pairs registered in {activeChild.categoryLabel}</div>
                   </div>
                   <button onClick={() => handleProceed(activeChild.id)} className="flex items-center gap-2 whitespace-nowrap rounded-lg bg-white px-5 py-3 font-semibold text-slate-900 shadow-md transition-all hover:-translate-y-0.5 hover:shadow-lg">
-                    Proceed to Groups <ArrowRight size={16} />
+                    Proceed to {activeChild.format === 'single_elimination' ? 'Knockout' : 'Groups'} <ArrowRight size={16} />
                   </button>
                 </div>
               )}
@@ -483,14 +522,20 @@ export function CategoryRegistrationView({ tournament }: Props) {
       <ConfirmDialog
         isOpen={!!deleteConfirmId}
         title="Remove Pair"
-        message="Are you sure you want to remove this pair from this category?"
-        confirmLabel="Remove"
-        variant="danger"
+        message={deleteCandidateLocked
+          ? 'This pair is already used in generated groups or matches. Keep the record for standings integrity and mark remaining matches as forfeits if they withdraw.'
+          : 'Are you sure you want to remove this pair from this category?'}
+        confirmLabel={deleteCandidateLocked ? 'Keep Pair' : 'Remove'}
+        variant={deleteCandidateLocked ? 'warning' : 'danger'}
         onConfirm={() => {
           if (deleteConfirmId) {
             const pair = pairs.find(p => p.id === deleteConfirmId);
-            deletePair(deleteConfirmId);
-            addToast({ type: 'success', message: `"${pair?.teamName}" removed` });
+            if (deleteCandidateLocked) {
+              addToast({ type: 'error', message: 'Cannot remove a team after groups or matches are generated' });
+            } else {
+              deletePair(deleteConfirmId);
+              addToast({ type: 'success', message: `"${pair?.teamName}" removed` });
+            }
           }
           setDeleteConfirmId(null);
         }}

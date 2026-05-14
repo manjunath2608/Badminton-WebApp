@@ -16,3 +16,22 @@ export function getActivePairsForTournament(pairs: Record<string, Pair>, tournam
     .filter((pair) => pair.tournamentId === tournamentId && pair.isActive)
     .sort(comparePairsForRegistration);
 }
+
+export function normalizePlayerName(name: string) {
+  return name.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+export function pairIncludesPlayerName(pair: Pair, name: string) {
+  const normalized = normalizePlayerName(name);
+  if (!normalized) return false;
+
+  return normalizePlayerName(pair.player1.name) === normalized
+    || normalizePlayerName(pair.player2.name) === normalized;
+}
+
+export function hasDuplicatePlayerInPairs(pairs: Pair[], name: string, excludePairId?: string) {
+  const normalized = normalizePlayerName(name);
+  if (!normalized) return false;
+
+  return pairs.some((pair) => pair.id !== excludePairId && pairIncludesPlayerName(pair, normalized));
+}

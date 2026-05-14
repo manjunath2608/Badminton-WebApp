@@ -1,5 +1,10 @@
 import { KnockoutFormat, TournamentFormat } from '../types';
 
+export function getMinimumTeamsForFormat(format: TournamentFormat | undefined): number {
+  if (format === 'single_elimination' || format === 'round_robin') return 2;
+  return 3;
+}
+
 export function formatUsesGroups(format: TournamentFormat | undefined): boolean {
   return format === 'pool_to_bracket'
     || format === 'round_robin'

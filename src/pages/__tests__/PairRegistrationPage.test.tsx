@@ -87,6 +87,7 @@ function renderRegistrationPage(tournament: Tournament, role?: UserRole) {
     <MemoryRouter initialEntries={[`/tournament/${tournament.id}/registration`]}>
       <Routes>
         <Route path="/tournament/:id/registration" element={<PairRegistrationPage />} />
+        <Route path="/tournament/:id/groups" element={<div>Groups Route</div>} />
         <Route path="/tournament/:id/knockout" element={<div>Knockout Route</div>} />
       </Routes>
     </MemoryRouter>
@@ -162,6 +163,54 @@ describe('PairRegistrationPage', () => {
     expect(screen.getByRole('button', { name: /Auto Seed/i })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Shuffle/i })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Proceed to Group Stage/i })).toBeTruthy();
+  });
+
+  it('lets small three-team pool-to-bracket events proceed to groups', () => {
+    const tournament = makeTournament();
+    usePairStore.setState({
+      pairs: {
+        p1: makePair({ id: 'p1', tournamentId: tournament.id, teamName: 'Alpha' }),
+        p2: makePair({ id: 'p2', tournamentId: tournament.id, teamName: 'Bravo' }),
+        p3: makePair({ id: 'p3', tournamentId: tournament.id, teamName: 'Charlie' }),
+      },
+    });
+
+    renderRegistrationPage(tournament, 'editor');
+
+    fireEvent.click(screen.getByRole('button', { name: /Proceed to Group Stage/i }));
+
+    expect(useTournamentStore.getState().tournaments[tournament.id].status).toBe('group_stage');
+    expect(screen.getByText('Groups Route')).toBeTruthy();
+  });
+
+  it('does not remove teams that are already referenced by generated groups', () => {
+    const tournament = makeTournament();
+    usePairStore.setState({
+      pairs: {
+        p1: makePair({ id: 'p1', tournamentId: tournament.id, teamName: 'Alpha' }),
+        p2: makePair({ id: 'p2', tournamentId: tournament.id, teamName: 'Bravo' }),
+        p3: makePair({ id: 'p3', tournamentId: tournament.id, teamName: 'Charlie' }),
+      },
+    });
+    useGroupStore.setState({
+      groups: {
+        g1: {
+          id: 'g1',
+          tournamentId: tournament.id,
+          name: 'A',
+          pairIds: ['p1', 'p2', 'p3'],
+          matchIds: [],
+          createdAt: '2026-05-01T10:00:00.000Z',
+        },
+      },
+    });
+
+    renderRegistrationPage(tournament, 'editor');
+
+    fireEvent.click(screen.getByLabelText(/Remove pair Alpha/i));
+    fireEvent.click(screen.getByRole('button', { name: /Keep Pair/i }));
+
+    expect(usePairStore.getState().pairs.p1).toBeDefined();
   });
 
   it('lets editors advance single-elimination tournaments directly to knockout with two teams', () => {

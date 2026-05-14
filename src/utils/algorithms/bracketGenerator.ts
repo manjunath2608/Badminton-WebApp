@@ -345,6 +345,32 @@ function isResolvedByeSlot(slot: BracketSlot, matchesById: Map<string, Match>): 
   return !!winnerId && !!(pair1Id || pair2Id) && !(pair1Id && pair2Id);
 }
 
+function slotDependsOn(candidate: BracketSlot, source: BracketSlot): boolean {
+  return (
+    (candidate.pair1Source?.stage === source.stage && candidate.pair1Source?.position === source.position)
+    || (candidate.pair2Source?.stage === source.stage && candidate.pair2Source?.position === source.position)
+  );
+}
+
+function matchHasLockedResult(match: Match | undefined): boolean {
+  if (!match) return false;
+  if (match.status === 'in_progress' || match.status === 'completed' || match.status === 'forfeit' || match.status === 'cancelled') {
+    return true;
+  }
+  return !!match.score.winnerId || match.score.isComplete || (Array.isArray(match.score.sets) && match.score.sets.length > 0);
+}
+
+export function getLockedDependentBracketSlot(
+  bracket: KnockoutBracket,
+  sourceSlot: BracketSlot,
+  matches: Match[]
+): BracketSlot | undefined {
+  const matchesById = new Map(matches.map(match => [match.id, match]));
+  return bracket.slots.find((slot) => (
+    slotDependsOn(slot, sourceSlot) && matchHasLockedResult(getMatchForSlot(slot, matchesById))
+  ));
+}
+
 export function getBracketPlacementStatus(
   bracket: KnockoutBracket | null | undefined,
   matches: Match[]

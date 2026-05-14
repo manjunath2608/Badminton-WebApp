@@ -3,6 +3,7 @@ import {
   advanceWinner,
   generateKnockoutBracket,
   getBracketPlacementStatus,
+  getLockedDependentBracketSlot,
 } from '../bracketGenerator';
 import { BracketSlot, GroupStanding, KnockoutBracket, Match, MatchStage } from '../../../types';
 
@@ -244,6 +245,38 @@ describe('generateKnockoutBracket placement rules', () => {
     expect(state.matches.filter((match) => match.stage === 'semifinal')).toHaveLength(2);
     expect(state.matches.filter((match) => match.stage === 'final')).toHaveLength(1);
     expect(state.bracket.slots.some((slot) => slot.stage === 'third_place')).toBe(true);
+  });
+
+  it('detects downstream scored matches before an upstream knockout result is changed', () => {
+    const state = generateKnockoutBracket(
+      't1',
+      standingsByGroup({ A: ['a1'], B: ['b1'], C: ['c1'], D: ['d1'] }),
+      ['A', 'B', 'C', 'D'],
+      true,
+      1
+    );
+
+    let bracket = state.bracket;
+    let matches = state.matches;
+    const semifinalSlot = bracket.slots.find((slot) => slot.stage === 'semifinal' && slot.position === 0);
+    const semifinalMatch = getMatch(semifinalSlot, matches);
+    ({ bracket, matches } = completeAndAdvance(bracket, matches, semifinalMatch, semifinalMatch.pair1Id));
+
+    const finalSlot = bracket.slots.find((slot) => slot.stage === 'final');
+    const finalMatch = getMatch(finalSlot, matches);
+    expect(getLockedDependentBracketSlot(bracket, semifinalSlot!, matches)).toBeUndefined();
+
+    const finalInProgress = {
+      ...finalMatch,
+      status: 'in_progress' as const,
+      score: {
+        ...finalMatch.score,
+        sets: [{ pair1Points: 5, pair2Points: 3, isComplete: false }],
+      },
+    };
+    const withLiveFinal = matches.map((match) => match.id === finalMatch.id ? finalInProgress : match);
+
+    expect(getLockedDependentBracketSlot(bracket, semifinalSlot!, withLiveFinal)?.stage).toBe('final');
   });
 
   it('self-heals legacy 3-team brackets that already contain a one-sided third-place placeholder', () => {

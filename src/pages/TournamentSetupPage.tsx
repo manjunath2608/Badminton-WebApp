@@ -189,6 +189,11 @@ export function TournamentSetupPage() {
     const killGamePoints = showKillGame ? parseInt(killGamePts) || 3 : undefined;
     const courtCount = Math.max(1, parseInt(courts) || 1);
     const targetCourtNames = buildCourtNames(courtCount);
+    const existingCourts = getCourtsByTournament(id);
+    if (existingCourts.length !== courtCount && existingCourts.some(court => court.status === 'in_use')) {
+      addToast({ type: 'error', message: 'Cannot change court count while a match is live. Finish or release live courts first.' });
+      return false;
+    }
     const resolvedType = tournamentType === 'custom' ? customType.trim() : tournamentType;
     const startsAt = startDate ? `${startDate}T${startTime || '09:00'}:00` : undefined;
     const endsAt = endDate ? `${endDate}T${endTime || '17:00'}:00` : undefined;
@@ -217,7 +222,7 @@ export function TournamentSetupPage() {
         killGamePoints,
         knockoutFormat: showKnockoutSettings ? knockoutFormat : 'bracket',
       } });
-    const ex = getCourtsByTournament(id);
+    const ex = existingCourts;
     if (ex.length !== courtCount) {
       deleteCourtsByTournament(id);
       createCourts(id, courtCount, targetCourtNames);
