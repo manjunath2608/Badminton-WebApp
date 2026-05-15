@@ -87,7 +87,7 @@ export function PrintBracketPage() {
     if (p2) pairNames.set(p2.id, p2.teamName);
   });
 
-  const shareUrl = typeof window !== 'undefined' ? window.location.origin + window.location.pathname + `#/tournament/${tid}/scoreboard` : '';
+  const shareUrl = typeof window !== 'undefined' ? window.location.origin + window.location.pathname + `#/tournament/${tid}/follow` : '';
   const qrDataUrl = useMemo(() => (shareUrl ? generateQRCodeDataURL(shareUrl, 4) : ''), [shareUrl]);
 
   if (!tid || !tournament) {
@@ -359,7 +359,7 @@ export function PrintBracketPage() {
         {/* QR Code Footer */}
         <div className="mt-10 pt-6 border-t-2 border-slate-200 flex items-center justify-between">
           <div>
-            <p className="text-sm text-slate-500">Scan to view live scoreboard</p>
+            <p className="text-sm text-slate-500">Scan to follow the live tournament</p>
             <p className="text-xs text-slate-400 mt-1 max-w-[280px] break-all">{shareUrl}</p>
           </div>
           {qrDataUrl && <img src={qrDataUrl} alt="QR Code" className="w-24 h-24" />}

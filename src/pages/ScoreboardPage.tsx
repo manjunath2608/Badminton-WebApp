@@ -9,17 +9,35 @@ import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator
 import { useEffect, useState, useMemo } from 'react';
 import { useNotificationStore } from '../stores/notificationStore';
 import { useMatchNotifications } from '../hooks/useMatchNotifications';
-import { SkillLevel } from '../types';
+import { Pair, SkillLevel, Tournament } from '../types';
 import { useSyncStatus } from '../components/FirebaseSyncProvider';
 
-type Tab = 'live' | 'standings' | 'schedule' | 'results';
+type Tab = 'live' | 'teams' | 'standings' | 'schedule' | 'results';
+
+function tournamentDisplayLabel(tournament?: Tournament) {
+  return tournament?.categoryLabel || tournament?.name || 'Tournament';
+}
+
+function sortByTournamentThenName<T extends { tournamentId: string }>(
+  items: T[],
+  tournamentOrder: Map<string, number>,
+  getName: (item: T) => string
+) {
+  return [...items].sort((a, b) => {
+    const tournamentDelta = (tournamentOrder.get(a.tournamentId) ?? Number.MAX_SAFE_INTEGER)
+      - (tournamentOrder.get(b.tournamentId) ?? Number.MAX_SAFE_INTEGER);
+    if (tournamentDelta !== 0) return tournamentDelta;
+    return getName(a).localeCompare(getName(b));
+  });
+}
 
 export function ScoreboardPage() {
   const { id: tid } = useParams<{ id: string }>();
-  const tournament = useTournamentStore((s) => (tid ? s.tournaments[tid] : undefined));
-  const { getMatchesByTournament, getMatchesByGroup } = useMatchStore();
-  const { getPair } = usePairStore();
-  const { getGroupsByTournament } = useGroupStore();
+  const tournamentsById = useTournamentStore((s) => s.tournaments);
+  const tournament = tid ? tournamentsById[tid] : undefined;
+  const matchesById = useMatchStore((s) => s.matches);
+  const pairsById = usePairStore((s) => s.pairs);
+  const groupsById = useGroupStore((s) => s.groups);
   const getCourt = useCourtStore((s) => s.getCourt);
   const [clock, setClock] = useState(new Date());
   const [activeTab, setActiveTab] = useState<Tab>('live');
@@ -37,30 +55,82 @@ export function ScoreboardPage() {
     return () => clearInterval(timer);
   }, []);
 
-  const groups = getGroupsByTournament(tid || '');
-  const allMatches = getMatchesByTournament(tid || '');
+  const scopedTournaments = useMemo(() => {
+    if (!tid || !tournament) return [];
+    const children = Object.values(tournamentsById)
+      .filter((candidate) => candidate.parentTournamentId === tid)
+      .sort((a, b) => tournamentDisplayLabel(a).localeCompare(tournamentDisplayLabel(b)));
+    return [tournament, ...children];
+  }, [tid, tournament, tournamentsById]);
+
+  const scopedTournamentIds = useMemo(
+    () => new Set(scopedTournaments.map((scopedTournament) => scopedTournament.id)),
+    [scopedTournaments]
+  );
+
+  const tournamentOrder = useMemo(
+    () => new Map(scopedTournaments.map((scopedTournament, index) => [scopedTournament.id, index])),
+    [scopedTournaments]
+  );
+
+  const isMultiCategoryView = scopedTournaments.length > 1;
+
+  const allPairs = useMemo(() => {
+    const pairs = Object.values(pairsById)
+      .filter((pair) => scopedTournamentIds.has(pair.tournamentId) && pair.isActive !== false);
+
+    return [...pairs].sort((a, b) => {
+      const tournamentDelta = (tournamentOrder.get(a.tournamentId) ?? Number.MAX_SAFE_INTEGER)
+        - (tournamentOrder.get(b.tournamentId) ?? Number.MAX_SAFE_INTEGER);
+      if (tournamentDelta !== 0) return tournamentDelta;
+      const seedDelta = (a.seeding ?? Number.MAX_SAFE_INTEGER) - (b.seeding ?? Number.MAX_SAFE_INTEGER);
+      if (seedDelta !== 0) return seedDelta;
+      return a.teamName.localeCompare(b.teamName);
+    });
+  }, [pairsById, scopedTournamentIds, tournamentOrder]);
+
+  const groups = useMemo(() => (
+    sortByTournamentThenName(
+      Object.values(groupsById).filter((group) => scopedTournamentIds.has(group.tournamentId)),
+      tournamentOrder,
+      (group) => group.name
+    )
+  ), [groupsById, scopedTournamentIds, tournamentOrder]);
+
+  const allMatches = useMemo(() => (
+    Object.values(matchesById).filter((match) => scopedTournamentIds.has(match.tournamentId))
+  ), [matchesById, scopedTournamentIds]);
+
+  const teamsByTournament = useMemo(() => (
+    scopedTournaments
+      .filter((scopedTournament) => (
+        !isMultiCategoryView
+        || scopedTournament.id !== tid
+        || allPairs.some((pair) => pair.tournamentId === scopedTournament.id)
+      ))
+      .map((scopedTournament) => ({
+        tournament: scopedTournament,
+        pairs: allPairs.filter((pair) => pair.tournamentId === scopedTournament.id),
+      }))
+  ), [allPairs, isMultiCategoryView, scopedTournaments, tid]);
 
   const pairNames = useMemo(() => {
     const m = new Map<string, string>();
+    allPairs.forEach((pair) => m.set(pair.id, pair.teamName));
     allMatches.forEach((match) => {
-      const p1 = getPair(match.pair1Id);
-      const p2 = getPair(match.pair2Id);
+      const p1 = pairsById[match.pair1Id];
+      const p2 = pairsById[match.pair2Id];
       if (p1) m.set(p1.id, p1.teamName);
       if (p2) m.set(p2.id, p2.teamName);
     });
     return m;
-  }, [allMatches, getPair]);
+  }, [allMatches, allPairs, pairsById]);
 
   const pairSkills = useMemo(() => {
     const m = new Map<string, SkillLevel | undefined>();
-    allMatches.forEach((match) => {
-      const p1 = getPair(match.pair1Id);
-      const p2 = getPair(match.pair2Id);
-      if (p1) m.set(p1.id, p1.skillLevel);
-      if (p2) m.set(p2.id, p2.skillLevel);
-    });
+    allPairs.forEach((pair) => m.set(pair.id, pair.skillLevel));
     return m;
-  }, [allMatches, getPair]);
+  }, [allPairs]);
 
   if (!tid || !tournament) {
     if (tid && (syncStatus === 'syncing' || syncStatus === 'disconnected')) {
@@ -95,6 +165,13 @@ export function ScoreboardPage() {
     .filter((m) => m.status === 'scheduled')
     .sort((a, b) => (a.scheduledTime || '').localeCompare(b.scheduledTime || '') || (a.round || 0) - (b.round || 0));
 
+  const getTournamentLabel = (tournamentId: string) => tournamentDisplayLabel(tournamentsById[tournamentId]);
+  const getGroupForPair = (pair: Pair) => groups.find((group) => (
+    group.tournamentId === pair.tournamentId && group.pairIds.includes(pair.id)
+  ));
+  const completedMatchCount = completedMatches.length;
+  const showDrawColumn = scopedTournaments.some((scopedTournament) => scopedTournament.settings.allowMatchDraws);
+
   const handleRefresh = () => {
     setRefreshing(true);
     setClock(new Date());
@@ -103,6 +180,7 @@ export function ScoreboardPage() {
 
   const tabs: { key: Tab; label: string; count?: number }[] = [
     { key: 'live', label: '🔴 Live', count: liveMatches.length },
+    { key: 'teams', label: '👥 Teams', count: allPairs.length },
     { key: 'standings', label: '📊 Standings' },
     { key: 'schedule', label: '📅 Schedule', count: scheduledMatches.length },
     { key: 'results', label: '✅ Results', count: completedMatches.length },
@@ -133,6 +211,10 @@ export function ScoreboardPage() {
               <h1 className="text-lg font-black truncate">🏸 {tournament.name}</h1>
               <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                 {tournament.venue && `${tournament.venue} · `}{formatTournamentStatus(tournament.status)}
+              </p>
+              <p className="mt-0.5 text-[11px] font-medium text-slate-400 dark:text-slate-500 truncate">
+                {isMultiCategoryView && `${scopedTournaments.length - 1} categories · `}
+                {allPairs.length} teams · {completedMatchCount}/{allMatches.length} matches played
               </p>
             </div>
             <div className="flex items-center gap-1 shrink-0">
@@ -257,6 +339,7 @@ export function ScoreboardPage() {
             ) : (
               liveMatches.map((m) => {
                 const courtName = m.courtId ? getCourt(m.courtId)?.name : undefined;
+                const categoryLabel = isMultiCategoryView ? getTournamentLabel(m.tournamentId) : undefined;
                 return (
                   <div
                     key={m.id}
@@ -272,6 +355,11 @@ export function ScoreboardPage() {
                         {courtName && (
                           <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">
                             {courtName}
+                          </span>
+                        )}
+                        {categoryLabel && (
+                          <span className="text-[10px] font-semibold text-primary-700 dark:text-primary-300 bg-primary-50 dark:bg-primary-900/30 px-2 py-0.5 rounded-full">
+                            {categoryLabel}
                           </span>
                         )}
                         <span className="text-[10px] text-slate-400 dark:text-slate-500">
@@ -327,6 +415,84 @@ export function ScoreboardPage() {
           </div>
         )}
 
+        {/* ═══ TEAMS TAB ═══ */}
+        {activeTab === 'teams' && (
+          <div className="space-y-4 animate-fadeIn">
+            {allPairs.length === 0 ? (
+              <div className="text-center py-16">
+                <div className="text-4xl mb-3">👥</div>
+                <p className="text-slate-500 dark:text-slate-400 font-medium">No teams registered yet</p>
+                <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Registered teams will appear here once the organizer adds them</p>
+              </div>
+            ) : (
+              teamsByTournament.map(({ tournament: sectionTournament, pairs }) => (
+                <div key={sectionTournament.id} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
+                  <div className="px-4 py-3 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800">
+                    <div className="flex items-center justify-between gap-3">
+                      <h3 className="font-bold text-sm text-slate-700 dark:text-slate-300 truncate">
+                        {isMultiCategoryView ? tournamentDisplayLabel(sectionTournament) : 'Teams'}
+                      </h3>
+                      <span className="shrink-0 text-[10px] font-semibold text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900 px-2 py-0.5 rounded-full">
+                        {pairs.length} team{pairs.length === 1 ? '' : 's'}
+                      </span>
+                    </div>
+                  </div>
+
+                  {pairs.length === 0 ? (
+                    <div className="px-4 py-6 text-center text-sm text-slate-400 dark:text-slate-500">
+                      No teams in this category yet
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {pairs.map((pair) => {
+                        const group = getGroupForPair(pair);
+                        const following = !!tid && isFollowing(tid, pair.id);
+                        return (
+                          <div key={pair.id} className="flex items-center gap-3 px-4 py-3">
+                            <button
+                              onClick={() => tid && (following ? unfollowTeam(tid, pair.id) : followTeam(tid, pair.id))}
+                              className="min-w-0 flex-1 text-left"
+                            >
+                              <div className="flex items-center gap-1.5">
+                                {following && <span className="text-amber-500 text-sm">⭐</span>}
+                                <span className="truncate text-sm font-bold text-slate-900 dark:text-slate-100">{pair.teamName}</span>
+                              </div>
+                              <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                                <SkillBadge pairId={pair.id} />
+                                {group && (
+                                  <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                                    Group {group.name}
+                                  </span>
+                                )}
+                                {pair.checkedIn && (
+                                  <span className="inline-flex items-center rounded-full bg-green-50 px-2 py-0.5 text-[10px] font-semibold text-green-700 dark:bg-green-900/25 dark:text-green-300">
+                                    Checked in
+                                  </span>
+                                )}
+                              </div>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => tid && (following ? unfollowTeam(tid, pair.id) : followTeam(tid, pair.id))}
+                              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${
+                                following
+                                  ? 'bg-amber-50 text-amber-700 hover:bg-amber-100 dark:bg-amber-900/25 dark:text-amber-300 dark:hover:bg-amber-900/40'
+                                  : 'bg-primary-50 text-primary-700 hover:bg-primary-100 dark:bg-primary-900/25 dark:text-primary-300 dark:hover:bg-primary-900/40'
+                              }`}
+                            >
+                              {following ? 'Following' : 'Follow'}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        )}
+
         {/* ═══ STANDINGS TAB ═══ */}
         {activeTab === 'standings' && (
           <div className="space-y-4 animate-fadeIn">
@@ -337,12 +503,16 @@ export function ScoreboardPage() {
               </div>
             ) : (
               groups.map((group) => {
-                const ms = getMatchesByGroup(group.id);
-                const st = calculateGroupStandings(group.pairIds, ms, pairNames, tournament.settings.pairsAdvancingPerGroup || 1);
+                const ms = allMatches.filter((match) => match.groupId === group.id);
+                const groupTournament = tournamentsById[group.tournamentId] || tournament;
+                const st = calculateGroupStandings(group.pairIds, ms, pairNames, groupTournament.settings.pairsAdvancingPerGroup || 1);
+                const categoryLabel = isMultiCategoryView ? getTournamentLabel(group.tournamentId) : undefined;
                 return (
                   <div key={group.id} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
                     <div className="px-4 py-3 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800">
-                      <h3 className="font-bold text-sm text-slate-700 dark:text-slate-300">Group {group.name}</h3>
+                      <h3 className="font-bold text-sm text-slate-700 dark:text-slate-300">
+                        {categoryLabel ? `${categoryLabel} · ` : ''}Group {group.name}
+                      </h3>
                     </div>
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm">
@@ -351,7 +521,7 @@ export function ScoreboardPage() {
                             <th className="text-left py-2 px-3 font-semibold">#</th>
                             <th className="text-left py-2 px-3 font-semibold">Team</th>
                             <th className="text-center py-2 px-2 font-semibold">W</th>
-                            {tournament.settings.allowMatchDraws && <th className="text-center py-2 px-2 font-semibold">D</th>}
+                            {showDrawColumn && <th className="text-center py-2 px-2 font-semibold">D</th>}
                             <th className="text-center py-2 px-2 font-semibold">L</th>
                             <th className="text-center py-2 px-2 font-semibold">PD</th>
                           </tr>
@@ -376,7 +546,7 @@ export function ScoreboardPage() {
                                 <SkillBadge pairId={s.pairId} />
                               </td>
                               <td className="py-2.5 px-2 text-center font-semibold text-green-600 dark:text-green-400">{s.wins}</td>
-                              {tournament.settings.allowMatchDraws && <td className="py-2.5 px-2 text-center text-amber-600 dark:text-amber-400">{s.draws || 0}</td>}
+                              {showDrawColumn && <td className="py-2.5 px-2 text-center text-amber-600 dark:text-amber-400">{s.draws || 0}</td>}
                               <td className="py-2.5 px-2 text-center text-red-500 dark:text-red-400">{s.losses}</td>
                               <td className="py-2.5 px-2 text-center text-slate-600 dark:text-slate-400 font-medium">
                                 {s.pointDifference > 0 ? '+' : ''}{s.pointDifference}
@@ -405,6 +575,7 @@ export function ScoreboardPage() {
               scheduledMatches.map((m) => {
                 const courtName = m.courtId ? getCourt(m.courtId)?.name : undefined;
                 const scheduleLabel = formatMatchSchedule(m.scheduledTime, courtName);
+                const categoryLabel = isMultiCategoryView ? getTournamentLabel(m.tournamentId) : undefined;
                 return (
                   <div
                     key={m.id}
@@ -412,7 +583,7 @@ export function ScoreboardPage() {
                   >
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                        {formatStageName(m.stage)} {m.round ? `· R${m.round}` : ''}
+                        {categoryLabel ? `${categoryLabel} · ` : ''}{formatStageName(m.stage)} {m.round ? `· R${m.round}` : ''}
                       </span>
                       {scheduleLabel && (
                         <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">
@@ -451,6 +622,7 @@ export function ScoreboardPage() {
             ) : (
               completedMatches.map((m) => {
                 const winner = m.score.winnerId;
+                const categoryLabel = isMultiCategoryView ? getTournamentLabel(m.tournamentId) : undefined;
                 return (
                   <div
                     key={m.id}
@@ -458,7 +630,7 @@ export function ScoreboardPage() {
                   >
                     <div className="flex items-center justify-between mb-2">
                       <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                        {formatStageName(m.stage)}
+                        {categoryLabel ? `${categoryLabel} · ` : ''}{formatStageName(m.stage)}
                       </span>
                       {m.status === 'forfeit' && (
                         <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 px-2 py-0.5 rounded-full">
@@ -504,7 +676,7 @@ export function ScoreboardPage() {
       {/* Fixed bottom bar */}
       <div className="fixed bottom-0 left-0 right-0 bg-white/90 dark:bg-slate-900/90 backdrop-blur-lg border-t border-slate-200 dark:border-slate-800 py-2 px-4 text-center z-10">
         <p className="text-[10px] text-slate-400 dark:text-slate-500">
-          Auto-refreshes every 4s · 🏸 Shuttle Smashers Spectator View
+          Auto-refreshes every 4s · Public participant view · No login required
         </p>
       </div>
 

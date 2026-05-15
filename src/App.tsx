@@ -48,6 +48,7 @@ export default function App() {
         {/* Public routes */}
         <Route path="/login" element={<LoginPage />} />
         {/* Standalone pages — no sidebar, no auth required (spectator views) */}
+        <Route path="/tournament/:id/follow" element={<ScoreboardPage />} />
         <Route path="/tournament/:id/scoreboard" element={<ScoreboardPage />} />
         <Route path="/tournament/:id/print" element={<PrintBracketPage />} />
 

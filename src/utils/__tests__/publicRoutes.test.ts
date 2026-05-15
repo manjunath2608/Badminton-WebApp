@@ -3,8 +3,10 @@ import { getPublicSpectatorTournamentId, isPublicSpectatorHash } from '../public
 
 describe('public spectator routes', () => {
   it('matches scoreboard and print hash routes', () => {
+    expect(isPublicSpectatorHash('#/tournament/t1/follow')).toBe(true);
     expect(isPublicSpectatorHash('#/tournament/t1/scoreboard')).toBe(true);
     expect(isPublicSpectatorHash('#/tournament/t1/print')).toBe(true);
+    expect(isPublicSpectatorHash('#/tournament/t1/follow?team=p1')).toBe(true);
     expect(isPublicSpectatorHash('#/tournament/t1/scoreboard?court=1')).toBe(true);
   });
 
@@ -16,6 +18,7 @@ describe('public spectator routes', () => {
   });
 
   it('extracts the public tournament id from spectator links only', () => {
+    expect(getPublicSpectatorTournamentId('#/tournament/t1/follow')).toBe('t1');
     expect(getPublicSpectatorTournamentId('#/tournament/t1/scoreboard')).toBe('t1');
     expect(getPublicSpectatorTournamentId('#/tournament/tournament%20one/print')).toBe('tournament one');
     expect(getPublicSpectatorTournamentId('#/tournament/t1/dashboard')).toBeNull();

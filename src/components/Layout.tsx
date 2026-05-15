@@ -248,13 +248,13 @@ export function Layout() {
               {toolsNavItems.map(renderNavItem)}
               {/* Scoreboard link (opens in new context) */}
               <a
-                href={`#/tournament/${id}/scoreboard`}
+                href={`#/tournament/${id}/follow`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={`${NAV_ITEM_BASE} ${NAV_ITEM_INACTIVE}`}
               >
                 <Monitor size={18} className="shrink-0" />
-                <span className="truncate">Spectator View</span>
+                <span className="truncate">Participant View</span>
               </a>
             </div>
 

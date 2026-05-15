@@ -233,10 +233,10 @@ export function DashboardPage() {
   };
 
   const handleCopyLink = async () => {
-    const url = `${window.location.origin}${window.location.pathname}#/tournament/${tid}/scoreboard`;
+    const url = `${window.location.origin}${window.location.pathname}#/tournament/${tid}/follow`;
     try {
       await navigator.clipboard.writeText(url);
-      addToast({ type: 'success', message: 'Spectator link copied — share it!' });
+      addToast({ type: 'success', message: 'Participant link copied — share it!' });
     } catch {
       addToast({ type: 'error', message: 'Could not copy link' });
     }
@@ -664,12 +664,12 @@ export function DashboardPage() {
             <Trophy size={14} /> Stats
           </Button>
           <a
-            href={`#/tournament/${tid}/scoreboard`}
+            href={`#/tournament/${tid}/follow`}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-sm font-medium border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
           >
-            <Monitor size={14} /> Scoreboard
+            <Monitor size={14} /> Follow
           </a>
           {canCreateTournament && (
             <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/announcements`)}>

@@ -29,10 +29,10 @@ export function SharePage() {
     if (!tid) return [];
     return [
       {
-        label: 'Live Scoreboard',
-        desc: 'Public live view for spectators and players',
-        url: `${baseUrl}#/tournament/${tid}/scoreboard`,
-        icon: '📺',
+        label: 'Participant Live View',
+        desc: 'Public no-login view with teams, groups, schedule, standings, and scores',
+        url: `${baseUrl}#/tournament/${tid}/follow`,
+        icon: '📱',
       },
       {
         label: 'Print Bracket',
@@ -96,7 +96,7 @@ export function SharePage() {
       await navigator.share({
         title: tournament.name,
         text: `Follow ${tournament.name} live!`,
-        url: `${baseUrl}#/tournament/${tid}/scoreboard`,
+        url: `${baseUrl}#/tournament/${tid}/follow`,
       });
     } catch {
       // User cancelled
@@ -181,12 +181,12 @@ export function SharePage() {
             Print and pin this at the venue so spectators can follow along on their phones
           </p>
           <img
-            src={generateQRCodeDataURL(`${baseUrl}#/tournament/${tid}/scoreboard`, 8)}
+            src={generateQRCodeDataURL(`${baseUrl}#/tournament/${tid}/follow`, 8)}
             alt="Large QR code"
             className="w-56 h-56 mx-auto rounded-lg border-2 border-slate-200 dark:border-slate-700"
           />
           <p className="text-xs text-slate-400 dark:text-slate-500 mt-3 max-w-xs mx-auto break-all">
-            {baseUrl}#/tournament/{tid}/scoreboard
+            {baseUrl}#/tournament/{tid}/follow
           </p>
         </div>
       </Card>

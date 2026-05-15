@@ -1,6 +1,15 @@
-export const APP_VERSION = '10.0.3';
-export const BUILD_DATE = '2026-05-14';
+export const APP_VERSION = '10.0.4';
+export const BUILD_DATE = '2026-05-15';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '10.0.4',
+    date: '2026-05-15',
+    changes: [
+      'Added a public no-login participant follow link for teams, groups, schedule, standings, live scores, and results',
+      'Tourny Style public views now aggregate parent events with all child category tournaments',
+      'Share cards, dashboard quick links, and printable QR codes now point participants to the public follow view',
+    ],
+  },
   {
     version: '10.0.3',
     date: '2026-05-14',
