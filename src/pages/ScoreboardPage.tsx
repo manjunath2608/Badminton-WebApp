@@ -41,6 +41,8 @@ import { useMatchNotifications } from '../hooks/useMatchNotifications';
 import { Match, Pair, SkillLevel, Tournament } from '../types';
 import { useSyncStatus } from '../components/FirebaseSyncProvider';
 import { AppBackground } from '../components/AppBackground';
+import { WinnerPodium } from '../components/WinnerPodium';
+import { getTournamentPlacementSummary } from '../utils/tournamentPlacements';
 
 type Tab = 'live' | 'teams' | 'standings' | 'schedule' | 'results';
 type MatchCardMode = 'live' | 'scheduled' | 'result';
@@ -317,15 +319,20 @@ export function ScoreboardPage() {
       const categoryGroups = groups.filter((group) => group.tournamentId === scopedTournament.id);
       const categoryMatches = allMatches.filter((match) => match.tournamentId === scopedTournament.id);
       const categoryCompleted = categoryMatches.filter((match) => match.status === 'completed' || match.status === 'forfeit').length;
+      const placementSummary = getTournamentPlacementSummary(scopedTournament, categoryMatches, pairNames);
       return {
         tournament: scopedTournament,
         pairs: categoryPairs.length,
         groups: categoryGroups.length,
         matches: categoryMatches.length,
         completed: categoryCompleted,
+        placementSummary,
         progress: categoryMatches.length > 0 ? Math.round((categoryCompleted / categoryMatches.length) * 100) : 0,
       };
     });
+  const completedPodiums = categorySummaries.filter(
+    (summary) => summary.placementSummary.complete && summary.placementSummary.placements.length > 0
+  );
 
   const getTournamentLabel = (tournamentId: string) => tournamentDisplayLabel(tournamentsById[tournamentId]);
   const getGroupForPair = (pair: Pair) => groups.find((group) => (
@@ -585,6 +592,40 @@ export function ScoreboardPage() {
           </section>
         </div>
       </header>
+
+      {completedPodiums.length > 0 && (
+        <section className="mx-auto max-w-7xl px-4 pb-5 pt-1">
+          {completedPodiums.length === 1 ? (
+            <WinnerPodium
+              placements={completedPodiums[0].placementSummary.placements}
+              title="Final Podium"
+              subtitle={tournamentDisplayLabel(completedPodiums[0].tournament)}
+            />
+          ) : (
+            <div>
+              <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                  <p className="text-xs font-black uppercase tracking-[0.18em] text-amber-700 dark:text-amber-300">Final Results</p>
+                  <h2 className="text-2xl font-black text-slate-950 dark:text-slate-100">Category Podiums</h2>
+                </div>
+                <span className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                  {completedPodiums.length}/{categorySummaries.length} categories complete
+                </span>
+              </div>
+              <div className="grid gap-4 lg:grid-cols-2">
+                {completedPodiums.map((summary) => (
+                  <WinnerPodium
+                    key={summary.tournament.id}
+                    placements={summary.placementSummary.placements}
+                    subtitle={tournamentDisplayLabel(summary.tournament)}
+                    compact
+                  />
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       <nav className="sticky top-0 z-20 border-y border-white/60 bg-white/74 shadow-sm shadow-slate-950/5 backdrop-blur-xl dark:border-slate-800/70 dark:bg-slate-950/76">
         <div className="mx-auto max-w-7xl px-4 py-3">

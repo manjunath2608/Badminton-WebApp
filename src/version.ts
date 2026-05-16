@@ -1,6 +1,15 @@
-export const APP_VERSION = '10.0.6';
+export const APP_VERSION = '10.0.7';
 export const BUILD_DATE = '2026-05-16';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '10.0.7',
+    date: '2026-05-16',
+    changes: [
+      'Added a polished final podium to the public participant follow page when tournament placements are resolved',
+      'Upgraded the shared winners podium with a more visual champion-first layout for 1st, 2nd, and 3rd place',
+      'Tourny Style public follow links now show completed category podiums from real match results',
+    ],
+  },
   {
     version: '10.0.6',
     date: '2026-05-16',
