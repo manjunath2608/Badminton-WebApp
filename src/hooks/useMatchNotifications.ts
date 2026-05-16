@@ -27,7 +27,7 @@ function formatStage(stage: MatchStage, groupName?: string): string {
  *  - Match completed (any → completed/forfeit transition)
  * Filters by followed teams for spectator views.
  */
-export function useMatchNotifications(tournamentId: string) {
+export function useMatchNotifications(tournamentId: string | string[]) {
   const prevMatches = useRef<Record<string, Match>>({});
   const { matches } = useMatchStore();
   const { addNotification, getFollowedTeams } = useNotificationStore();
@@ -35,15 +35,19 @@ export function useMatchNotifications(tournamentId: string) {
   const { getGroup } = useGroupStore();
 
   useEffect(() => {
+    const tournamentIds = Array.isArray(tournamentId) ? tournamentId : [tournamentId];
+    const tournamentIdSet = new Set(tournamentIds.filter(Boolean));
+    const notificationTournamentId = tournamentIds[0] || '';
+
     // Build current match map for this tournament
     const currentMatches: Record<string, Match> = {};
     Object.values(matches).forEach((m) => {
-      if (m.tournamentId === tournamentId) {
+      if (tournamentIdSet.has(m.tournamentId)) {
         currentMatches[m.id] = m;
       }
     });
 
-    const followed = getFollowedTeams(tournamentId);
+    const followed = getFollowedTeams(notificationTournamentId);
     const hasFollowed = followed.length > 0;
 
     // Compare with previous state
@@ -64,7 +68,7 @@ export function useMatchNotifications(tournamentId: string) {
       if (prev.status === 'scheduled' && m.status === 'in_progress') {
         if (involvesFollowed) {
           addNotification({
-            tournamentId,
+            tournamentId: notificationTournamentId,
             type: 'match_starting',
             title: '🏸 Match Starting!',
             message: `${stageLabel} — ${p1Name} vs ${p2Name}`,
@@ -79,7 +83,7 @@ export function useMatchNotifications(tournamentId: string) {
           const winner = m.score.winnerId;
           const winnerName = winner === m.pair1Id ? p1Name : winner === m.pair2Id ? p2Name : 'TBD';
           addNotification({
-            tournamentId,
+            tournamentId: notificationTournamentId,
             type: 'match_complete',
             title: '✅ Match Complete',
             message: `${stageLabel} — ${p1Name} vs ${p2Name} — ${winnerName} won`,

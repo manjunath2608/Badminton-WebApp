@@ -1,6 +1,15 @@
-export const APP_VERSION = '10.0.4';
-export const BUILD_DATE = '2026-05-15';
+export const APP_VERSION = '10.0.5';
+export const BUILD_DATE = '2026-05-16';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '10.0.5',
+    date: '2026-05-16',
+    changes: [
+      'Redesigned the public participant follow view into a clearer event board with stronger hierarchy, progress, categories, and match cards',
+      'Added category-aware live, up-next, teams, standings, schedule, and results sections for Tourny Style handover readiness',
+      'Participant match alerts now watch all child category tournaments when viewing a shared parent event link',
+    ],
+  },
   {
     version: '10.0.4',
     date: '2026-05-15',

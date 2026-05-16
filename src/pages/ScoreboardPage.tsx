@@ -1,18 +1,48 @@
+import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import {
+  Activity,
+  Bell,
+  CalendarDays,
+  CheckCircle2,
+  Clock3,
+  ListChecks,
+  MapPin,
+  Medal,
+  RefreshCw,
+  Radio,
+  ShieldCheck,
+  Star,
+  Table2,
+  Trophy,
+  UsersRound,
+  Vibrate,
+  Volume2,
+  Wifi,
+  WifiOff,
+  type LucideIcon,
+} from 'lucide-react';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { useMatchStore } from '../stores/matchStore';
 import { usePairStore } from '../stores/pairStore';
 import { useGroupStore } from '../stores/groupStore';
 import { useCourtStore } from '../stores/courtStore';
-import { formatMatchSchedule, formatMatchScoreLine, formatStageName, formatTournamentStatus, formatSkillLevel, skillLevelEmoji } from '../utils/formatters';
+import {
+  formatDateRange,
+  formatMatchSchedule,
+  formatMatchScoreLine,
+  formatSkillLevel,
+  formatStageName,
+  formatTournamentStatus,
+} from '../utils/formatters';
 import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
-import { useEffect, useState, useMemo } from 'react';
 import { useNotificationStore } from '../stores/notificationStore';
 import { useMatchNotifications } from '../hooks/useMatchNotifications';
-import { Pair, SkillLevel, Tournament } from '../types';
+import { Match, Pair, SkillLevel, Tournament } from '../types';
 import { useSyncStatus } from '../components/FirebaseSyncProvider';
 
 type Tab = 'live' | 'teams' | 'standings' | 'schedule' | 'results';
+type MatchCardMode = 'live' | 'scheduled' | 'result';
 
 function tournamentDisplayLabel(tournament?: Tournament) {
   return tournament?.categoryLabel || tournament?.name || 'Tournament';
@@ -31,6 +61,95 @@ function sortByTournamentThenName<T extends { tournamentId: string }>(
   });
 }
 
+function syncPresentation(syncStatus: ReturnType<typeof useSyncStatus>) {
+  if (syncStatus === 'synced') {
+    return {
+      label: 'Live sync',
+      Icon: Wifi,
+      className: 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-900/25 dark:text-emerald-300',
+    };
+  }
+  if (syncStatus === 'syncing') {
+    return {
+      label: 'Updating',
+      Icon: RefreshCw,
+      className: 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800/60 dark:bg-sky-900/25 dark:text-sky-300',
+    };
+  }
+  return {
+    label: 'Offline',
+    Icon: WifiOff,
+    className: 'border-red-200 bg-red-50 text-red-700 dark:border-red-800/60 dark:bg-red-900/25 dark:text-red-300',
+  };
+}
+
+function SectionTitle({ icon: Icon, title, meta }: { icon: LucideIcon; title: string; meta?: string }) {
+  return (
+    <div className="mb-3 flex items-center justify-between gap-3">
+      <div className="flex min-w-0 items-center gap-2">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-primary-100 bg-primary-50 text-primary-700 dark:border-primary-800/60 dark:bg-primary-900/20 dark:text-primary-300">
+          <Icon size={16} />
+        </span>
+        <h2 className="truncate text-base font-black text-slate-950 dark:text-slate-100">{title}</h2>
+      </div>
+      {meta && (
+        <span className="shrink-0 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-500 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
+          {meta}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function EmptyPanel({ icon: Icon, title, detail }: { icon: LucideIcon; title: string; detail?: string }) {
+  return (
+    <div className="rounded-lg border border-dashed border-slate-300 bg-white/72 px-5 py-10 text-center shadow-sm dark:border-slate-700 dark:bg-slate-900/60">
+      <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-lg bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
+        <Icon size={22} />
+      </span>
+      <p className="mt-4 text-sm font-bold text-slate-700 dark:text-slate-200">{title}</p>
+      {detail && <p className="mx-auto mt-1 max-w-xs text-xs leading-5 text-slate-500 dark:text-slate-400">{detail}</p>}
+    </div>
+  );
+}
+
+function StatTile({ icon: Icon, label, value, tone }: { icon: LucideIcon; label: string; value: string | number; tone: string }) {
+  return (
+    <div className="rounded-lg border border-white/70 bg-white/78 p-3 shadow-sm shadow-slate-950/5 backdrop-blur dark:border-slate-800/80 dark:bg-slate-900/72">
+      <div className="flex items-center gap-3">
+        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${tone}`}>
+          <Icon size={18} />
+        </span>
+        <div className="min-w-0">
+          <div className="truncate text-xl font-black text-slate-950 dark:text-slate-100">{value}</div>
+          <div className="truncate text-[11px] font-semibold text-slate-500 dark:text-slate-400">{label}</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ToggleRow({ icon: Icon, label, checked, onClick }: { icon: LucideIcon; label: string; checked: boolean; onClick: () => void }) {
+  return (
+    <div className="flex items-center justify-between gap-4 rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-950/40">
+      <span className="inline-flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
+        <Icon size={15} />
+        {label}
+      </span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        onClick={onClick}
+        className={`h-6 w-10 rounded-full p-1 transition-colors ${checked ? 'bg-primary-500' : 'bg-slate-300 dark:bg-slate-700'}`}
+      >
+        <span className={`block h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${checked ? 'translate-x-4' : ''}`} />
+      </button>
+    </div>
+  );
+}
+
 export function ScoreboardPage() {
   const { id: tid } = useParams<{ id: string }>();
   const tournamentsById = useTournamentStore((s) => s.tournaments);
@@ -44,12 +163,19 @@ export function ScoreboardPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [showNotifSettings, setShowNotifSettings] = useState(false);
   const syncStatus = useSyncStatus();
-  const { enabled: notifEnabled, soundEnabled, vibrationEnabled, toggleEnabled: toggleNotif, toggleSound, toggleVibration, followTeam, unfollowTeam, isFollowing, getFollowedTeams } = useNotificationStore();
+  const {
+    enabled: notifEnabled,
+    soundEnabled,
+    vibrationEnabled,
+    toggleEnabled: toggleNotif,
+    toggleSound,
+    toggleVibration,
+    followTeam,
+    unfollowTeam,
+    isFollowing,
+    getFollowedTeams,
+  } = useNotificationStore();
 
-  // Auto-trigger notifications when match states change
-  useMatchNotifications(tid || '');
-
-  // Auto-refresh every 4 seconds
   useEffect(() => {
     const timer = setInterval(() => setClock(new Date()), 4000);
     return () => clearInterval(timer);
@@ -62,6 +188,12 @@ export function ScoreboardPage() {
       .sort((a, b) => tournamentDisplayLabel(a).localeCompare(tournamentDisplayLabel(b)));
     return [tournament, ...children];
   }, [tid, tournament, tournamentsById]);
+
+  const notificationTournamentIds = useMemo(
+    () => scopedTournaments.length > 0 ? scopedTournaments.map((scopedTournament) => scopedTournament.id) : [tid || ''],
+    [scopedTournaments, tid]
+  );
+  useMatchNotifications(notificationTournamentIds);
 
   const scopedTournamentIds = useMemo(
     () => new Set(scopedTournaments.map((scopedTournament) => scopedTournament.id)),
@@ -135,42 +267,69 @@ export function ScoreboardPage() {
   if (!tid || !tournament) {
     if (tid && (syncStatus === 'syncing' || syncStatus === 'disconnected')) {
       return (
-        <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-6 safe-area-pt">
+        <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6 dark:bg-slate-950">
           <div className="text-center">
-            <div className="w-10 h-10 border-4 border-primary-200 dark:border-primary-800 border-t-primary-600 dark:border-t-primary-400 rounded-full animate-spin mx-auto mb-4" />
-            <p className="text-slate-700 dark:text-slate-200 font-semibold">Loading live tournament...</p>
+            <div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-4 border-primary-200 border-t-primary-600 dark:border-primary-800 dark:border-t-primary-400" />
+            <p className="font-semibold text-slate-700 dark:text-slate-200">Loading live tournament...</p>
           </div>
         </div>
       );
     }
 
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-6 safe-area-pt">
-        <div className="text-center max-w-sm">
-          <p className="text-slate-700 dark:text-slate-200 text-2xl font-bold mb-2">Tournament not found</p>
-          <p className="text-slate-500 dark:text-slate-400 text-sm mb-6">It may have been deleted, or the link is incorrect.</p>
-          <a href="#/" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-medium text-sm transition-colors">
-            ← Back to Home
+      <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6 dark:bg-slate-950">
+        <div className="max-w-sm text-center">
+          <p className="mb-2 text-2xl font-bold text-slate-700 dark:text-slate-200">Tournament not found</p>
+          <p className="mb-6 text-sm text-slate-500 dark:text-slate-400">It may have been deleted, or the link is incorrect.</p>
+          <a href="#/" className="inline-flex items-center gap-2 rounded-lg bg-primary-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-primary-700">
+            Back to Home
           </a>
         </div>
       </div>
     );
   }
 
-  const liveMatches = allMatches.filter((m) => m.status === 'in_progress');
+  const liveMatches = allMatches
+    .filter((m) => m.status === 'in_progress')
+    .sort((a, b) => (a.scheduledTime || '').localeCompare(b.scheduledTime || ''));
   const completedMatches = allMatches
     .filter((m) => m.status === 'completed' || m.status === 'forfeit')
     .sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''));
   const scheduledMatches = allMatches
     .filter((m) => m.status === 'scheduled')
     .sort((a, b) => (a.scheduledTime || '').localeCompare(b.scheduledTime || '') || (a.round || 0) - (b.round || 0));
+  const upNextMatches = scheduledMatches.slice(0, 3);
+  const recentResults = completedMatches.slice(0, 3);
+  const completedMatchCount = completedMatches.length;
+  const totalMatches = allMatches.length;
+  const progressPct = totalMatches > 0 ? Math.round((completedMatchCount / totalMatches) * 100) : 0;
+  const followedTeams = getFollowedTeams(tid);
+  const showDrawColumn = scopedTournaments.some((scopedTournament) => scopedTournament.settings.allowMatchDraws);
+  const syncInfo = syncPresentation(syncStatus);
+  const SyncIcon = syncInfo.Icon;
+  const eventDateLabel = formatDateRange(tournament.startsAt, tournament.endsAt, tournament.date);
+
+  const categorySummaries = scopedTournaments
+    .filter((scopedTournament) => !isMultiCategoryView || scopedTournament.id !== tid)
+    .map((scopedTournament) => {
+      const categoryPairs = allPairs.filter((pair) => pair.tournamentId === scopedTournament.id);
+      const categoryGroups = groups.filter((group) => group.tournamentId === scopedTournament.id);
+      const categoryMatches = allMatches.filter((match) => match.tournamentId === scopedTournament.id);
+      const categoryCompleted = categoryMatches.filter((match) => match.status === 'completed' || match.status === 'forfeit').length;
+      return {
+        tournament: scopedTournament,
+        pairs: categoryPairs.length,
+        groups: categoryGroups.length,
+        matches: categoryMatches.length,
+        completed: categoryCompleted,
+        progress: categoryMatches.length > 0 ? Math.round((categoryCompleted / categoryMatches.length) * 100) : 0,
+      };
+    });
 
   const getTournamentLabel = (tournamentId: string) => tournamentDisplayLabel(tournamentsById[tournamentId]);
   const getGroupForPair = (pair: Pair) => groups.find((group) => (
     group.tournamentId === pair.tournamentId && group.pairIds.includes(pair.id)
   ));
-  const completedMatchCount = completedMatches.length;
-  const showDrawColumn = scopedTournaments.some((scopedTournament) => scopedTournament.settings.allowMatchDraws);
 
   const handleRefresh = () => {
     setRefreshing(true);
@@ -178,508 +337,479 @@ export function ScoreboardPage() {
     setTimeout(() => setRefreshing(false), 600);
   };
 
-  const tabs: { key: Tab; label: string; count?: number }[] = [
-    { key: 'live', label: '🔴 Live', count: liveMatches.length },
-    { key: 'teams', label: '👥 Teams', count: allPairs.length },
-    { key: 'standings', label: '📊 Standings' },
-    { key: 'schedule', label: '📅 Schedule', count: scheduledMatches.length },
-    { key: 'results', label: '✅ Results', count: completedMatches.length },
+  const tabs: { key: Tab; label: string; count?: number; icon: LucideIcon }[] = [
+    { key: 'live', label: 'Live', count: liveMatches.length, icon: Radio },
+    { key: 'teams', label: 'Teams', count: allPairs.length, icon: UsersRound },
+    { key: 'standings', label: 'Standings', icon: Table2 },
+    { key: 'schedule', label: 'Schedule', count: scheduledMatches.length, icon: CalendarDays },
+    { key: 'results', label: 'Results', count: completedMatches.length, icon: CheckCircle2 },
   ];
 
   const SkillBadge = ({ pairId }: { pairId: string }) => {
     const level = pairSkills.get(pairId);
     if (!level) return null;
     const colors: Record<SkillLevel, string> = {
-      beginner: 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400',
-      intermediate: 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-400',
-      advanced: 'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-400',
+      beginner: 'bg-green-500',
+      intermediate: 'bg-amber-500',
+      advanced: 'bg-red-500',
     };
     return (
-      <span className={`inline-flex items-center gap-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded-full ${colors[level]}`}>
-        {skillLevelEmoji(level)} {formatSkillLevel(level)}
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+        <span className={`h-1.5 w-1.5 rounded-full ${colors[level]}`} />
+        {formatSkillLevel(level)}
       </span>
     );
   };
 
-  return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-      {/* Sticky Header + Tabs */}
-      <div className="sticky top-0 z-20 bg-white/90 dark:bg-slate-900/90 backdrop-blur-lg border-b border-slate-200 dark:border-slate-800 safe-area-pt">
-        <div className="max-w-2xl mx-auto px-4 py-3">
-          <div className="flex items-center justify-between">
-            <div className="min-w-0">
-              <h1 className="text-lg font-black truncate">🏸 {tournament.name}</h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                {tournament.venue && `${tournament.venue} · `}{formatTournamentStatus(tournament.status)}
-              </p>
-              <p className="mt-0.5 text-[11px] font-medium text-slate-400 dark:text-slate-500 truncate">
-                {isMultiCategoryView && `${scopedTournaments.length - 1} categories · `}
-                {allPairs.length} teams · {completedMatchCount}/{allMatches.length} matches played
-              </p>
+  const FollowButton = ({ pairId, compact = false }: { pairId: string; compact?: boolean }) => {
+    const following = isFollowing(tid, pairId);
+    return (
+      <button
+        type="button"
+        onClick={() => following ? unfollowTeam(tid, pairId) : followTeam(tid, pairId)}
+        className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border font-bold transition-colors ${
+          compact ? 'h-8 w-8 p-0' : 'px-3 py-1.5 text-xs'
+        } ${
+          following
+            ? 'border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 dark:border-amber-800/60 dark:bg-amber-900/25 dark:text-amber-300'
+            : 'border-primary-200 bg-primary-50 text-primary-700 hover:bg-primary-100 dark:border-primary-800/60 dark:bg-primary-900/25 dark:text-primary-300'
+        }`}
+        aria-label={following ? `Unfollow ${pairNames.get(pairId) || 'team'}` : `Follow ${pairNames.get(pairId) || 'team'}`}
+      >
+        <Star size={14} fill={following ? 'currentColor' : 'none'} />
+        {!compact && (following ? 'Following' : 'Follow')}
+      </button>
+    );
+  };
+
+  const MatchCard = ({ match, mode }: { match: Match; mode: MatchCardMode }) => {
+    const courtName = match.courtId ? getCourt(match.courtId)?.name : undefined;
+    const scheduleLabel = formatMatchSchedule(match.scheduledTime, courtName);
+    const categoryLabel = isMultiCategoryView ? getTournamentLabel(match.tournamentId) : undefined;
+    const scoreLine = formatMatchScoreLine(match.score.sets);
+    const winner = match.score.winnerId;
+    const isDraw = mode === 'result' && !winner && match.status !== 'forfeit';
+    const cardTone = mode === 'live'
+      ? 'border-red-200 bg-white shadow-lg shadow-red-100/40 dark:border-red-800/60 dark:bg-slate-900 dark:shadow-red-950/20'
+      : 'border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900';
+    const statusTone = mode === 'live'
+      ? 'border-red-200 bg-red-50 text-red-700 dark:border-red-800/60 dark:bg-red-900/25 dark:text-red-300'
+      : mode === 'result'
+      ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-900/25 dark:text-emerald-300'
+      : 'border-sky-200 bg-sky-50 text-sky-700 dark:border-sky-800/60 dark:bg-sky-900/25 dark:text-sky-300';
+
+    const TeamLine = ({ pairId, score, align = 'left' }: { pairId: string; score?: number; align?: 'left' | 'right' }) => {
+      const teamName = pairNames.get(pairId) || 'TBD';
+      const won = winner === pairId;
+      return (
+        <div className={`flex items-center gap-3 ${align === 'right' ? 'text-right' : ''}`}>
+          <button
+            type="button"
+            onClick={() => isFollowing(tid, pairId) ? unfollowTeam(tid, pairId) : followTeam(tid, pairId)}
+            className={`min-w-0 flex-1 ${align === 'right' ? 'order-2' : ''}`}
+          >
+            <div className={`flex items-center gap-1.5 ${align === 'right' ? 'justify-end' : ''}`}>
+              {isFollowing(tid, pairId) && <Star size={13} className="shrink-0 text-amber-500" fill="currentColor" />}
+              {mode === 'result' && won && <Trophy size={14} className="shrink-0 text-emerald-600 dark:text-emerald-300" />}
+              <span className={`truncate text-sm font-black ${won ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-900 dark:text-slate-100'}`}>
+                {teamName}
+              </span>
             </div>
-            <div className="flex items-center gap-1 shrink-0">
-              <button
-                onClick={() => setShowNotifSettings(!showNotifSettings)}
-                className={`p-2 rounded-xl transition-all ${showNotifSettings ? 'text-primary-600 dark:text-primary-400 bg-primary-50 dark:bg-primary-900/30' : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
-                title="Notification settings"
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" /><path d="M13.73 21a2 2 0 0 1-3.46 0" />
-                </svg>
-              </button>
-              <button
-                onClick={handleRefresh}
-                className={`p-2 rounded-xl text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all ${refreshing ? 'animate-spin' : ''}`}
-                title="Refresh"
-              >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2" />
-                </svg>
-              </button>
-              <div className="min-w-[3.5rem] text-right font-mono text-xs tabular-nums text-slate-400 dark:text-slate-500">
-                {clock.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-              </div>
+            <div className={`mt-1 flex items-center gap-1.5 ${align === 'right' ? 'justify-end' : ''}`}>
+              <SkillBadge pairId={pairId} />
             </div>
+          </button>
+          {score !== undefined && (
+            <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border text-xl font-black tabular-nums ${
+              mode === 'live'
+                ? 'border-primary-200 bg-primary-50 text-primary-700 dark:border-primary-800/60 dark:bg-primary-900/25 dark:text-primary-300'
+                : won
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-900/25 dark:text-emerald-300'
+                : 'border-slate-200 bg-slate-50 text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+            }`}>
+              {score}
+            </div>
+          )}
+        </div>
+      );
+    };
+
+    return (
+      <article className={`rounded-lg border ${cardTone}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 dark:border-slate-800">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[11px] font-bold ${statusTone}`}>
+              {mode === 'live' && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-500" />}
+              {mode === 'live' ? 'Live' : mode === 'result' ? (isDraw ? 'Draw' : 'Result') : 'Scheduled'}
+            </span>
+            {categoryLabel && <span className="truncate text-xs font-bold text-primary-700 dark:text-primary-300">{categoryLabel}</span>}
+            <span className="text-xs font-semibold text-slate-400 dark:text-slate-500">{formatStageName(match.stage)}</span>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {scheduleLabel && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                <Clock3 size={12} />
+                {scheduleLabel}
+              </span>
+            )}
           </div>
         </div>
 
-        {/* Tab Bar */}
-        <div className="max-w-2xl mx-auto px-4">
-          <div className="flex gap-1 overflow-x-auto pb-0 -mb-px">
-            {tabs.map((tab) => (
-              <button
-                key={tab.key}
-                onClick={() => setActiveTab(tab.key)}
-                className={`flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors ${
-                  activeTab === tab.key
-                    ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-                    : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300'
-                }`}
-              >
-                {tab.label}
-                {tab.count !== undefined && tab.count > 0 && (
-                  <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
-                    activeTab === tab.key && tab.key === 'live'
-                      ? 'bg-red-500 text-white'
-                      : activeTab === tab.key
-                      ? 'bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-400'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
-                  }`}>
-                    {tab.count}
+        <div className="grid gap-4 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-center">
+          <TeamLine pairId={match.pair1Id} score={mode === 'scheduled' ? undefined : match.score.setsWonByPair1} />
+          <div className="hidden h-px w-10 bg-slate-200 sm:block dark:bg-slate-700" />
+          <TeamLine pairId={match.pair2Id} score={mode === 'scheduled' ? undefined : match.score.setsWonByPair2} align="right" />
+        </div>
+
+        <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 dark:border-slate-800">
+          <span className="truncate font-mono text-xs font-bold text-slate-500 dark:text-slate-400">{scoreLine}</span>
+          <div className="flex shrink-0 items-center gap-2">
+            {match.status === 'forfeit' && (
+              <span className="rounded-full bg-amber-50 px-2 py-1 text-[10px] font-bold text-amber-700 dark:bg-amber-900/25 dark:text-amber-300">Forfeit</span>
+            )}
+            <FollowButton pairId={match.pair1Id} compact />
+            <FollowButton pairId={match.pair2Id} compact />
+          </div>
+        </div>
+      </article>
+    );
+  };
+
+  return (
+    <div className="min-h-screen bg-[linear-gradient(180deg,#f8fafc_0%,#eef5f7_48%,#f8fafc_100%)] text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+      <header className="border-b border-white/70 bg-white/82 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-950/82">
+        <div className="mx-auto max-w-6xl px-4 pb-5 pt-4 safe-area-pt">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+            <div className="min-w-0">
+              <div className="mb-2 flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-primary-200 bg-primary-50 px-2.5 py-1 text-[11px] font-black uppercase tracking-[0.14em] text-primary-800 dark:border-primary-800/60 dark:bg-primary-900/25 dark:text-primary-200">
+                  <Activity size={13} />
+                  Participant View
+                </span>
+                <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold ${syncInfo.className}`}>
+                  <SyncIcon size={13} className={syncStatus === 'syncing' ? 'animate-spin' : ''} />
+                  {syncInfo.label}
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-600 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
+                  <Clock3 size={13} />
+                  {clock.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </span>
+              </div>
+
+              <h1 className="text-2xl font-black tracking-tight text-slate-950 dark:text-white sm:text-3xl">
+                {tournament.name}
+              </h1>
+              <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                {tournament.venue && (
+                  <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 dark:bg-slate-900">
+                    <MapPin size={13} />
+                    <span className="truncate">{tournament.venue}</span>
                   </span>
                 )}
-              </button>
-            ))}
+                {eventDateLabel && (
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 dark:bg-slate-900">
+                    <CalendarDays size={13} />
+                    {eventDateLabel}
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 dark:bg-slate-900">
+                  <ShieldCheck size={13} />
+                  {formatTournamentStatus(tournament.status)}
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:w-[28rem]">
+              <StatTile icon={UsersRound} label="Teams" value={allPairs.length} tone="bg-blue-50 text-blue-700 dark:bg-blue-900/25 dark:text-blue-300" />
+              <StatTile icon={Table2} label="Groups" value={groups.length} tone="bg-amber-50 text-amber-700 dark:bg-amber-900/25 dark:text-amber-300" />
+              <StatTile icon={Radio} label="Live" value={liveMatches.length} tone="bg-red-50 text-red-700 dark:bg-red-900/25 dark:text-red-300" />
+              <StatTile icon={Trophy} label="Done" value={`${completedMatchCount}/${totalMatches}`} tone="bg-emerald-50 text-emerald-700 dark:bg-emerald-900/25 dark:text-emerald-300" />
+            </div>
+          </div>
+
+          <div className="mt-5 rounded-lg border border-slate-200 bg-white/82 p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900/70">
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <span className="text-xs font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">Tournament Progress</span>
+              <span className="text-sm font-black text-slate-800 dark:text-slate-100">{progressPct}%</span>
+            </div>
+            <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800">
+              <div className="h-full rounded-full bg-[linear-gradient(90deg,#0d9488,#0ea5e9,#f59e0b)] transition-all duration-700" style={{ width: `${progressPct}%` }} />
+            </div>
+          </div>
+
+          {categorySummaries.length > 0 && (
+            <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {categorySummaries.map((summary) => (
+                <div key={summary.tournament.id} className="rounded-lg border border-slate-200 bg-white/72 p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900/60">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="truncate text-sm font-black text-slate-900 dark:text-slate-100">{tournamentDisplayLabel(summary.tournament)}</span>
+                    <span className="shrink-0 text-xs font-bold text-primary-700 dark:text-primary-300">{summary.progress}%</span>
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                    <span>{summary.pairs} teams</span>
+                    <span>{summary.groups} groups</span>
+                    <span>{summary.completed}/{summary.matches} matches</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </header>
+
+      <nav className="sticky top-0 z-20 border-b border-slate-200 bg-white/92 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-950/92">
+        <div className="mx-auto max-w-6xl px-4">
+          <div className="flex gap-1 overflow-x-auto py-2">
+            {tabs.map((tab) => {
+              const Icon = tab.icon;
+              const active = activeTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  onClick={() => setActiveTab(tab.key)}
+                  className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-bold transition-colors ${
+                    active
+                      ? 'bg-slate-950 text-white shadow-sm dark:bg-white dark:text-slate-950'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  <Icon size={16} />
+                  {tab.label}
+                  {tab.count !== undefined && tab.count > 0 && (
+                    <span className={`rounded-full px-1.5 py-0.5 text-[10px] ${active ? 'bg-white/18 text-white dark:bg-slate-950/10 dark:text-slate-950' : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>
+                      {tab.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+            <button
+              onClick={() => setShowNotifSettings(!showNotifSettings)}
+              className={`ml-auto inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-3 text-sm font-bold transition-colors ${
+                showNotifSettings
+                  ? 'bg-primary-50 text-primary-700 dark:bg-primary-900/25 dark:text-primary-300'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Bell size={16} />
+              Alerts
+            </button>
+            <button
+              onClick={handleRefresh}
+              className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-lg px-3 text-sm font-bold text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-950 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-white"
+              aria-label="Refresh"
+            >
+              <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
+            </button>
           </div>
         </div>
-      </div>
+      </nav>
 
-      {/* Notification Settings Panel */}
       {showNotifSettings && (
-        <div className="max-w-2xl mx-auto px-4 pt-3 animate-fadeIn">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-md">
-            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 mb-3">🔔 Notification Settings</h3>
-            <div className="space-y-2">
-              <label className="flex items-center justify-between">
-                <span className="text-sm text-slate-700 dark:text-slate-300">Push Notifications</span>
-                <button type="button" role="switch" aria-checked={notifEnabled} aria-label="Toggle push notifications" onClick={toggleNotif} className={`w-10 h-6 rounded-full transition-colors ${notifEnabled ? 'bg-primary-500' : 'bg-slate-300 dark:bg-slate-600'}`}>
-                  <div className={`w-4 h-4 rounded-full bg-white shadow-sm transition-transform mx-1 ${notifEnabled ? 'translate-x-4' : ''}`} />
-                </button>
-              </label>
-              <label className="flex items-center justify-between">
-                <span className="text-sm text-slate-700 dark:text-slate-300">Sound</span>
-                <button type="button" role="switch" aria-checked={soundEnabled} aria-label="Toggle sound alerts" onClick={toggleSound} className={`w-10 h-6 rounded-full transition-colors ${soundEnabled ? 'bg-primary-500' : 'bg-slate-300 dark:bg-slate-600'}`}>
-                  <div className={`w-4 h-4 rounded-full bg-white shadow-sm transition-transform mx-1 ${soundEnabled ? 'translate-x-4' : ''}`} />
-                </button>
-              </label>
-              <label className="flex items-center justify-between">
-                <span className="text-sm text-slate-700 dark:text-slate-300">Vibration</span>
-                <button type="button" role="switch" aria-checked={vibrationEnabled} aria-label="Toggle vibration alerts" onClick={toggleVibration} className={`w-10 h-6 rounded-full transition-colors ${vibrationEnabled ? 'bg-primary-500' : 'bg-slate-300 dark:bg-slate-600'}`}>
-                  <div className={`w-4 h-4 rounded-full bg-white shadow-sm transition-transform mx-1 ${vibrationEnabled ? 'translate-x-4' : ''}`} />
-                </button>
-              </label>
+        <div className="mx-auto max-w-6xl px-4 pt-4">
+          <div className="rounded-lg border border-slate-200 bg-white/90 p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/88">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-black text-slate-950 dark:text-slate-100">Alerts</h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{followedTeams.length} followed team{followedTeams.length === 1 ? '' : 's'}</p>
+              </div>
             </div>
-            {/* Followed Teams */}
-            {tid && (
-              <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
-                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400 mb-2">
-                  Following {getFollowedTeams(tid).length} team{getFollowedTeams(tid).length !== 1 ? 's' : ''} — tap a team name below to follow/unfollow
-                </p>
-                {getFollowedTeams(tid).length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
-                    {getFollowedTeams(tid).map((pairId) => (
-                      <button
-                        key={pairId}
-                        onClick={() => unfollowTeam(tid, pairId)}
-                        className="inline-flex items-center gap-1 text-xs font-medium bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400 px-2 py-1 rounded-full hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-600 dark:hover:text-red-400 transition-colors"
-                      >
-                        ⭐ {pairNames.get(pairId) || pairId} ×
-                      </button>
-                    ))}
-                  </div>
-                )}
+            <div className="grid gap-2 sm:grid-cols-3">
+              <ToggleRow icon={Bell} label="Push" checked={notifEnabled} onClick={toggleNotif} />
+              <ToggleRow icon={Volume2} label="Sound" checked={soundEnabled} onClick={toggleSound} />
+              <ToggleRow icon={Vibrate} label="Vibration" checked={vibrationEnabled} onClick={toggleVibration} />
+            </div>
+            {followedTeams.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {followedTeams.map((pairId) => (
+                  <button
+                    key={pairId}
+                    onClick={() => unfollowTeam(tid, pairId)}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-700 hover:bg-red-50 hover:text-red-700 dark:bg-amber-900/25 dark:text-amber-300 dark:hover:bg-red-900/25 dark:hover:text-red-300"
+                  >
+                    <Star size={12} fill="currentColor" />
+                    {pairNames.get(pairId) || pairId}
+                  </button>
+                ))}
               </div>
             )}
           </div>
         </div>
       )}
 
-      {/* Tab Content */}
-      <div className="max-w-2xl mx-auto px-4 py-4 pb-20">
-
-        {/* ═══ LIVE TAB ═══ */}
+      <main className="mx-auto max-w-6xl px-4 py-5 pb-16">
         {activeTab === 'live' && (
-          <div className="space-y-4 animate-fadeIn">
-            {liveMatches.length === 0 ? (
-              <div className="text-center py-16">
-                <div className="text-4xl mb-3">🏸</div>
-                <p className="text-slate-500 dark:text-slate-400 font-medium">No matches in progress</p>
-                <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Live scores will appear here</p>
-              </div>
-            ) : (
-              liveMatches.map((m) => {
-                const courtName = m.courtId ? getCourt(m.courtId)?.name : undefined;
-                const categoryLabel = isMultiCategoryView ? getTournamentLabel(m.tournamentId) : undefined;
-                return (
-                  <div
-                    key={m.id}
-                    className="bg-white dark:bg-slate-900 rounded-2xl border-2 border-red-200 dark:border-red-800/50 shadow-lg shadow-red-100/30 dark:shadow-red-900/10 overflow-hidden"
-                  >
-                    {/* Match header bar */}
-                    <div className="flex items-center justify-between px-4 py-2 bg-red-50 dark:bg-red-900/20 border-b border-red-100 dark:border-red-800/40">
-                      <div className="flex items-center gap-2">
-                        <span className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
-                        <span className="text-xs font-bold text-red-600 dark:text-red-400 uppercase tracking-wider">Live</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        {courtName && (
-                          <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">
-                            {courtName}
-                          </span>
-                        )}
-                        {categoryLabel && (
-                          <span className="text-[10px] font-semibold text-primary-700 dark:text-primary-300 bg-primary-50 dark:bg-primary-900/30 px-2 py-0.5 rounded-full">
-                            {categoryLabel}
-                          </span>
-                        )}
-                        <span className="text-[10px] text-slate-400 dark:text-slate-500">
-                          {formatStageName(m.stage)}
-                        </span>
-                      </div>
-                    </div>
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(20rem,0.8fr)]">
+            <section>
+              <SectionTitle icon={Radio} title="Live on court" meta={`${liveMatches.length} active`} />
+              {liveMatches.length === 0 ? (
+                <EmptyPanel icon={Radio} title="No matches in progress" detail="Upcoming matches are listed beside the live board." />
+              ) : (
+                <div className="space-y-3">
+                  {liveMatches.map((match) => <MatchCard key={match.id} match={match} mode="live" />)}
+                </div>
+              )}
+            </section>
 
-                    {/* Teams & Score */}
-                    <div className="px-4 py-5">
-                      <div className="flex items-center justify-between mb-3">
-                        <button
-                          onClick={() => tid && (isFollowing(tid, m.pair1Id) ? unfollowTeam(tid, m.pair1Id) : followTeam(tid, m.pair1Id))}
-                          className="flex-1 min-w-0 text-left group"
-                        >
-                          <div className="font-bold text-base truncate flex items-center gap-1">
-                            {tid && isFollowing(tid, m.pair1Id) && <span className="text-amber-500 text-sm">⭐</span>}
-                            {pairNames.get(m.pair1Id) || '?'}
-                          </div>
-                          <SkillBadge pairId={m.pair1Id} />
-                        </button>
-                        <div className="px-4 text-right">
-                          <div className="text-2xl font-black tabular-nums text-primary-600 dark:text-primary-400">{m.score.setsWonByPair1}</div>
-                        </div>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <button
-                          onClick={() => tid && (isFollowing(tid, m.pair2Id) ? unfollowTeam(tid, m.pair2Id) : followTeam(tid, m.pair2Id))}
-                          className="flex-1 min-w-0 text-left group"
-                        >
-                          <div className="font-bold text-base truncate flex items-center gap-1">
-                            {tid && isFollowing(tid, m.pair2Id) && <span className="text-amber-500 text-sm">⭐</span>}
-                            {pairNames.get(m.pair2Id) || '?'}
-                          </div>
-                          <SkillBadge pairId={m.pair2Id} />
-                        </button>
-                        <div className="px-4 text-right">
-                          <div className="text-2xl font-black tabular-nums text-primary-600 dark:text-primary-400">{m.score.setsWonByPair2}</div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Set-by-set score line */}
-                    <div className="px-4 pb-3">
-                      <div className="text-center text-sm font-mono font-semibold text-slate-500 dark:text-slate-400">
-                        {formatMatchScoreLine(m.score.sets)}
-                      </div>
-                    </div>
+            <aside className="space-y-5">
+              <section>
+                <SectionTitle icon={Clock3} title="Up next" meta={`${upNextMatches.length} queued`} />
+                {upNextMatches.length === 0 ? (
+                  <EmptyPanel icon={Clock3} title="No upcoming matches" />
+                ) : (
+                  <div className="space-y-3">
+                    {upNextMatches.map((match) => <MatchCard key={match.id} match={match} mode="scheduled" />)}
                   </div>
-                );
-              })
-            )}
+                )}
+              </section>
+
+              {recentResults.length > 0 && (
+                <section>
+                  <SectionTitle icon={Medal} title="Latest results" />
+                  <div className="space-y-3">
+                    {recentResults.map((match) => <MatchCard key={match.id} match={match} mode="result" />)}
+                  </div>
+                </section>
+              )}
+            </aside>
           </div>
         )}
 
-        {/* ═══ TEAMS TAB ═══ */}
         {activeTab === 'teams' && (
-          <div className="space-y-4 animate-fadeIn">
+          <section>
+            <SectionTitle icon={UsersRound} title="Teams" meta={`${allPairs.length} registered`} />
             {allPairs.length === 0 ? (
-              <div className="text-center py-16">
-                <div className="text-4xl mb-3">👥</div>
-                <p className="text-slate-500 dark:text-slate-400 font-medium">No teams registered yet</p>
-                <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">Registered teams will appear here once the organizer adds them</p>
-              </div>
+              <EmptyPanel icon={UsersRound} title="No teams registered yet" />
             ) : (
-              teamsByTournament.map(({ tournament: sectionTournament, pairs }) => (
-                <div key={sectionTournament.id} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
-                  <div className="px-4 py-3 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800">
-                    <div className="flex items-center justify-between gap-3">
-                      <h3 className="font-bold text-sm text-slate-700 dark:text-slate-300 truncate">
-                        {isMultiCategoryView ? tournamentDisplayLabel(sectionTournament) : 'Teams'}
+              <div className="grid gap-4 lg:grid-cols-2">
+                {teamsByTournament.map(({ tournament: sectionTournament, pairs }) => (
+                  <div key={sectionTournament.id} className="rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                    <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 dark:border-slate-800">
+                      <h3 className="truncate text-sm font-black text-slate-900 dark:text-slate-100">
+                        {isMultiCategoryView ? tournamentDisplayLabel(sectionTournament) : 'All Teams'}
                       </h3>
-                      <span className="shrink-0 text-[10px] font-semibold text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900 px-2 py-0.5 rounded-full">
-                        {pairs.length} team{pairs.length === 1 ? '' : 's'}
+                      <span className="rounded-full bg-slate-100 px-2 py-1 text-[11px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+                        {pairs.length}
                       </span>
                     </div>
-                  </div>
-
-                  {pairs.length === 0 ? (
-                    <div className="px-4 py-6 text-center text-sm text-slate-400 dark:text-slate-500">
-                      No teams in this category yet
-                    </div>
-                  ) : (
                     <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                      {pairs.map((pair) => {
+                      {pairs.length === 0 ? (
+                        <div className="px-4 py-6 text-center text-sm text-slate-400 dark:text-slate-500">No teams in this category yet</div>
+                      ) : pairs.map((pair) => {
                         const group = getGroupForPair(pair);
-                        const following = !!tid && isFollowing(tid, pair.id);
                         return (
                           <div key={pair.id} className="flex items-center gap-3 px-4 py-3">
-                            <button
-                              onClick={() => tid && (following ? unfollowTeam(tid, pair.id) : followTeam(tid, pair.id))}
-                              className="min-w-0 flex-1 text-left"
-                            >
-                              <div className="flex items-center gap-1.5">
-                                {following && <span className="text-amber-500 text-sm">⭐</span>}
-                                <span className="truncate text-sm font-bold text-slate-900 dark:text-slate-100">{pair.teamName}</span>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2">
+                                <span className="truncate text-sm font-black text-slate-900 dark:text-slate-100">{pair.teamName}</span>
+                                {pair.seeding !== undefined && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">Seed {pair.seeding}</span>}
                               </div>
                               <div className="mt-1 flex flex-wrap items-center gap-1.5">
                                 <SkillBadge pairId={pair.id} />
-                                {group && (
-                                  <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-                                    Group {group.name}
-                                  </span>
-                                )}
-                                {pair.checkedIn && (
-                                  <span className="inline-flex items-center rounded-full bg-green-50 px-2 py-0.5 text-[10px] font-semibold text-green-700 dark:bg-green-900/25 dark:text-green-300">
-                                    Checked in
-                                  </span>
-                                )}
+                                {group && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-300">Group {group.name}</span>}
+                                {pair.checkedIn && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-900/25 dark:text-emerald-300">Checked in</span>}
                               </div>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => tid && (following ? unfollowTeam(tid, pair.id) : followTeam(tid, pair.id))}
-                              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold transition-colors ${
-                                following
-                                  ? 'bg-amber-50 text-amber-700 hover:bg-amber-100 dark:bg-amber-900/25 dark:text-amber-300 dark:hover:bg-amber-900/40'
-                                  : 'bg-primary-50 text-primary-700 hover:bg-primary-100 dark:bg-primary-900/25 dark:text-primary-300 dark:hover:bg-primary-900/40'
-                              }`}
-                            >
-                              {following ? 'Following' : 'Follow'}
-                            </button>
+                            </div>
+                            <FollowButton pairId={pair.id} />
                           </div>
                         );
                       })}
                     </div>
-                  )}
-                </div>
-              ))
+                  </div>
+                ))}
+              </div>
             )}
-          </div>
+          </section>
         )}
 
-        {/* ═══ STANDINGS TAB ═══ */}
         {activeTab === 'standings' && (
-          <div className="space-y-4 animate-fadeIn">
+          <section>
+            <SectionTitle icon={Table2} title="Group standings" meta={`${groups.length} groups`} />
             {groups.length === 0 ? (
-              <div className="text-center py-16">
-                <div className="text-4xl mb-3">📊</div>
-                <p className="text-slate-500 dark:text-slate-400 font-medium">No group standings yet</p>
-              </div>
+              <EmptyPanel icon={Table2} title="No group standings yet" />
             ) : (
-              groups.map((group) => {
-                const ms = allMatches.filter((match) => match.groupId === group.id);
-                const groupTournament = tournamentsById[group.tournamentId] || tournament;
-                const st = calculateGroupStandings(group.pairIds, ms, pairNames, groupTournament.settings.pairsAdvancingPerGroup || 1);
-                const categoryLabel = isMultiCategoryView ? getTournamentLabel(group.tournamentId) : undefined;
-                return (
-                  <div key={group.id} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-sm">
-                    <div className="px-4 py-3 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800">
-                      <h3 className="font-bold text-sm text-slate-700 dark:text-slate-300">
-                        {categoryLabel ? `${categoryLabel} · ` : ''}Group {group.name}
-                      </h3>
-                    </div>
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-sm">
-                        <thead>
-                          <tr className="text-[11px] text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                            <th className="text-left py-2 px-3 font-semibold">#</th>
-                            <th className="text-left py-2 px-3 font-semibold">Team</th>
-                            <th className="text-center py-2 px-2 font-semibold">W</th>
-                            {showDrawColumn && <th className="text-center py-2 px-2 font-semibold">D</th>}
-                            <th className="text-center py-2 px-2 font-semibold">L</th>
-                            <th className="text-center py-2 px-2 font-semibold">PD</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {st.map((s) => (
-                            <tr
-                              key={s.pairId}
-                              className={`border-t border-slate-50 dark:border-slate-800 ${
-                                s.qualified ? 'bg-green-50/60 dark:bg-green-900/10' : ''
-                              }`}
-                            >
-                              <td className="py-2.5 px-3">
-                                <span className={`inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold ${
-                                  s.qualified
-                                    ? 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400'
-                                    : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
-                                }`}>{s.rank}</span>
-                              </td>
-                              <td className="py-2.5 px-3">
-                                <div className="font-medium text-slate-900 dark:text-slate-100 truncate max-w-[140px]">{s.teamName}</div>
-                                <SkillBadge pairId={s.pairId} />
-                              </td>
-                              <td className="py-2.5 px-2 text-center font-semibold text-green-600 dark:text-green-400">{s.wins}</td>
-                              {showDrawColumn && <td className="py-2.5 px-2 text-center text-amber-600 dark:text-amber-400">{s.draws || 0}</td>}
-                              <td className="py-2.5 px-2 text-center text-red-500 dark:text-red-400">{s.losses}</td>
-                              <td className="py-2.5 px-2 text-center text-slate-600 dark:text-slate-400 font-medium">
-                                {s.pointDifference > 0 ? '+' : ''}{s.pointDifference}
-                              </td>
+              <div className="grid gap-4 lg:grid-cols-2">
+                {groups.map((group) => {
+                  const ms = allMatches.filter((match) => match.groupId === group.id);
+                  const groupTournament = tournamentsById[group.tournamentId] || tournament;
+                  const st = calculateGroupStandings(group.pairIds, ms, pairNames, groupTournament.settings.pairsAdvancingPerGroup || 1);
+                  const categoryLabel = isMultiCategoryView ? getTournamentLabel(group.tournamentId) : undefined;
+                  return (
+                    <div key={group.id} className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                      <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 dark:border-slate-800">
+                        <div className="min-w-0">
+                          {categoryLabel && <p className="truncate text-[11px] font-bold uppercase tracking-[0.12em] text-primary-700 dark:text-primary-300">{categoryLabel}</p>}
+                          <h3 className="truncate text-sm font-black text-slate-900 dark:text-slate-100">Group {group.name}</h3>
+                        </div>
+                        <span className="rounded-full bg-slate-100 px-2 py-1 text-[11px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">{ms.filter((m) => m.status === 'completed' || m.status === 'forfeit').length}/{ms.length}</span>
+                      </div>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-sm">
+                          <thead>
+                            <tr className="border-b border-slate-100 text-[11px] uppercase tracking-[0.1em] text-slate-400 dark:border-slate-800 dark:text-slate-500">
+                              <th className="px-3 py-2 text-left font-bold">#</th>
+                              <th className="px-3 py-2 text-left font-bold">Team</th>
+                              <th className="px-2 py-2 text-center font-bold">P</th>
+                              <th className="px-2 py-2 text-center font-bold">W</th>
+                              {showDrawColumn && <th className="px-2 py-2 text-center font-bold">D</th>}
+                              <th className="px-2 py-2 text-center font-bold">L</th>
+                              <th className="px-2 py-2 text-center font-bold">PD</th>
                             </tr>
-                          ))}
-                        </tbody>
-                      </table>
+                          </thead>
+                          <tbody>
+                            {st.map((s) => (
+                              <tr key={s.pairId} className={`border-b border-slate-50 last:border-0 dark:border-slate-800 ${s.qualified ? 'bg-emerald-50/55 dark:bg-emerald-900/10' : ''}`}>
+                                <td className="px-3 py-2.5">
+                                  <span className={`inline-flex h-6 w-6 items-center justify-center rounded-lg text-[11px] font-black ${s.qualified ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300' : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-300'}`}>{s.rank}</span>
+                                </td>
+                                <td className="min-w-[9rem] px-3 py-2.5">
+                                  <div className="truncate font-bold text-slate-900 dark:text-slate-100">{s.teamName}</div>
+                                  {s.qualified && <div className="mt-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">Qualified</div>}
+                                </td>
+                                <td className="px-2 py-2.5 text-center font-semibold text-slate-600 dark:text-slate-300">{s.played}</td>
+                                <td className="px-2 py-2.5 text-center font-semibold text-emerald-600 dark:text-emerald-300">{s.wins}</td>
+                                {showDrawColumn && <td className="px-2 py-2.5 text-center font-semibold text-amber-600 dark:text-amber-300">{s.draws || 0}</td>}
+                                <td className="px-2 py-2.5 text-center font-semibold text-red-500 dark:text-red-300">{s.losses}</td>
+                                <td className="px-2 py-2.5 text-center font-bold text-slate-600 dark:text-slate-300">{s.pointDifference > 0 ? '+' : ''}{s.pointDifference}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
                     </div>
-                  </div>
-                );
-              })
+                  );
+                })}
+              </div>
             )}
-          </div>
+          </section>
         )}
 
-        {/* ═══ SCHEDULE TAB ═══ */}
         {activeTab === 'schedule' && (
-          <div className="space-y-3 animate-fadeIn">
+          <section>
+            <SectionTitle icon={CalendarDays} title="Schedule" meta={`${scheduledMatches.length} upcoming`} />
             {scheduledMatches.length === 0 ? (
-              <div className="text-center py-16">
-                <div className="text-4xl mb-3">📅</div>
-                <p className="text-slate-500 dark:text-slate-400 font-medium">No upcoming matches</p>
-              </div>
+              <EmptyPanel icon={CalendarDays} title="No upcoming matches" />
             ) : (
-              scheduledMatches.map((m) => {
-                const courtName = m.courtId ? getCourt(m.courtId)?.name : undefined;
-                const scheduleLabel = formatMatchSchedule(m.scheduledTime, courtName);
-                const categoryLabel = isMultiCategoryView ? getTournamentLabel(m.tournamentId) : undefined;
-                return (
-                  <div
-                    key={m.id}
-                    className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm"
-                  >
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                        {categoryLabel ? `${categoryLabel} · ` : ''}{formatStageName(m.stage)} {m.round ? `· R${m.round}` : ''}
-                      </span>
-                      {scheduleLabel && (
-                        <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-full">
-                          {scheduleLabel}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <div className="flex-1 min-w-0">
-                        <div className="font-semibold text-sm text-slate-800 dark:text-slate-200 truncate">
-                          {pairNames.get(m.pair1Id) || '?'}
-                        </div>
-                      </div>
-                      <span className="text-xs font-semibold text-slate-300 dark:text-slate-600 bg-slate-50 dark:bg-slate-800 px-2.5 py-1 rounded-full">vs</span>
-                      <div className="flex-1 min-w-0 text-right">
-                        <div className="font-semibold text-sm text-slate-800 dark:text-slate-200 truncate">
-                          {pairNames.get(m.pair2Id) || '?'}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })
+              <div className="grid gap-3 lg:grid-cols-2">
+                {scheduledMatches.map((match) => <MatchCard key={match.id} match={match} mode="scheduled" />)}
+              </div>
             )}
-          </div>
+          </section>
         )}
 
-        {/* ═══ RESULTS TAB ═══ */}
         {activeTab === 'results' && (
-          <div className="space-y-3 animate-fadeIn">
+          <section>
+            <SectionTitle icon={ListChecks} title="Results" meta={`${completedMatches.length} completed`} />
             {completedMatches.length === 0 ? (
-              <div className="text-center py-16">
-                <div className="text-4xl mb-3">✅</div>
-                <p className="text-slate-500 dark:text-slate-400 font-medium">No completed matches yet</p>
-              </div>
+              <EmptyPanel icon={ListChecks} title="No completed matches yet" />
             ) : (
-              completedMatches.map((m) => {
-                const winner = m.score.winnerId;
-                const categoryLabel = isMultiCategoryView ? getTournamentLabel(m.tournamentId) : undefined;
-                return (
-                  <div
-                    key={m.id}
-                    className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm"
-                  >
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                        {categoryLabel ? `${categoryLabel} · ` : ''}{formatStageName(m.stage)}
-                      </span>
-                      {m.status === 'forfeit' && (
-                        <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 px-2 py-0.5 rounded-full">
-                          Forfeit
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <div className="flex-1 min-w-0">
-                        <div className={`font-semibold text-sm truncate ${
-                          winner === m.pair1Id
-                            ? 'text-green-700 dark:text-green-400'
-                            : 'text-slate-500 dark:text-slate-400'
-                        }`}>
-                          {winner === m.pair1Id && '🏆 '}
-                          {pairNames.get(m.pair1Id) || '?'}
-                        </div>
-                      </div>
-                      <div className="text-center shrink-0">
-                        <div className="text-xs font-mono font-bold text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-800 px-2.5 py-1 rounded-lg">
-                          {formatMatchScoreLine(m.score.sets)}
-                        </div>
-                      </div>
-                      <div className="flex-1 min-w-0 text-right">
-                        <div className={`font-semibold text-sm truncate ${
-                          winner === m.pair2Id
-                            ? 'text-green-700 dark:text-green-400'
-                            : 'text-slate-500 dark:text-slate-400'
-                        }`}>
-                          {pairNames.get(m.pair2Id) || '?'}
-                          {winner === m.pair2Id && ' 🏆'}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })
+              <div className="grid gap-3 lg:grid-cols-2">
+                {completedMatches.map((match) => <MatchCard key={match.id} match={match} mode="result" />)}
+              </div>
             )}
-          </div>
+          </section>
         )}
-      </div>
-
-      {/* Fixed bottom bar */}
-      <div className="fixed bottom-0 left-0 right-0 bg-white/90 dark:bg-slate-900/90 backdrop-blur-lg border-t border-slate-200 dark:border-slate-800 py-2 px-4 text-center z-10">
-        <p className="text-[10px] text-slate-400 dark:text-slate-500">
-          Auto-refreshes every 4s · Public participant view · No login required
-        </p>
-      </div>
-
+      </main>
     </div>
   );
 }
