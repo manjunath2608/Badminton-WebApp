@@ -1,6 +1,15 @@
-export const APP_VERSION = '10.0.7';
+export const APP_VERSION = '10.0.8';
 export const BUILD_DATE = '2026-05-16';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '10.0.8',
+    date: '2026-05-16',
+    changes: [
+      'Optimized the public participant follow page for mobile with a shorter event header and compact phone-only stats',
+      'Added thumb-friendly mobile bottom tabs for Live, Teams, Tables, Games, and Results',
+      'Improved completed-tournament mobile flow so the final podium appears immediately with Alerts and Refresh controls nearby',
+    ],
+  },
   {
     version: '10.0.7',
     date: '2026-05-16',

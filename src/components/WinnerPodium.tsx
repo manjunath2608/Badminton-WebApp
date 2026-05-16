@@ -63,23 +63,23 @@ export function WinnerPodium({
   const champion = sortedPlacements.find((entry) => entry.place === 1);
 
   return (
-    <div className={`surface-glass surface-glass-strong relative overflow-hidden rounded-lg p-4 shadow-[0_24px_64px_rgba(245,158,11,0.16)] animate-scaleIn ${compact ? 'sm:p-4' : 'sm:p-6'} ${className}`}>
+    <div className={`surface-glass surface-glass-strong relative overflow-hidden rounded-lg p-3 shadow-[0_24px_64px_rgba(245,158,11,0.16)] animate-scaleIn ${compact ? 'sm:p-4' : 'sm:p-6'} ${className}`}>
       <div className="accent-bar absolute inset-x-0 top-0" />
       <div className="relative">
         {!compact && (
-          <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="mb-3 flex flex-col gap-4 sm:mb-5 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex min-w-0 items-center gap-3">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-amber-500 text-white shadow-lg shadow-amber-200/70 dark:shadow-amber-900/30">
-              <Trophy size={24} />
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-amber-500 text-white shadow-lg shadow-amber-200/70 sm:h-14 sm:w-14 dark:shadow-amber-900/30">
+                <Trophy size={22} />
               </div>
               <div className="min-w-0">
                 <div className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-700 dark:text-amber-300">Tournament Complete</div>
-                <h3 className="text-2xl font-black text-slate-950 dark:text-slate-100">{title}</h3>
+                <h3 className="text-xl font-black text-slate-950 sm:text-2xl dark:text-slate-100">{title}</h3>
                 {subtitle && <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-300">{subtitle}</p>}
               </div>
             </div>
             {champion && (
-              <div className="rounded-lg border border-amber-200/80 bg-white/75 px-4 py-3 shadow-sm dark:border-amber-800/60 dark:bg-slate-950/35">
+              <div className="hidden rounded-lg border border-amber-200/80 bg-white/75 px-4 py-3 shadow-sm lg:block dark:border-amber-800/60 dark:bg-slate-950/35">
                 <div className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.16em] text-amber-700 dark:text-amber-300">
                   <Sparkles size={14} />
                   Champion
@@ -104,15 +104,15 @@ export function WinnerPodium({
             const isChampion = entry.place === 1;
             return (
               <div key={`${entry.place}-${entry.pairId}`} className={`${style.orderClass}`}>
-                <div className={`relative overflow-hidden rounded-lg border ${compact ? 'p-3' : isChampion ? 'p-5' : 'p-4'} ${style.cardClass}`}>
+                <div className={`relative overflow-hidden rounded-lg border ${compact ? 'p-3' : isChampion ? 'p-3 sm:p-5' : 'p-3 sm:p-4'} ${style.cardClass}`}>
                   <div className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${style.accentClass}`} />
                   <div className="flex items-center gap-3">
-                    <span className={`flex ${isChampion && !compact ? 'h-12 w-12' : 'h-10 w-10'} shrink-0 items-center justify-center rounded-lg shadow-md ${style.iconClass}`}>
+                    <span className={`flex ${isChampion && !compact ? 'h-10 w-10 sm:h-12 sm:w-12' : 'h-10 w-10'} shrink-0 items-center justify-center rounded-lg shadow-md ${style.iconClass}`}>
                       <Icon size={isChampion && !compact ? 22 : 18} />
                     </span>
                     <div className="min-w-0">
                       <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">{style.label}</div>
-                      <div className={`truncate ${isChampion && !compact ? 'text-2xl' : 'text-lg'} font-black ${style.textClass}`}>{entry.teamName}</div>
+                      <div className={`truncate ${isChampion && !compact ? 'text-xl sm:text-2xl' : 'text-lg'} font-black ${style.textClass}`}>{entry.teamName}</div>
                     </div>
                   </div>
                   <div className="pointer-events-none absolute bottom-2 right-3 text-5xl font-black leading-none text-slate-950/[0.045] dark:text-white/[0.05]">

@@ -106,9 +106,9 @@ function SectionTitle({ icon: Icon, title, meta }: { icon: LucideIcon; title: st
 
 function EmptyPanel({ icon: Icon, title, detail }: { icon: LucideIcon; title: string; detail?: string }) {
   return (
-    <div className="surface-glass rounded-lg border-dashed px-5 py-12 text-center">
-      <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-lg bg-white/80 text-slate-400 shadow-sm dark:bg-slate-900/70 dark:text-slate-500">
-        <Icon size={22} />
+    <div className="surface-glass rounded-lg border-dashed px-4 py-8 text-center sm:px-5 sm:py-12">
+      <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg bg-white/80 text-slate-400 shadow-sm sm:h-12 sm:w-12 dark:bg-slate-900/70 dark:text-slate-500">
+        <Icon size={20} />
       </span>
       <p className="mt-4 text-sm font-bold text-slate-700 dark:text-slate-200">{title}</p>
       {detail && <p className="mx-auto mt-1 max-w-xs text-xs leading-5 text-slate-500 dark:text-slate-400">{detail}</p>}
@@ -118,16 +118,28 @@ function EmptyPanel({ icon: Icon, title, detail }: { icon: LucideIcon; title: st
 
 function StatTile({ icon: Icon, label, value, tone }: { icon: LucideIcon; label: string; value: string | number; tone: string }) {
   return (
-    <div className="rounded-lg border border-white/75 bg-white/76 p-3.5 shadow-sm shadow-slate-950/5 backdrop-blur dark:border-slate-800/80 dark:bg-slate-900/72">
-      <div className="flex min-w-0 items-center gap-3">
-        <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${tone}`}>
-          <Icon size={19} />
+    <div className="rounded-lg border border-white/75 bg-white/76 p-2.5 shadow-sm shadow-slate-950/5 backdrop-blur sm:p-3.5 dark:border-slate-800/80 dark:bg-slate-900/72">
+      <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg sm:h-11 sm:w-11 ${tone}`}>
+          <Icon size={18} />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="whitespace-nowrap text-2xl font-black leading-none text-slate-950 tabular-nums dark:text-slate-100">{value}</div>
-          <div className="mt-1 text-[11px] font-bold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400">{label}</div>
+          <div className="whitespace-nowrap text-xl font-black leading-none text-slate-950 tabular-nums sm:text-2xl dark:text-slate-100">{value}</div>
+          <div className="mt-1 text-[10px] font-bold uppercase tracking-[0.08em] text-slate-500 sm:text-[11px] dark:text-slate-400">{label}</div>
         </div>
       </div>
+    </div>
+  );
+}
+
+function MobileStatChip({ icon: Icon, label, value, tone }: { icon: LucideIcon; label: string; value: string | number; tone: string }) {
+  return (
+    <div className="min-w-0 rounded-lg border border-white/70 bg-white/74 px-2 py-2 text-center shadow-sm">
+      <span className={`mx-auto mb-1 flex h-7 w-7 items-center justify-center rounded-lg ${tone}`}>
+        <Icon size={15} />
+      </span>
+      <div className="truncate text-base font-black leading-none text-slate-950 tabular-nums">{value}</div>
+      <div className="mt-1 truncate text-[9px] font-black uppercase tracking-[0.08em] text-slate-500">{label}</div>
     </div>
   );
 }
@@ -487,54 +499,61 @@ export function ScoreboardPage() {
     <div className="relative min-h-screen overflow-x-hidden text-slate-900 dark:text-slate-100">
       <AppBackground />
       <header className="relative border-b border-white/55 bg-white/20 backdrop-blur-sm dark:border-slate-800/60 dark:bg-slate-950/20">
-        <div className="mx-auto max-w-7xl px-4 pb-5 pt-8 sm:pt-10 lg:pb-7">
-          <section className="surface-glass surface-glass-strong relative overflow-hidden rounded-lg p-5 sm:p-6 lg:p-7">
+        <div className="mx-auto max-w-7xl px-3 pb-3 pt-4 sm:px-4 sm:pb-5 sm:pt-10 lg:pb-7">
+          <section className="surface-glass surface-glass-strong relative overflow-hidden rounded-lg p-4 sm:p-6 lg:p-7">
             <div className="accent-bar absolute inset-x-0 top-0" />
 
-            <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(34rem,38rem)] xl:items-start">
+            <div className="grid gap-4 sm:gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(34rem,38rem)] xl:items-start">
               <div className="min-w-0">
-                <div className="mb-4 flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-primary-200 bg-primary-50 px-3 py-1.5 text-[11px] font-black uppercase tracking-[0.14em] text-primary-800 dark:border-primary-800/60 dark:bg-primary-900/25 dark:text-primary-200">
+                <div className="mb-3 flex flex-wrap items-center gap-2 sm:mb-4">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-primary-200 bg-primary-50 px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.14em] text-primary-800 sm:px-3 sm:py-1.5 sm:text-[11px] dark:border-primary-800/60 dark:bg-primary-900/25 dark:text-primary-200">
                     <Activity size={13} />
                     Participant View
                   </span>
-                  <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold ${syncInfo.className}`}>
+                  <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold sm:px-3 sm:py-1.5 sm:text-[11px] ${syncInfo.className}`}>
                     <SyncIcon size={13} className={syncStatus === 'syncing' ? 'animate-spin' : ''} />
                     {syncInfo.label}
                   </span>
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/84 px-3 py-1.5 text-[11px] font-bold text-slate-600 shadow-sm dark:border-slate-800 dark:bg-slate-900/84 dark:text-slate-300">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/84 px-2.5 py-1 text-[10px] font-bold text-slate-600 shadow-sm sm:px-3 sm:py-1.5 sm:text-[11px] dark:border-slate-800 dark:bg-slate-900/84 dark:text-slate-300">
                     <Clock3 size={13} />
                     {clock.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </span>
                 </div>
 
-                <p className="mb-2 text-[11px] font-black uppercase tracking-[0.2em] text-primary-800 dark:text-primary-200">
+                <p className="mb-1.5 text-[10px] font-black uppercase tracking-[0.18em] text-primary-800 sm:mb-2 sm:text-[11px] dark:text-primary-200">
                   Public tournament board
                 </p>
-                <h1 className="max-w-4xl text-3xl font-black leading-tight tracking-tight text-slate-950 dark:text-white sm:text-4xl">
+                <h1 className="max-w-4xl text-2xl font-black leading-tight tracking-tight text-slate-950 sm:text-4xl dark:text-white">
                   {tournament.name}
                 </h1>
-                <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold text-slate-600 sm:mt-4 dark:text-slate-300">
                   {tournament.venue && (
-                    <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-white/70 bg-white/72 px-3 py-1.5 shadow-sm dark:border-slate-800 dark:bg-slate-900/72">
+                    <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-white/70 bg-white/72 px-2.5 py-1.5 shadow-sm sm:px-3 dark:border-slate-800 dark:bg-slate-900/72">
                       <MapPin size={13} />
                       <span className="truncate">{tournament.venue}</span>
                     </span>
                   )}
                   {eventDateLabel && (
-                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/70 bg-white/72 px-3 py-1.5 shadow-sm dark:border-slate-800 dark:bg-slate-900/72">
+                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/70 bg-white/72 px-2.5 py-1.5 shadow-sm sm:px-3 dark:border-slate-800 dark:bg-slate-900/72">
                       <CalendarDays size={13} />
                       {eventDateLabel}
                     </span>
                   )}
-                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/70 bg-white/72 px-3 py-1.5 shadow-sm dark:border-slate-800 dark:bg-slate-900/72">
+                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/70 bg-white/72 px-2.5 py-1.5 shadow-sm sm:px-3 dark:border-slate-800 dark:bg-slate-900/72">
                     <ShieldCheck size={13} />
                     {formatTournamentStatus(tournament.status)}
                   </span>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-2 2xl:grid-cols-4">
+              <div className="grid grid-cols-4 gap-1.5 sm:hidden">
+                <MobileStatChip icon={UsersRound} label="Teams" value={allPairs.length} tone="bg-blue-50 text-blue-700" />
+                <MobileStatChip icon={Table2} label="Groups" value={groups.length} tone="bg-amber-50 text-amber-700" />
+                <MobileStatChip icon={Radio} label="Live" value={liveMatches.length} tone="bg-red-50 text-red-700" />
+                <MobileStatChip icon={Trophy} label="Done" value={`${completedMatchCount}/${totalMatches}`} tone="bg-emerald-50 text-emerald-700" />
+              </div>
+
+              <div className="hidden grid-cols-2 gap-2 sm:grid sm:grid-cols-4 sm:gap-3 xl:grid-cols-2 2xl:grid-cols-4">
                 <StatTile icon={UsersRound} label="Teams" value={allPairs.length} tone="bg-blue-50 text-blue-700 dark:bg-blue-900/25 dark:text-blue-300" />
                 <StatTile icon={Table2} label="Groups" value={groups.length} tone="bg-amber-50 text-amber-700 dark:bg-amber-900/25 dark:text-amber-300" />
                 <StatTile icon={Radio} label="Live" value={liveMatches.length} tone="bg-red-50 text-red-700 dark:bg-red-900/25 dark:text-red-300" />
@@ -542,24 +561,24 @@ export function ScoreboardPage() {
               </div>
             </div>
 
-            <div className="mt-6 grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.58fr)]">
-              <div className="rounded-lg border border-white/72 bg-white/70 p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/68">
-                <div className="mb-3 flex items-center justify-between gap-3">
+            <div className="mt-4 grid gap-3 sm:mt-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.58fr)]">
+              <div className={`rounded-lg border border-white/72 bg-white/70 p-3 shadow-sm sm:p-4 dark:border-slate-800 dark:bg-slate-900/68 ${progressPct === 100 && completedPodiums.length > 0 ? 'hidden sm:block' : ''}`}>
+                <div className="mb-2 flex items-center justify-between gap-3 sm:mb-3">
                   <div>
-                    <span className="text-xs font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">Tournament Progress</span>
-                    <p className="mt-1 text-sm font-semibold text-slate-600 dark:text-slate-300">
+                    <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500 sm:text-xs dark:text-slate-400">Tournament Progress</span>
+                    <p className="mt-1 text-xs font-semibold text-slate-600 sm:text-sm dark:text-slate-300">
                       {completedMatchCount} of {totalMatches} matches completed
                     </p>
                   </div>
                   <span className="shrink-0 text-2xl font-black text-slate-950 tabular-nums dark:text-slate-100">{progressPct}%</span>
                 </div>
-                <div className="h-3 overflow-hidden rounded-full bg-slate-100 shadow-inner dark:bg-slate-800">
+                <div className="h-2.5 overflow-hidden rounded-full bg-slate-100 shadow-inner sm:h-3 dark:bg-slate-800">
                   <div className="h-full rounded-full bg-[linear-gradient(90deg,#0d9488,#0ea5e9,#f59e0b)] transition-all duration-700" style={{ width: `${progressPct}%` }} />
                 </div>
               </div>
 
               {categorySummaries.length > 0 && (
-                <div className="rounded-lg border border-white/72 bg-white/70 p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/68">
+                <div className={`rounded-lg border border-white/72 bg-white/70 p-3 shadow-sm sm:p-4 dark:border-slate-800 dark:bg-slate-900/68 ${completedPodiums.length > 0 ? 'hidden sm:block' : ''}`}>
                   <div className="mb-3 flex items-center justify-between gap-3">
                     <span className="text-xs font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
                       {isMultiCategoryView ? 'Categories' : 'Event Summary'}
@@ -594,7 +613,7 @@ export function ScoreboardPage() {
       </header>
 
       {completedPodiums.length > 0 && (
-        <section className="mx-auto max-w-7xl px-4 pb-5 pt-1">
+        <section className="mx-auto max-w-7xl px-3 pb-3 pt-1 sm:px-4 sm:pb-5">
           {completedPodiums.length === 1 ? (
             <WinnerPodium
               placements={completedPodiums[0].placementSummary.placements}
@@ -627,7 +646,32 @@ export function ScoreboardPage() {
         </section>
       )}
 
-      <nav className="sticky top-0 z-20 border-y border-white/60 bg-white/74 shadow-sm shadow-slate-950/5 backdrop-blur-xl dark:border-slate-800/70 dark:bg-slate-950/76">
+      <div className="mx-auto max-w-7xl px-3 pb-3 sm:hidden">
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => setShowNotifSettings(!showNotifSettings)}
+            className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border text-sm font-black shadow-sm transition-colors ${
+              showNotifSettings
+                ? 'border-primary-200 bg-primary-50 text-primary-700'
+                : 'border-white/70 bg-white/76 text-slate-700'
+            }`}
+          >
+            <Bell size={16} />
+            Alerts
+          </button>
+          <button
+            type="button"
+            onClick={handleRefresh}
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-white/70 bg-white/76 text-sm font-black text-slate-700 shadow-sm"
+          >
+            <RefreshCw size={16} className={refreshing ? 'animate-spin' : ''} />
+            Refresh
+          </button>
+        </div>
+      </div>
+
+      <nav className="sticky top-0 z-20 hidden border-y border-white/60 bg-white/74 shadow-sm shadow-slate-950/5 backdrop-blur-xl sm:block dark:border-slate-800/70 dark:bg-slate-950/76">
         <div className="mx-auto max-w-7xl px-4 py-3">
           <div className="flex gap-1 overflow-x-auto rounded-lg border border-white/70 bg-white/70 p-1 shadow-sm dark:border-slate-800/80 dark:bg-slate-900/68">
             {tabs.map((tab) => {
@@ -676,7 +720,7 @@ export function ScoreboardPage() {
       </nav>
 
       {showNotifSettings && (
-        <div className="mx-auto max-w-7xl px-4 pt-4">
+        <div className="mx-auto max-w-7xl px-3 pt-2 sm:px-4 sm:pt-4">
           <div className="surface-glass surface-glass-strong rounded-lg p-4">
             <div className="mb-3 flex items-center justify-between gap-3">
               <div>
@@ -707,7 +751,7 @@ export function ScoreboardPage() {
         </div>
       )}
 
-      <main className="mx-auto max-w-7xl px-4 py-6 pb-16">
+      <main className="mx-auto max-w-7xl px-3 py-4 pb-28 sm:px-4 sm:py-6 sm:pb-16">
         {activeTab === 'live' && (
           <div className="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(20rem,0.8fr)]">
             <section>
@@ -880,6 +924,35 @@ export function ScoreboardPage() {
           </section>
         )}
       </main>
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-white/70 bg-white/90 shadow-[0_-14px_35px_rgba(15,23,42,0.12)] backdrop-blur-xl safe-area-pb sm:hidden dark:border-slate-800/80 dark:bg-slate-950/92">
+        <div className="grid grid-cols-5 gap-1 px-2 py-2">
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.key;
+            const mobileLabel = tab.key === 'standings' ? 'Tables' : tab.key === 'schedule' ? 'Games' : tab.label;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setActiveTab(tab.key)}
+                className={`relative flex min-h-14 flex-col items-center justify-center gap-1 rounded-lg text-[10px] font-black transition-colors ${
+                  active
+                    ? 'bg-slate-950 text-white dark:bg-white dark:text-slate-950'
+                    : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-900'
+                }`}
+              >
+                <Icon size={18} />
+                <span>{mobileLabel}</span>
+                {tab.count !== undefined && tab.count > 0 && (
+                  <span className={`absolute right-1.5 top-1 rounded-full px-1.5 py-0.5 text-[9px] leading-none ${active ? 'bg-white/20 text-white dark:bg-slate-950/10 dark:text-slate-950' : 'bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>
+                    {tab.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
     </div>
   );
 }
