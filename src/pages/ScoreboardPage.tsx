@@ -40,6 +40,7 @@ import { useNotificationStore } from '../stores/notificationStore';
 import { useMatchNotifications } from '../hooks/useMatchNotifications';
 import { Match, Pair, SkillLevel, Tournament } from '../types';
 import { useSyncStatus } from '../components/FirebaseSyncProvider';
+import { AppBackground } from '../components/AppBackground';
 
 type Tab = 'live' | 'teams' | 'standings' | 'schedule' | 'results';
 type MatchCardMode = 'live' | 'scheduled' | 'result';
@@ -103,8 +104,8 @@ function SectionTitle({ icon: Icon, title, meta }: { icon: LucideIcon; title: st
 
 function EmptyPanel({ icon: Icon, title, detail }: { icon: LucideIcon; title: string; detail?: string }) {
   return (
-    <div className="rounded-lg border border-dashed border-slate-300 bg-white/72 px-5 py-10 text-center shadow-sm dark:border-slate-700 dark:bg-slate-900/60">
-      <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-lg bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
+    <div className="surface-glass rounded-lg border-dashed px-5 py-12 text-center">
+      <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-lg bg-white/80 text-slate-400 shadow-sm dark:bg-slate-900/70 dark:text-slate-500">
         <Icon size={22} />
       </span>
       <p className="mt-4 text-sm font-bold text-slate-700 dark:text-slate-200">{title}</p>
@@ -115,14 +116,14 @@ function EmptyPanel({ icon: Icon, title, detail }: { icon: LucideIcon; title: st
 
 function StatTile({ icon: Icon, label, value, tone }: { icon: LucideIcon; label: string; value: string | number; tone: string }) {
   return (
-    <div className="rounded-lg border border-white/70 bg-white/78 p-3 shadow-sm shadow-slate-950/5 backdrop-blur dark:border-slate-800/80 dark:bg-slate-900/72">
-      <div className="flex items-center gap-3">
-        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${tone}`}>
-          <Icon size={18} />
+    <div className="rounded-lg border border-white/75 bg-white/76 p-3.5 shadow-sm shadow-slate-950/5 backdrop-blur dark:border-slate-800/80 dark:bg-slate-900/72">
+      <div className="flex min-w-0 items-center gap-3">
+        <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${tone}`}>
+          <Icon size={19} />
         </span>
-        <div className="min-w-0">
-          <div className="truncate text-xl font-black text-slate-950 dark:text-slate-100">{value}</div>
-          <div className="truncate text-[11px] font-semibold text-slate-500 dark:text-slate-400">{label}</div>
+        <div className="min-w-0 flex-1">
+          <div className="whitespace-nowrap text-2xl font-black leading-none text-slate-950 tabular-nums dark:text-slate-100">{value}</div>
+          <div className="mt-1 text-[11px] font-bold uppercase tracking-[0.08em] text-slate-500 dark:text-slate-400">{label}</div>
         </div>
       </div>
     </div>
@@ -390,8 +391,8 @@ export function ScoreboardPage() {
     const winner = match.score.winnerId;
     const isDraw = mode === 'result' && !winner && match.status !== 'forfeit';
     const cardTone = mode === 'live'
-      ? 'border-red-200 bg-white shadow-lg shadow-red-100/40 dark:border-red-800/60 dark:bg-slate-900 dark:shadow-red-950/20'
-      : 'border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900';
+      ? 'surface-glass border-red-200 shadow-lg shadow-red-100/40 dark:border-red-800/60 dark:shadow-red-950/20'
+      : 'surface-glass shadow-sm';
     const statusTone = mode === 'live'
       ? 'border-red-200 bg-red-50 text-red-700 dark:border-red-800/60 dark:bg-red-900/25 dark:text-red-300'
       : mode === 'result'
@@ -435,7 +436,7 @@ export function ScoreboardPage() {
     };
 
     return (
-      <article className={`rounded-lg border ${cardTone}`}>
+      <article className={`overflow-hidden rounded-lg border ${cardTone}`}>
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 dark:border-slate-800">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[11px] font-bold ${statusTone}`}>
@@ -476,90 +477,118 @@ export function ScoreboardPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[linear-gradient(180deg,#f8fafc_0%,#eef5f7_48%,#f8fafc_100%)] text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      <header className="border-b border-white/70 bg-white/82 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-950/82">
-        <div className="mx-auto max-w-6xl px-4 pb-5 pt-4 safe-area-pt">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-            <div className="min-w-0">
-              <div className="mb-2 flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-primary-200 bg-primary-50 px-2.5 py-1 text-[11px] font-black uppercase tracking-[0.14em] text-primary-800 dark:border-primary-800/60 dark:bg-primary-900/25 dark:text-primary-200">
-                  <Activity size={13} />
-                  Participant View
-                </span>
-                <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold ${syncInfo.className}`}>
-                  <SyncIcon size={13} className={syncStatus === 'syncing' ? 'animate-spin' : ''} />
-                  {syncInfo.label}
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-600 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
-                  <Clock3 size={13} />
-                  {clock.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                </span>
+    <div className="relative min-h-screen overflow-x-hidden text-slate-900 dark:text-slate-100">
+      <AppBackground />
+      <header className="relative border-b border-white/55 bg-white/20 backdrop-blur-sm dark:border-slate-800/60 dark:bg-slate-950/20">
+        <div className="mx-auto max-w-7xl px-4 pb-5 pt-8 sm:pt-10 lg:pb-7">
+          <section className="surface-glass surface-glass-strong relative overflow-hidden rounded-lg p-5 sm:p-6 lg:p-7">
+            <div className="accent-bar absolute inset-x-0 top-0" />
+
+            <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(34rem,38rem)] xl:items-start">
+              <div className="min-w-0">
+                <div className="mb-4 flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-primary-200 bg-primary-50 px-3 py-1.5 text-[11px] font-black uppercase tracking-[0.14em] text-primary-800 dark:border-primary-800/60 dark:bg-primary-900/25 dark:text-primary-200">
+                    <Activity size={13} />
+                    Participant View
+                  </span>
+                  <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold ${syncInfo.className}`}>
+                    <SyncIcon size={13} className={syncStatus === 'syncing' ? 'animate-spin' : ''} />
+                    {syncInfo.label}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/84 px-3 py-1.5 text-[11px] font-bold text-slate-600 shadow-sm dark:border-slate-800 dark:bg-slate-900/84 dark:text-slate-300">
+                    <Clock3 size={13} />
+                    {clock.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  </span>
+                </div>
+
+                <p className="mb-2 text-[11px] font-black uppercase tracking-[0.2em] text-primary-800 dark:text-primary-200">
+                  Public tournament board
+                </p>
+                <h1 className="max-w-4xl text-3xl font-black leading-tight tracking-tight text-slate-950 dark:text-white sm:text-4xl">
+                  {tournament.name}
+                </h1>
+                <div className="mt-4 flex flex-wrap gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  {tournament.venue && (
+                    <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-white/70 bg-white/72 px-3 py-1.5 shadow-sm dark:border-slate-800 dark:bg-slate-900/72">
+                      <MapPin size={13} />
+                      <span className="truncate">{tournament.venue}</span>
+                    </span>
+                  )}
+                  {eventDateLabel && (
+                    <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/70 bg-white/72 px-3 py-1.5 shadow-sm dark:border-slate-800 dark:bg-slate-900/72">
+                      <CalendarDays size={13} />
+                      {eventDateLabel}
+                    </span>
+                  )}
+                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-white/70 bg-white/72 px-3 py-1.5 shadow-sm dark:border-slate-800 dark:bg-slate-900/72">
+                    <ShieldCheck size={13} />
+                    {formatTournamentStatus(tournament.status)}
+                  </span>
+                </div>
               </div>
 
-              <h1 className="text-2xl font-black tracking-tight text-slate-950 dark:text-white sm:text-3xl">
-                {tournament.name}
-              </h1>
-              <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                {tournament.venue && (
-                  <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 dark:bg-slate-900">
-                    <MapPin size={13} />
-                    <span className="truncate">{tournament.venue}</span>
-                  </span>
-                )}
-                {eventDateLabel && (
-                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 dark:bg-slate-900">
-                    <CalendarDays size={13} />
-                    {eventDateLabel}
-                  </span>
-                )}
-                <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-2.5 py-1 dark:bg-slate-900">
-                  <ShieldCheck size={13} />
-                  {formatTournamentStatus(tournament.status)}
-                </span>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-2 2xl:grid-cols-4">
+                <StatTile icon={UsersRound} label="Teams" value={allPairs.length} tone="bg-blue-50 text-blue-700 dark:bg-blue-900/25 dark:text-blue-300" />
+                <StatTile icon={Table2} label="Groups" value={groups.length} tone="bg-amber-50 text-amber-700 dark:bg-amber-900/25 dark:text-amber-300" />
+                <StatTile icon={Radio} label="Live" value={liveMatches.length} tone="bg-red-50 text-red-700 dark:bg-red-900/25 dark:text-red-300" />
+                <StatTile icon={Trophy} label="Matches" value={`${completedMatchCount}/${totalMatches}`} tone="bg-emerald-50 text-emerald-700 dark:bg-emerald-900/25 dark:text-emerald-300" />
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:w-[28rem]">
-              <StatTile icon={UsersRound} label="Teams" value={allPairs.length} tone="bg-blue-50 text-blue-700 dark:bg-blue-900/25 dark:text-blue-300" />
-              <StatTile icon={Table2} label="Groups" value={groups.length} tone="bg-amber-50 text-amber-700 dark:bg-amber-900/25 dark:text-amber-300" />
-              <StatTile icon={Radio} label="Live" value={liveMatches.length} tone="bg-red-50 text-red-700 dark:bg-red-900/25 dark:text-red-300" />
-              <StatTile icon={Trophy} label="Done" value={`${completedMatchCount}/${totalMatches}`} tone="bg-emerald-50 text-emerald-700 dark:bg-emerald-900/25 dark:text-emerald-300" />
-            </div>
-          </div>
-
-          <div className="mt-5 rounded-lg border border-slate-200 bg-white/82 p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900/70">
-            <div className="mb-2 flex items-center justify-between gap-3">
-              <span className="text-xs font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">Tournament Progress</span>
-              <span className="text-sm font-black text-slate-800 dark:text-slate-100">{progressPct}%</span>
-            </div>
-            <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800">
-              <div className="h-full rounded-full bg-[linear-gradient(90deg,#0d9488,#0ea5e9,#f59e0b)] transition-all duration-700" style={{ width: `${progressPct}%` }} />
-            </div>
-          </div>
-
-          {categorySummaries.length > 0 && (
-            <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {categorySummaries.map((summary) => (
-                <div key={summary.tournament.id} className="rounded-lg border border-slate-200 bg-white/72 p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900/60">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="truncate text-sm font-black text-slate-900 dark:text-slate-100">{tournamentDisplayLabel(summary.tournament)}</span>
-                    <span className="shrink-0 text-xs font-bold text-primary-700 dark:text-primary-300">{summary.progress}%</span>
+            <div className="mt-6 grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.58fr)]">
+              <div className="rounded-lg border border-white/72 bg-white/70 p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/68">
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <div>
+                    <span className="text-xs font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">Tournament Progress</span>
+                    <p className="mt-1 text-sm font-semibold text-slate-600 dark:text-slate-300">
+                      {completedMatchCount} of {totalMatches} matches completed
+                    </p>
                   </div>
-                  <div className="mt-2 flex flex-wrap gap-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                    <span>{summary.pairs} teams</span>
-                    <span>{summary.groups} groups</span>
-                    <span>{summary.completed}/{summary.matches} matches</span>
+                  <span className="shrink-0 text-2xl font-black text-slate-950 tabular-nums dark:text-slate-100">{progressPct}%</span>
+                </div>
+                <div className="h-3 overflow-hidden rounded-full bg-slate-100 shadow-inner dark:bg-slate-800">
+                  <div className="h-full rounded-full bg-[linear-gradient(90deg,#0d9488,#0ea5e9,#f59e0b)] transition-all duration-700" style={{ width: `${progressPct}%` }} />
+                </div>
+              </div>
+
+              {categorySummaries.length > 0 && (
+                <div className="rounded-lg border border-white/72 bg-white/70 p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/68">
+                  <div className="mb-3 flex items-center justify-between gap-3">
+                    <span className="text-xs font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
+                      {isMultiCategoryView ? 'Categories' : 'Event Summary'}
+                    </span>
+                    <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-black text-primary-800 shadow-sm dark:bg-slate-950/60 dark:text-primary-200">
+                      {categorySummaries.length}
+                    </span>
+                  </div>
+                  <div className="space-y-2">
+                    {categorySummaries.slice(0, 4).map((summary) => (
+                      <div key={summary.tournament.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+                        <div className="min-w-0">
+                          <div className="truncate text-sm font-black text-slate-900 dark:text-slate-100">{tournamentDisplayLabel(summary.tournament)}</div>
+                          <div className="mt-0.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                            {summary.pairs} teams - {summary.completed}/{summary.matches} matches
+                          </div>
+                        </div>
+                        <span className="text-xs font-black text-primary-800 tabular-nums dark:text-primary-200">{summary.progress}%</span>
+                      </div>
+                    ))}
+                    {categorySummaries.length > 4 && (
+                      <div className="rounded-lg bg-white/72 px-3 py-2 text-[11px] font-bold text-slate-500 shadow-sm dark:bg-slate-950/40 dark:text-slate-400">
+                        +{categorySummaries.length - 4} more categories
+                      </div>
+                    )}
                   </div>
                 </div>
-              ))}
+              )}
             </div>
-          )}
+          </section>
         </div>
       </header>
 
-      <nav className="sticky top-0 z-20 border-b border-slate-200 bg-white/92 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-950/92">
-        <div className="mx-auto max-w-6xl px-4">
-          <div className="flex gap-1 overflow-x-auto py-2">
+      <nav className="sticky top-0 z-20 border-y border-white/60 bg-white/74 shadow-sm shadow-slate-950/5 backdrop-blur-xl dark:border-slate-800/70 dark:bg-slate-950/76">
+        <div className="mx-auto max-w-7xl px-4 py-3">
+          <div className="flex gap-1 overflow-x-auto rounded-lg border border-white/70 bg-white/70 p-1 shadow-sm dark:border-slate-800/80 dark:bg-slate-900/68">
             {tabs.map((tab) => {
               const Icon = tab.icon;
               const active = activeTab === tab.key;
@@ -606,8 +635,8 @@ export function ScoreboardPage() {
       </nav>
 
       {showNotifSettings && (
-        <div className="mx-auto max-w-6xl px-4 pt-4">
-          <div className="rounded-lg border border-slate-200 bg-white/90 p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/88">
+        <div className="mx-auto max-w-7xl px-4 pt-4">
+          <div className="surface-glass surface-glass-strong rounded-lg p-4">
             <div className="mb-3 flex items-center justify-between gap-3">
               <div>
                 <h2 className="text-base font-black text-slate-950 dark:text-slate-100">Alerts</h2>
@@ -637,7 +666,7 @@ export function ScoreboardPage() {
         </div>
       )}
 
-      <main className="mx-auto max-w-6xl px-4 py-5 pb-16">
+      <main className="mx-auto max-w-7xl px-4 py-6 pb-16">
         {activeTab === 'live' && (
           <div className="grid gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(20rem,0.8fr)]">
             <section>
@@ -683,7 +712,7 @@ export function ScoreboardPage() {
             ) : (
               <div className="grid gap-4 lg:grid-cols-2">
                 {teamsByTournament.map(({ tournament: sectionTournament, pairs }) => (
-                  <div key={sectionTournament.id} className="rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                  <div key={sectionTournament.id} className="surface-glass overflow-hidden rounded-lg">
                     <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 dark:border-slate-800">
                       <h3 className="truncate text-sm font-black text-slate-900 dark:text-slate-100">
                         {isMultiCategoryView ? tournamentDisplayLabel(sectionTournament) : 'All Teams'}
@@ -692,7 +721,7 @@ export function ScoreboardPage() {
                         {pairs.length}
                       </span>
                     </div>
-                    <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                    <div className="divide-y divide-slate-100/80 dark:divide-slate-800/80">
                       {pairs.length === 0 ? (
                         <div className="px-4 py-6 text-center text-sm text-slate-400 dark:text-slate-500">No teams in this category yet</div>
                       ) : pairs.map((pair) => {
@@ -735,7 +764,7 @@ export function ScoreboardPage() {
                   const st = calculateGroupStandings(group.pairIds, ms, pairNames, groupTournament.settings.pairsAdvancingPerGroup || 1);
                   const categoryLabel = isMultiCategoryView ? getTournamentLabel(group.tournamentId) : undefined;
                   return (
-                    <div key={group.id} className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                    <div key={group.id} className="surface-glass overflow-hidden rounded-lg">
                       <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 dark:border-slate-800">
                         <div className="min-w-0">
                           {categoryLabel && <p className="truncate text-[11px] font-bold uppercase tracking-[0.12em] text-primary-700 dark:text-primary-300">{categoryLabel}</p>}

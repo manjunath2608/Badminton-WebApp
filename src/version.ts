@@ -1,6 +1,15 @@
-export const APP_VERSION = '10.0.5';
+export const APP_VERSION = '10.0.6';
 export const BUILD_DATE = '2026-05-16';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '10.0.6',
+    date: '2026-05-16',
+    changes: [
+      'Polished the participant follow view into a roomier glass event board that matches the main app visual language',
+      'Fixed cramped public header stats so team, group, live, and completed match counts no longer truncate on desktop',
+      'Improved mobile participant layout with clearer status chips, event metadata, progress, and category summary spacing',
+    ],
+  },
   {
     version: '10.0.5',
     date: '2026-05-16',
