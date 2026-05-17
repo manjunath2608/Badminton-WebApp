@@ -10,6 +10,18 @@ export interface PublicTournamentSnapshot {
   updatedAt: string;
 }
 
+export interface PublicTournamentSnapshotUpdateInput {
+  tournamentIds: Iterable<string>;
+  deletedTournamentIds?: Iterable<string>;
+  tournaments: Record<string, Tournament>;
+  pairs: Record<string, Pair>;
+  matches: Record<string, Match>;
+  groups: Record<string, Group>;
+  courts: Record<string, Court>;
+  announcements: Record<string, Announcement>;
+  updatedAt?: string;
+}
+
 type PublicSnapshotStores = Omit<PublicTournamentSnapshot, 'updatedAt'>;
 
 function pickDefined<T extends Record<string, unknown>>(value: T): T {
@@ -135,4 +147,40 @@ export function buildPublicTournamentSnapshots(
       ] as const)
       .filter((entry): entry is [string, PublicTournamentSnapshot] => entry[1] !== null)
   );
+}
+
+export function buildPublicTournamentSnapshotUpdates({
+  tournamentIds,
+  deletedTournamentIds = [],
+  tournaments,
+  pairs,
+  matches,
+  groups,
+  courts,
+  announcements,
+  updatedAt = new Date().toISOString(),
+}: PublicTournamentSnapshotUpdateInput): Record<string, PublicTournamentSnapshot | null> {
+  const deletedIds = new Set(Array.from(deletedTournamentIds).filter(Boolean));
+  const idsToUpdate = new Set(Array.from(tournamentIds).filter(Boolean));
+  const updates: Record<string, PublicTournamentSnapshot | null> = {};
+
+  deletedIds.forEach((tournamentId) => {
+    updates[`publicTournaments/${tournamentId}`] = null;
+    idsToUpdate.delete(tournamentId);
+  });
+
+  idsToUpdate.forEach((tournamentId) => {
+    updates[`publicTournaments/${tournamentId}`] = buildPublicTournamentSnapshot(
+      tournamentId,
+      tournaments,
+      pairs,
+      matches,
+      groups,
+      courts,
+      announcements,
+      updatedAt
+    );
+  });
+
+  return updates;
 }

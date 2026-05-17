@@ -538,4 +538,87 @@ describe('Realtime Database tournament data rules', () => {
     await assertFails(set(ref(dbAs('scorekeeper'), 'groups/g2'), { id: 'g2', tournamentId: 't1', name: 'B' }));
     await assertFails(set(ref(dbAs('scorekeeper'), 'announcements/a2'), { id: 'a2', tournamentId: 't1', title: 'Nope' }));
   });
+
+  it('allows scorekeeper transactional child updates but rejects whole-collection replacement', async () => {
+    const completedScore = {
+      sets: {
+        0: { pair1Points: 21, pair2Points: 12, isComplete: true, winnerId: 'p1' },
+      },
+      setsWonByPair1: 1,
+      setsWonByPair2: 0,
+      totalPointsPair1: 21,
+      totalPointsPair2: 12,
+      winnerId: 'p1',
+      isComplete: true,
+    };
+
+    await assertSucceeds(update(ref(dbAs('scorekeeper')), {
+      'matches/m1': {
+        id: 'm1',
+        tournamentId: 't1',
+        pair1Id: 'p1',
+        pair2Id: 'p2',
+        status: 'completed',
+        score: completedScore,
+        stage: 'group',
+        groupId: 'g1',
+        round: 1,
+        createdAt: '2026-05-01T00:00:00.000Z',
+        completedAt: '2026-05-01T00:30:00.000Z',
+      },
+      'courts/c1': {
+        id: 'c1',
+        tournamentId: 't1',
+        name: 'Court 1',
+        status: 'available',
+        matchesPlayed: 1,
+      },
+      'scoreHistory/e2': {
+        id: 'e2',
+        matchId: 'm1',
+        tournamentId: 't1',
+        timestamp: '2026-05-01T00:30:00.000Z',
+        type: 'match_complete',
+        previousScore: {
+          sets: [],
+          setsWonByPair1: 0,
+          setsWonByPair2: 0,
+          totalPointsPair1: 0,
+          totalPointsPair2: 0,
+          isComplete: false,
+        },
+        newScore: completedScore,
+        previousStatus: 'scheduled',
+        newStatus: 'completed',
+        description: 'Match completed',
+      },
+    }));
+
+    await assertFails(set(ref(dbAs('scorekeeper'), 'matches'), {
+      m1: {
+        id: 'm1',
+        tournamentId: 't1',
+        pair1Id: 'p1',
+        pair2Id: 'p2',
+        status: 'completed',
+        score: completedScore,
+        stage: 'group',
+        groupId: 'g1',
+        round: 1,
+        createdAt: '2026-05-01T00:00:00.000Z',
+      },
+    }));
+    await assertFails(set(ref(dbAs('scorekeeper'), 'courts'), {
+      c1: { id: 'c1', tournamentId: 't1', name: 'Court 1', status: 'available', matchesPlayed: 1 },
+    }));
+  });
+
+  it('rejects editor and scorekeeper public snapshot root replacement', async () => {
+    await assertFails(set(ref(dbAs('editor'), 'publicTournaments'), {
+      t1: { updatedAt: '2026-05-01T00:10:00.000Z' },
+    }));
+    await assertFails(set(ref(dbAs('scorekeeper'), 'publicTournaments'), {
+      t1: { updatedAt: '2026-05-01T00:10:00.000Z' },
+    }));
+  });
 });

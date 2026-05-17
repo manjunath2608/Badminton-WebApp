@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ref, onValue, set, update } from 'firebase/database';
+import { ref, onValue, update } from 'firebase/database';
 import type { Database } from 'firebase/database';
 import { getFirebaseDatabase, isFirebaseConfigured } from '../lib/firebase';
 import { useTournamentStore } from '../stores/tournamentStore';
@@ -10,12 +10,18 @@ import { useCourtStore } from '../stores/courtStore';
 import { useScoreHistoryStore } from '../stores/scoreHistoryStore';
 import { useAnnouncementStore } from '../stores/announcementStore';
 import {
-  buildPublicTournamentSnapshots,
+  buildPublicTournamentSnapshotUpdates,
   type PublicTournamentSnapshot,
 } from '../utils/publicTournamentSnapshot';
+import {
+  buildChildRecordUpdates,
+  getPublicSnapshotIdsForTournamentIds,
+  getTouchedTournamentIdsForSyncChange,
+  type SyncCollectionKey,
+} from '../utils/firebaseSyncDeltas';
 
 export type SyncStatus = 'disconnected' | 'syncing' | 'synced' | 'offline';
-export type SyncStoreKey = 'tournaments' | 'pairs' | 'matches' | 'groups' | 'courts' | 'scoreHistory' | 'announcements';
+export type SyncStoreKey = SyncCollectionKey;
 
 const INITIAL_CONNECTION_GRACE_MS = 8000;
 const RECONNECT_GRACE_MS = 3000;
@@ -27,6 +33,7 @@ interface FirebaseSyncOptions {
   readOnly?: boolean;
   writableKeys?: SyncStoreKey[];
   childWriteKeys?: SyncStoreKey[];
+  childDeleteKeys?: SyncStoreKey[];
   publicTournamentId?: string | null;
   replacePublicSnapshots?: boolean;
 }
@@ -225,12 +232,15 @@ export function useFirebaseSync({
   readOnly = false,
   writableKeys,
   childWriteKeys = [],
+  childDeleteKeys,
   publicTournamentId = null,
   replacePublicSnapshots = false,
 }: FirebaseSyncOptions = {}) {
   const [status, setStatus] = useState<SyncStatus>('disconnected');
   const debounceTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const pendingChildWrites = useRef<Record<string, unknown>>({});
+  const pendingPublicSnapshotIds = useRef<Set<string>>(new Set());
+  const pendingDeletedPublicSnapshotIds = useRef<Set<string>>(new Set());
   const isRemoteUpdate = useRef(false);
   const initialized = useRef(false);
   const queueStatusUpdate = (next: SyncStatus) => {
@@ -249,6 +259,8 @@ export function useFirebaseSync({
       Object.values(debounceTimers.current).forEach(clearTimeout);
       debounceTimers.current = {};
       pendingChildWrites.current = {};
+      pendingPublicSnapshotIds.current.clear();
+      pendingDeletedPublicSnapshotIds.current.clear();
       isRemoteUpdate.current = false;
 
       if (clearOnDisable) {
@@ -304,6 +316,8 @@ export function useFirebaseSync({
       };
 
       const connectedRef = ref(db, '.info/connected');
+      const pendingPublicSnapshotSet = pendingPublicSnapshotIds.current;
+      const pendingDeletedPublicSnapshotSet = pendingDeletedPublicSnapshotIds.current;
       const unsubscribeConnection = onValue(
         connectedRef,
         (snap) => {
@@ -346,6 +360,8 @@ export function useFirebaseSync({
         unsubscribeConnection();
         unsubscribePublicSnapshot();
         Object.values(debounceTimers.current).forEach(clearTimeout);
+        pendingPublicSnapshotSet.clear();
+        pendingDeletedPublicSnapshotSet.clear();
       };
     }
 
@@ -404,6 +420,8 @@ export function useFirebaseSync({
     let hasConnected = false;
     let hasPublishedAfterInitialLoad = false;
     let disconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    const pendingPublicSnapshotSet = pendingPublicSnapshotIds.current;
+    const pendingDeletedPublicSnapshotSet = pendingDeletedPublicSnapshotIds.current;
 
     const clearDisconnectTimer = () => {
       if (disconnectTimer) {
@@ -466,7 +484,7 @@ export function useFirebaseSync({
 
           if (!readOnly && initialLoads.size === stores.length && !hasPublishedAfterInitialLoad) {
             hasPublishedAfterInitialLoad = true;
-            debouncedPublicSnapshotSync(db);
+            debouncedPublicSnapshotSync(db, replacePublicSnapshots);
           }
 
           setTimeout(() => { isRemoteUpdate.current = false; }, 50);
@@ -482,10 +500,11 @@ export function useFirebaseSync({
     });
 
     const storeUnsubscribers: (() => void)[] = [];
+    const canWriteStore = (key: SyncStoreKey) => !writableKeys || writableKeys.includes(key);
+    const canPatchChild = (key: SyncStoreKey) => childWriteKeys.length === 0 || childWriteKeys.includes(key);
+    const canDeleteChild = (key: SyncStoreKey) => !childDeleteKeys || childDeleteKeys.includes(key);
 
     if (!readOnly) {
-      const canWriteStore = (key: SyncStoreKey) => !writableKeys || writableKeys.includes(key);
-
       // Zustand → Firebase (outgoing local changes)
       stores.forEach(({ key, path }) => {
         if (!canWriteStore(key)) return;
@@ -493,51 +512,51 @@ export function useFirebaseSync({
 
         switch (key) {
           case 'tournaments':
-            storeUnsub = useTournamentStore.subscribe((state) => {
+            storeUnsub = useTournamentStore.subscribe((state, prevState) => {
               if (isRemoteUpdate.current) return;
-              debouncedSync(key, path, state.tournaments, db);
-              debouncedPublicSnapshotSync(db);
+              debouncedSync(key, path, state.tournaments, db, prevState.tournaments);
+              debouncedPublicSnapshotSyncForChange(key, state.tournaments, prevState.tournaments, db);
             });
             break;
           case 'pairs':
-            storeUnsub = usePairStore.subscribe((state) => {
+            storeUnsub = usePairStore.subscribe((state, prevState) => {
               if (isRemoteUpdate.current) return;
-              debouncedSync(key, path, state.pairs, db);
-              debouncedPublicSnapshotSync(db);
+              debouncedSync(key, path, state.pairs, db, prevState.pairs);
+              debouncedPublicSnapshotSyncForChange(key, state.pairs, prevState.pairs, db);
             });
             break;
           case 'matches':
-            storeUnsub = useMatchStore.subscribe((state) => {
+            storeUnsub = useMatchStore.subscribe((state, prevState) => {
               if (isRemoteUpdate.current) return;
-              debouncedSync(key, path, state.matches, db);
-              debouncedPublicSnapshotSync(db);
+              debouncedSync(key, path, state.matches, db, prevState.matches);
+              debouncedPublicSnapshotSyncForChange(key, state.matches, prevState.matches, db);
             });
             break;
           case 'groups':
-            storeUnsub = useGroupStore.subscribe((state) => {
+            storeUnsub = useGroupStore.subscribe((state, prevState) => {
               if (isRemoteUpdate.current) return;
-              debouncedSync(key, path, state.groups, db);
-              debouncedPublicSnapshotSync(db);
+              debouncedSync(key, path, state.groups, db, prevState.groups);
+              debouncedPublicSnapshotSyncForChange(key, state.groups, prevState.groups, db);
             });
             break;
           case 'courts':
-            storeUnsub = useCourtStore.subscribe((state) => {
+            storeUnsub = useCourtStore.subscribe((state, prevState) => {
               if (isRemoteUpdate.current) return;
-              debouncedSync(key, path, state.courts, db);
-              debouncedPublicSnapshotSync(db);
+              debouncedSync(key, path, state.courts, db, prevState.courts);
+              debouncedPublicSnapshotSyncForChange(key, state.courts, prevState.courts, db);
             });
             break;
           case 'scoreHistory':
-            storeUnsub = useScoreHistoryStore.subscribe((state) => {
+            storeUnsub = useScoreHistoryStore.subscribe((state, prevState) => {
               if (isRemoteUpdate.current) return;
-              debouncedSync(key, path, state.events, db);
+              debouncedSync(key, path, state.events, db, prevState.events);
             });
             break;
           case 'announcements':
-            storeUnsub = useAnnouncementStore.subscribe((state) => {
+            storeUnsub = useAnnouncementStore.subscribe((state, prevState) => {
               if (isRemoteUpdate.current) return;
-              debouncedSync(key, path, state.announcements, db);
-              debouncedPublicSnapshotSync(db);
+              debouncedSync(key, path, state.announcements, db, prevState.announcements);
+              debouncedPublicSnapshotSyncForChange(key, state.announcements, prevState.announcements, db);
             });
             break;
         }
@@ -546,7 +565,7 @@ export function useFirebaseSync({
       });
 
       // Initial push: if local data exists and Firebase is empty, push up
-      if (!initialized.current) {
+      if (!initialized.current && !writableKeys) {
         initialized.current = true;
         stores.forEach(({ key: _key, getState, path }) => {
           if (!canWriteStore(_key)) return;
@@ -555,7 +574,7 @@ export function useFirebaseSync({
             const dbRef = ref(db, path);
             onValue(dbRef, (snap) => {
               if (!snap.exists()) {
-                writeSyncData(_key, path, localData, db).catch(console.error);
+                debouncedSync(_key, path, localData, db, {});
               }
             }, { onlyOnce: true });
           }
@@ -563,30 +582,31 @@ export function useFirebaseSync({
       }
     }
 
-    function debouncedSync(key: string, path: string, data: unknown, database: Database) {
-      if (childWriteKeys.includes(key as SyncStoreKey) && isRecord(data)) {
-        debouncedChildPatchSync(key as SyncStoreKey, path, data, database);
+    function debouncedSync(
+      key: SyncStoreKey,
+      path: string,
+      data: Record<string, unknown>,
+      database: Database,
+      previousData: Record<string, unknown> = {}
+    ) {
+      if (!canPatchChild(key)) {
         return;
       }
 
-      if (debounceTimers.current[key]) {
-        clearTimeout(debounceTimers.current[key]);
+      const { updates, deletedChildIds } = buildChildRecordUpdates(path, data, previousData);
+      if (deletedChildIds.length > 0 && !canDeleteChild(key)) {
+        deletedChildIds.forEach((childId) => {
+          delete updates[`${path}/${childId}`];
+        });
       }
-      setStatus('syncing');
-      debounceTimers.current[key] = setTimeout(() => {
-        writeSyncData(key as SyncStoreKey, path, data, database)
-          .then(() => setStatus('synced'))
-          .catch((err) => {
-            console.error(`Firebase sync error for ${key}:`, err);
-            clearDisconnectTimer();
-            setStatus('disconnected');
-          });
-      }, 300);
+
+      if (Object.keys(updates).length === 0) return;
+      debouncedChildPatchSync(key, updates, database);
     }
 
-    function debouncedChildPatchSync(key: SyncStoreKey, path: string, data: Record<string, unknown>, database: Database) {
-      Object.entries(data).forEach(([childId, childValue]) => {
-        pendingChildWrites.current[`${path}/${childId}`] = stripUndefined(childValue);
+    function debouncedChildPatchSync(key: SyncStoreKey, updates: Record<string, unknown>, database: Database) {
+      Object.entries(updates).forEach(([childPath, childValue]) => {
+        pendingChildWrites.current[childPath] = stripUndefined(childValue);
       });
 
       if (debounceTimers.current.__childBatch) {
@@ -608,13 +628,44 @@ export function useFirebaseSync({
       }, 300);
     }
 
-    function debouncedPublicSnapshotSync(database: Database) {
+    function debouncedPublicSnapshotSyncForChange(
+      key: SyncStoreKey,
+      data: Record<string, unknown>,
+      previousData: Record<string, unknown>,
+      database: Database
+    ) {
+      const { changedChildIds, deletedChildIds } = buildChildRecordUpdates('', data, previousData);
+      const publishableChildIds = changedChildIds.filter((childId) => (
+        !deletedChildIds.includes(childId) || canDeleteChild(key)
+      ));
+      if (publishableChildIds.length === 0) return;
+
+      const touchedTournamentIds = getTouchedTournamentIdsForSyncChange(key, data, previousData, publishableChildIds);
+      const publicSnapshotIds = getPublicSnapshotIdsForTournamentIds(
+        touchedTournamentIds,
+        useTournamentStore.getState().tournaments,
+        key === 'tournaments'
+          ? previousData as ReturnType<typeof useTournamentStore.getState>['tournaments']
+          : {}
+      );
+
+      publicSnapshotIds.forEach((tournamentId) => pendingPublicSnapshotIds.current.add(tournamentId));
+      if (key === 'tournaments') {
+        deletedChildIds
+          .filter(() => canDeleteChild(key))
+          .forEach((tournamentId) => pendingDeletedPublicSnapshotIds.current.add(tournamentId));
+      }
+
+      debouncedPublicSnapshotSync(database);
+    }
+
+    function debouncedPublicSnapshotSync(database: Database, allTournamentIds = false) {
       if (debounceTimers.current.publicTournaments) {
         clearTimeout(debounceTimers.current.publicTournaments);
       }
       setStatus('syncing');
       debounceTimers.current.publicTournaments = setTimeout(() => {
-        writePublicSnapshots(database)
+        writePublicSnapshots(database, allTournamentIds)
           .then(() => setStatus('synced'))
           .catch((err) => {
             console.error('Firebase public snapshot sync error:', err);
@@ -624,37 +675,41 @@ export function useFirebaseSync({
       }, 300);
     }
 
-    function writeSyncData(key: SyncStoreKey, path: string, data: unknown, database: Database) {
-      if (childWriteKeys.includes(key) && isRecord(data)) {
-        const writes = Object.entries(data).map(([childId, childValue]) => {
-          const dbRef = ref(database, `${path}/${childId}`);
-          return set(dbRef, stripUndefined(childValue));
+    function writePublicSnapshots(database: Database, allTournamentIds = false) {
+      if (allTournamentIds) {
+        pendingPublicSnapshotIds.current.clear();
+        Object.keys(useTournamentStore.getState().tournaments).forEach((tournamentId) => {
+          pendingPublicSnapshotIds.current.add(tournamentId);
         });
-        return Promise.all(writes).then(() => undefined);
       }
 
-      const dbRef = ref(database, path);
-      return set(dbRef, stripUndefined(data));
-    }
+      const tournamentIds = Array.from(pendingPublicSnapshotIds.current);
+      const deletedTournamentIds = Array.from(pendingDeletedPublicSnapshotIds.current);
+      pendingPublicSnapshotIds.current.clear();
+      pendingDeletedPublicSnapshotIds.current.clear();
 
-    function writePublicSnapshots(database: Database) {
-      const snapshots = buildPublicTournamentSnapshots(
-        useTournamentStore.getState().tournaments,
-        usePairStore.getState().pairs,
-        useMatchStore.getState().matches,
-        useGroupStore.getState().groups,
-        useCourtStore.getState().courts,
-        useAnnouncementStore.getState().announcements
-      );
-
-      if (replacePublicSnapshots) {
-        return set(ref(database, 'publicTournaments'), stripUndefined(snapshots));
+      if (tournamentIds.length === 0 && deletedTournamentIds.length === 0) {
+        return Promise.resolve();
       }
 
-      const writes = Object.entries(snapshots).map(([tournamentId, snapshot]) => (
-        set(ref(database, `publicTournaments/${tournamentId}`), stripUndefined(snapshot))
-      ));
-      return Promise.all(writes).then(() => undefined);
+      const scopedUpdates = buildPublicTournamentSnapshotUpdates({
+        tournamentIds,
+        deletedTournamentIds,
+        tournaments: useTournamentStore.getState().tournaments,
+        pairs: usePairStore.getState().pairs,
+        matches: useMatchStore.getState().matches,
+        groups: useGroupStore.getState().groups,
+        courts: useCourtStore.getState().courts,
+        announcements: useAnnouncementStore.getState().announcements,
+      });
+
+      const updates: Record<string, unknown> = {};
+      Object.entries(scopedUpdates).forEach(([path, snapshot]) => {
+        updates[path] = snapshot ?? null;
+      });
+
+      if (Object.keys(updates).length === 0) return Promise.resolve();
+      return update(ref(database), stripUndefined(updates) as Record<string, unknown>);
     }
 
     return () => {
@@ -663,8 +718,10 @@ export function useFirebaseSync({
       storeUnsubscribers.forEach(fn => fn());
       Object.values(debounceTimers.current).forEach(clearTimeout);
       pendingChildWrites.current = {};
+      pendingPublicSnapshotSet.clear();
+      pendingDeletedPublicSnapshotSet.clear();
     };
-  }, [enabled, pendingAuth, clearOnDisable, readOnly, writableKeys, childWriteKeys, publicTournamentId, replacePublicSnapshots]);
+  }, [enabled, pendingAuth, clearOnDisable, readOnly, writableKeys, childWriteKeys, childDeleteKeys, publicTournamentId, replacePublicSnapshots]);
 
   return status;
 }

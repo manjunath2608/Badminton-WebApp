@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Announcement, Court, Group, Match, Pair, Tournament } from '../../types';
-import { buildPublicTournamentSnapshot, buildPublicTournamentSnapshots } from '../publicTournamentSnapshot';
+import {
+  buildPublicTournamentSnapshot,
+  buildPublicTournamentSnapshots,
+  buildPublicTournamentSnapshotUpdates,
+} from '../publicTournamentSnapshot';
 
 const baseTournament: Tournament = {
   id: 't1',
@@ -136,5 +140,55 @@ describe('public tournament snapshots', () => {
     expect(snapshots.t1.matches.m1.tournamentId).toBe('t1-child');
     expect(snapshots['t1-child'].tournaments.t1).toBeUndefined();
     expect(snapshots['t1-child'].pairs.p2.teamName).toBe('Child Team');
+  });
+
+  it('builds scoped public snapshot updates without touching unrelated tournaments', () => {
+    const unrelatedTournament: Tournament = {
+      ...baseTournament,
+      id: 't2',
+      name: 'Other Open',
+    };
+    const unrelatedPair: Pair = {
+      ...pair,
+      id: 'p2',
+      tournamentId: 't2',
+      teamName: 'Other Team',
+    };
+
+    const updates = buildPublicTournamentSnapshotUpdates({
+      tournamentIds: ['t1'],
+      tournaments: { t1: baseTournament, t2: unrelatedTournament },
+      pairs: { p1: pair, p2: unrelatedPair },
+      matches: { m1: match, m2: { ...match, id: 'm2', tournamentId: 't2' } },
+      groups: { g1: group, g2: { ...group, id: 'g2', tournamentId: 't2' } },
+      courts: { c1: court, c2: { ...court, id: 'c2', tournamentId: 't2' } },
+      announcements: { a1: announcement, a2: { ...announcement, id: 'a2', tournamentId: 't2' } },
+      updatedAt: '2026-05-02T09:00:00.000Z',
+    });
+
+    expect(Object.keys(updates)).toEqual(['publicTournaments/t1']);
+    expect(updates['publicTournaments/t1']?.tournaments.t2).toBeUndefined();
+    expect(updates['publicTournaments/t1']?.pairs.p2).toBeUndefined();
+    expect(updates['publicTournaments/t1']?.matches.m2).toBeUndefined();
+    expect(updates['publicTournaments/t1']?.groups.g2).toBeUndefined();
+    expect(updates['publicTournaments/t1']?.courts.c2).toBeUndefined();
+    expect(updates['publicTournaments/t1']?.announcements.a2).toBeUndefined();
+  });
+
+  it('writes tombstones for deleted public tournament snapshots', () => {
+    const updates = buildPublicTournamentSnapshotUpdates({
+      tournamentIds: ['t1', 't2'],
+      deletedTournamentIds: ['t1'],
+      tournaments: { t2: { ...baseTournament, id: 't2' } },
+      pairs: {},
+      matches: {},
+      groups: {},
+      courts: {},
+      announcements: {},
+      updatedAt: '2026-05-02T09:00:00.000Z',
+    });
+
+    expect(updates['publicTournaments/t1']).toBeNull();
+    expect(updates['publicTournaments/t2']).not.toBeNull();
   });
 });

@@ -19,15 +19,26 @@ export function FirebaseSyncProvider({ children }: { children: ReactNode }) {
   const shouldUsePublicRead = isConfigured && !loading && !user && isPublicSpectatorRoute;
   const shouldUseAuthenticatedReadOnly = isConfigured && !loading && !!user && (!appUser || appUser.role === 'viewer');
   const canReplacePublicSnapshots = appUser?.role === 'owner' || appUser?.role === 'admin';
+  const allWriteKeys = useMemo<SyncStoreKey[]>(() => ['tournaments', 'pairs', 'matches', 'groups', 'courts', 'scoreHistory', 'announcements'], []);
+  const editorWriteKeys = useMemo<SyncStoreKey[]>(() => ['tournaments', 'pairs', 'matches', 'groups', 'courts', 'scoreHistory'], []);
   const scorekeeperWriteKeys = useMemo<SyncStoreKey[]>(() => ['tournaments', 'matches', 'courts', 'scoreHistory'], []);
   const writableKeys = useMemo<SyncStoreKey[] | undefined>(() => (
-    appUser?.role === 'scorekeeper' ? scorekeeperWriteKeys : undefined
-  ), [appUser?.role, scorekeeperWriteKeys]);
+    appUser?.role === 'editor' ? editorWriteKeys
+      : appUser?.role === 'scorekeeper' ? scorekeeperWriteKeys
+        : undefined
+  ), [appUser?.role, editorWriteKeys, scorekeeperWriteKeys]);
   const childWriteKeys = useMemo<SyncStoreKey[]>(() => {
-    if (appUser?.role === 'editor') return ['tournaments'];
+    if (appUser?.role === 'owner' || appUser?.role === 'admin') return allWriteKeys;
+    if (appUser?.role === 'editor') return editorWriteKeys;
     if (appUser?.role === 'scorekeeper') return scorekeeperWriteKeys;
     return [];
-  }, [appUser?.role, scorekeeperWriteKeys]);
+  }, [appUser?.role, allWriteKeys, editorWriteKeys, scorekeeperWriteKeys]);
+  const childDeleteKeys = useMemo<SyncStoreKey[] | undefined>(() => {
+    if (appUser?.role === 'owner' || appUser?.role === 'admin') return allWriteKeys;
+    if (appUser?.role === 'editor') return ['pairs', 'matches', 'groups', 'courts', 'scoreHistory'];
+    if (appUser?.role === 'scorekeeper') return [];
+    return undefined;
+  }, [appUser?.role, allWriteKeys]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -48,6 +59,7 @@ export function FirebaseSyncProvider({ children }: { children: ReactNode }) {
     readOnly: shouldUsePublicRead || shouldUseAuthenticatedReadOnly,
     writableKeys,
     childWriteKeys,
+    childDeleteKeys,
     publicTournamentId: shouldUsePublicRead ? publicTournamentId : null,
     replacePublicSnapshots: canReplacePublicSnapshots,
   });
