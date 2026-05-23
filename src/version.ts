@@ -1,6 +1,15 @@
-export const APP_VERSION = '10.0.8';
-export const BUILD_DATE = '2026-05-16';
+export const APP_VERSION = '10.0.9';
+export const BUILD_DATE = '2026-05-23';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '10.0.9',
+    date: '2026-05-23',
+    changes: [
+      'Added server-authoritative match operations for safer start, complete, forfeit, and court release workflows',
+      'Added tournament-scoped membership rules, public registration and check-in requests, and organizer approval handling',
+      'Added a live operations console for tournament-day court flow, queue monitoring, quick scoring, and health blockers',
+    ],
+  },
   {
     version: '10.0.8',
     date: '2026-05-16',
