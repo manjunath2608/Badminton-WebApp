@@ -85,7 +85,6 @@ export function HomePage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<TournamentStatus | 'all'>('all');
   const [deleteId, setDeleteId] = useState<string | null>(null);
-  const [showLeaveHomeConfirm, setShowLeaveHomeConfirm] = useState(false);
   const eventModes = [
     {
       value: 'shuttle_smashers' as const,
@@ -131,7 +130,6 @@ export function HomePage() {
 
   const resetCreateFlow = () => {
     setShowCreate(false);
-    setShowLeaveHomeConfirm(false);
     setName('');
     setVenue('');
     setVenueLat(undefined);
@@ -153,44 +151,6 @@ export function HomePage() {
     setEndDate(defaultEventDate);
     setStartTime('09:00');
     setEndTime('17:00');
-  };
-
-  const goHomeView = () => {
-    resetCreateFlow();
-    navigate('/');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const hasInProgressHomeAction =
-    showCreate ||
-    !!name.trim() ||
-    !!venue.trim() ||
-    venueLat !== undefined ||
-    venueLon !== undefined ||
-    eventMode !== 'shuttle_smashers' ||
-    format !== 'pool_to_bracket' ||
-    pointsPerSet !== '21' ||
-    numberOfSets !== '3' ||
-    deuceRule !== 'standard' ||
-    allowMatchDraws ||
-    pairsAdvancing !== '1' ||
-    numberOfGroups !== '0' ||
-    killGamePoints !== '3' ||
-    knockoutFormat !== 'bracket' ||
-    courtCount !== '2' ||
-    !!courtNamesInput.trim() ||
-    categories.length > 0 ||
-    startDate !== defaultEventDate ||
-    endDate !== defaultEventDate ||
-    startTime !== '09:00' ||
-    endTime !== '17:00';
-
-  const handleHomeBrandClick = () => {
-    if (hasInProgressHomeAction) {
-      setShowLeaveHomeConfirm(true);
-      return;
-    }
-    goHomeView();
   };
 
   const activeCategories = categories.filter((category) => category.isActive);
@@ -328,6 +288,7 @@ export function HomePage() {
   const featuredType = featured?.tournamentType ? formatTournamentType(featured.tournamentType) : null;
   const listSummary = `${filtered.length} tournament${filtered.length === 1 ? '' : 's'} shown`;
   const heroActionBase = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-4 py-3 text-sm font-semibold transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 focus:ring-offset-white active:translate-y-px';
+  const headerActionBase = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/70 bg-white/65 px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm shadow-slate-950/5 backdrop-blur transition-colors hover:bg-white/90 hover:text-slate-950 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 focus:ring-offset-white dark:border-slate-700 dark:bg-slate-800/65 dark:text-slate-200 dark:hover:bg-slate-700 dark:hover:text-white dark:focus:ring-offset-slate-900';
   const floatingFormCard = 'surface-glass surface-glass-strong relative overflow-hidden rounded-lg';
   const formPanel = 'surface-glass rounded-lg p-4';
   const sectionEyebrow = 'text-[11px] font-semibold uppercase tracking-[0.14em] text-primary-700 dark:text-primary-300';
@@ -355,63 +316,51 @@ export function HomePage() {
 
       {/* ═══ Top bar: transparent so AppBackground image shows through top-to-bottom ═══ */}
       <header className="sticky top-0 z-30 border-b border-white/60 bg-white/74 shadow-lg shadow-slate-950/10 backdrop-blur-xl safe-area-pt dark:border-slate-800/70 dark:bg-slate-950/76">
-        <div className={`${pageShellWidth} mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3`}>
-          <button
-            onClick={handleHomeBrandClick}
-            className="flex min-w-0 items-center gap-2.5 rounded-full px-1.5 py-1 text-left transition-colors hover:bg-white/70 dark:hover:bg-slate-800/70 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 focus:ring-offset-white dark:focus:ring-offset-slate-900"
-            title="Go to home"
-          >
-            <img
-              src={shuttleSmashersLogo}
-              alt="Shuttle Smashers"
-              className="w-10 h-10 rounded-full object-cover border border-slate-200 bg-slate-950 dark:border-slate-700 shrink-0"
-            />
-            <div className="min-w-0">
-              <h1 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-tight truncate">Shuttle Smashers</h1>
-              <p className="text-[10px] text-slate-500 dark:text-slate-400">Tournament Manager</p>
-            </div>
-          </button>
-
+        <div className={`${pageShellWidth} mx-auto px-4 sm:px-6 py-3`}>
           {isConfigured && (appUser || user) && (
-            <div className="flex items-center gap-1.5">
-              <NotificationBell />
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <div className="flex h-11 items-center justify-center">
+                <NotificationBell />
+              </div>
               {canManageUsers && (
                 <button
                   onClick={() => navigate('/archives')}
-                  className="flex items-center gap-1.5 rounded-full border border-white/70 bg-white/60 px-2.5 py-1.5 text-slate-500 shadow-sm shadow-slate-950/5 backdrop-blur transition-colors hover:bg-white/85 hover:text-slate-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+                  className={headerActionBase}
                   title="Tournament history"
                 >
-                  <Archive size={13} />
-                  <span className="hidden text-[11px] font-medium text-slate-700 dark:text-slate-200 md:inline">History</span>
+                  <Archive size={17} />
+                  <span>History</span>
                 </button>
               )}
               <button
                 onClick={() => navigate('/profile')}
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/60 dark:bg-slate-800/60 hover:bg-white/85 dark:hover:bg-slate-700 border border-white/70 dark:border-slate-700 transition-colors shadow-sm shadow-slate-950/5 backdrop-blur"
+                className={`${headerActionBase} min-w-[7.25rem]`}
                 title="Profile"
               >
                 {appUser?.photoURL ? (
-                  <img src={appUser.photoURL} alt="" className="w-5 h-5 rounded-full object-cover" referrerPolicy="no-referrer" />
+                  <img src={appUser.photoURL} alt="" className="h-6 w-6 rounded-full object-cover" referrerPolicy="no-referrer" />
                 ) : (
-                  <UserCircle size={16} className="text-slate-500 dark:text-slate-400" />
+                  <UserCircle size={19} className="text-slate-500 dark:text-slate-400" />
                 )}
-                <span className="text-[11px] font-medium text-slate-700 dark:text-slate-200 hidden sm:inline truncate max-w-[120px]">{appUser?.displayName || user?.displayName || 'Profile'}</span>
+                <span>Profile</span>
               </button>
               {canManageUsers && (
                 <button
                   onClick={() => navigate('/users')}
-                  className="p-1.5 rounded-full bg-white/60 dark:bg-slate-800/60 hover:bg-white/85 dark:hover:bg-slate-700 border border-white/70 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors shadow-sm shadow-slate-950/5 backdrop-blur"
+                  className={headerActionBase}
                   title="Manage Users"
                 >
-                  <ShieldCheck size={13} />
+                  <ShieldCheck size={17} />
+                  <span>Users</span>
                 </button>
               )}
               <button
                 onClick={handleSignOut}
-                className="p-1.5 rounded-full bg-white/60 dark:bg-slate-800/60 hover:bg-white/85 dark:hover:bg-slate-700 border border-white/70 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors shadow-sm shadow-slate-950/5 backdrop-blur"
+                className={`${headerActionBase} min-w-[7.25rem] hover:border-red-200 hover:text-red-700 dark:hover:border-red-800/70 dark:hover:text-red-300`}
                 title="Sign out"
               >
-                <LogOut size={13} />
+                <LogOut size={17} />
+                <span>Sign out</span>
               </button>
             </div>
           )}
@@ -1181,15 +1130,6 @@ export function HomePage() {
         variant="danger"
         onConfirm={handleDelete}
         onCancel={() => setDeleteId(null)}
-      />
-      <ConfirmDialog
-        isOpen={showLeaveHomeConfirm}
-        title="Leave this draft?"
-        message="You have a tournament creation draft in progress. Going home will discard these unsaved changes."
-        confirmLabel="Go Home"
-        variant="warning"
-        onConfirm={goHomeView}
-        onCancel={() => setShowLeaveHomeConfirm(false)}
       />
       <ToastContainer />
     </div>
