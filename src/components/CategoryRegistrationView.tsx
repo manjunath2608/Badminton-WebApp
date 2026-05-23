@@ -20,6 +20,7 @@ import { usePermissions } from '../hooks/usePermissions';
 import { comparePairsForRegistration, hasDuplicatePlayerInPairs, normalizePlayerName } from '../utils/pairs';
 import { getMinimumTeamsForFormat } from '../utils/tournamentFormats';
 import { WithdrawalForfeitWizard } from './WithdrawalForfeitWizard';
+import { RegistrationRequestsPanel } from './RegistrationRequestsPanel';
 
 interface Props {
   tournament: Tournament; // The PARENT tournament
@@ -280,6 +281,15 @@ export function CategoryRegistrationView({ tournament }: Props) {
           </div>
         ) : undefined}
       />
+
+      {activeChild && (
+        <RegistrationRequestsPanel
+          tournamentId={activeChild.id}
+          pairs={pairs}
+          canManageTeams={canManageTeams}
+          title={`${activeChild.categoryLabel || activeChild.name} Requests`}
+        />
+      )}
 
       {/* ═══ Add Pair Form (multi-category) ═══ */}
       {showForm && (

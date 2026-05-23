@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { v4 as uuidv4 } from 'uuid';
 import { Court, CourtStatus } from '../types';
+import { buildMatchCommand, type MatchCommandResult } from '../services/matchCommands';
 
 interface CourtState {
   courts: Record<string, Court>;
@@ -9,7 +10,7 @@ interface CourtState {
   updateCourtName: (id: string, name: string) => void;
   updateCourtStatus: (id: string, status: CourtStatus) => void;
   assignMatchToCourt: (courtId: string, matchId: string) => void;
-  releaseCourtFromMatch: (courtId: string, matchId?: string) => void;
+  releaseCourtFromMatch: (courtId: string, matchId?: string) => MatchCommandResult;
   clearStaleCourtAssignment: (courtId: string) => void;
   getCourt: (id: string) => Court | undefined;
   getCourtsByTournament: (tournamentId: string) => Court[];
@@ -94,26 +95,31 @@ export const useCourtStore = create<CourtState>()(
       },
 
       releaseCourtFromMatch: (courtId, matchId) => {
-        set((state) => {
-          const existing = state.courts[courtId];
-          if (!existing) return state;
-          if (matchId && existing.currentMatchId && existing.currentMatchId !== matchId) {
-            console.warn(`[courtStore] Refusing to release court ${courtId}: active match is ${existing.currentMatchId}, not ${matchId}.`);
-            return state;
-          }
-          if (existing.status !== 'in_use' && !existing.currentMatchId) return state;
-          return {
+        const result = buildMatchCommand({
+          matches: {},
+          courts: get().courts,
+          now: new Date().toISOString(),
+          createEventId: () => uuidv4(),
+        }, {
+          type: 'release-court',
+          courtId,
+          matchId,
+        });
+
+        if (!result.ok) {
+          console.warn(`[courtStore] ${result.message}`);
+          return result;
+        }
+
+        if (Object.keys(result.patch.courts).length > 0) {
+          set((state) => ({
             courts: {
               ...state.courts,
-              [courtId]: {
-                ...existing,
-                status: 'available',
-                currentMatchId: undefined,
-                matchesPlayed: existing.matchesPlayed + 1,
-              },
+              ...result.patch.courts,
             },
-          };
-        });
+          }));
+        }
+        return result;
       },
 
       clearStaleCourtAssignment: (courtId) => {

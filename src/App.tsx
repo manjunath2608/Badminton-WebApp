@@ -13,10 +13,12 @@ const UserManagementPage = lazyWithRetry(() => import('./pages/UserManagementPag
 const Layout = lazyWithRetry(() => import('./components/Layout').then(m => ({ default: m.Layout })));
 const TournamentSetupPage = lazyWithRetry(() => import('./pages/TournamentSetupPage').then(m => ({ default: m.TournamentSetupPage })));
 const PairRegistrationPage = lazyWithRetry(() => import('./pages/PairRegistrationPage').then(m => ({ default: m.PairRegistrationPage })));
+const PublicRegistrationPage = lazyWithRetry(() => import('./pages/PublicRegistrationPage').then(m => ({ default: m.PublicRegistrationPage })));
 const GroupStagePage = lazyWithRetry(() => import('./pages/GroupStagePage').then(m => ({ default: m.GroupStagePage })));
 const KnockoutPage = lazyWithRetry(() => import('./pages/KnockoutPage').then(m => ({ default: m.KnockoutPage })));
 const DashboardPage = lazyWithRetry(() => import('./pages/DashboardPage').then(m => ({ default: m.DashboardPage })));
 const CourtsPage = lazyWithRetry(() => import('./pages/CourtsPage').then(m => ({ default: m.CourtsPage })));
+const LiveOperationsPage = lazyWithRetry(() => import('./pages/LiveOperationsPage').then(m => ({ default: m.LiveOperationsPage })));
 const StatsPage = lazyWithRetry(() => import('./pages/StatsPage').then(m => ({ default: m.StatsPage })));
 const ScoreboardPage = lazyWithRetry(() => import('./pages/ScoreboardPage').then(m => ({ default: m.ScoreboardPage })));
 const PrintBracketPage = lazyWithRetry(() => import('./pages/PrintBracketPage').then(m => ({ default: m.PrintBracketPage })));
@@ -51,6 +53,7 @@ export default function App() {
         <Route path="/tournament/:id/follow" element={<ScoreboardPage />} />
         <Route path="/tournament/:id/scoreboard" element={<ScoreboardPage />} />
         <Route path="/tournament/:id/print" element={<PrintBracketPage />} />
+        <Route path="/tournament/:id/join" element={<PublicRegistrationPage />} />
 
         {/* Protected routes — require authentication */}
         <Route path="/" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
@@ -62,6 +65,7 @@ export default function App() {
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="setup" element={<TournamentSetupPage />} />
           <Route path="registration" element={<PairRegistrationPage />} />
+          <Route path="operations" element={<LiveOperationsPage />} />
           <Route path="groups" element={<GroupStagePage />} />
           <Route path="knockout" element={<KnockoutPage />} />
           <Route path="dashboard" element={<DashboardPage />} />

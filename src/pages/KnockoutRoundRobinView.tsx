@@ -321,8 +321,13 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
     setInitialScoringSets(nextSets.map(set => ({ ...set })));
     let currentMatch = m;
     if (m?.status === 'scheduled') {
-      startMatch(mid);
-      currentMatch = getMatch(mid) || m;
+      const result = startMatch(mid);
+      if (!result.ok) {
+        setScoreErrors([result.message]);
+        addToast({ type: 'error', message: result.message });
+        return;
+      }
+      currentMatch = result.nextMatch || getMatch(mid) || m;
     }
     setScoringBaseRevision(currentMatch ? getMatchScoreRevision(currentMatch) : null);
     setScoreErrors([]);
@@ -374,7 +379,12 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
     }
 
     const nextMatchId = options?.openNext ? getNextScoringMatchId(scoringId) : undefined;
-    completeMatch(scoringId, score);
+    const result = completeMatch(scoringId, score, { expectedRevision: scoringBaseRevision });
+    if (!result.ok) {
+      setScoreErrors([result.message]);
+      addToast({ type: 'error', message: result.message });
+      return;
+    }
     addToast({ type: 'success', message: 'Match result saved!' });
 
     // Check if all matches are done

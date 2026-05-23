@@ -1,38 +1,44 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { v4 as uuidv4 } from 'uuid';
-import { Match, MatchStatus, MatchScore, SetScore, MatchStage } from '../types';
+import { Match, MatchScore, MatchStage } from '../types';
 import { useCourtStore } from './courtStore';
 import { useScoreHistoryStore } from './scoreHistoryStore';
+import { buildMatchCommand, type MatchCommandOptions, type MatchCommandResult } from '../services/matchCommands';
 
-function isTerminalStatus(status: MatchStatus) {
-  return status === 'completed' || status === 'forfeit' || status === 'cancelled';
+function logCommandFailure(result: MatchCommandResult) {
+  if (!result.ok) console.error(`[matchStore] ${result.message}`);
 }
 
-function hasValidWinner(match: Match, score: MatchScore) {
-  return !score.winnerId || score.winnerId === match.pair1Id || score.winnerId === match.pair2Id;
+function warnIfCourtReleaseSkipped(matchId: string, matches: Record<string, Match>, courts: ReturnType<typeof useCourtStore.getState>['courts']) {
+  const match = matches[matchId];
+  const court = match?.courtId ? courts[match.courtId] : undefined;
+  if (court?.currentMatchId && court.currentMatchId !== matchId) {
+    console.warn(`[matchStore] Court ${court.id} is occupied by match ${court.currentMatchId}; match ${matchId} was saved without releasing that court.`);
+  }
 }
 
-function recordScoreEvent(
-  match: Match,
-  newScore: MatchScore,
-  newStatus: MatchStatus,
-  type: 'score_update' | 'match_complete' | 'match_start' | 'match_forfeit',
-  description: string,
-  timestamp: string
+function applyCommandPatch(
+  setMatches: (updater: (state: MatchState) => Pick<MatchState, 'matches'>) => void,
+  patch: Extract<MatchCommandResult, { ok: true }>['patch']
 ) {
-  useScoreHistoryStore.getState().addEvent({
-    id: uuidv4(),
-    matchId: match.id,
-    tournamentId: match.tournamentId,
-    timestamp,
-    type,
-    previousScore: match.score,
-    newScore,
-    previousStatus: match.status,
-    newStatus,
-    description,
-  });
+  if (Object.keys(patch.matches).length > 0) {
+    setMatches((state) => ({
+      matches: { ...state.matches, ...patch.matches },
+    }));
+  }
+
+  if (Object.keys(patch.courts).length > 0) {
+    useCourtStore.setState((state) => ({
+      courts: { ...state.courts, ...patch.courts },
+    }));
+  }
+
+  if (Object.keys(patch.scoreHistoryEvents).length > 0) {
+    useScoreHistoryStore.setState((state) => ({
+      events: { ...state.events, ...patch.scoreHistoryEvents },
+    }));
+  }
 }
 
 interface MatchState {
@@ -40,11 +46,11 @@ interface MatchState {
   addMatch: (match: Match) => void;
   addMatches: (matches: Match[]) => void;
   updateMatchScore: (id: string, score: MatchScore) => void;
-  setMatchStatus: (id: string, status: MatchStatus) => void;
+  setMatchStatus: (id: string, status: Match['status']) => void;
   assignCourt: (matchId: string, courtId: string) => void;
-  startMatch: (id: string) => void;
-  completeMatch: (id: string, score: MatchScore) => void;
-  forfeitMatch: (id: string, winnerId: string, setsToWin?: number) => void;
+  startMatch: (id: string, options?: MatchCommandOptions) => MatchCommandResult;
+  completeMatch: (id: string, score: MatchScore, options?: MatchCommandOptions) => MatchCommandResult;
+  forfeitMatch: (id: string, winnerId: string, setsToWin?: number, options?: MatchCommandOptions) => MatchCommandResult;
   scheduleMatches: (updates: Array<{ matchId: string; courtId: string; scheduledTime: string }>) => void;
   getMatch: (id: string) => Match | undefined;
   getMatchesByTournament: (tournamentId: string) => Match[];
@@ -125,138 +131,61 @@ export const useMatchStore = create<MatchState>()(
         });
       },
 
-      startMatch: (id) => {
-        let courtToAssign: string | undefined;
-        let matchIdForCourt: string | undefined;
-        let historyEvent: { match: Match; timestamp: string } | undefined;
-        set((state) => {
-          const existing = state.matches[id];
-          if (!existing) return state;
-          if (existing.status === 'in_progress' || isTerminalStatus(existing.status)) return state;
-          if (existing.courtId) {
-            courtToAssign = existing.courtId;
-            matchIdForCourt = id;
-          }
-          const timestamp = new Date().toISOString();
-          historyEvent = { match: existing, timestamp };
-          return {
-            matches: {
-              ...state.matches,
-              [id]: { ...existing, status: 'in_progress', startedAt: timestamp },
-            },
-          };
+      startMatch: (id, options = {}) => {
+        const result = buildMatchCommand({
+          matches: get().matches,
+          courts: useCourtStore.getState().courts,
+          now: options.now || new Date().toISOString(),
+          createEventId: () => options.eventId || uuidv4(),
+        }, {
+          type: 'start',
+          matchId: id,
+          expectedRevision: options.expectedRevision,
         });
-        if (historyEvent) {
-          recordScoreEvent(
-            historyEvent.match,
-            historyEvent.match.score,
-            'in_progress',
-            'match_start',
-            'Match started',
-            historyEvent.timestamp
-          );
-        }
-        if (courtToAssign && matchIdForCourt) {
-          useCourtStore.getState().assignMatchToCourt(courtToAssign, matchIdForCourt);
-        }
+        logCommandFailure(result);
+        if (result.ok) applyCommandPatch(set, result.patch);
+        return result;
       },
 
-      completeMatch: (id, score) => {
-        let courtToRelease: string | undefined;
-        let historyEvent: { match: Match; score: MatchScore; timestamp: string; type: 'score_update' | 'match_complete' } | undefined;
-        set((state) => {
-          const existing = state.matches[id];
-          if (!existing) return state;
-          if (existing.status === 'forfeit' || existing.status === 'cancelled') return state;
-          if (!hasValidWinner(existing, score)) {
-            console.error('Cannot complete match: winner is not part of the match');
-            return state;
-          }
-          if (existing.courtId) courtToRelease = existing.courtId;
-          const timestamp = new Date().toISOString();
-          historyEvent = {
-            match: existing,
-            score,
-            timestamp,
-            type: existing.status === 'completed' ? 'score_update' : 'match_complete',
-          };
-          return {
-            matches: {
-              ...state.matches,
-              [id]: { ...existing, score, status: 'completed', completedAt: timestamp },
-            },
-          };
+      completeMatch: (id, score, options = {}) => {
+        const matches = get().matches;
+        const courts = useCourtStore.getState().courts;
+        const result = buildMatchCommand({
+          matches,
+          courts,
+          now: options.now || new Date().toISOString(),
+          createEventId: () => options.eventId || uuidv4(),
+        }, {
+          type: 'complete',
+          matchId: id,
+          score,
+          expectedRevision: options.expectedRevision,
         });
-        if (historyEvent) {
-          recordScoreEvent(
-            historyEvent.match,
-            historyEvent.score,
-            'completed',
-            historyEvent.type,
-            historyEvent.type === 'score_update' ? 'Score edited' : 'Match completed',
-            historyEvent.timestamp
-          );
-        }
-        if (courtToRelease) {
-          useCourtStore.getState().releaseCourtFromMatch(courtToRelease, id);
-        }
+        logCommandFailure(result);
+        if (result.ok) warnIfCourtReleaseSkipped(id, matches, courts);
+        if (result.ok) applyCommandPatch(set, result.patch);
+        return result;
       },
 
-      forfeitMatch: (id, winnerId, setsToWin = 2) => {
-        let courtToRelease: string | undefined;
-        let historyEvent: { match: Match; score: MatchScore; timestamp: string } | undefined;
-        set((state) => {
-          const existing = state.matches[id];
-          if (!existing) return state;
-          if (isTerminalStatus(existing.status)) return state;
-          if (winnerId !== existing.pair1Id && winnerId !== existing.pair2Id) {
-            console.error('Cannot forfeit match: winner is not part of the match');
-            return state;
-          }
-          if (existing.courtId) courtToRelease = existing.courtId;
-          // Walkover: record as 21-0 sets so standings/points tally correctly
-          const sets: SetScore[] = [];
-          for (let i = 0; i < setsToWin; i++) {
-            sets.push({
-              pair1Points: winnerId === existing.pair1Id ? 21 : 0,
-              pair2Points: winnerId === existing.pair2Id ? 21 : 0,
-              isComplete: true,
-              winnerId,
-            });
-          }
-          const totalP1 = sets.reduce((s, x) => s + x.pair1Points, 0);
-          const totalP2 = sets.reduce((s, x) => s + x.pair2Points, 0);
-          const score: MatchScore = {
-            sets,
-            setsWonByPair1: winnerId === existing.pair1Id ? setsToWin : 0,
-            setsWonByPair2: winnerId === existing.pair2Id ? setsToWin : 0,
-            totalPointsPair1: totalP1,
-            totalPointsPair2: totalP2,
-            winnerId,
-            isComplete: true,
-          };
-          const timestamp = new Date().toISOString();
-          historyEvent = { match: existing, score, timestamp };
-          return {
-            matches: {
-              ...state.matches,
-              [id]: { ...existing, score, status: 'forfeit', completedAt: timestamp },
-            },
-          };
+      forfeitMatch: (id, winnerId, setsToWin = 2, options = {}) => {
+        const matches = get().matches;
+        const courts = useCourtStore.getState().courts;
+        const result = buildMatchCommand({
+          matches,
+          courts,
+          now: options.now || new Date().toISOString(),
+          createEventId: () => options.eventId || uuidv4(),
+        }, {
+          type: 'forfeit',
+          matchId: id,
+          winnerId,
+          setsToWin,
+          expectedRevision: options.expectedRevision,
         });
-        if (historyEvent) {
-          recordScoreEvent(
-            historyEvent.match,
-            historyEvent.score,
-            'forfeit',
-            'match_forfeit',
-            'Match forfeited',
-            historyEvent.timestamp
-          );
-        }
-        if (courtToRelease) {
-          useCourtStore.getState().releaseCourtFromMatch(courtToRelease, id);
-        }
+        logCommandFailure(result);
+        if (result.ok) warnIfCourtReleaseSkipped(id, matches, courts);
+        if (result.ok) applyCommandPatch(set, result.patch);
+        return result;
       },
 
       scheduleMatches: (updates) => {

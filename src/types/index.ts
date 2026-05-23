@@ -13,3 +13,5 @@ export * from './announcement';
 export * from './category';
 export * from './doubleElim';
 export * from './swiss';
+export * from './registrationRequest';
+export * from './tournamentAccess';

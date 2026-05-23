@@ -21,6 +21,7 @@ import { getActivePairsForTournament, hasDuplicatePlayerInPairs, normalizePlayer
 import { getMinimumTeamsForFormat } from '../utils/tournamentFormats';
 import { usePermissions } from '../hooks/usePermissions';
 import { WithdrawalForfeitWizard } from '../components/WithdrawalForfeitWizard';
+import { RegistrationRequestsPanel } from '../components/RegistrationRequestsPanel';
 
 export function PairRegistrationPage() {
   const { id: tid } = useParams<{ id: string }>();
@@ -234,6 +235,12 @@ export function PairRegistrationPage() {
         />
       ) : (
         <>
+          <RegistrationRequestsPanel
+            tournamentId={tid}
+            pairs={pairs}
+            canManageTeams={canManageTeams}
+          />
+
           {canManageTeams && showForm && (
             <Card className="animate-fadeIn">
               <CardHeader title="Register New Pair" />

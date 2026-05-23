@@ -1,5 +1,5 @@
 import { useNavigate, useLocation, useParams } from 'react-router-dom';
-import { LayoutDashboard, Users, Grid3X3, Trophy, BarChart3, Timer, Settings, MoreHorizontal, Share2, History, Megaphone, type LucideIcon } from 'lucide-react';
+import { LayoutDashboard, Users, Grid3X3, Trophy, BarChart3, Timer, Settings, MoreHorizontal, Share2, History, Megaphone, Gauge, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import { usePermissions } from '../hooks/usePermissions';
 import { useTournamentStore } from '../stores/tournamentStore';
@@ -11,13 +11,14 @@ import { getKnockoutStageGate } from '../utils/tournamentStageGates';
 const navItems = [
   { key: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, path: '/dashboard' },
   { key: 'registration', label: 'Teams', icon: Users, path: '/registration' },
+  { key: 'operations', label: 'Ops', icon: Gauge, path: '/operations' },
   { key: 'groups', label: 'Groups', icon: Grid3X3, path: '/groups' },
   { key: 'knockout', label: 'Knockout', icon: Trophy, path: '/knockout' },
-  { key: 'stats', label: 'Stats', icon: BarChart3, path: '/stats' },
 ];
 
 const allMoreItems: { key: string; label: string; icon: LucideIcon; path: string; adminOnly?: boolean; shareOnly?: boolean }[] = [
   { key: 'courts', label: 'Courts', icon: Timer, path: '/courts' },
+  { key: 'stats', label: 'Stats', icon: BarChart3, path: '/stats' },
   { key: 'announcements', label: 'Announcements', icon: Megaphone, path: '/announcements' },
   { key: 'share', label: 'Share', icon: Share2, path: '/share', shareOnly: true },
   { key: 'history', label: 'History', icon: History, path: '/history' },

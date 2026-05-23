@@ -474,8 +474,13 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     setInitialScoringSets(nextSets.map((set) => ({ ...set })));
     let currentMatch = m;
     if (m?.status === 'scheduled') {
-      startMatch(mid);
-      currentMatch = getMatch(mid) || m;
+      const result = startMatch(mid);
+      if (!result.ok) {
+        setScoreErrors([result.message]);
+        addToast({ type: 'error', message: result.message });
+        return;
+      }
+      currentMatch = result.nextMatch || getMatch(mid) || m;
     }
     setScoringBaseRevision(currentMatch ? getMatchScoreRevision(currentMatch) : null);
     setScoreErrors([]);
@@ -568,7 +573,12 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
       completedAt: new Date().toISOString(),
     };
 
-    completeMatch(scoringId, finalScore);
+    const completeResult = completeMatch(scoringId, finalScore, { expectedRevision: scoringBaseRevision });
+    if (!completeResult.ok) {
+      setScoreErrors([completeResult.message]);
+      addToast({ type: 'error', message: completeResult.message });
+      return;
+    }
 
     if (finalScore.winnerId) {
       const loserId = finalScore.winnerId === pair1Id ? pair2Id : pair1Id;

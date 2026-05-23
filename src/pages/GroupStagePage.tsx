@@ -353,8 +353,13 @@ export function GroupStagePage() {
     setInitialScoringSets(nextSets.map(set => ({ ...set })));
     let currentMatch = m;
     if (m?.status === 'scheduled') {
-      startMatch(mid);
-      currentMatch = getMatch(mid) || m;
+      const result = startMatch(mid);
+      if (!result.ok) {
+        setScoreErrors([result.message]);
+        addToast({ type: 'error', message: result.message });
+        return;
+      }
+      currentMatch = result.nextMatch || getMatch(mid) || m;
     }
     setScoringBaseRevision(currentMatch ? getMatchScoreRevision(currentMatch) : null);
     markEditing(mid);
@@ -400,9 +405,15 @@ export function GroupStagePage() {
     }
 
     // Clear editing BEFORE store update so the subscription doesn't false-flag our own save
-    clearEditing(scoringId);
     const nextMatchId = options?.openNext ? getNextPlayableMatchId(scoringId) : undefined;
-    completeMatch(scoringId, score);
+    clearEditing(scoringId);
+    const result = completeMatch(scoringId, score, { expectedRevision: scoringBaseRevision });
+    if (!result.ok) {
+      markEditing(scoringId);
+      setScoreErrors([result.message]);
+      addToast({ type: 'error', message: result.message });
+      return;
+    }
     addToast({ type: 'success', message: 'Match completed' });
     // Notification handled by useMatchNotifications hook (avoids duplicates)
     setScoringId(null);

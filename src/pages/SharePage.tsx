@@ -35,6 +35,12 @@ export function SharePage() {
         icon: '📱',
       },
       {
+        label: 'Registration & Check-In',
+        desc: 'Public no-login portal for captains to request entry or arrival confirmation',
+        url: `${baseUrl}#/tournament/${tid}/join`,
+        icon: '✅',
+      },
+      {
         label: 'Print Bracket',
         desc: 'Public print-ready bracket, schedule, and standings',
         url: `${baseUrl}#/tournament/${tid}/print`,

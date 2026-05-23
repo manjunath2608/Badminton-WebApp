@@ -73,6 +73,11 @@ beforeEach(async () => {
         editor: userProfile('editor', 'editor'),
         scorekeeper: userProfile('scorekeeper', 'scorekeeper'),
         viewer: userProfile('viewer', 'viewer'),
+        tournamentOwner: userProfile('tournamentOwner', 'viewer'),
+        tournamentAdmin: userProfile('tournamentAdmin', 'viewer'),
+        tournamentEditor: userProfile('tournamentEditor', 'viewer'),
+        tournamentScorekeeper: userProfile('tournamentScorekeeper', 'viewer'),
+        tournamentViewer: userProfile('tournamentViewer', 'viewer'),
         legacyMissingUid: {
           email: 'legacy-missing-uid@example.com',
           displayName: 'legacyMissingUid',
@@ -91,6 +96,34 @@ beforeEach(async () => {
           email: 'viewer@example.com',
           status: 'pending',
           requestedAt: '2026-05-01T00:00:00.000Z',
+        },
+      },
+      tournamentMembers: {
+        t1: {
+          tournamentOwner: {
+            uid: 'tournamentOwner',
+            tournamentId: 't1',
+            role: 'owner',
+            createdAt: '2026-05-01T00:00:00.000Z',
+          },
+          tournamentAdmin: {
+            uid: 'tournamentAdmin',
+            tournamentId: 't1',
+            role: 'admin',
+            createdAt: '2026-05-01T00:00:00.000Z',
+          },
+          tournamentEditor: {
+            uid: 'tournamentEditor',
+            tournamentId: 't1',
+            role: 'editor',
+            createdAt: '2026-05-01T00:00:00.000Z',
+          },
+          tournamentScorekeeper: {
+            uid: 'tournamentScorekeeper',
+            tournamentId: 't1',
+            role: 'scorekeeper',
+            createdAt: '2026-05-01T00:00:00.000Z',
+          },
         },
       },
       tournaments: {
@@ -366,7 +399,7 @@ describe('Realtime Database tournament data rules', () => {
 
     await assertSucceeds(get(ref(db, 'publicTournaments/t1')));
 
-    const privatePaths = ['tournaments', 'pairs', 'matches', 'groups', 'courts', 'scoreHistory', 'announcements', 'users', 'adminRequests'];
+    const privatePaths = ['tournaments', 'pairs', 'matches', 'groups', 'courts', 'scoreHistory', 'announcements', 'registrationRequests', 'users', 'adminRequests'];
     for (const path of privatePaths) {
       await assertFails(get(ref(db, path)));
     }
@@ -378,6 +411,79 @@ describe('Realtime Database tournament data rules', () => {
     await assertFails(update(ref(db, 'matches/m1'), { status: 'completed' }));
     await assertFails(update(ref(db, 'publicTournaments/t1/matches/m1'), { status: 'completed' }));
     await assertFails(set(ref(db, 'announcements/a2'), { id: 'a2', tournamentId: 't1', title: 'Nope' }));
+  });
+
+  it('lets unauthenticated captains create pending registration requests only', async () => {
+    const db = publicDb();
+
+    await assertSucceeds(set(ref(db, 'registrationRequests/t1/request-1'), {
+      id: 'request-1',
+      tournamentId: 't1',
+      type: 'team_registration',
+      status: 'pending',
+      teamName: 'Public Team',
+      player1: { name: 'Alice', phone: '+46700000001' },
+      player2: { name: 'Bob', email: 'bob@example.com' },
+      requester: { name: 'Alice', email: 'alice@example.com' },
+      skillLevel: 'intermediate',
+      createdAt: '2026-05-01T00:10:00.000Z',
+      updatedAt: '2026-05-01T00:10:00.000Z',
+    }));
+
+    await assertSucceeds(set(ref(db, 'registrationRequests/t1/checkin-1'), {
+      id: 'checkin-1',
+      tournamentId: 't1',
+      type: 'check_in',
+      status: 'pending',
+      pairId: 'p1',
+      teamName: 'Team One',
+      requester: { name: 'Team Captain', phone: '+46700000003' },
+      createdAt: '2026-05-01T00:11:00.000Z',
+      updatedAt: '2026-05-01T00:11:00.000Z',
+    }));
+
+    await assertFails(set(ref(db, 'registrationRequests/t1/request-approved'), {
+      id: 'request-approved',
+      tournamentId: 't1',
+      type: 'team_registration',
+      status: 'approved',
+      teamName: 'Bad Status',
+      player1: { name: 'Alice' },
+      player2: { name: 'Bob' },
+      requester: { name: 'Alice', email: 'alice@example.com' },
+      createdAt: '2026-05-01T00:12:00.000Z',
+      updatedAt: '2026-05-01T00:12:00.000Z',
+    }));
+  });
+
+  it('lets tournament editors moderate registration requests while viewers cannot read them', async () => {
+    await assertSucceeds(set(ref(publicDb(), 'registrationRequests/t1/request-1'), {
+      id: 'request-1',
+      tournamentId: 't1',
+      type: 'team_registration',
+      status: 'pending',
+      teamName: 'Public Team',
+      player1: { name: 'Alice' },
+      player2: { name: 'Bob' },
+      requester: { name: 'Alice', email: 'alice@example.com' },
+      createdAt: '2026-05-01T00:10:00.000Z',
+      updatedAt: '2026-05-01T00:10:00.000Z',
+    }));
+
+    await assertSucceeds(get(ref(dbAs('tournamentEditor'), 'registrationRequests/t1')));
+    await assertFails(get(ref(dbAs('viewer'), 'registrationRequests/t1')));
+    await assertSucceeds(update(ref(dbAs('tournamentEditor'), 'registrationRequests/t1/request-1'), {
+      status: 'approved',
+      resolvedAt: '2026-05-01T00:20:00.000Z',
+      resolvedBy: 'tournamentEditor',
+      updatedAt: '2026-05-01T00:20:00.000Z',
+    }));
+    await assertFails(update(ref(dbAs('tournamentViewer'), 'registrationRequests/t1/request-1'), {
+      status: 'rejected',
+      resolvedAt: '2026-05-01T00:21:00.000Z',
+      resolvedBy: 'tournamentViewer',
+      updatedAt: '2026-05-01T00:21:00.000Z',
+    }));
   });
 
   it('lets scorekeepers publish sanitized public snapshots for live scoreboards', async () => {
@@ -423,6 +529,139 @@ describe('Realtime Database tournament data rules', () => {
     await assertSucceeds(update(ref(dbAs('legacyOwner'), 'tournaments/t1'), { name: 'Legacy Owner Update' }));
     await assertSucceeds(update(ref(dbAs('editor'), 'matches/m1'), { id: 'm1', status: 'scheduled' }));
     await assertFails(update(ref(dbAs('viewer'), 'tournaments/t1'), { name: 'Viewer Update' }));
+  });
+
+  it('lets tournament owners and admins manage scoped membership', async () => {
+    await assertSucceeds(get(ref(dbAs('tournamentOwner'), 'tournamentMembers/t1')));
+    await assertSucceeds(set(ref(dbAs('tournamentOwner'), 'tournamentMembers/t1/tournamentViewer'), {
+      uid: 'tournamentViewer',
+      tournamentId: 't1',
+      role: 'viewer',
+      createdAt: '2026-05-01T00:15:00.000Z',
+    }));
+    await assertSucceeds(set(ref(dbAs('tournamentAdmin'), 'tournamentMembers/t1/newEditor'), {
+      uid: 'newEditor',
+      tournamentId: 't1',
+      role: 'editor',
+      createdAt: '2026-05-01T00:16:00.000Z',
+    }));
+
+    await assertFails(set(ref(dbAs('tournamentEditor'), 'tournamentMembers/t1/newScorekeeper'), {
+      uid: 'newScorekeeper',
+      tournamentId: 't1',
+      role: 'scorekeeper',
+    }));
+    await assertFails(set(ref(dbAs('tournamentOwner'), 'tournamentMembers/t1/badRole'), {
+      uid: 'badRole',
+      tournamentId: 't1',
+      role: 'superuser',
+    }));
+  });
+
+  it('lets tournament owner and admin members write private tournament setup data', async () => {
+    await assertSucceeds(update(ref(dbAs('tournamentOwner'), 'tournaments/t1'), { name: 'Owner Member Update' }));
+    await assertSucceeds(update(ref(dbAs('tournamentAdmin'), 'tournaments/t1'), { name: 'Admin Member Update' }));
+    await assertSucceeds(set(ref(dbAs('tournamentAdmin'), 'announcements/a2'), {
+      id: 'a2',
+      tournamentId: 't1',
+      message: 'Scoped admin announcement',
+      authorId: 'tournamentAdmin',
+      authorName: 'Tournament Admin',
+      createdAt: '2026-05-01T00:20:00.000Z',
+      isPinned: false,
+    }));
+  });
+
+  it('lets tournament editor members manage operational private tournament data only', async () => {
+    await assertSucceeds(set(ref(dbAs('tournamentEditor'), 'pairs/p2'), {
+      id: 'p2',
+      tournamentId: 't1',
+      teamName: 'Team Two',
+      player1: { id: 'u3', name: 'Player Three' },
+      player2: { id: 'u4', name: 'Player Four' },
+      isActive: true,
+      createdAt: '2026-05-01T00:20:00.000Z',
+    }));
+    await assertSucceeds(set(ref(dbAs('tournamentEditor'), 'groups/g2'), {
+      id: 'g2',
+      tournamentId: 't1',
+      name: 'B',
+      pairIds: ['p2'],
+      matchIds: [],
+    }));
+    await assertSucceeds(update(ref(dbAs('tournamentEditor'), 'tournaments/t1'), { status: 'group_stage' }));
+
+    await assertFails(update(ref(dbAs('tournamentEditor'), 'tournaments/t1'), { name: 'Editor Member Rename' }));
+    await assertFails(set(ref(dbAs('tournamentEditor'), 'announcements/a3'), {
+      id: 'a3',
+      tournamentId: 't1',
+      message: 'Editors cannot announce',
+    }));
+  });
+
+  it('lets tournament scorekeeper members enter scores without structural writes', async () => {
+    const completedScore = {
+      sets: {
+        0: { pair1Points: 21, pair2Points: 12, isComplete: true, winnerId: 'p1' },
+      },
+      setsWonByPair1: 1,
+      setsWonByPair2: 0,
+      totalPointsPair1: 21,
+      totalPointsPair2: 12,
+      winnerId: 'p1',
+      isComplete: true,
+    };
+
+    await assertSucceeds(update(ref(dbAs('tournamentScorekeeper'), 'matches/m1'), {
+      status: 'completed',
+      score: completedScore,
+      completedAt: '2026-05-01T00:30:00.000Z',
+    }));
+    await assertSucceeds(update(ref(dbAs('tournamentScorekeeper'), 'courts/c1'), {
+      status: 'available',
+      currentMatchId: null,
+      matchesPlayed: 1,
+    }));
+    await assertSucceeds(set(ref(dbAs('tournamentScorekeeper'), 'scoreHistory/e2'), {
+      id: 'e2',
+      matchId: 'm1',
+      tournamentId: 't1',
+      timestamp: '2026-05-01T00:30:00.000Z',
+      type: 'match_complete',
+      previousScore: {
+        sets: [],
+        setsWonByPair1: 0,
+        setsWonByPair2: 0,
+        totalPointsPair1: 0,
+        totalPointsPair2: 0,
+        isComplete: false,
+      },
+      newScore: completedScore,
+      previousStatus: 'scheduled',
+      newStatus: 'completed',
+      description: 'Match completed',
+    }));
+
+    await assertFails(update(ref(dbAs('tournamentScorekeeper'), 'matches/m1'), { tournamentId: 'other' }));
+    await assertFails(set(ref(dbAs('tournamentScorekeeper'), 'pairs/p3'), { id: 'p3', tournamentId: 't1', teamName: 'Nope' }));
+    await assertFails(set(ref(dbAs('tournamentScorekeeper'), 'groups/g3'), { id: 'g3', tournamentId: 't1', name: 'Nope' }));
+  });
+
+  it('denies private tournament writes for non-members without global write roles', async () => {
+    await assertFails(update(ref(dbAs('tournamentViewer'), 'tournaments/t1'), { status: 'group_stage' }));
+    await assertFails(update(ref(dbAs('tournamentViewer'), 'matches/m1'), { status: 'completed' }));
+    await assertFails(set(ref(dbAs('tournamentViewer'), 'pairs/p4'), {
+      id: 'p4',
+      tournamentId: 't1',
+      teamName: 'No Membership',
+    }));
+    await assertFails(set(ref(dbAs('tournamentViewer'), 'scoreHistory/e3'), {
+      id: 'e3',
+      matchId: 'm1',
+      tournamentId: 't1',
+      timestamp: '2026-05-01T00:35:00.000Z',
+      type: 'score_update',
+    }));
   });
 
   it('lets admins create and delete tournaments while editors can only update existing tournaments', async () => {

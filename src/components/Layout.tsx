@@ -4,7 +4,7 @@ import { useTournamentStore } from '../stores/tournamentStore';
 import { useGroupStore } from '../stores/groupStore';
 import { useMatchStore } from '../stores/matchStore';
 import { usePairStore } from '../stores/pairStore';
-import { LayoutDashboard, Users, Grid3X3, Trophy, Timer, BarChart3, Settings, ChevronLeft, Share2, History, Monitor, LogOut, Megaphone, UserCircle, type LucideIcon } from 'lucide-react';
+import { LayoutDashboard, Users, Grid3X3, Trophy, Timer, BarChart3, Settings, ChevronLeft, Share2, History, Monitor, LogOut, Megaphone, UserCircle, Gauge, type LucideIcon } from 'lucide-react';
 import { formatTournamentStatus } from '../utils/formatters';
 import { TournamentStepper } from './TournamentStepper';
 import { ToastContainer } from './common/Toast';
@@ -28,6 +28,7 @@ type NavItem = { to: string; label: string; icon: LucideIcon; adminOnly?: boolea
 
 const navItems: NavItem[] = [
   { to: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { to: 'operations', label: 'Operations', icon: Gauge },
   { to: 'registration', label: 'Teams', icon: Users },
   { to: 'groups', label: 'Groups', icon: Grid3X3 },
   { to: 'knockout', label: 'Knockout', icon: Trophy },
@@ -39,6 +40,7 @@ const navItems: NavItem[] = [
   { to: 'setup', label: 'Advanced Settings', icon: Settings, adminOnly: true },
 ];
 
+const PRIMARY_NAV_KEYS = new Set(['dashboard', 'operations']);
 const TOURNAMENT_NAV_KEYS = new Set(['registration', 'groups', 'knockout', 'courts']);
 const NAV_ITEM_BASE = 'group relative flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-sm font-semibold transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white dark:focus-visible:ring-offset-slate-950';
 const NAV_ITEM_ACTIVE = 'bg-[linear-gradient(135deg,rgba(13,148,136,0.92),rgba(14,165,233,0.86)_58%,rgba(245,158,11,0.84))] text-white shadow-lg shadow-primary-900/20 ring-1 ring-white/35';
@@ -116,7 +118,7 @@ export function Layout() {
     (!item.adminOnly || canEditSettings)
     && (!item.shareOnly || canShareTournament)
   ));
-  const primaryNavItems = visibleNavItems.filter(item => item.to === 'dashboard');
+  const primaryNavItems = visibleNavItems.filter(item => PRIMARY_NAV_KEYS.has(item.to));
   const tournamentNavItems = visibleNavItems.filter(item => TOURNAMENT_NAV_KEYS.has(item.to));
   const toolsNavItems = visibleNavItems.filter(item => item.to !== 'dashboard' && !TOURNAMENT_NAV_KEYS.has(item.to));
   const lockedStepReasons: Partial<Record<TournamentStatus, string>> = {

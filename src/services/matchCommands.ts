@@ -1,0 +1,485 @@
+import type { Court, Match, MatchScore, MatchStatus, ScoreChangeEvent, SetScore } from '../types';
+import { getMatchScoreRevision } from '../utils/scoreRevision';
+
+type MatchCommandType = 'start' | 'complete' | 'forfeit' | 'release-court';
+
+export type MatchCommandErrorCode =
+  | 'match_not_found'
+  | 'court_not_found'
+  | 'stale_match'
+  | 'stale_court'
+  | 'invalid_status'
+  | 'invalid_winner'
+  | 'court_occupied';
+
+export interface MatchCommandContext {
+  matches: Record<string, Match>;
+  courts: Record<string, Court>;
+  now: string;
+  createEventId: () => string;
+}
+
+export interface MatchCommandOptions {
+  expectedRevision?: string | null;
+  now?: string;
+  eventId?: string;
+}
+
+interface MatchCommandBase {
+  type: MatchCommandType;
+}
+
+export interface MatchStartCommand extends MatchCommandBase {
+  type: 'start';
+  matchId: string;
+  expectedRevision?: string | null;
+}
+
+export interface MatchCompleteCommand extends MatchCommandBase {
+  type: 'complete';
+  matchId: string;
+  score: MatchScore;
+  expectedRevision?: string | null;
+}
+
+export interface MatchForfeitCommand extends MatchCommandBase {
+  type: 'forfeit';
+  matchId: string;
+  winnerId: string;
+  setsToWin?: number;
+  expectedRevision?: string | null;
+}
+
+export interface ReleaseCourtCommand extends MatchCommandBase {
+  type: 'release-court';
+  courtId: string;
+  matchId?: string;
+  expectedCourtRevision?: string | null;
+}
+
+export type MatchCommand =
+  | MatchStartCommand
+  | MatchCompleteCommand
+  | MatchForfeitCommand
+  | ReleaseCourtCommand;
+
+export interface MatchCommandPatch {
+  matches: Record<string, Match>;
+  courts: Record<string, Court>;
+  scoreHistoryEvents: Record<string, ScoreChangeEvent>;
+}
+
+export type MatchCommandResult =
+  | {
+      ok: true;
+      command: MatchCommandType;
+      patch: MatchCommandPatch;
+      nextMatch?: Match;
+      nextCourt?: Court;
+      nextRevision?: string;
+    }
+  | {
+      ok: false;
+      command: MatchCommandType;
+      code: MatchCommandErrorCode;
+      message: string;
+      currentRevision?: string;
+    };
+
+export function getCourtCommandRevision(court: Court): string {
+  return JSON.stringify({
+    status: court.status,
+    currentMatchId: court.currentMatchId || null,
+    matchesPlayed: court.matchesPlayed,
+  });
+}
+
+export function buildMatchCommandFirebaseUpdates(patch: MatchCommandPatch): Record<string, unknown> {
+  const updates: Record<string, unknown> = {};
+
+  Object.entries(patch.matches).forEach(([id, match]) => {
+    updates[`matches/${id}`] = match;
+  });
+  Object.entries(patch.courts).forEach(([id, court]) => {
+    updates[`courts/${id}`] = court;
+  });
+  Object.entries(patch.scoreHistoryEvents).forEach(([id, event]) => {
+    updates[`scoreHistory/${id}`] = event;
+  });
+
+  return updates;
+}
+
+export function buildMatchCommand(
+  context: MatchCommandContext,
+  command: MatchCommand
+): MatchCommandResult {
+  switch (command.type) {
+    case 'start':
+      return buildStartCommand(context, command);
+    case 'complete':
+      return buildCompleteCommand(context, command);
+    case 'forfeit':
+      return buildForfeitCommand(context, command);
+    case 'release-court':
+      return buildReleaseCourtCommand(context, command);
+  }
+}
+
+function emptyPatch(): MatchCommandPatch {
+  return { matches: {}, courts: {}, scoreHistoryEvents: {} };
+}
+
+function isTerminalStatus(status: MatchStatus) {
+  return status === 'completed' || status === 'forfeit' || status === 'cancelled';
+}
+
+function hasValidWinner(match: Match, score: MatchScore) {
+  return !score.winnerId || score.winnerId === match.pair1Id || score.winnerId === match.pair2Id;
+}
+
+function staleMatchResult(
+  command: MatchCommandType,
+  match: Match,
+  expectedRevision?: string | null
+): MatchCommandResult | null {
+  if (!expectedRevision) return null;
+
+  const currentRevision = getMatchScoreRevision(match);
+  if (currentRevision === expectedRevision) return null;
+
+  return {
+    ok: false,
+    command,
+    code: 'stale_match',
+    message: 'Match changed after the command was prepared.',
+    currentRevision,
+  };
+}
+
+function getMatchOrError(
+  context: MatchCommandContext,
+  command: MatchCommandType,
+  matchId: string
+): Match | MatchCommandResult {
+  const match = context.matches[matchId];
+  if (match) return match;
+
+  return {
+    ok: false,
+    command,
+    code: 'match_not_found',
+    message: `Match ${matchId} was not found.`,
+  };
+}
+
+function isCommandError(value: Match | MatchCommandResult): value is MatchCommandResult {
+  return 'ok' in value;
+}
+
+function buildScoreEvent(
+  context: MatchCommandContext,
+  match: Match,
+  newScore: MatchScore,
+  newStatus: MatchStatus,
+  type: ScoreChangeEvent['type'],
+  description: string
+): ScoreChangeEvent {
+  return {
+    id: context.createEventId(),
+    matchId: match.id,
+    tournamentId: match.tournamentId,
+    timestamp: context.now,
+    type,
+    previousScore: match.score,
+    newScore,
+    previousStatus: match.status,
+    newStatus,
+    description,
+  };
+}
+
+function withOptionalCourtRelease(
+  context: MatchCommandContext,
+  match: Match,
+  patch: MatchCommandPatch
+): MatchCommandResult | null {
+  if (!match.courtId) return null;
+
+  const court = context.courts[match.courtId];
+  if (!court) return null;
+
+  if (court.currentMatchId && court.currentMatchId !== match.id) {
+    return null;
+  }
+
+  if (court.status !== 'in_use' && !court.currentMatchId) return null;
+
+  patch.courts[court.id] = {
+    ...court,
+    status: 'available',
+    currentMatchId: undefined,
+    matchesPlayed: court.matchesPlayed + 1,
+  };
+
+  return null;
+}
+
+function success(
+  command: MatchCommandType,
+  patch: MatchCommandPatch,
+  nextMatch?: Match,
+  nextCourt?: Court
+): MatchCommandResult {
+  return {
+    ok: true,
+    command,
+    patch,
+    nextMatch,
+    nextCourt,
+    nextRevision: nextMatch ? getMatchScoreRevision(nextMatch) : undefined,
+  };
+}
+
+function buildStartCommand(
+  context: MatchCommandContext,
+  command: MatchStartCommand
+): MatchCommandResult {
+  const matchOrError = getMatchOrError(context, command.type, command.matchId);
+  if (isCommandError(matchOrError)) return matchOrError;
+
+  const match = matchOrError;
+  const stale = staleMatchResult(command.type, match, command.expectedRevision);
+  if (stale) return stale;
+
+  if (match.status === 'in_progress' || isTerminalStatus(match.status)) {
+    return success(command.type, emptyPatch(), match);
+  }
+
+  const patch = emptyPatch();
+  let nextCourt: Court | undefined;
+
+  if (match.courtId) {
+    const court = context.courts[match.courtId];
+    if (!court) {
+      return {
+        ok: false,
+        command: command.type,
+        code: 'court_not_found',
+        message: `Court ${match.courtId} was not found.`,
+      };
+    }
+    if (court.status === 'in_use' && court.currentMatchId && court.currentMatchId !== match.id) {
+      return {
+        ok: false,
+        command: command.type,
+        code: 'court_occupied',
+        message: `Court ${court.id} is occupied by match ${court.currentMatchId}.`,
+      };
+    }
+
+    nextCourt = { ...court, status: 'in_use', currentMatchId: match.id };
+    patch.courts[court.id] = nextCourt;
+  }
+
+  const nextMatch = {
+    ...match,
+    status: 'in_progress' as MatchStatus,
+    startedAt: context.now,
+  };
+  const event = buildScoreEvent(
+    context,
+    match,
+    match.score,
+    'in_progress',
+    'match_start',
+    'Match started'
+  );
+
+  patch.matches[match.id] = nextMatch;
+  patch.scoreHistoryEvents[event.id] = event;
+
+  return success(command.type, patch, nextMatch, nextCourt);
+}
+
+function buildCompleteCommand(
+  context: MatchCommandContext,
+  command: MatchCompleteCommand
+): MatchCommandResult {
+  const matchOrError = getMatchOrError(context, command.type, command.matchId);
+  if (isCommandError(matchOrError)) return matchOrError;
+
+  const match = matchOrError;
+  const stale = staleMatchResult(command.type, match, command.expectedRevision);
+  if (stale) return stale;
+
+  if (match.status === 'forfeit' || match.status === 'cancelled') {
+    return {
+      ok: false,
+      command: command.type,
+      code: 'invalid_status',
+      message: `Cannot complete a ${match.status} match.`,
+    };
+  }
+
+  if (!hasValidWinner(match, command.score)) {
+    return {
+      ok: false,
+      command: command.type,
+      code: 'invalid_winner',
+      message: 'Cannot complete match: winner is not part of the match.',
+    };
+  }
+
+  const patch = emptyPatch();
+  const releaseError = withOptionalCourtRelease(
+    context,
+    match,
+    patch
+  );
+  if (releaseError) return { ...releaseError, command: command.type };
+
+  const nextMatch = {
+    ...match,
+    score: command.score,
+    status: 'completed' as MatchStatus,
+    completedAt: context.now,
+  };
+  const eventType: ScoreChangeEvent['type'] =
+    match.status === 'completed' ? 'score_update' : 'match_complete';
+  const event = buildScoreEvent(
+    context,
+    match,
+    command.score,
+    'completed',
+    eventType,
+    eventType === 'score_update' ? 'Score edited' : 'Match completed'
+  );
+
+  patch.matches[match.id] = nextMatch;
+  patch.scoreHistoryEvents[event.id] = event;
+
+  return success(command.type, patch, nextMatch, match.courtId ? patch.courts[match.courtId] : undefined);
+}
+
+function buildForfeitCommand(
+  context: MatchCommandContext,
+  command: MatchForfeitCommand
+): MatchCommandResult {
+  const matchOrError = getMatchOrError(context, command.type, command.matchId);
+  if (isCommandError(matchOrError)) return matchOrError;
+
+  const match = matchOrError;
+  const stale = staleMatchResult(command.type, match, command.expectedRevision);
+  if (stale) return stale;
+
+  if (isTerminalStatus(match.status)) {
+    return success(command.type, emptyPatch(), match);
+  }
+
+  if (command.winnerId !== match.pair1Id && command.winnerId !== match.pair2Id) {
+    return {
+      ok: false,
+      command: command.type,
+      code: 'invalid_winner',
+      message: 'Cannot forfeit match: winner is not part of the match.',
+    };
+  }
+
+  const setsToWin = Math.max(1, command.setsToWin || 2);
+  const sets: SetScore[] = Array.from({ length: setsToWin }, () => ({
+    pair1Points: command.winnerId === match.pair1Id ? 21 : 0,
+    pair2Points: command.winnerId === match.pair2Id ? 21 : 0,
+    isComplete: true,
+    winnerId: command.winnerId,
+  }));
+  const score: MatchScore = {
+    sets,
+    setsWonByPair1: command.winnerId === match.pair1Id ? setsToWin : 0,
+    setsWonByPair2: command.winnerId === match.pair2Id ? setsToWin : 0,
+    totalPointsPair1: sets.reduce((total, set) => total + set.pair1Points, 0),
+    totalPointsPair2: sets.reduce((total, set) => total + set.pair2Points, 0),
+    winnerId: command.winnerId,
+    isComplete: true,
+  };
+
+  const patch = emptyPatch();
+  const releaseError = withOptionalCourtRelease(
+    context,
+    match,
+    patch
+  );
+  if (releaseError) return { ...releaseError, command: command.type };
+
+  const nextMatch = {
+    ...match,
+    score,
+    status: 'forfeit' as MatchStatus,
+    completedAt: context.now,
+  };
+  const event = buildScoreEvent(
+    context,
+    match,
+    score,
+    'forfeit',
+    'match_forfeit',
+    'Match forfeited'
+  );
+
+  patch.matches[match.id] = nextMatch;
+  patch.scoreHistoryEvents[event.id] = event;
+
+  return success(command.type, patch, nextMatch, match.courtId ? patch.courts[match.courtId] : undefined);
+}
+
+function buildReleaseCourtCommand(
+  context: MatchCommandContext,
+  command: ReleaseCourtCommand
+): MatchCommandResult {
+  const court = context.courts[command.courtId];
+  if (!court) {
+    return {
+      ok: false,
+      command: command.type,
+      code: 'court_not_found',
+      message: `Court ${command.courtId} was not found.`,
+    };
+  }
+
+  if (command.expectedCourtRevision) {
+    const currentRevision = getCourtCommandRevision(court);
+    if (currentRevision !== command.expectedCourtRevision) {
+      return {
+        ok: false,
+        command: command.type,
+        code: 'stale_court',
+        message: 'Court changed after the command was prepared.',
+        currentRevision,
+      };
+    }
+  }
+
+  if (command.matchId && court.currentMatchId && court.currentMatchId !== command.matchId) {
+    return {
+      ok: false,
+      command: command.type,
+      code: 'court_occupied',
+      message: `Court ${court.id} is occupied by match ${court.currentMatchId}.`,
+    };
+  }
+
+  if (court.status !== 'in_use' && !court.currentMatchId) {
+    return success(command.type, emptyPatch(), undefined, court);
+  }
+
+  const nextCourt = {
+    ...court,
+    status: 'available' as const,
+    currentMatchId: undefined,
+    matchesPlayed: court.matchesPlayed + 1,
+  };
+  const patch = emptyPatch();
+  patch.courts[court.id] = nextCourt;
+
+  return success(command.type, patch, undefined, nextCourt);
+}

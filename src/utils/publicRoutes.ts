@@ -1,4 +1,4 @@
-const PUBLIC_SPECTATOR_ROUTE = /^\/tournament\/([^/?#]+)\/(follow|scoreboard|print)(?:[?#].*)?$/;
+const PUBLIC_SPECTATOR_ROUTE = /^\/tournament\/([^/?#]+)\/(follow|scoreboard|print|join)(?:[?#].*)?$/;
 
 function hashToPath(hash: string): string {
   return hash.startsWith('#') ? hash.slice(1) : hash;
