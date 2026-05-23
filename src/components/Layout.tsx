@@ -28,7 +28,7 @@ type NavItem = { to: string; label: string; icon: LucideIcon; adminOnly?: boolea
 
 const navItems: NavItem[] = [
   { to: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { to: 'operations', label: 'Operations', icon: Gauge },
+  { to: 'operations', label: 'Ops', icon: Gauge },
   { to: 'registration', label: 'Teams', icon: Users },
   { to: 'groups', label: 'Groups', icon: Grid3X3 },
   { to: 'knockout', label: 'Knockout', icon: Trophy },
@@ -120,15 +120,16 @@ export function Layout() {
   ));
   const primaryNavItems = visibleNavItems.filter(item => PRIMARY_NAV_KEYS.has(item.to));
   const tournamentNavItems = visibleNavItems.filter(item => TOURNAMENT_NAV_KEYS.has(item.to));
-  const toolsNavItems = visibleNavItems.filter(item => item.to !== 'dashboard' && !TOURNAMENT_NAV_KEYS.has(item.to));
+  const toolsNavItems = visibleNavItems.filter(item => !PRIMARY_NAV_KEYS.has(item.to) && !TOURNAMENT_NAV_KEYS.has(item.to));
   const lockedStepReasons: Partial<Record<TournamentStatus, string>> = {
     ...(!knockoutGate.allowed ? { knockout: knockoutGate.reason || 'Finish group stage first' } : {}),
     ...((displayStatus || tournament.status) !== 'completed' ? { completed: 'Complete the tournament first' } : {}),
   };
   const getNavLockReason = (to: string) => (to === 'knockout' && !knockoutGate.allowed ? knockoutGate.reason : undefined);
-  const renderNavItem = (item: NavItem) => {
+  const renderNavItem = (item: NavItem, compact = false) => {
     const Icon = item.icon;
     const lockReason = getNavLockReason(item.to);
+    const compactClass = compact ? 'min-h-16 flex-col justify-center gap-1.5 px-2 py-3 text-center' : '';
 
     if (lockReason) {
       return (
@@ -138,7 +139,7 @@ export function Layout() {
           disabled
           aria-disabled="true"
           title={lockReason}
-          className={`${NAV_ITEM_BASE} ${NAV_ITEM_DISABLED}`}
+          className={`${NAV_ITEM_BASE} ${compactClass} ${NAV_ITEM_DISABLED}`}
         >
           <Icon size={18} className="shrink-0" />
           <span className="truncate">{item.label}</span>
@@ -150,7 +151,7 @@ export function Layout() {
       <NavLink
         key={item.to}
         to={`/tournament/${id}/${item.to}`}
-        className={({ isActive }) => `${NAV_ITEM_BASE} ${isActive ? NAV_ITEM_ACTIVE : NAV_ITEM_INACTIVE}`}
+        className={({ isActive }) => `${NAV_ITEM_BASE} ${compactClass} ${isActive ? NAV_ITEM_ACTIVE : NAV_ITEM_INACTIVE}`}
       >
         <Icon size={18} className="shrink-0" />
         <span className="truncate">{item.label}</span>
@@ -205,10 +206,9 @@ export function Layout() {
           </button>
           <div className="mt-3 flex items-start gap-3">
             <div className="min-w-0 flex-1">
-              <h1 className="truncate text-base font-black tracking-tight text-slate-950 dark:text-slate-50">{tournament.name}</h1>
-              <span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${statusColors[displayStatus || tournament.status] || ''}`}>
-                {formatTournamentStatus(displayStatus || tournament.status)}
-              </span>
+              <h1 className="overflow-hidden break-words text-base font-black leading-tight tracking-tight text-slate-950 [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] dark:text-slate-50">
+                {tournament.name}
+              </h1>
             </div>
             <div className="shrink-0">
               <NotificationBell />
@@ -217,7 +217,9 @@ export function Layout() {
         </div>
 
         <nav className="shrink-0 border-b border-white/45 p-3 dark:border-slate-800/70">
-          {primaryNavItems.map(renderNavItem)}
+          <div className="grid grid-cols-2 gap-2">
+            {primaryNavItems.map(item => renderNavItem(item, true))}
+          </div>
         </nav>
 
         <div className="min-h-0 flex-1 overflow-y-auto">
@@ -242,12 +244,12 @@ export function Layout() {
           <nav className="space-y-4 p-3">
             <div className="space-y-1">
               <div className={NAV_SECTION_LABEL}>Tournament</div>
-              {tournamentNavItems.map(renderNavItem)}
+              {tournamentNavItems.map(item => renderNavItem(item))}
             </div>
 
             <div className="space-y-1">
               <div className={NAV_SECTION_LABEL}>Tools</div>
-              {toolsNavItems.map(renderNavItem)}
+              {toolsNavItems.map(item => renderNavItem(item))}
               {/* Scoreboard link (opens in new context) */}
               <a
                 href={`#/tournament/${id}/follow`}
