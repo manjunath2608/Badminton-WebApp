@@ -12,6 +12,7 @@ import { Trophy, Users, BarChart3, ArrowRight, ChevronDown, ChevronUp, Copy } fr
 import { useToastStore } from '../stores/toastStore';
 import { ToastContainer } from '../components/common/Toast';
 import { AppBackground } from '../components/AppBackground';
+import { usePermissions } from '../hooks/usePermissions';
 
 export function ArchivesPage() {
   const navigate = useNavigate();
@@ -20,6 +21,7 @@ export function ArchivesPage() {
   const { getPairsByTournament, getPair } = usePairStore();
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const addToast = useToastStore((s) => s.addToast);
+  const { canManageUsers } = usePermissions();
 
   const handleRunAgain = (tournamentId: string) => {
     const source = tournaments[tournamentId];
@@ -63,6 +65,31 @@ export function ArchivesPage() {
     }
     return null;
   };
+
+  if (!canManageUsers) {
+    return (
+      <div className="min-h-screen relative safe-area-pt">
+        <AppBackground />
+        <div className="mx-auto max-w-xl px-4 py-10">
+          <Card>
+            <div className="text-center">
+              <Trophy size={42} className="mx-auto mb-3 text-slate-300 dark:text-slate-600" />
+              <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">Owner access required</h1>
+              <p className="mt-2 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
+                Tournament history is restricted to owner accounts so archived event operations stay private.
+              </p>
+              <div className="mt-5">
+                <Button variant="secondary" onClick={() => navigate('/')}>
+                  Back to home
+                </Button>
+              </div>
+            </div>
+          </Card>
+        </div>
+        <ToastContainer />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen relative safe-area-pt">

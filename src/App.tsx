@@ -25,7 +25,6 @@ const PrintBracketPage = lazyWithRetry(() => import('./pages/PrintBracketPage').
 const ScoreHistoryPage = lazyWithRetry(() => import('./pages/ScoreHistoryPage').then(m => ({ default: m.ScoreHistoryPage })));
 const SharePage = lazyWithRetry(() => import('./pages/SharePage').then(m => ({ default: m.SharePage })));
 const ArchivesPage = lazyWithRetry(() => import('./pages/ArchivesPage').then(m => ({ default: m.ArchivesPage })));
-const LeaderboardPage = lazyWithRetry(() => import('./pages/LeaderboardPage').then(m => ({ default: m.LeaderboardPage })));
 const AnnouncementsPage = lazyWithRetry(() => import('./pages/AnnouncementsPage').then(m => ({ default: m.AnnouncementsPage })));
 
 function PageLoadingFallback() {
@@ -60,7 +59,7 @@ export default function App() {
         <Route path="/users" element={<ProtectedRoute><UserManagementPage /></ProtectedRoute>} />
         <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
         <Route path="/archives" element={<ProtectedRoute><ArchivesPage /></ProtectedRoute>} />
-        <Route path="/leaderboard" element={<ProtectedRoute><LeaderboardPage /></ProtectedRoute>} />
+        <Route path="/leaderboard" element={<ProtectedRoute><Navigate to="/" replace /></ProtectedRoute>} />
         <Route path="/tournament/:id" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="setup" element={<TournamentSetupPage />} />

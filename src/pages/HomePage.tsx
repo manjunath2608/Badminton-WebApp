@@ -1,6 +1,5 @@
 import { useNavigate } from 'react-router-dom';
 import { useTournamentStore } from '../stores/tournamentStore';
-import { getVisibleTemplates, useTemplateStore } from '../stores/templateStore';
 import { useCourtStore } from '../stores/courtStore';
 import { Button } from '../components/common/Button';
 import { Card } from '../components/common/Card';
@@ -11,11 +10,11 @@ import { ToastContainer } from '../components/common/Toast';
 import { NotificationBell } from '../components/NotificationBell';
 import { TournamentCardSkeleton } from '../components/common/Skeleton';
 import { EmptyState } from '../components/common/EmptyState';
-import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
+import shuttleSmashersLogo from '../assets/shuttle-smashers-club-logo.png';
 import { AppBackground } from '../components/AppBackground';
 import organizerManjunath from '../assets/organizer-manjunath.png';
 import organizerNadia from '../assets/organizer-nadia.jpg';
-import { Plus, Trash2, Search, LayoutTemplate, Archive, LogOut, UserCircle, ShieldCheck, Copy, Crown, Code2, Phone, Mail, Layers, Trophy, Calendar, MapPin, Clock, Activity, ArrowRight, Repeat, Target, Zap, Shuffle, Settings, Grid3X3, Medal } from 'lucide-react';
+import { Plus, Trash2, Search, Archive, LogOut, UserCircle, ShieldCheck, Copy, Code2, Phone, Mail, Layers, Trophy, Calendar, MapPin, Clock, Activity, ArrowRight, Repeat, Target, Zap, Shuffle, Settings, Grid3X3, Medal } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { formatDate, formatDateRange, formatTournamentStatus, formatTournamentType } from '../utils/formatters';
 import { deleteTournamentCascade, reconcileChildTournaments } from '../utils/tournamentActions';
@@ -23,7 +22,7 @@ import { useToastStore } from '../stores/toastStore';
 import { useAuth } from '../components/AuthContext';
 import { usePermissions } from '../hooks/usePermissions';
 import { APP_VERSION } from '../version';
-import { TournamentStatus, TournamentTemplate, EventMode, TournamentFormat, FORMAT_META, SELECTABLE_TOURNAMENT_FORMATS, DeuceRule, KnockoutFormat, CategoryConfig } from '../types';
+import { TournamentStatus, EventMode, TournamentFormat, FORMAT_META, SELECTABLE_TOURNAMENT_FORMATS, DeuceRule, KnockoutFormat, CategoryConfig } from '../types';
 import { useSyncStatus } from '../components/FirebaseSyncProvider';
 import { VenueSearch } from '../components/VenueSearch';
 import { CategoryEditor } from '../components/CategoryEditor';
@@ -55,15 +54,12 @@ export function HomePage() {
   const setTournamentStatus = useTournamentStore((s) => s.setTournamentStatus);
   const createCourts = useCourtStore((s) => s.createCourts);
   const addToast = useToastStore((s) => s.addToast);
-  const templateRecord = useTemplateStore((s) => s.templates);
-  const templates = useMemo(() => getVisibleTemplates(templateRecord), [templateRecord]);
   const { user, appUser, signOut, isConfigured } = useAuth();
   const { canCreateTournament, canDeleteTournament, canManageUsers, label: currentRoleLabel } = usePermissions();
   const syncStatus = useSyncStatus();
   const defaultEventDate = useMemo(() => new Date().toISOString().split('T')[0], []);
 
   const [showCreate, setShowCreate] = useState(false);
-  const [showTemplates, setShowTemplates] = useState(false);
   const [name, setName] = useState('');
   const [eventMode, setEventMode] = useState<EventMode>('shuttle_smashers');
   const [format, setFormat] = useState<TournamentFormat>('pool_to_bracket');
@@ -89,7 +85,6 @@ export function HomePage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<TournamentStatus | 'all'>('all');
   const [deleteId, setDeleteId] = useState<string | null>(null);
-  const [selectedTemplate, setSelectedTemplate] = useState<TournamentTemplate | null>(null);
   const [showLeaveHomeConfirm, setShowLeaveHomeConfirm] = useState(false);
   const eventModes = [
     {
@@ -136,8 +131,6 @@ export function HomePage() {
 
   const resetCreateFlow = () => {
     setShowCreate(false);
-    setShowTemplates(false);
-    setSelectedTemplate(null);
     setShowLeaveHomeConfirm(false);
     setName('');
     setVenue('');
@@ -148,6 +141,7 @@ export function HomePage() {
     setPointsPerSet('21');
     setNumberOfSets('3');
     setDeuceRule('standard');
+    setAllowMatchDraws(false);
     setPairsAdvancing('1');
     setNumberOfGroups('0');
     setKillGamePoints('3');
@@ -169,10 +163,8 @@ export function HomePage() {
 
   const hasInProgressHomeAction =
     showCreate ||
-    showTemplates ||
     !!name.trim() ||
     !!venue.trim() ||
-    selectedTemplate !== null ||
     venueLat !== undefined ||
     venueLon !== undefined ||
     eventMode !== 'shuttle_smashers' ||
@@ -296,22 +288,6 @@ export function HomePage() {
     }
   };
 
-  const handleUseTemplate = (template: TournamentTemplate) => {
-    setSelectedTemplate(template);
-    setPointsPerSet(String(template.settings.pointsPerSet));
-    setNumberOfSets(String(template.settings.numberOfSets));
-    setDeuceRule(template.settings.deuceRule);
-    setAllowMatchDraws(!!template.settings.allowMatchDraws);
-    setPairsAdvancing(String(template.settings.pairsAdvancingPerGroup || 1));
-    setNumberOfGroups(String(template.settings.numberOfGroups || 0));
-    setKillGamePoints(String(template.settings.killGamePoints || 3));
-    setKnockoutFormat(template.settings.knockoutFormat || 'bracket');
-    setCourtCount(String(template.numberOfCourts));
-    setCourtNamesInput(Array.from({ length: template.numberOfCourts }, (_, index) => `Court ${index + 1}`).join(', '));
-    setShowTemplates(false);
-    setShowCreate(true);
-  };
-
   const handleEventModeChange = (nextMode: EventMode) => {
     setEventMode(nextMode);
     if (nextMode === 'shuttle_smashers') {
@@ -357,7 +333,7 @@ export function HomePage() {
   const sectionEyebrow = 'text-[11px] font-semibold uppercase tracking-[0.14em] text-primary-700 dark:text-primary-300';
   const createInputClass = 'w-full min-w-0 rounded-lg border border-white/70 bg-white/72 px-4 py-3.5 text-[15px] text-slate-950 shadow-sm shadow-slate-900/5 outline-none backdrop-blur transition-all hover:border-primary-200 focus:border-primary-500 focus:ring-2 focus:ring-primary-200 dark:border-slate-700/70 dark:bg-slate-900/72 dark:text-slate-100 dark:hover:border-primary-700 dark:focus:ring-primary-900/40';
   const compactInfoPanel = 'surface-glass rounded-lg p-4';
-  const pageShellWidth = showCreate || showTemplates ? 'max-w-6xl xl:max-w-[88rem]' : 'max-w-5xl';
+  const pageShellWidth = showCreate ? 'max-w-6xl xl:max-w-[88rem]' : 'max-w-5xl';
   const selectedModeMeta = eventModes.find((option) => option.value === eventMode) ?? eventModes[0];
   const currentFormatMeta = FORMAT_META[format];
   const formatUsesGroups = doesFormatUseGroups(format);
@@ -388,7 +364,7 @@ export function HomePage() {
             <img
               src={shuttleSmashersLogo}
               alt="Shuttle Smashers"
-              className="w-10 h-10 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+              className="w-10 h-10 rounded-lg object-contain border border-slate-200 bg-slate-950 dark:border-slate-700 shrink-0"
             />
             <div className="min-w-0">
               <h1 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-tight truncate">Shuttle Smashers</h1>
@@ -399,6 +375,16 @@ export function HomePage() {
           {isConfigured && (appUser || user) && (
             <div className="flex items-center gap-1.5">
               <NotificationBell />
+              {canManageUsers && (
+                <button
+                  onClick={() => navigate('/archives')}
+                  className="flex items-center gap-1.5 rounded-full border border-white/70 bg-white/60 px-2.5 py-1.5 text-slate-500 shadow-sm shadow-slate-950/5 backdrop-blur transition-colors hover:bg-white/85 hover:text-slate-700 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+                  title="Tournament history"
+                >
+                  <Archive size={13} />
+                  <span className="hidden text-[11px] font-medium text-slate-700 dark:text-slate-200 md:inline">History</span>
+                </button>
+              )}
               <button
                 onClick={() => navigate('/profile')}
                 className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-white/60 dark:bg-slate-800/60 hover:bg-white/85 dark:hover:bg-slate-700 border border-white/70 dark:border-slate-700 transition-colors shadow-sm shadow-slate-950/5 backdrop-blur"
@@ -434,15 +420,19 @@ export function HomePage() {
 
       {/* ═══ Main content (single light flow over photo bg) ═══ */}
       <div className={`${pageShellWidth} mx-auto px-4 sm:px-6 py-6 sm:py-10 relative`}>
-        {!showCreate && !showTemplates && (
+        {!showCreate && (
           <section className="surface-glass surface-glass-strong relative mb-10 overflow-hidden rounded-lg p-5 sm:p-8">
             <div className="accent-bar absolute inset-x-0 top-0" />
 
             <div className="relative grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(300px,0.9fr)] lg:items-end">
               <div className="lg:pr-4">
-                <div className="inline-flex items-center gap-2 rounded-full border border-primary-200/80 dark:border-primary-800/60 bg-primary-50/85 dark:bg-primary-900/25 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.24em] text-primary-700 dark:text-primary-300">
-                  <Trophy size={12} />
-                  Shuttle Smashers Club
+                <div className="inline-flex items-center gap-3 rounded-lg border border-primary-200/80 bg-white/70 px-3 py-2 text-[11px] font-semibold uppercase text-primary-700 shadow-sm shadow-slate-950/5 backdrop-blur dark:border-primary-800/60 dark:bg-primary-900/25 dark:text-primary-300">
+                  <img
+                    src={shuttleSmashersLogo}
+                    alt=""
+                    className="h-9 w-9 rounded-md border border-white/70 bg-slate-950 object-contain p-0.5 shadow-sm dark:border-slate-700"
+                  />
+                  <span>Shuttle Smashers Club</span>
                 </div>
                 <h2 className="mt-4 pb-1 text-4xl font-black leading-[0.96] tracking-tight text-slate-950 dark:text-white sm:text-5xl">
                   Tournament Manager
@@ -453,33 +443,13 @@ export function HomePage() {
 
                 <div className="mt-6 flex flex-wrap gap-3">
                   {canCreateTournament && (
-                    <>
-                      <button
-                        onClick={() => setShowCreate(true)}
-                        className={`${heroActionBase} border border-white/25 bg-[linear-gradient(135deg,#0d9488,#0ea5e9_55%,#f59e0b)] text-white shadow-lg shadow-primary-900/20 hover:shadow-xl hover:saturate-110`}
-                      >
-                        <Plus size={16} /> Create Tournament
-                      </button>
-                      <button
-                        onClick={() => setShowTemplates(true)}
-                        className={`${heroActionBase} border border-white/70 dark:border-slate-700/70 bg-white/60 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 hover:bg-white/90 hover:border-primary-200 shadow-sm shadow-slate-900/5 backdrop-blur`}
-                      >
-                        <LayoutTemplate size={16} /> Use Template
-                      </button>
-                    </>
+                    <button
+                      onClick={() => setShowCreate(true)}
+                      className={`${heroActionBase} w-full max-w-md border border-white/25 bg-[linear-gradient(135deg,#0d9488,#0ea5e9_55%,#f59e0b)] text-white shadow-lg shadow-primary-900/20 hover:shadow-xl hover:saturate-110 sm:min-w-[22rem] sm:w-auto`}
+                    >
+                      <Plus size={16} /> Create Tournament
+                    </button>
                   )}
-                  <button
-                    onClick={() => navigate('/leaderboard')}
-                    className={`${heroActionBase} border border-amber-200/80 dark:border-amber-800/60 bg-amber-50/80 dark:bg-amber-900/25 text-amber-800 dark:text-amber-300 hover:bg-amber-100/90 dark:hover:bg-amber-900/30 shadow-sm shadow-amber-200/25 backdrop-blur`}
-                  >
-                    <Crown size={16} /> Hall of Fame
-                  </button>
-                  <button
-                    onClick={() => navigate('/archives')}
-                    className={`${heroActionBase} border border-white/70 dark:border-slate-700/70 bg-white/60 dark:bg-slate-800/60 text-slate-700 dark:text-slate-200 hover:bg-white/85 dark:hover:bg-slate-700/80 shadow-sm shadow-slate-900/5 backdrop-blur`}
-                  >
-                    <Archive size={16} /> History
-                  </button>
                 </div>
               </div>
 
@@ -545,60 +515,8 @@ export function HomePage() {
         )}
 
         <div>
-        {/* Templates picker / Create form (action buttons live up top now) */}
-        {!showCreate && !showTemplates ? null : showTemplates ? (
-          <Card className={`${floatingFormCard} mb-6 animate-fadeIn`} padding={false}>
-            <div className="absolute inset-x-0 top-0 h-1 bg-primary-500" />
-            <div className="relative p-5 sm:p-6">
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between mb-6">
-                <div>
-                  <p className={sectionEyebrow}>Quick Start</p>
-                  <h2 className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">Choose a Template</h2>
-                  <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                    Start from a tested tournament structure, then tweak only the details that matter for this event.
-                  </p>
-                </div>
-                <Button variant="ghost" size="sm" onClick={resetCreateFlow}>Cancel</Button>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                {templates.map(t => (
-                  <button
-                    key={t.id}
-                    onClick={() => handleUseTemplate(t)}
-                    className={`${formPanel} text-left transition-all hover:-translate-y-0.5 hover:border-primary-300 dark:hover:border-primary-600 group`}
-                  >
-                    <div className="flex items-start gap-3">
-                      <div className="icon-glass-muted flex h-11 w-11 shrink-0 items-center justify-center text-xl">
-                        {t.icon}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-semibold text-slate-900 dark:text-slate-100 group-hover:text-primary-700 dark:group-hover:text-primary-300">{t.name}</span>
-                          {t.isBuiltIn && <Badge variant="default" size="sm">Built-in</Badge>}
-                        </div>
-                        <p className="mt-1 text-sm text-slate-500 dark:text-slate-400 leading-relaxed">{t.description}</p>
-                      </div>
-                    </div>
-                    <div className="mt-4 flex flex-wrap gap-2 text-[11px]">
-                      <span className="rounded-full bg-white/60 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">{t.settings.pointsPerSet} pts</span>
-                      <span className="rounded-full bg-white/60 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">{t.settings.numberOfSets === 1 ? '1 set' : `Best of ${t.settings.numberOfSets}`}</span>
-                      <span className="rounded-full bg-white/60 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">{t.numberOfCourts} courts</span>
-                      <span className="rounded-full bg-white/60 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">{t.settings.numberOfGroups} groups</span>
-                    </div>
-                  </button>
-                ))}
-              </div>
-
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/70 dark:border-slate-700/60 pt-4">
-                <p className="text-sm text-slate-500 dark:text-slate-400">Prefer full control? Start blank and shape the event from scratch.</p>
-                <Button variant="ghost" onClick={() => { setShowTemplates(false); setShowCreate(true); }}>
-                  Or create from scratch →
-                </Button>
-              </div>
-            </div>
-          </Card>
-        ) : (
+        {/* Create form (home entry points live up top now) */}
+        {!showCreate ? null : (
           <Card className={`${floatingFormCard} mb-6 animate-fadeIn`} padding={false}>
             <div className="absolute inset-x-0 top-0 h-1 bg-primary-500" />
             <div className="relative p-5 sm:p-6 xl:p-8">
@@ -607,18 +525,8 @@ export function HomePage() {
                   <p className={sectionEyebrow}>Create Tournament</p>
                   <h2 className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">Create an event</h2>
                   <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                    {selectedTemplate ? `Starting from ${selectedTemplate.name}. You can still adjust every blueprint option before saving.` : 'Set format, scoring, courts, categories, timing, and venue before registration starts.'}
+                    Set format, scoring, courts, categories, timing, and venue before registration starts.
                   </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {selectedTemplate && (
-                    <>
-                      <span className="inline-flex items-center rounded-full border border-primary-200/80 dark:border-primary-800/60 bg-primary-50/85 dark:bg-primary-900/24 px-3 py-1 text-[11px] font-semibold text-primary-700 dark:text-primary-200">
-                        Template · {selectedTemplate.name}
-                      </span>
-                      <Button variant="ghost" size="sm" onClick={() => setSelectedTemplate(null)}>Clear template</Button>
-                    </>
-                  )}
                 </div>
               </div>
 
@@ -995,21 +903,6 @@ export function HomePage() {
                               : formatUsesGroups ? `${numberOfGroups === '0' ? 'Auto' : numberOfGroups} group setup` : 'No group setup required'}
                           </p>
                         </div>
-
-                        {selectedTemplate && (
-                          <div className="rounded-lg bg-primary-400/12 px-4 py-3">
-                            <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-primary-200">
-                              <LayoutTemplate size={12} />
-                              Template
-                            </div>
-                            <div className="mt-2 text-sm font-semibold text-white">{selectedTemplate.name}</div>
-                            <div className="mt-2 flex flex-wrap gap-2 text-[11px]">
-                              <span className="rounded-full bg-white/12 px-2.5 py-1 text-slate-100">{selectedTemplate.numberOfCourts} courts</span>
-                              <span className="rounded-full bg-white/12 px-2.5 py-1 text-slate-100">{selectedTemplate.settings.pointsPerSet} pts</span>
-                              <span className="rounded-full bg-white/12 px-2.5 py-1 text-slate-100">{selectedTemplate.settings.numberOfSets === 1 ? '1 set' : `Best of ${selectedTemplate.settings.numberOfSets}`}</span>
-                            </div>
-                          </div>
-                        )}
                       </div>
                     </div>
                   </div>

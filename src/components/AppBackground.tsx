@@ -2,8 +2,8 @@ import playerSmash from '../assets/player-smash.jpg';
 
 /**
  * Reusable app-wide background — the same low-poly badminton illustration
- * used on the Hall of Fame, applied as a fixed full-page backdrop with
- * a tone-down overlay matching the HoF treatment.
+ * used across the main product surfaces, applied as a fixed full-page
+ * backdrop with a tone-down overlay.
  *
  * The dark rackets photo we tried previously was unusable in dark mode —
  * dark-on-dark made the image effectively invisible. The colorful geometric
