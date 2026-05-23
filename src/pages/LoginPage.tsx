@@ -60,7 +60,7 @@ export function LoginPage() {
           <img
             src={shuttleSmashersLogo}
             alt="Shuttle Smashers logo"
-            className="w-20 h-20 sm:w-24 sm:h-24 rounded-lg border-2 border-white/70 mb-4 shadow-2xl shadow-black/40 object-contain bg-slate-950/90"
+            className="w-20 h-20 sm:w-24 sm:h-24 rounded-full border-2 border-white/70 mb-4 shadow-2xl shadow-black/40 object-cover bg-slate-950/90"
           />
           <h1 className="text-3xl sm:text-4xl font-black text-white mb-2 tracking-tight">
             Shuttle Smashers Tournament

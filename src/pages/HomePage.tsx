@@ -364,7 +364,7 @@ export function HomePage() {
             <img
               src={shuttleSmashersLogo}
               alt="Shuttle Smashers"
-              className="w-10 h-10 rounded-lg object-contain border border-slate-200 bg-slate-950 dark:border-slate-700 shrink-0"
+              className="w-10 h-10 rounded-full object-cover border border-slate-200 bg-slate-950 dark:border-slate-700 shrink-0"
             />
             <div className="min-w-0">
               <h1 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-tight truncate">Shuttle Smashers</h1>
@@ -430,7 +430,7 @@ export function HomePage() {
                   <img
                     src={shuttleSmashersLogo}
                     alt=""
-                    className="h-9 w-9 rounded-md border border-white/70 bg-slate-950 object-contain p-0.5 shadow-sm dark:border-slate-700"
+                    className="h-9 w-9 rounded-full border border-white/70 bg-slate-950 object-cover shadow-sm dark:border-slate-700"
                   />
                   <span>Shuttle Smashers Club</span>
                 </div>
