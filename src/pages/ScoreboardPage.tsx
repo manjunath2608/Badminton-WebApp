@@ -45,6 +45,7 @@ import { AppBackground } from '../components/AppBackground';
 import { WinnerPodium } from '../components/WinnerPodium';
 import { getTournamentPlacementSummary } from '../utils/tournamentPlacements';
 import { APP_VERSION } from '../version';
+import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
 
 type Tab = 'live' | 'teams' | 'standings' | 'schedule' | 'results';
 type MatchCardMode = 'live' | 'scheduled' | 'result';
@@ -508,6 +509,14 @@ export function ScoreboardPage() {
             <div className="grid gap-4 sm:gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(34rem,38rem)] xl:items-start">
               <div className="min-w-0">
                 <div className="mb-3 flex flex-wrap items-center gap-2 sm:mb-4">
+                  <span className="inline-flex items-center gap-2 rounded-full border border-white/75 bg-white/82 py-1 pl-1 pr-3 text-[10px] font-black uppercase tracking-[0.12em] text-slate-800 shadow-sm shadow-slate-950/5 backdrop-blur dark:border-slate-800/70 dark:bg-slate-900/82 dark:text-slate-100">
+                    <img
+                      src={shuttleSmashersLogo}
+                      alt=""
+                      className="h-7 w-7 rounded-full object-cover ring-1 ring-white/80 dark:ring-slate-700"
+                    />
+                    Shuttle Smashers Club
+                  </span>
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-primary-200 bg-primary-50 px-2.5 py-1 text-[10px] font-black uppercase tracking-[0.14em] text-primary-800 sm:px-3 sm:py-1.5 sm:text-[11px] dark:border-primary-800/60 dark:bg-primary-900/25 dark:text-primary-200">
                     <Activity size={13} />
                     Participant View
