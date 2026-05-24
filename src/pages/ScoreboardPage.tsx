@@ -6,6 +6,7 @@ import {
   CalendarDays,
   CheckCircle2,
   Clock3,
+  Code2,
   ListChecks,
   MapPin,
   Medal,
@@ -43,6 +44,7 @@ import { useSyncStatus } from '../components/FirebaseSyncProvider';
 import { AppBackground } from '../components/AppBackground';
 import { WinnerPodium } from '../components/WinnerPodium';
 import { getTournamentPlacementSummary } from '../utils/tournamentPlacements';
+import { APP_VERSION } from '../version';
 
 type Tab = 'live' | 'teams' | 'standings' | 'schedule' | 'results';
 type MatchCardMode = 'live' | 'scheduled' | 'result';
@@ -923,6 +925,16 @@ export function ScoreboardPage() {
             )}
           </section>
         )}
+
+        <footer className="mt-10 border-t border-white/60 pt-5 text-center dark:border-slate-800/70">
+          <div className="flex items-center justify-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+            <Code2 size={12} />
+            <span>Designed & Developed by <span className="font-semibold text-slate-700 dark:text-slate-200">Manjunath K</span></span>
+          </div>
+          <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+            Shuttle Smashers Tournament v{APP_VERSION}
+          </p>
+        </footer>
       </main>
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-white/70 bg-white/90 shadow-[0_-14px_35px_rgba(15,23,42,0.12)] backdrop-blur-xl safe-area-pb sm:hidden dark:border-slate-800/80 dark:bg-slate-950/92">
         <div className="grid grid-cols-5 gap-1 px-2 py-2">
