@@ -1,6 +1,6 @@
 import { FormEvent, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { AlertCircle, CheckCircle2, ClipboardCheck, Send, Trophy, UserPlus } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ClipboardCheck, Clock3, Search, Send, ShieldCheck, Trophy, UserPlus } from 'lucide-react';
 import { Card, CardHeader } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { Input } from '../components/common/Input';
@@ -18,6 +18,12 @@ type PortalMode = 'register' | 'check_in';
 
 interface FormErrors {
   [key: string]: string;
+}
+
+interface LastSubmission {
+  id: string;
+  type: PortalMode;
+  teamName: string;
 }
 
 const skillOptions = [
@@ -58,16 +64,24 @@ function hasCaptainContact(email: string, phone: string) {
   return !!email.trim() || !!phone.trim();
 }
 
+function requestReference(id: string) {
+  return id.slice(0, 8).toUpperCase();
+}
+
 export function PublicRegistrationPage() {
   const { id } = useParams<{ id: string }>();
   const tournaments = useTournamentStore((s) => s.tournaments);
   const pairsRecord = usePairStore((s) => s.pairs);
+  const requestsRecord = useRegistrationRequestStore((s) => s.requests);
   const submitTeamRegistrationRequest = useRegistrationRequestStore((s) => s.submitTeamRegistrationRequest);
   const submitCheckInRequest = useRegistrationRequestStore((s) => s.submitCheckInRequest);
   const rootTournament = id ? tournaments[id] : undefined;
   const targets = useMemo(() => getRegistrationTargets(rootTournament, tournaments), [rootTournament, tournaments]);
   const [selectedTournamentId, setSelectedTournamentId] = useState(() => targets[0]?.id || '');
-  const targetTournament = targets.find((tournament) => tournament.id === selectedTournamentId) || targets[0];
+  const resolvedSelectedTournamentId = targets.some((tournament) => tournament.id === selectedTournamentId)
+    ? selectedTournamentId
+    : targets[0]?.id || '';
+  const targetTournament = targets.find((tournament) => tournament.id === resolvedSelectedTournamentId) || targets[0];
   const targetTournamentId = targetTournament?.id || '';
   const pairs = useMemo<Pair[]>(
     () => getActivePairsForTournament(pairsRecord, targetTournamentId),
@@ -91,9 +105,26 @@ export function PublicRegistrationPage() {
   const [checkInCaptainEmail, setCheckInCaptainEmail] = useState('');
   const [checkInCaptainPhone, setCheckInCaptainPhone] = useState('');
   const [checkInNote, setCheckInNote] = useState('');
+  const [checkInSearch, setCheckInSearch] = useState('');
   const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [lastSubmission, setLastSubmission] = useState<LastSubmission | null>(null);
+
+  const localRequests = useMemo(() => (
+    Object.values(requestsRecord)
+      .filter((request) => request.tournamentId === targetTournamentId)
+  ), [requestsRecord, targetTournamentId]);
+  const localPendingRequests = localRequests.filter((request) => request.status === 'pending');
+  const selectedPair = pairs.find((pair) => pair.id === pairId);
+  const selectedPairPendingCheckIn = !!selectedPair && localPendingRequests.some((request) => (
+    request.type === 'check_in' && request.pairId === selectedPair.id
+  ));
+  const filteredPairs = useMemo(() => {
+    const query = checkInSearch.trim().toLowerCase();
+    if (!query) return pairs;
+    return pairs.filter((pair) => pair.teamName.toLowerCase().includes(query));
+  }, [checkInSearch, pairs]);
 
   if (!rootTournament || !targetTournament) {
     return (
@@ -110,7 +141,7 @@ export function PublicRegistrationPage() {
   }
 
   const registrationOpen = targetTournament.status === 'setup' || targetTournament.status === 'registration';
-  const selectedPair = pairs.find((pair) => pair.id === pairId);
+  const checkedInPairs = pairs.filter((pair) => pair.checkedIn).length;
   const targetOptions = targets.map((tournament) => ({
     value: tournament.id,
     label: tournamentLabel(tournament),
@@ -127,6 +158,11 @@ export function PublicRegistrationPage() {
     if (teamName.trim() && pairs.some((pair) => pair.teamName.toLowerCase() === teamName.trim().toLowerCase())) {
       nextErrors.teamName = 'This team is already registered';
     }
+    if (teamName.trim() && localPendingRequests.some((request) => (
+      request.type === 'team_registration' && request.teamName.toLowerCase() === teamName.trim().toLowerCase()
+    ))) {
+      nextErrors.teamName = 'A request for this team is already pending from this device';
+    }
     if (!captainName.trim()) nextErrors.captainName = 'Captain name is required';
     if (!hasCaptainContact(captainEmail, captainPhone)) nextErrors.captainEmail = 'Email or phone is required';
     return nextErrors;
@@ -139,6 +175,8 @@ export function PublicRegistrationPage() {
     if (!hasCaptainContact(checkInCaptainEmail, checkInCaptainPhone)) {
       nextErrors.checkInCaptainEmail = 'Email or phone is required';
     }
+    if (selectedPair?.checkedIn) nextErrors.pairId = 'This team is already checked in';
+    if (selectedPairPendingCheckIn) nextErrors.pairId = 'A check-in request is already pending from this device';
     return nextErrors;
   };
 
@@ -169,7 +207,8 @@ export function PublicRegistrationPage() {
       return;
     }
 
-    setMessage({ type: 'success', text: 'Registration request submitted for organizer approval.' });
+    setMessage({ type: 'success', text: `Registration request submitted for organizer approval. Reference ${requestReference(result.id)}.` });
+    setLastSubmission({ id: result.id, type: 'register', teamName: teamName.trim() });
     setTeamName('');
     setPlayer1Name('');
     setPlayer1Phone('');
@@ -210,7 +249,8 @@ export function PublicRegistrationPage() {
       return;
     }
 
-    setMessage({ type: 'success', text: 'Check-in request submitted for organizer approval.' });
+    setMessage({ type: 'success', text: `Check-in request submitted for organizer approval. Reference ${requestReference(result.id)}.` });
+    setLastSubmission({ id: result.id, type: 'check_in', teamName: selectedPair.teamName });
     setPairId('');
     setCheckInCaptainName('');
     setCheckInCaptainEmail('');
@@ -251,13 +291,39 @@ export function PublicRegistrationPage() {
               onChange={(event) => {
                 setSelectedTournamentId(event.target.value);
                 setPairId('');
+                setCheckInSearch('');
                 setErrors({});
                 setMessage(null);
+                setLastSubmission(null);
               }}
               options={targetOptions}
             />
           </Card>
         )}
+
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="rounded-lg border border-white/70 bg-white/70 p-4 shadow-sm shadow-slate-950/5 backdrop-blur dark:border-slate-800 dark:bg-slate-900/70">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
+              <Trophy size={14} /> Teams
+            </div>
+            <p className="mt-2 text-2xl font-black text-slate-950 dark:text-slate-100">{pairs.length}</p>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{checkedInPairs} checked in</p>
+          </div>
+          <div className="rounded-lg border border-white/70 bg-white/70 p-4 shadow-sm shadow-slate-950/5 backdrop-blur dark:border-slate-800 dark:bg-slate-900/70">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
+              <Clock3 size={14} /> Requests
+            </div>
+            <p className="mt-2 text-2xl font-black text-slate-950 dark:text-slate-100">{localPendingRequests.length}</p>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">pending from this device</p>
+          </div>
+          <div className="rounded-lg border border-white/70 bg-white/70 p-4 shadow-sm shadow-slate-950/5 backdrop-blur dark:border-slate-800 dark:bg-slate-900/70">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
+              <ShieldCheck size={14} /> Status
+            </div>
+            <p className="mt-2 text-sm font-bold text-slate-950 dark:text-slate-100">{registrationOpen ? 'Open for registration' : 'Check-in and review'}</p>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{targetTournament.status.replace('_', ' ')}</p>
+          </div>
+        </div>
 
         <div className="grid grid-cols-2 gap-2 rounded-lg border border-white/70 bg-white/65 p-1 shadow-sm shadow-slate-950/5 backdrop-blur dark:border-slate-800 dark:bg-slate-900/70">
           <Button
@@ -267,6 +333,7 @@ export function PublicRegistrationPage() {
               setMode('register');
               setErrors({});
               setMessage(null);
+              setLastSubmission(null);
             }}
             className="w-full"
           >
@@ -279,6 +346,7 @@ export function PublicRegistrationPage() {
               setMode('check_in');
               setErrors({});
               setMessage(null);
+              setLastSubmission(null);
             }}
             className="w-full"
           >
@@ -297,6 +365,23 @@ export function PublicRegistrationPage() {
           >
             {message.type === 'success' ? <CheckCircle2 size={18} /> : <AlertCircle size={18} />}
             <span>{message.text}</span>
+          </div>
+        )}
+
+        {lastSubmission && (
+          <div className="rounded-lg border border-primary-200 bg-primary-50/75 p-4 shadow-sm shadow-primary-900/5 backdrop-blur dark:border-primary-900/60 dark:bg-primary-950/30">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <div className="flex items-center gap-2 text-sm font-bold text-primary-800 dark:text-primary-200">
+                  <ShieldCheck size={17} />
+                  {lastSubmission.type === 'register' ? 'Registration request received' : 'Check-in request received'}
+                </div>
+                <p className="mt-1 text-sm text-primary-800/80 dark:text-primary-200/80">
+                  {lastSubmission.teamName} · Reference {requestReference(lastSubmission.id)}
+                </p>
+              </div>
+              <Badge variant="info">Awaiting organizer approval</Badge>
+            </div>
           </div>
         )}
 
@@ -388,6 +473,25 @@ export function PublicRegistrationPage() {
               subtitle="The organizer will confirm arrival before the team is marked checked in."
             />
             <form className="space-y-4" onSubmit={handleCheckInSubmit}>
+              <div className="relative">
+                <Input
+                  label="Find team"
+                  aria-label="Find team"
+                  value={checkInSearch}
+                  onChange={(event) => {
+                    setCheckInSearch(event.target.value);
+                    setPairId('');
+                    setErrors((prev) => {
+                      const { pairId: _, ...rest } = prev;
+                      return rest;
+                    });
+                  }}
+                  placeholder="Search by team name"
+                  className="pl-10"
+                  disabled={pairs.length === 0}
+                />
+                <Search size={16} className="pointer-events-none absolute left-3.5 top-10 text-slate-400 dark:text-slate-500" />
+              </div>
               <Select
                 label="Team"
                 aria-label="Team"
@@ -395,14 +499,34 @@ export function PublicRegistrationPage() {
                 onChange={(event) => setPairId(event.target.value)}
                 error={errors.pairId}
                 options={[
-                  { value: '', label: pairs.length > 0 ? 'Choose team' : 'No registered teams yet' },
-                  ...pairs.map((pair) => ({
+                  { value: '', label: pairs.length === 0 ? 'No registered teams yet' : filteredPairs.length === 0 ? 'No matching teams' : 'Choose team' },
+                  ...filteredPairs.map((pair) => ({
                     value: pair.id,
                     label: pair.checkedIn ? `${pair.teamName} (checked in)` : pair.teamName,
                   })),
                 ]}
                 disabled={pairs.length === 0}
               />
+              {selectedPair && (
+                <div className={`rounded-lg border p-3 text-sm ${
+                  selectedPair.checkedIn
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200'
+                    : selectedPairPendingCheckIn
+                      ? 'border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200'
+                      : 'border-white/70 bg-white/62 text-slate-700 dark:border-slate-800 dark:bg-slate-950/30 dark:text-slate-200'
+                }`}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold">{selectedPair.teamName}</span>
+                    {selectedPair.checkedIn ? (
+                      <Badge variant="success">Already checked in</Badge>
+                    ) : selectedPairPendingCheckIn ? (
+                      <Badge variant="info">Request pending</Badge>
+                    ) : (
+                      <Badge variant="warning">Needs organizer approval</Badge>
+                    )}
+                  </div>
+                </div>
+              )}
               <div className={fieldClassName()}>
                 <Input
                   label="Captain name"
@@ -431,7 +555,7 @@ export function PublicRegistrationPage() {
                   className="w-full rounded-lg border border-white/70 bg-white/72 px-3.5 py-2.5 text-sm text-slate-950 shadow-sm shadow-slate-950/5 outline-none backdrop-blur transition-all duration-150 placeholder:text-slate-400 hover:border-primary-200 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:border-slate-700/70 dark:bg-slate-950/72 dark:text-slate-100 dark:placeholder:text-slate-500 dark:hover:border-primary-700 dark:focus:ring-primary-900/40"
                 />
               </div>
-              <Button type="submit" disabled={pairs.length === 0} loading={isSubmitting}>
+              <Button type="submit" disabled={pairs.length === 0 || !pairId || selectedPair?.checkedIn || selectedPairPendingCheckIn} loading={isSubmitting}>
                 <Send size={16} /> Submit Check-In
               </Button>
             </form>

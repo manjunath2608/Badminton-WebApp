@@ -1,6 +1,15 @@
-export const APP_VERSION = '10.0.9';
-export const BUILD_DATE = '2026-05-23';
+export const APP_VERSION = '10.1.0';
+export const BUILD_DATE = '2026-05-24';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '10.1.0',
+    date: '2026-05-24',
+    changes: [
+      'Live Operations is now an action-first command console with readiness checks, recommended next actions, and per-court start controls',
+      'Public registration and check-in now show event status, local pending request feedback, clearer confirmation references, and team search',
+      'Self-service check-in now blocks already checked-in teams and duplicate pending check-in requests from the same device',
+    ],
+  },
   {
     version: '10.0.9',
     date: '2026-05-23',

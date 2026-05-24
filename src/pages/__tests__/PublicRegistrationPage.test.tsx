@@ -145,4 +145,15 @@ describe('PublicRegistrationPage', () => {
     }));
     expect(usePairStore.getState().pairs['pair-1'].checkedIn).toBe(false);
   });
+
+  it('blocks self-service check-in when the team is already checked in', () => {
+    usePairStore.setState({ pairs: { 'pair-1': makePair({ checkedIn: true }) } });
+    renderPublicRegistrationPage();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Check in$/i }));
+    fireEvent.change(screen.getByLabelText('Team'), { target: { value: 'pair-1' } });
+
+    expect(screen.getByText(/Already checked in/i)).toBeTruthy();
+    expect((screen.getByRole('button', { name: /Submit Check-In/i }) as HTMLButtonElement).disabled).toBe(true);
+  });
 });

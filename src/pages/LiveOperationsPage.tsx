@@ -9,6 +9,7 @@ import {
   ClipboardCheck,
   Gauge,
   HeartPulse,
+  ListChecks,
   Play,
   RefreshCw,
   ShieldAlert,
@@ -71,6 +72,20 @@ function StatTile({ label, value, detail, tone }: { label: string; value: string
   );
 }
 
+function ReadinessRow({ ready, label, detail }: { ready: boolean; label: string; detail: string }) {
+  return (
+    <div className="flex items-start gap-3 rounded-lg border border-white/70 bg-white/56 p-3 shadow-sm shadow-slate-950/5 backdrop-blur dark:border-slate-800/70 dark:bg-slate-950/30">
+      <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${ready ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/35 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/35 dark:text-amber-300'}`}>
+        {ready ? <CheckCircle2 size={15} /> : <AlertTriangle size={15} />}
+      </span>
+      <div className="min-w-0">
+        <p className="text-sm font-bold text-slate-950 dark:text-slate-100">{label}</p>
+        <p className="mt-0.5 text-xs leading-5 text-slate-600 dark:text-slate-300">{detail}</p>
+      </div>
+    </div>
+  );
+}
+
 export function LiveOperationsPage() {
   const { id: tid } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -116,6 +131,29 @@ export function LiveOperationsPage() {
     const blockedIssues = healthReport.issues
       .filter((issue) => issue.severity === 'critical' || issue.severity === 'warning')
       .slice(0, 6);
+    const recommendedMatchByCourt = new Map<string, Match>();
+    const usedMatchIds = new Set<string>();
+
+    availableCourts.forEach((court) => {
+      const assignedMatch = nextPlayableMatches.find((match) => (
+        match.courtId === court.id && !usedMatchIds.has(match.id)
+      ));
+      if (assignedMatch) {
+        recommendedMatchByCourt.set(court.id, assignedMatch);
+        usedMatchIds.add(assignedMatch.id);
+      }
+    });
+
+    availableCourts.forEach((court) => {
+      if (recommendedMatchByCourt.has(court.id)) return;
+      const unassignedMatch = nextPlayableMatches.find((match) => (
+        !match.courtId && !usedMatchIds.has(match.id)
+      ));
+      if (unassignedMatch) {
+        recommendedMatchByCourt.set(court.id, unassignedMatch);
+        usedMatchIds.add(unassignedMatch.id);
+      }
+    });
 
     return {
       matches,
@@ -131,6 +169,7 @@ export function LiveOperationsPage() {
       nextPlayableMatches,
       availableCourts,
       maintenanceCourts,
+      recommendedMatchByCourt,
       healthReport,
       repairPlan,
       blockedIssues,
@@ -153,6 +192,7 @@ export function LiveOperationsPage() {
     nextPlayableMatches,
     availableCourts,
     maintenanceCourts,
+    recommendedMatchByCourt,
     healthReport,
     repairPlan,
     blockedIssues,
@@ -160,6 +200,39 @@ export function LiveOperationsPage() {
 
   const progress = matches.length > 0 ? Math.round((completedMatches / matches.length) * 100) : 0;
   const checkedInPairs = pairs.filter((pair) => pair.checkedIn).length;
+  const uncheckedPairs = pairs.length - checkedInPairs;
+  const repairableCourtCount = repairPlan.courtIdsToClear.length;
+  const nextRecommendedMatch = nextPlayableMatches[0];
+  const assignedRecommendedCourt = nextRecommendedMatch?.courtId ? courtById.get(nextRecommendedMatch.courtId) : undefined;
+  const nextRecommendedCourt = nextRecommendedMatch
+    ? (assignedRecommendedCourt?.status === 'available' ? assignedRecommendedCourt : undefined) || availableCourts[0]
+    : undefined;
+  const readiness = [
+    {
+      ready: pairs.length > 0 && uncheckedPairs === 0,
+      label: 'Teams checked in',
+      detail: pairs.length === 0 ? 'No teams are registered yet.' : `${checkedInPairs}/${pairs.length} teams are checked in.`,
+    },
+    {
+      ready: courts.length > 0 && availableCourts.length > 0,
+      label: 'Courts ready',
+      detail: courts.length === 0 ? 'No courts have been configured.' : `${availableCourts.length}/${courts.length} courts are available now.`,
+    },
+    {
+      ready: healthReport.criticalCount === 0,
+      label: 'No critical blockers',
+      detail: healthReport.criticalCount === 0 ? `${healthReport.warningCount} warning${healthReport.warningCount === 1 ? '' : 's'} to monitor.` : `${healthReport.criticalCount} critical issue${healthReport.criticalCount === 1 ? '' : 's'} need attention.`,
+    },
+    {
+      ready: liveMatches.length > 0 || nextPlayableMatches.length > 0 || (matches.length > 0 && matches.length === completedMatches),
+      label: 'Match flow prepared',
+      detail: liveMatches.length > 0
+        ? `${liveMatches.length} match${liveMatches.length === 1 ? '' : 'es'} live now.`
+        : matches.length > 0 && matches.length === completedMatches
+          ? 'All scheduled matches are complete.'
+          : `${nextPlayableMatches.length} queued match${nextPlayableMatches.length === 1 ? '' : 'es'} ready to start.`,
+    },
+  ];
 
   const handleRepairStaleCourts = () => {
     repairPlan.courtIdsToClear.forEach((courtId) => clearStaleCourtAssignment(courtId));
@@ -194,6 +267,28 @@ export function LiveOperationsPage() {
       });
     }
 
+    navigate(matchRoute(tid, match));
+  };
+
+  const startMatchOnCourt = (match: Match, court: Court) => {
+    if (!canEditScores) return;
+    if (court.status !== 'available' && court.currentMatchId !== match.id) {
+      addToast({ type: 'error', message: `${court.name} is not available` });
+      return;
+    }
+    if (court.status === 'maintenance') {
+      addToast({ type: 'error', message: `${court.name} is in maintenance` });
+      return;
+    }
+
+    assignCourt(match.id, court.id);
+    const result = startMatch(match.id);
+    if (!result.ok) {
+      addToast({ type: 'error', message: result.message });
+      return;
+    }
+
+    addToast({ type: 'success', message: `Match started on ${court.name}` });
     navigate(matchRoute(tid, match));
   };
 
@@ -232,6 +327,72 @@ export function LiveOperationsPage() {
           </>
         }
       />
+
+      <Card>
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+          <div className="rounded-lg border border-white/70 bg-white/62 p-4 shadow-sm shadow-slate-950/5 backdrop-blur dark:border-slate-800/70 dark:bg-slate-950/30">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-primary-700 dark:text-primary-300">
+              <Gauge size={15} /> Command Center
+            </div>
+            {repairableCourtCount > 0 ? (
+              <>
+                <h2 className="mt-3 text-2xl font-black text-slate-950 dark:text-slate-100">Repair stale courts first</h2>
+                <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
+                  {repairableCourtCount} court assignment{repairableCourtCount === 1 ? '' : 's'} can be safely cleared before the next match starts.
+                </p>
+                {canManageCourts && (
+                  <Button className="mt-4" variant="secondary" onClick={handleRepairStaleCourts}>
+                    <RefreshCw size={15} /> Repair court locks
+                  </Button>
+                )}
+              </>
+            ) : liveMatches.length > 0 ? (
+              <>
+                <h2 className="mt-3 text-2xl font-black text-slate-950 dark:text-slate-100">Keep live scoring moving</h2>
+                <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
+                  {liveMatches.length} match{liveMatches.length === 1 ? '' : 'es'} are live. Continue scoring before starting more courts.
+                </p>
+                <Button className="mt-4" variant="success" onClick={() => navigate(matchRoute(tid, liveMatches[0]))}>
+                  <Trophy size={15} /> Continue next live match
+                </Button>
+              </>
+            ) : nextRecommendedMatch && nextRecommendedCourt ? (
+              <>
+                <h2 className="mt-3 text-2xl font-black text-slate-950 dark:text-slate-100">Start the next match</h2>
+                <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
+                  {matchLabel(nextRecommendedMatch, pairById)} is the top queued match. {nextRecommendedCourt.name} is ready.
+                </p>
+                {canEditScores && (
+                  <Button className="mt-4" onClick={() => startMatchOnCourt(nextRecommendedMatch, nextRecommendedCourt)}>
+                    <Play size={15} /> Start recommended on {nextRecommendedCourt.name}
+                  </Button>
+                )}
+              </>
+            ) : (
+              <>
+                <h2 className="mt-3 text-2xl font-black text-slate-950 dark:text-slate-100">No immediate action</h2>
+                <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
+                  The console is waiting for matches to be generated, scheduled, or completed.
+                </p>
+                <Button className="mt-4" variant="secondary" onClick={() => navigate(`/tournament/${tid}/groups`)}>
+                  <CalendarClock size={15} /> Review match flow
+                </Button>
+              </>
+            )}
+          </div>
+
+          <div>
+            <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
+              <ListChecks size={15} /> Event Readiness
+            </div>
+            <div className="grid gap-3 md:grid-cols-2">
+              {readiness.map((item) => (
+                <ReadinessRow key={item.label} ready={item.ready} label={item.label} detail={item.detail} />
+              ))}
+            </div>
+          </div>
+        </div>
+      </Card>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <StatTile
@@ -276,6 +437,7 @@ export function LiveOperationsPage() {
                   : matches.find((match) => match.courtId === court.id && match.status === 'in_progress');
                 const statusVariant = court.status === 'available' ? 'success' : court.status === 'in_use' ? 'live' : 'warning';
                 const liveScoreLine = liveMatch ? scoreLine(liveMatch) : '';
+                const recommendedMatch = recommendedMatchByCourt.get(court.id);
 
                 return (
                   <div key={court.id} className="rounded-lg border border-slate-200/80 bg-white/62 p-4 dark:border-slate-800 dark:bg-slate-950/30">
@@ -296,6 +458,25 @@ export function LiveOperationsPage() {
                           {matchLabel(liveMatch, pairById)}
                         </div>
                         {liveScoreLine && <div className="mt-1 font-mono text-xs text-slate-600 dark:text-slate-300">{liveScoreLine}</div>}
+                      </div>
+                    ) : recommendedMatch && court.status === 'available' ? (
+                      <div className="mt-4 rounded-lg border border-sky-100 bg-sky-50/60 p-3 dark:border-sky-900/50 dark:bg-sky-950/20">
+                        <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-sky-700 dark:text-sky-300">
+                          <CalendarClock size={13} /> Next on this court
+                        </div>
+                        <div className="mt-1.5 text-sm font-semibold text-slate-950 dark:text-slate-100">
+                          {matchLabel(recommendedMatch, pairById)}
+                        </div>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <Button size="sm" variant="secondary" onClick={() => navigate(matchRoute(tid, recommendedMatch))}>
+                            Open
+                          </Button>
+                          {canEditScores && (
+                            <Button size="sm" onClick={() => startMatchOnCourt(recommendedMatch, court)}>
+                              <Play size={13} /> Start here
+                            </Button>
+                          )}
+                        </div>
                       </div>
                     ) : (
                       <div className="mt-4 rounded-lg border border-dashed border-slate-200 bg-white/50 p-3 dark:border-slate-700 dark:bg-slate-900/30">

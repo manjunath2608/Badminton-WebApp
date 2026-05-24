@@ -187,8 +187,11 @@ describe('LiveOperationsPage', () => {
     renderOperations();
 
     expect(screen.getByText('Live Event Operations')).toBeTruthy();
+    expect(screen.getByText('Command Center')).toBeTruthy();
+    expect(screen.getByText('Event Readiness')).toBeTruthy();
+    expect(screen.getByText('Next on this court')).toBeTruthy();
     expect(screen.getAllByText('Alpha vs Bravo').length).toBeGreaterThan(0);
-    expect(screen.getByText('Charlie vs Delta')).toBeTruthy();
+    expect(screen.getAllByText('Charlie vs Delta').length).toBeGreaterThan(0);
     expect(screen.getByText('Court is stuck on a non-live match')).toBeTruthy();
   });
 
