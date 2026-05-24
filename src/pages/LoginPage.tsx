@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../components/AuthContext';
 import { Button } from '../components/common/Button';
 import { Card } from '../components/common/Card';
-import shuttleSmashersLogo from '../assets/shuttle-smashers-club-logo.png';
+import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
 import badmintonBg from '../assets/badminton-bg.jpg';
 import { APP_VERSION } from '../version';
 

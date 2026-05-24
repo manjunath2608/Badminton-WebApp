@@ -10,7 +10,7 @@ import { ToastContainer } from '../components/common/Toast';
 import { NotificationBell } from '../components/NotificationBell';
 import { TournamentCardSkeleton } from '../components/common/Skeleton';
 import { EmptyState } from '../components/common/EmptyState';
-import shuttleSmashersLogo from '../assets/shuttle-smashers-club-logo.png';
+import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
 import { AppBackground } from '../components/AppBackground';
 import organizerManjunath from '../assets/organizer-manjunath.png';
 import organizerNadia from '../assets/organizer-nadia.jpg';
@@ -375,11 +375,11 @@ export function HomePage() {
 
             <div className="relative grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(300px,0.9fr)] lg:items-end">
               <div className="lg:pr-4">
-                <div className="inline-flex items-center gap-3 rounded-lg border border-primary-200/80 bg-white/70 px-3 py-2 text-[11px] font-semibold uppercase text-primary-700 shadow-sm shadow-slate-950/5 backdrop-blur dark:border-primary-800/60 dark:bg-primary-900/25 dark:text-primary-300">
+                <div className="flex items-center gap-3 text-[11px] font-semibold uppercase text-primary-700 dark:text-primary-300">
                   <img
                     src={shuttleSmashersLogo}
                     alt=""
-                    className="h-9 w-9 rounded-full border border-white/70 bg-slate-950 object-cover shadow-sm dark:border-slate-700"
+                    className="h-14 w-14 rounded-full object-cover shadow-md shadow-slate-950/15 ring-1 ring-white/80 dark:ring-slate-700/70"
                   />
                   <span>Shuttle Smashers Club</span>
                 </div>
