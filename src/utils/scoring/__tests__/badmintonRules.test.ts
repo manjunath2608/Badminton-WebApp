@@ -47,6 +47,13 @@ describe('validateSetScore', () => {
     expect(validateSetScore(30, 29, defaultSettings).valid).toBe(true);
   });
 
+  it('uses custom deuce caps from tournament settings', () => {
+    const cappedAt25: TournamentSettings = { ...defaultSettings, deuceCap: 25 };
+    expect(validateSetScore(25, 24, cappedAt25).valid).toBe(true);
+    expect(validateSetScore(26, 24, cappedAt25).valid).toBe(false);
+    expect(isSetComplete({ pair1Points: 25, pair2Points: 24, isComplete: false }, cappedAt25)).toBe(true);
+  });
+
   it('rejects scores above cap', () => {
     expect(validateSetScore(31, 29, defaultSettings).valid).toBe(false);
   });

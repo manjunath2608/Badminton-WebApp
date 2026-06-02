@@ -150,6 +150,85 @@ describe('tournamentStore', () => {
     expect(copyChildren.map(child => child.categoryLabel)).toEqual(["Men's Doubles", 'Mixed Doubles']);
   });
 
+  it('creates Tourny Style child lanes with category-specific rules, courts, and time windows', () => {
+    const categories = [
+      {
+        id: 'cat-wd',
+        name: "Women's Doubles",
+        isActive: true,
+        startTime: '10:00',
+        endTime: '13:00',
+        format: 'pool_to_bracket' as const,
+        numberOfCourts: 1,
+        courtNames: ['Court 1'],
+        settings: {
+          pointsPerSet: 21,
+          numberOfSets: 2,
+          allowMatchDraws: true,
+          deuceRule: 'standard' as const,
+          deuceCap: 25,
+          numberOfGroups: 1,
+          pairsAdvancingPerGroup: 2,
+          knockoutFormat: 'bracket' as const,
+          knockoutSettings: {
+            pointsPerSet: 21,
+            numberOfSets: 3,
+            deuceRule: 'standard' as const,
+            deuceCap: 25,
+          },
+        },
+      },
+      {
+        id: 'cat-md',
+        name: "Men's Doubles",
+        isActive: true,
+        format: 'pool_to_bracket' as const,
+        numberOfCourts: 4,
+        settings: {
+          pointsPerSet: 15,
+          numberOfSets: 2,
+          allowMatchDraws: true,
+          deuceRule: 'standard' as const,
+          deuceCap: 21,
+          numberOfGroups: 3,
+          pairsAdvancingPerGroup: 1,
+        },
+      },
+    ];
+    const parentId = useTournamentStore.getState().createTournament({
+      name: 'Summer Open',
+      date: '2026-06-07',
+      startsAt: '2026-06-07T09:00:00',
+      endsAt: '2026-06-07T17:00:00',
+      venue: 'Main Hall',
+      numberOfCourts: 5,
+      eventMode: 'tourny_style',
+      format: 'pool_to_bracket',
+      settings: { pointsPerSet: 21, numberOfSets: 3, deuceRule: 'standard', pairsAdvancingPerGroup: 1, thirdPlacePlayoff: true },
+    });
+
+    useTournamentStore.getState().createChildTournaments(parentId, categories);
+    const children = useTournamentStore.getState().getChildTournaments(parentId);
+    const wd = children.find(child => child.categoryId === 'cat-wd');
+    const md = children.find(child => child.categoryId === 'cat-md');
+
+    expect(wd?.startsAt).toBe('2026-06-07T10:00:00');
+    expect(wd?.endsAt).toBe('2026-06-07T13:00:00');
+    expect(wd?.numberOfCourts).toBe(1);
+    expect(wd?.settings.pointsPerSet).toBe(21);
+    expect(wd?.settings.numberOfSets).toBe(2);
+    expect(wd?.settings.deuceCap).toBe(25);
+    expect(wd?.settings.numberOfGroups).toBe(1);
+    expect(wd?.settings.pairsAdvancingPerGroup).toBe(2);
+    expect(wd?.settings.knockoutSettings?.numberOfSets).toBe(3);
+
+    expect(md?.numberOfCourts).toBe(4);
+    expect(md?.settings.pointsPerSet).toBe(15);
+    expect(md?.settings.numberOfSets).toBe(2);
+    expect(md?.settings.deuceCap).toBe(21);
+    expect(md?.settings.numberOfGroups).toBe(3);
+  });
+
   it('returns null when duplicating non-existent tournament', () => {
     const result = useTournamentStore.getState().duplicateTournament('nonexistent', 'Copy');
     expect(result).toBeNull();

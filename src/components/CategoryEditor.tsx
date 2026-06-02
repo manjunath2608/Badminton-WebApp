@@ -16,12 +16,17 @@ import {
   UsersRound,
   type LucideIcon,
 } from 'lucide-react';
-import { CategoryConfig, SkillTier } from '../types';
+import { CategoryConfig, DeuceRule, FORMAT_META, KnockoutFormat, SELECTABLE_TOURNAMENT_FORMATS, SkillTier, TournamentFormat, TournamentSettings } from '../types';
 import { CATEGORY_QUICK_ADD, formatSkillTier, makeCategoryId } from '../types/category';
+import { formatUsesGroupQualifiers, formatUsesGroups, formatUsesKnockoutSettings } from '../utils/tournamentFormats';
 
 interface Props {
   categories: CategoryConfig[];
   onChange: (next: CategoryConfig[]) => void;
+  defaultFormat?: TournamentFormat;
+  defaultSettings?: TournamentSettings;
+  defaultCourtCount?: number;
+  defaultCourtNames?: string[];
 }
 
 type TierOption = {
@@ -120,10 +125,62 @@ const editableCategoryName = (category: CategoryConfig) => (category.name ?? cat
 
 const getTier = (tier?: SkillTier) => TIERS.find(option => option.value === (tier || '')) || TIERS[0];
 
-export function CategoryEditor({ categories, onChange }: Props) {
+const FALLBACK_SETTINGS: TournamentSettings = {
+  pointsPerSet: 21,
+  numberOfSets: 3,
+  deuceRule: 'standard',
+  pairsAdvancingPerGroup: 1,
+  thirdPlacePlayoff: true,
+  numberOfGroups: 0,
+  knockoutFormat: 'bracket',
+};
+
+const controlClass = 'min-h-10 w-full rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 text-sm font-semibold text-slate-900 outline-none transition-all hover:border-slate-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-100 dark:hover:border-slate-500 dark:focus:ring-primary-900/40';
+const miniLabel = 'block text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400';
+
+function cloneSettings(settings: TournamentSettings): TournamentSettings {
+  return {
+    ...settings,
+    ...(settings.knockoutSettings ? { knockoutSettings: { ...settings.knockoutSettings } } : {}),
+  };
+}
+
+function resolveCategorySettings(category: CategoryConfig, fallback: TournamentSettings): TournamentSettings {
+  const rules = category.settings || {};
+  const knockout = rules.knockoutSettings || fallback.knockoutSettings;
+  return {
+    ...fallback,
+    ...rules,
+    knockoutSettings: knockout ? {
+      pointsPerSet: knockout.pointsPerSet || fallback.knockoutSettings?.pointsPerSet || fallback.pointsPerSet,
+      numberOfSets: knockout.numberOfSets || fallback.knockoutSettings?.numberOfSets || 1,
+      deuceRule: knockout.deuceRule || fallback.knockoutSettings?.deuceRule || 'standard',
+      ...(knockout.deuceCap || fallback.knockoutSettings?.deuceCap ? { deuceCap: knockout.deuceCap || fallback.knockoutSettings?.deuceCap } : {}),
+      ...(knockout.killGamePoints || fallback.knockoutSettings?.killGamePoints ? { killGamePoints: knockout.killGamePoints || fallback.knockoutSettings?.killGamePoints } : {}),
+    } : undefined,
+  };
+}
+
+function parseCourtNames(value: string): string[] {
+  return value.split(/[\n,]/).map((name) => name.trim()).filter(Boolean);
+}
+
+function deuceCapOptions(target: number) {
+  return [15, 21, 25, 30].filter((cap) => cap >= target);
+}
+
+export function CategoryEditor({
+  categories,
+  onChange,
+  defaultFormat = 'pool_to_bracket',
+  defaultSettings = FALLBACK_SETTINGS,
+  defaultCourtCount = 2,
+  defaultCourtNames = [],
+}: Props) {
   const [newName, setNewName] = useState('');
   const [newTier, setNewTier] = useState<SkillTier | ''>('');
   const [addMessage, setAddMessage] = useState('');
+  const fallbackSettings = defaultSettings || FALLBACK_SETTINGS;
 
   const names = useMemo(() => categories.map(category => normalizeName(editableCategoryName(category))), [categories]);
   const nameCounts = useMemo(
@@ -151,6 +208,10 @@ export function CategoryEditor({ categories, onChange }: Props) {
           id: makeCategoryId(),
           name: item.name,
           isActive: true,
+          format: defaultFormat,
+          numberOfCourts: defaultCourtCount,
+          courtNames: defaultCourtNames.slice(0, defaultCourtCount),
+          settings: cloneSettings(fallbackSettings),
           ...(item.skillTier ? { skillTier: item.skillTier } : {}),
         };
       });
@@ -182,6 +243,10 @@ export function CategoryEditor({ categories, onChange }: Props) {
       id: makeCategoryId(),
       name: finalName,
       isActive: true,
+      format: defaultFormat,
+      numberOfCourts: defaultCourtCount,
+      courtNames: defaultCourtNames.slice(0, defaultCourtCount),
+      settings: cloneSettings(fallbackSettings),
       ...(resolvedTier ? { skillTier: resolvedTier as SkillTier } : {}),
     };
 
@@ -195,6 +260,28 @@ export function CategoryEditor({ categories, onChange }: Props) {
   const handleRename = (id: string, name: string) => onChange(categories.map(category => category.id === id ? { ...category, name } : category));
   const handleTier = (id: string, tier: SkillTier | '') => onChange(categories.map(category => category.id === id ? { ...category, skillTier: tier ? (tier as SkillTier) : undefined } : category));
   const handleStartTime = (id: string, startTime: string) => onChange(categories.map(category => category.id === id ? { ...category, startTime: startTime || undefined } : category));
+  const handleEndTime = (id: string, endTime: string) => onChange(categories.map(category => category.id === id ? { ...category, endTime: endTime || undefined } : category));
+  const handleCategoryPatch = (id: string, patch: Partial<CategoryConfig>) => onChange(categories.map(category => category.id === id ? { ...category, ...patch } : category));
+  const handleSettingsPatch = (id: string, patch: Partial<TournamentSettings>) => onChange(categories.map(category => {
+    if (category.id !== id) return category;
+    return { ...category, settings: { ...resolveCategorySettings(category, fallbackSettings), ...patch } };
+  }));
+  const handleKnockoutSettingsPatch = (id: string, patch: Partial<NonNullable<TournamentSettings['knockoutSettings']>>) => onChange(categories.map(category => {
+    if (category.id !== id) return category;
+    const settings = resolveCategorySettings(category, fallbackSettings);
+    const currentKnockout = settings.knockoutSettings || {
+      pointsPerSet: settings.pointsPerSet,
+      numberOfSets: 1,
+      deuceRule: 'standard' as DeuceRule,
+    };
+    return {
+      ...category,
+      settings: {
+        ...settings,
+        knockoutSettings: { ...currentKnockout, ...patch },
+      },
+    };
+  }));
   const handleToggle = (id: string) => onChange(categories.map(category => category.id === id ? { ...category, isActive: !category.isActive } : category));
   const handleMove = (index: number, direction: -1 | 1) => {
     const nextIndex = index + direction;
@@ -364,6 +451,18 @@ export function CategoryEditor({ categories, onChange }: Props) {
               const normalized = normalizeName(rawName);
               const duplicate = !!normalized && nameCounts[normalized] > 1;
               const tier = getTier(cat.skillTier);
+              const categoryFormat = cat.format || defaultFormat;
+              const categorySettings = resolveCategorySettings(cat, fallbackSettings);
+              const categoryCourtCount = cat.numberOfCourts || defaultCourtCount;
+              const categoryCourtNames = cat.courtNames?.length ? cat.courtNames.join(', ') : defaultCourtNames.slice(0, categoryCourtCount).join(', ');
+              const categoryUsesGroups = formatUsesGroups(categoryFormat);
+              const categoryUsesAdvancers = formatUsesGroupQualifiers(categoryFormat);
+              const categoryUsesKnockout = formatUsesKnockoutSettings(categoryFormat);
+              const knockoutSettings = categorySettings.knockoutSettings || {
+                pointsPerSet: categorySettings.pointsPerSet,
+                numberOfSets: 1,
+                deuceRule: 'standard' as DeuceRule,
+              };
 
               return (
                 <article
@@ -425,19 +524,34 @@ export function CategoryEditor({ categories, onChange }: Props) {
                           {duplicate ? 'This name is already used.' : 'Category name is required.'}
                         </p>
                       )}
-                      <label className="mt-3 flex max-w-[12rem] flex-col gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                        <span className="inline-flex items-center gap-1.5">
-                          <Clock size={13} />
-                          Start time
-                        </span>
-                        <input
-                          type="time"
-                          value={cat.startTime || ''}
-                          onChange={(e) => handleStartTime(cat.id, e.target.value)}
-                          className="min-h-10 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 text-sm font-semibold text-slate-900 outline-none transition-all hover:border-slate-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-100 dark:hover:border-slate-500 dark:focus:ring-primary-900/40"
-                          aria-label={`${name} start time`}
-                        />
-                      </label>
+                      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                        <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                          <span className="inline-flex items-center gap-1.5">
+                            <Clock size={13} />
+                            Start time
+                          </span>
+                          <input
+                            type="time"
+                            value={cat.startTime || ''}
+                            onChange={(e) => handleStartTime(cat.id, e.target.value)}
+                            className="min-h-10 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 text-sm font-semibold text-slate-900 outline-none transition-all hover:border-slate-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-100 dark:hover:border-slate-500 dark:focus:ring-primary-900/40"
+                            aria-label={`${name} start time`}
+                          />
+                        </label>
+                        <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                          <span className="inline-flex items-center gap-1.5">
+                            <Clock size={13} />
+                            End time
+                          </span>
+                          <input
+                            type="time"
+                            value={cat.endTime || ''}
+                            onChange={(e) => handleEndTime(cat.id, e.target.value)}
+                            className="min-h-10 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 text-sm font-semibold text-slate-900 outline-none transition-all hover:border-slate-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-100 dark:hover:border-slate-500 dark:focus:ring-primary-900/40"
+                            aria-label={`${name} end time`}
+                          />
+                        </label>
+                      </div>
                     </div>
 
                     <div className="flex shrink-0 items-center gap-1">
@@ -491,6 +605,236 @@ export function CategoryEditor({ categories, onChange }: Props) {
                         </button>
                       );
                     })}
+                  </div>
+
+                  <div className="mt-4 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-700/70 dark:bg-slate-950/35">
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-[11px] font-black uppercase tracking-[0.14em] text-primary-700 dark:text-primary-300">Category Rules</p>
+                        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                          {FORMAT_META[categoryFormat]?.label || 'Pool Play'} · {categorySettings.pointsPerSet} pts · {categoryCourtCount} court{categoryCourtCount === 1 ? '' : 's'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="grid gap-3 md:grid-cols-3">
+                      <label>
+                        <span className={miniLabel}>Format</span>
+                        <select
+                          value={categoryFormat}
+                          onChange={(e) => {
+                            const nextFormat = e.target.value as TournamentFormat;
+                            const patch: Partial<CategoryConfig> = { format: nextFormat };
+                            const settingsPatch: Partial<TournamentSettings> = {};
+                            if (!formatUsesGroups(nextFormat)) settingsPatch.numberOfGroups = 0;
+                            if (!formatUsesGroupQualifiers(nextFormat)) settingsPatch.pairsAdvancingPerGroup = 1;
+                            handleCategoryPatch(cat.id, {
+                              ...patch,
+                              settings: { ...categorySettings, ...settingsPatch },
+                            });
+                          }}
+                          className={`${controlClass} mt-1.5`}
+                        >
+                          {SELECTABLE_TOURNAMENT_FORMATS.map((option) => (
+                            <option key={option} value={option}>{FORMAT_META[option].label}</option>
+                          ))}
+                        </select>
+                      </label>
+
+                      <label>
+                        <span className={miniLabel}>Courts</span>
+                        <input
+                          type="number"
+                          min="1"
+                          max="12"
+                          value={categoryCourtCount}
+                          onChange={(e) => {
+                            const nextCount = Math.max(1, parseInt(e.target.value) || 1);
+                            handleCategoryPatch(cat.id, {
+                              numberOfCourts: nextCount,
+                              courtNames: (cat.courtNames?.length ? cat.courtNames : defaultCourtNames).slice(0, nextCount),
+                            });
+                          }}
+                          className={`${controlClass} mt-1.5`}
+                        />
+                      </label>
+
+                      <label>
+                        <span className={miniLabel}>Court names</span>
+                        <input
+                          value={categoryCourtNames}
+                          onChange={(e) => handleCategoryPatch(cat.id, { courtNames: parseCourtNames(e.target.value) })}
+                          placeholder="Court 1, Court 2"
+                          className={`${controlClass} mt-1.5`}
+                        />
+                      </label>
+
+                      <label>
+                        <span className={miniLabel}>Group points</span>
+                        <select
+                          value={categorySettings.pointsPerSet}
+                          onChange={(e) => handleSettingsPatch(cat.id, { pointsPerSet: parseInt(e.target.value) || 21 })}
+                          className={`${controlClass} mt-1.5`}
+                        >
+                          {[11, 15, 21].map((points) => <option key={points} value={points}>{points} points</option>)}
+                        </select>
+                      </label>
+
+                      <label>
+                        <span className={miniLabel}>Group sets</span>
+                        <select
+                          value={categorySettings.numberOfSets}
+                          onChange={(e) => {
+                            const nextSets = parseInt(e.target.value) || 1;
+                            handleSettingsPatch(cat.id, {
+                              numberOfSets: nextSets,
+                              allowMatchDraws: nextSets === 2 ? (categorySettings.numberOfSets === 2 ? !!categorySettings.allowMatchDraws : true) : false,
+                              ...(nextSets === 2 && !categorySettings.allowMatchDraws ? { killGamePoints: categorySettings.killGamePoints || 3 } : {}),
+                            });
+                          }}
+                          className={`${controlClass} mt-1.5`}
+                        >
+                          <option value={1}>Single set</option>
+                          <option value={2}>2 games</option>
+                          <option value={3}>Best of 3</option>
+                          <option value={5}>Best of 5</option>
+                        </select>
+                      </label>
+
+                      {categorySettings.numberOfSets === 2 && (
+                        <label>
+                          <span className={miniLabel}>2-game result</span>
+                          <select
+                            value={categorySettings.allowMatchDraws ? 'draw' : 'tiebreaker'}
+                            onChange={(e) => handleSettingsPatch(cat.id, {
+                              allowMatchDraws: e.target.value === 'draw',
+                              killGamePoints: e.target.value === 'draw' ? undefined : categorySettings.killGamePoints || 3,
+                            })}
+                            className={`${controlClass} mt-1.5`}
+                          >
+                            <option value="draw">No third set</option>
+                            <option value="tiebreaker">Short tiebreaker</option>
+                          </select>
+                        </label>
+                      )}
+
+                      <label>
+                        <span className={miniLabel}>Group deuce</span>
+                        <select
+                          value={categorySettings.deuceRule}
+                          onChange={(e) => handleSettingsPatch(cat.id, { deuceRule: e.target.value as DeuceRule })}
+                          className={`${controlClass} mt-1.5`}
+                        >
+                          <option value="standard">Deuce on</option>
+                          <option value="no_deuce">No deuce</option>
+                        </select>
+                      </label>
+
+                      {categorySettings.deuceRule === 'standard' && (
+                        <label>
+                          <span className={miniLabel}>Group cap</span>
+                          <select
+                            value={categorySettings.deuceCap || ''}
+                            onChange={(e) => handleSettingsPatch(cat.id, { deuceCap: e.target.value ? parseInt(e.target.value) : undefined })}
+                            className={`${controlClass} mt-1.5`}
+                          >
+                            <option value="">Default cap</option>
+                            {deuceCapOptions(categorySettings.pointsPerSet).map((cap) => <option key={cap} value={cap}>Until {cap}</option>)}
+                          </select>
+                        </label>
+                      )}
+
+                      {categoryUsesGroups && (
+                        <label>
+                          <span className={miniLabel}>Groups</span>
+                          <select
+                            value={categorySettings.numberOfGroups || 0}
+                            onChange={(e) => handleSettingsPatch(cat.id, { numberOfGroups: parseInt(e.target.value) || 0 })}
+                            className={`${controlClass} mt-1.5`}
+                          >
+                            <option value={0}>Auto groups</option>
+                            {[1, 2, 3, 4, 5, 6].map((count) => <option key={count} value={count}>{count} group{count === 1 ? '' : 's'}</option>)}
+                          </select>
+                        </label>
+                      )}
+
+                      {categoryUsesAdvancers && (
+                        <label>
+                          <span className={miniLabel}>Advance</span>
+                          <select
+                            value={categorySettings.pairsAdvancingPerGroup || 1}
+                            onChange={(e) => handleSettingsPatch(cat.id, { pairsAdvancingPerGroup: parseInt(e.target.value) || 1 })}
+                            className={`${controlClass} mt-1.5`}
+                          >
+                            <option value={1}>1 per group</option>
+                            <option value={2}>2 per group</option>
+                          </select>
+                        </label>
+                      )}
+
+                      {categoryUsesKnockout && (
+                        <>
+                          <label>
+                            <span className={miniLabel}>Finals type</span>
+                            <select
+                              value={categorySettings.knockoutFormat || 'bracket'}
+                              onChange={(e) => handleSettingsPatch(cat.id, { knockoutFormat: e.target.value as KnockoutFormat })}
+                              className={`${controlClass} mt-1.5`}
+                            >
+                              <option value="bracket">Bracket final</option>
+                              <option value="round_robin_points">Final pool</option>
+                            </select>
+                          </label>
+                          <label>
+                            <span className={miniLabel}>Finals points</span>
+                            <select
+                              value={knockoutSettings.pointsPerSet}
+                              onChange={(e) => handleKnockoutSettingsPatch(cat.id, { pointsPerSet: parseInt(e.target.value) || 21 })}
+                              className={`${controlClass} mt-1.5`}
+                            >
+                              {[11, 15, 21].map((points) => <option key={points} value={points}>{points} points</option>)}
+                            </select>
+                          </label>
+                          <label>
+                            <span className={miniLabel}>Finals sets</span>
+                            <select
+                              value={knockoutSettings.numberOfSets}
+                              onChange={(e) => handleKnockoutSettingsPatch(cat.id, { numberOfSets: parseInt(e.target.value) || 1 })}
+                              className={`${controlClass} mt-1.5`}
+                            >
+                              <option value={1}>Single set</option>
+                              <option value={2}>Best of 2 + tiebreaker</option>
+                              <option value={3}>Best of 3</option>
+                              <option value={5}>Best of 5</option>
+                            </select>
+                          </label>
+                          <label>
+                            <span className={miniLabel}>Finals deuce</span>
+                            <select
+                              value={knockoutSettings.deuceRule}
+                              onChange={(e) => handleKnockoutSettingsPatch(cat.id, { deuceRule: e.target.value as DeuceRule })}
+                              className={`${controlClass} mt-1.5`}
+                            >
+                              <option value="standard">Deuce on</option>
+                              <option value="no_deuce">No deuce</option>
+                            </select>
+                          </label>
+                          {knockoutSettings.deuceRule === 'standard' && (
+                            <label>
+                              <span className={miniLabel}>Finals cap</span>
+                              <select
+                                value={knockoutSettings.deuceCap || ''}
+                                onChange={(e) => handleKnockoutSettingsPatch(cat.id, { deuceCap: e.target.value ? parseInt(e.target.value) : undefined })}
+                                className={`${controlClass} mt-1.5`}
+                              >
+                                <option value="">Default cap</option>
+                                {deuceCapOptions(knockoutSettings.pointsPerSet).map((cap) => <option key={cap} value={cap}>Until {cap}</option>)}
+                              </select>
+                            </label>
+                          )}
+                        </>
+                      )}
+                    </div>
                   </div>
                 </article>
               );

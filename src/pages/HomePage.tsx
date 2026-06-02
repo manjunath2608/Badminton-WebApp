@@ -22,7 +22,7 @@ import { useToastStore } from '../stores/toastStore';
 import { useAuth } from '../components/AuthContext';
 import { usePermissions } from '../hooks/usePermissions';
 import { APP_VERSION } from '../version';
-import { TournamentStatus, EventMode, TournamentFormat, FORMAT_META, SELECTABLE_TOURNAMENT_FORMATS, DeuceRule, KnockoutFormat, CategoryConfig } from '../types';
+import { TournamentStatus, EventMode, TournamentFormat, FORMAT_META, SELECTABLE_TOURNAMENT_FORMATS, DeuceRule, KnockoutFormat, CategoryConfig, TournamentSettings } from '../types';
 import { useSyncStatus } from '../components/FirebaseSyncProvider';
 import { VenueSearch } from '../components/VenueSearch';
 import { CategoryEditor } from '../components/CategoryEditor';
@@ -304,6 +304,17 @@ export function HomePage() {
   const createCourtCount = Math.max(1, parseInt(courtCount) || 1);
   const createCourtNames = buildCourtNames(createCourtCount, courtNamesInput);
   const createShowKillGame = numberOfSets === '2' && !allowMatchDraws;
+  const categoryDefaultSettings: TournamentSettings = {
+    pointsPerSet: parseInt(pointsPerSet) || 21,
+    numberOfSets: parseInt(numberOfSets) || 3,
+    deuceRule,
+    allowMatchDraws: numberOfSets === '2' ? allowMatchDraws : false,
+    pairsAdvancingPerGroup: formatUsesGroupQualifiers ? parseInt(pairsAdvancing) || 1 : 1,
+    thirdPlacePlayoff: true,
+    numberOfGroups: formatUsesGroups ? parseInt(numberOfGroups) || 0 : 0,
+    ...(createShowKillGame ? { killGamePoints: parseInt(killGamePoints) || 3 } : {}),
+    knockoutFormat: formatUsesKnockout ? knockoutFormat : 'bracket',
+  };
   const startsAtDraft = `${startDate}T${startTime}:00`;
   const endsAtDraft = `${endDate}T${endTime || '17:00'}:00`;
   const draftSchedule = formatDateRange(startsAtDraft, endsAtDraft, startDate) || formatDate(startDate);
@@ -783,7 +794,14 @@ export function HomePage() {
                         </span>
                       </div>
                       <div className="mt-4">
-                        <CategoryEditor categories={categories} onChange={setCategories} />
+                        <CategoryEditor
+                          categories={categories}
+                          onChange={setCategories}
+                          defaultFormat={format}
+                          defaultSettings={categoryDefaultSettings}
+                          defaultCourtCount={createCourtCount}
+                          defaultCourtNames={createCourtNames}
+                        />
                       </div>
                     </div>
                   )}

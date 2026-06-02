@@ -10,6 +10,64 @@ function categoryStartsAt(parent: Tournament, category: CategoryConfig): string 
   return `${datePart}T${category.startTime}:00`;
 }
 
+function categoryEndsAt(parent: Tournament, category: CategoryConfig): string | undefined {
+  if (!category.endTime) return parent.endsAt;
+  const datePart = (parent.startsAt || parent.date || new Date().toISOString()).split('T')[0];
+  return `${datePart}T${category.endTime}:00`;
+}
+
+function positiveNumber(value: number | undefined, fallback: number): number {
+  return value && value > 0 ? value : fallback;
+}
+
+function categoryCourtCount(parent: Tournament, category?: CategoryConfig): number {
+  return positiveNumber(category?.numberOfCourts, parent.numberOfCourts);
+}
+
+function categoryFormat(parent: Tournament, category?: CategoryConfig): TournamentFormat | undefined {
+  return category?.format || parent.format;
+}
+
+function categorySettings(parent: Tournament, category?: CategoryConfig): TournamentSettings {
+  const parentSettings = parent.settings;
+  const categoryRules = category?.settings;
+  const numberOfSets = positiveNumber(categoryRules?.numberOfSets, parentSettings.numberOfSets);
+  const deuceRule = categoryRules?.deuceRule || parentSettings.deuceRule;
+  const allowMatchDraws = numberOfSets === 2
+    ? categoryRules?.allowMatchDraws ?? parentSettings.allowMatchDraws ?? false
+    : false;
+  const killGamePoints = numberOfSets === 2 && !allowMatchDraws
+    ? positiveNumber(categoryRules?.killGamePoints, parentSettings.killGamePoints || 3)
+    : categoryRules?.killGamePoints ?? parentSettings.killGamePoints;
+  const parentKnockout = parentSettings.knockoutSettings;
+  const categoryKnockout = categoryRules?.knockoutSettings;
+  const hasKnockoutSettings = !!parentKnockout || !!categoryKnockout;
+
+  return {
+    pointsPerSet: positiveNumber(categoryRules?.pointsPerSet, parentSettings.pointsPerSet),
+    numberOfSets,
+    deuceRule,
+    ...(deuceRule === 'standard' && (categoryRules?.deuceCap || parentSettings.deuceCap)
+      ? { deuceCap: categoryRules?.deuceCap || parentSettings.deuceCap }
+      : {}),
+    allowMatchDraws,
+    pairsAdvancingPerGroup: positiveNumber(categoryRules?.pairsAdvancingPerGroup, parentSettings.pairsAdvancingPerGroup || 1),
+    thirdPlacePlayoff: categoryRules?.thirdPlacePlayoff ?? parentSettings.thirdPlacePlayoff ?? true,
+    numberOfGroups: categoryRules?.numberOfGroups ?? parentSettings.numberOfGroups ?? 0,
+    ...(killGamePoints ? { killGamePoints } : {}),
+    knockoutFormat: categoryRules?.knockoutFormat || parentSettings.knockoutFormat || 'bracket',
+    ...(hasKnockoutSettings ? {
+      knockoutSettings: {
+        pointsPerSet: positiveNumber(categoryKnockout?.pointsPerSet, parentKnockout?.pointsPerSet || parentSettings.pointsPerSet),
+        numberOfSets: positiveNumber(categoryKnockout?.numberOfSets, parentKnockout?.numberOfSets || 1),
+        deuceRule: categoryKnockout?.deuceRule || parentKnockout?.deuceRule || 'standard',
+        ...((categoryKnockout?.deuceCap || parentKnockout?.deuceCap) ? { deuceCap: categoryKnockout?.deuceCap || parentKnockout?.deuceCap } : {}),
+        ...((categoryKnockout?.killGamePoints || parentKnockout?.killGamePoints) ? { killGamePoints: categoryKnockout?.killGamePoints || parentKnockout?.killGamePoints } : {}),
+      },
+    } : {}),
+  };
+}
+
 interface TournamentState {
   tournaments: Record<string, Tournament>;
   activeTournamentId: string | null;
@@ -164,13 +222,13 @@ export const useTournamentStore = create<TournamentState>()(
             name: `${parent.name} — ${label}`,
             date: parent.date,
             startsAt: categoryStartsAt(parent, cat),
-            endsAt: parent.endsAt,
+            endsAt: categoryEndsAt(parent, cat),
             venue: parent.venue,
-            numberOfCourts: parent.numberOfCourts,
+            numberOfCourts: categoryCourtCount(parent, cat),
             tournamentType: parent.tournamentType,
-            format: parent.format,
+            format: categoryFormat(parent, cat),
             status: 'registration',
-            settings: { ...parent.settings },
+            settings: categorySettings(parent, cat),
             createdAt: now,
             updatedAt: now,
             parentTournamentId: parentId,
@@ -214,13 +272,13 @@ export const useTournamentStore = create<TournamentState>()(
             if (child) {
               updated[childId] = {
                 ...child,
-                settings: { ...parent.settings },
+                settings: categorySettings(parent, category),
                 venue: parent.venue,
                 date: parent.date,
                 startsAt: category ? categoryStartsAt(parent, category) : parent.startsAt,
-                endsAt: parent.endsAt,
-                format: parent.format,
-                numberOfCourts: parent.numberOfCourts,
+                endsAt: category ? categoryEndsAt(parent, category) : parent.endsAt,
+                format: categoryFormat(parent, category),
+                numberOfCourts: categoryCourtCount(parent, category),
                 updatedAt: now,
               };
             }

@@ -288,6 +288,7 @@ export function CategoryRegistrationView({ tournament }: Props) {
           pairs={pairs}
           canManageTeams={canManageTeams}
           title={`${activeChild.categoryLabel || activeChild.name} Requests`}
+          publicRegistrationTournamentId={tournament.id}
         />
       )}
 

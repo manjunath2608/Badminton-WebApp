@@ -1,17 +1,28 @@
 // ── Tourny Style: Categories are now user-named (free-form) ──
 // Skill tier is an optional cosmetic tag (color / badge), not a structural axis.
 
+import type { TournamentFormat, TournamentSettings } from './tournament';
+
 export type SkillTier = 'starter' | 'beginner_plus' | 'intermediate' | 'open';
 
 // Legacy event-type axis kept for back-compat reads only — not used in new flow.
 export type EventType = 'mens_doubles' | 'mixed_doubles' | 'womens_doubles';
+
+export type CategoryTournamentSettings = Partial<Omit<TournamentSettings, 'knockoutSettings'>> & {
+  knockoutSettings?: Partial<NonNullable<TournamentSettings['knockoutSettings']>>;
+};
 
 export interface CategoryConfig {
   id: string;             // unique (uuid-ish or namespaced legacy id)
   name?: string;          // user-named, e.g. "Mixed Doubles", "Men's A" (preferred)
   skillTier?: SkillTier;  // optional cosmetic tag
   startTime?: string;     // optional category start time (HH:mm) for Tourny Style schedules
+  endTime?: string;       // optional category end time (HH:mm) for Tourny Style schedules
   isActive: boolean;
+  format?: TournamentFormat;
+  numberOfCourts?: number;
+  courtNames?: string[];
+  settings?: CategoryTournamentSettings;
 
   // ── Legacy fields (read-only; v7.0–v7.2 tournaments) ──
   eventType?: EventType;

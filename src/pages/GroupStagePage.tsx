@@ -69,7 +69,6 @@ export function GroupStagePage() {
   const { id: tid } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const tournament = useTournamentStore((s) => tid ? s.tournaments[tid] : undefined);
-  const parentTournament = useTournamentStore((s) => tournament?.parentTournamentId ? s.tournaments[tournament.parentTournamentId] : undefined);
   const setStatus = useTournamentStore((s) => s.setTournamentStatus);
   const { getGroupsByTournament, createGroups, updateGroupCourt } = useGroupStore();
   const addGroups = useGroupStore((s) => s.addGroups);
@@ -105,7 +104,7 @@ export function GroupStagePage() {
 
   // Active set index for swipe scoring (0-based)
   const [activeSetIndex, setActiveSetIndex] = useState(0);
-  const rawSettings = parentTournament?.settings ?? tournament?.settings;
+  const rawSettings = tournament?.settings;
 
   const incrementScore = useCallback((setIdx: number, pairSide: 'pair1' | 'pair2', delta: number) => {
     setSets((prev) => {
@@ -140,7 +139,7 @@ export function GroupStagePage() {
   });
 
   const baseSettings = rawSettings ?? DEFAULT_GROUP_SETTINGS;
-  const effectiveSettings = parentTournament?.settings ?? baseSettings;
+  const effectiveSettings = baseSettings;
 
   const getDesiredGroupCount = (pairCount: number) => {
     return getBalancedGroupCount(pairCount, effectiveSettings.numberOfGroups || 0);

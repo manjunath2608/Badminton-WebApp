@@ -184,7 +184,6 @@ function FinalPoolMatchCard({
 
 export function KnockoutRoundRobinView({ tournamentId }: Props) {
   const tournament = useTournamentStore((s) => s.tournaments[tournamentId]);
-  const parentTournament = useTournamentStore((s) => tournament?.parentTournamentId ? s.tournaments[tournament.parentTournamentId] : undefined);
   const setTournamentStatus = useTournamentStore((s) => s.setTournamentStatus);
   const updateTournament = useTournamentStore((s) => s.updateTournament);
   const { getGroupsByTournament } = useGroupStore();
@@ -210,7 +209,7 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
   const [scoringBaseRevision, setScoringBaseRevision] = useState<string | null>(null);
   const [showDiscardScoreConfirm, setShowDiscardScoreConfirm] = useState(false);
   const [activeSetIndex, setActiveSetIndex] = useState(0);
-  const effectiveSettings = parentTournament?.settings ?? tournament.settings;
+  const effectiveSettings = tournament.settings;
   const finalsPointsPerSet = effectiveSettings.knockoutSettings?.pointsPerSet ?? effectiveSettings.pointsPerSet;
   const knockoutAdvancersPerGroup = effectiveSettings.pairsAdvancingPerGroup || 1;
 

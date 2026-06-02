@@ -34,7 +34,6 @@ export function KnockoutPage() {
   const { id: tid } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const tournament = useTournamentStore((s) => tid ? s.tournaments[tid] : undefined);
-  const parentTournament = useTournamentStore((s) => tournament?.parentTournamentId ? s.tournaments[tournament.parentTournamentId] : undefined);
   const getGroupsByTournament = useGroupStore((s) => s.getGroupsByTournament);
   const getMatchesByTournament = useMatchStore((s) => s.getMatchesByTournament);
   const getPairsByTournament = usePairStore((s) => s.getPairsByTournament);
@@ -46,8 +45,8 @@ export function KnockoutPage() {
 
   // Selected round-robin playoff formats always use final-pool scoring; the
   // classic 3-court/3-group shortcut keeps existing tournaments working too.
-  const effectiveSettings = parentTournament?.settings ?? tournament.settings;
-  const effectiveNumberOfCourts = parentTournament?.numberOfCourts ?? tournament.numberOfCourts;
+  const effectiveSettings = tournament.settings;
+  const effectiveNumberOfCourts = tournament.numberOfCourts;
   const configuredAdvancersPerGroup = effectiveSettings.pairsAdvancingPerGroup || 1;
   const pairsAdvancingPerGroup = groups.length === 1
     ? Math.max(2, configuredAdvancersPerGroup)
@@ -184,7 +183,6 @@ function directBracketStanding(pairId: string, teamName: string, rank: number): 
 
 function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   const tournament = useTournamentStore((s) => s.tournaments[tournamentId]);
-  const parentTournament = useTournamentStore((s) => tournament?.parentTournamentId ? s.tournaments[tournament.parentTournamentId] : undefined);
   const setTournamentStatus = useTournamentStore((s) => s.setTournamentStatus);
   const updateTournament = useTournamentStore((s) => s.updateTournament);
   const { getGroupsByTournament } = useGroupStore();
@@ -212,7 +210,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   const [scoringBaseRevision, setScoringBaseRevision] = useState<string | null>(null);
   const [showDiscardScoreConfirm, setShowDiscardScoreConfirm] = useState(false);
   const [activeSetIndex, setActiveSetIndex] = useState(0);
-  const baseSettings = parentTournament?.settings ?? tournament.settings;
+  const baseSettings = tournament.settings;
   const configuredAdvancersPerGroup = baseSettings.pairsAdvancingPerGroup || 1;
   const knockoutAdvancersPerGroup = groups.length === 1
     ? Math.max(2, configuredAdvancersPerGroup)

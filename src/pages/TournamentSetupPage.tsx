@@ -11,7 +11,7 @@ import { Select } from '../components/common/Select';
 import { Modal } from '../components/common/Modal';
 import { BookmarkPlus, ShieldAlert, Layers, Trophy, Pencil, Calendar, Clock, MapPin, Medal } from 'lucide-react';
 import { useState, useEffect } from 'react';
-import { KnockoutFormat, TOURNAMENT_TYPES, CategoryConfig, EventMode, TournamentFormat, FORMAT_META, getEventMode, isSelectableTournamentFormat, DeuceRule } from '../types';
+import { KnockoutFormat, TOURNAMENT_TYPES, CategoryConfig, EventMode, TournamentFormat, FORMAT_META, getEventMode, isSelectableTournamentFormat, DeuceRule, TournamentSettings } from '../types';
 import { usePermissions } from '../hooks/usePermissions';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { reconcileChildTournaments, disableTournyStyleCascade } from '../utils/tournamentActions';
@@ -171,6 +171,27 @@ export function TournamentSetupPage() {
       .map((x) => x.trim())
       .filter(Boolean);
     return Array.from({ length: count }, (_, i) => parsed[i] || `Court ${i + 1}`);
+  };
+  const setupCourtCount = Math.max(1, parseInt(courts) || 1);
+  const setupCourtNames = buildCourtNames(setupCourtCount);
+  const categoryDefaultSettings: TournamentSettings = {
+    pointsPerSet: parseInt(pts) || 21,
+    numberOfSets: parseInt(numSets) || 3,
+    deuceRule: deuce,
+    allowMatchDraws: numSets === '2' ? allowMatchDraws : false,
+    pairsAdvancingPerGroup: formatUsesGroupQualifiers ? parseInt(pairsAdvancing) || 1 : 1,
+    thirdPlacePlayoff: true,
+    numberOfGroups: formatUsesGroups ? parseInt(numGroups) || 0 : 0,
+    ...(showKillGame ? { killGamePoints: parseInt(killGamePts) || 3 } : {}),
+    knockoutFormat: showKnockoutSettings ? knockoutFormat : 'bracket',
+    ...(showKnockoutSettings ? {
+      knockoutSettings: {
+        pointsPerSet: parseInt(knockoutPts) || parseInt(pts) || 21,
+        numberOfSets: parseInt(knockoutNumSets) || 1,
+        deuceRule: knockoutDeuce,
+        ...(showKnockoutKillGame ? { killGamePoints: parseInt(knockoutKillGamePts) || 3 } : {}),
+      },
+    } : {}),
   };
 
   const handleCourtCountChange = (value: string) => {
@@ -586,7 +607,14 @@ export function TournamentSetupPage() {
             </div>
           </div>
           <div className="p-4 sm:p-6">
-            <CategoryEditor categories={categories} onChange={setCategories} />
+            <CategoryEditor
+              categories={categories}
+              onChange={setCategories}
+              defaultFormat={format}
+              defaultSettings={categoryDefaultSettings}
+              defaultCourtCount={setupCourtCount}
+              defaultCourtNames={setupCourtNames}
+            />
           </div>
         </Card>
       )}

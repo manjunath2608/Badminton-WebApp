@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, ClipboardCheck, Inbox, UserPlus, X } from 'lucide-react';
+import { Check, ClipboardCheck, Copy, ExternalLink, Inbox, UserPlus, X } from 'lucide-react';
 import { useAuth } from './AuthContext';
 import { Badge } from './common/Badge';
 import { Button } from './common/Button';
@@ -20,6 +20,7 @@ interface RegistrationRequestsPanelProps {
   pairs: Pair[];
   canManageTeams: boolean;
   title?: string;
+  publicRegistrationTournamentId?: string;
 }
 
 function requestSort(a: RegistrationRequest, b: RegistrationRequest) {
@@ -35,6 +36,7 @@ export function RegistrationRequestsPanel({
   pairs,
   canManageTeams,
   title = 'Pending Requests',
+  publicRegistrationTournamentId,
 }: RegistrationRequestsPanelProps) {
   const { appUser, user } = useAuth();
   const addPair = usePairStore((s) => s.addPair);
@@ -44,6 +46,12 @@ export function RegistrationRequestsPanel({
   const rejectRegistrationRequest = useRegistrationRequestStore((s) => s.rejectRegistrationRequest);
   const addToast = useToastStore((s) => s.addToast);
   const [resolvingId, setResolvingId] = useState<string | null>(null);
+  const publicTargetId = publicRegistrationTournamentId || tournamentId;
+  const publicRegistrationUrl = useMemo(() => {
+    const route = `#/tournament/${publicTargetId}/join`;
+    if (typeof window === 'undefined') return route;
+    return `${window.location.origin}${window.location.pathname}${route}`;
+  }, [publicTargetId]);
 
   useEffect(() => {
     if (!canManageTeams || !tournamentId) return undefined;
@@ -134,17 +142,40 @@ export function RegistrationRequestsPanel({
     addToast({ type: 'success', message: `"${request.teamName}" request rejected` });
   };
 
+  const copyPublicRegistrationLink = async () => {
+    try {
+      await navigator.clipboard.writeText(publicRegistrationUrl);
+      addToast({ type: 'success', message: 'Public registration link copied' });
+    } catch {
+      addToast({ type: 'error', message: 'Failed to copy public registration link' });
+    }
+  };
+
+  const openPublicRegistrationLink = () => {
+    window.open(publicRegistrationUrl, '_blank', 'noopener,noreferrer');
+  };
+
   return (
     <Card>
       <CardHeader
         title={title}
         subtitle={`${requests.length} pending captain request${requests.length === 1 ? '' : 's'}`}
+        action={
+          <>
+            <Button size="sm" variant="secondary" onClick={copyPublicRegistrationLink}>
+              <Copy size={13} /> Copy public form
+            </Button>
+            <Button size="sm" variant="ghost" onClick={openPublicRegistrationLink}>
+              <ExternalLink size={13} /> Open form
+            </Button>
+          </>
+        }
       />
       {requests.length === 0 ? (
         <EmptyState
           icon={Inbox}
           title="No pending requests"
-          description="New public registrations and check-ins will appear here for approval."
+          description="Share the public form above. New registrations and check-ins will appear here for approval."
         />
       ) : (
         <div className="space-y-3">

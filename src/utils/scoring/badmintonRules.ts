@@ -11,6 +11,13 @@ function getPointTarget(setIndex: number, settings: TournamentSettings): number 
   return settings.pointsPerSet;
 }
 
+function getDeuceCap(target: number, settings: TournamentSettings): number {
+  if (settings.deuceRule !== 'standard') return target;
+  const configuredCap = settings.deuceCap;
+  if (configuredCap && configuredCap >= target) return configuredCap;
+  return target + 9;
+}
+
 function getConfiguredSetCount(settings: TournamentSettings): number {
   return Math.max(1, settings.numberOfSets || 1);
 }
@@ -39,7 +46,7 @@ export function isSetComplete(set: SetScore, settings: TournamentSettings, setIn
     return p1 >= target || p2 >= target;
   }
 
-  const maxPoints = target + 9;
+  const maxPoints = getDeuceCap(target, settings);
   if (p1 >= maxPoints || p2 >= maxPoints) return true;
   if (p1 >= target && p1 - p2 >= 2) return true;
   if (p2 >= target && p2 - p1 >= 2) return true;
@@ -69,7 +76,7 @@ function getEnteredSetWinner(
   if (hi === lo) return undefined;
   // For deuce matches, still require a 2-point lead or cap
   if (settings.deuceRule === 'standard') {
-    const cap = target + 9;
+    const cap = getDeuceCap(target, settings);
     if (hi < cap && hi - lo < 2) return undefined;
   }
   return set.pair1Points > set.pair2Points ? 'pair1' : 'pair2';
@@ -90,7 +97,7 @@ export function validateSetScore(
     return { valid: true };
   }
 
-  const maxPoints = settings.deuceRule === 'standard' ? target + 9 : target;
+  const maxPoints = settings.deuceRule === 'standard' ? getDeuceCap(target, settings) : target;
 
   if (p1 < 0 || p2 < 0) return { valid: false, error: 'Points cannot be negative' };
   if (p1 > maxPoints || p2 > maxPoints) return { valid: false, error: 'Points cannot exceed ' + maxPoints };

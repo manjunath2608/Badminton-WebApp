@@ -82,6 +82,7 @@ export interface TournamentSettings {
   pointsPerSet: number;
   numberOfSets: number;
   deuceRule: DeuceRule;
+  deuceCap?: number;
   allowMatchDraws?: boolean;
   pairsAdvancingPerGroup: number;
   thirdPlacePlayoff: boolean;
@@ -92,6 +93,7 @@ export interface TournamentSettings {
     pointsPerSet: number;
     numberOfSets: number;
     deuceRule: DeuceRule;
+    deuceCap?: number;
     killGamePoints?: number;
   };
 }
