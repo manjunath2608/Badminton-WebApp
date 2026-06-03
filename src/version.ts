@@ -1,6 +1,15 @@
-export const APP_VERSION = '10.1.0';
-export const BUILD_DATE = '2026-05-24';
+export const APP_VERSION = '10.1.1';
+export const BUILD_DATE = '2026-06-03';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '10.1.1',
+    date: '2026-06-03',
+    changes: [
+      'Combined Event Details with Schedule & Venue into one compact setup panel so the map no longer creates empty space',
+      'Clarified Tourny Style operations by showing category-level courts, groups, formats, and court names instead of global controls',
+      'Fixed category court-name editing so custom courts like Court 6-9 stay editable and save correctly',
+    ],
+  },
   {
     version: '10.1.0',
     date: '2026-05-24',
