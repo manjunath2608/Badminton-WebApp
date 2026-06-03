@@ -159,7 +159,8 @@ export function TournamentSetupPage() {
   const insetPanel = 'rounded-lg border border-slate-200/80 bg-slate-50/88 p-4 shadow-sm shadow-slate-900/5 dark:border-slate-700/70 dark:bg-slate-900/40';
   const sectionEyebrow = 'text-[11px] font-semibold uppercase tracking-[0.14em] text-primary-700 dark:text-primary-300';
   const currentFormatMeta = FORMAT_META[format];
-  const activeCategoryCount = categories.filter(c => c.isActive).length;
+  const activeCategories = categories.filter(c => c.isActive);
+  const activeCategoryCount = activeCategories.length;
   const formatUsesGroups = doesFormatUseGroups(format);
   const formatUsesGroupQualifiers = doesFormatUseGroupQualifiers(format);
   const showKnockoutSettings = formatUsesKnockoutSettings(format);
@@ -192,6 +193,20 @@ export function TournamentSetupPage() {
         ...(showKnockoutKillGame ? { killGamePoints: parseInt(knockoutKillGamePts) || 3 } : {}),
       },
     } : {}),
+  };
+  const categoryCourtNamesPreview = (category: CategoryConfig) => {
+    const courtCount = Math.max(1, category.numberOfCourts || setupCourtCount);
+    const configuredNames = category.courtNames?.map((courtName) => courtName.trim()).filter(Boolean) || [];
+    return Array.from({ length: courtCount }, (_, index) => (
+      configuredNames[index] || setupCourtNames[index] || `Court ${index + 1}`
+    ));
+  };
+  const categoryGroupsLabel = (category: CategoryConfig) => {
+    const categoryFormat = category.format || format;
+    if (!doesFormatUseGroups(categoryFormat)) return 'No groups';
+    const categorySettings = { ...categoryDefaultSettings, ...(category.settings || {}) };
+    if (!categorySettings.numberOfGroups) return 'Auto groups';
+    return `${categorySettings.numberOfGroups} group${categorySettings.numberOfGroups === 1 ? '' : 's'}`;
   };
 
   const handleCourtCountChange = (value: string) => {
@@ -499,37 +514,82 @@ export function TournamentSetupPage() {
 
           <div className={insetPanel}>
             <p className={sectionEyebrow}>Operations</p>
-            <div className="mt-3 grid gap-4 sm:grid-cols-2">
-              <Input label="Number of Courts" type="number" min="1" max="10" value={courts} onChange={(e) => handleCourtCountChange(e.target.value)} />
-              {formatUsesGroups && (
-                <div>
-                  <Select label="Number of Groups" value={numGroups} onChange={(e) => setNumGroups(e.target.value)}
-                    options={[
-                    {value:'0',label:'Auto (recommended — ~3 teams per group)'},
-                    {value:'2',label:'2 groups'},
-                    {value:'3',label:'3 groups'},
-                    {value:'4',label:'4 groups'},
-                    {value:'5',label:'5 groups'},
-                    {value:'6',label:'6 groups'},
-                    {value:'7',label:'7 groups'},
-                    {value:'8',label:'8 groups'},
-                    {value:'9',label:'9 groups'},
-                    {value:'10',label:'10 groups'},
-                    {value:'11',label:'11 groups'},
-                    {value:'12',label:'12 groups'},
-                  ]} />
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">More groups = fewer matches per team. Auto works best for most tournaments.</p>
+            {eventMode === 'tourny_style' ? (
+              <div className="mt-3">
+                <div className="flex flex-col gap-2 rounded-lg border border-primary-100 bg-primary-50/55 p-3 text-sm text-primary-950 dark:border-primary-800/50 dark:bg-primary-900/15 dark:text-primary-100 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="font-semibold">Category-specific operations</p>
+                    <p className="mt-0.5 text-xs text-primary-900/70 dark:text-primary-100/70">Courts, groups, and court names are managed inside each category lane.</p>
+                  </div>
+                  <span className="inline-flex w-fit items-center rounded-full border border-primary-200 bg-white px-3 py-1 text-xs font-semibold text-primary-700 dark:border-primary-700 dark:bg-primary-950/50 dark:text-primary-200">
+                    {activeCategoryCount} active
+                  </span>
                 </div>
-              )}
-              <div className="sm:col-span-2">
-                <Input
-                  label="Court Names (comma separated)"
-                  value={courtNamesInput}
-                  onChange={(e) => setCourtNamesInput(e.target.value)}
-                  placeholder="e.g. Court 7, Court 8, Center Court"
-                />
+
+                {activeCategories.length > 0 ? (
+                  <div className="mt-3 grid gap-3 md:grid-cols-3">
+                    {activeCategories.map((category) => {
+                      const categoryName = (category.name ?? category.label ?? 'Category').trim() || 'Category';
+                      const courtNames = categoryCourtNamesPreview(category);
+                      return (
+                        <div key={category.id} className="rounded-lg border border-white/80 bg-white/82 p-3 shadow-sm shadow-slate-900/5 dark:border-slate-700/70 dark:bg-slate-950/38">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-bold text-slate-950 dark:text-slate-100">{categoryName}</p>
+                              <p className="mt-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                                {courtNames.length} court{courtNames.length === 1 ? '' : 's'} · {categoryGroupsLabel(category)}
+                              </p>
+                            </div>
+                            <span className="shrink-0 rounded-full bg-slate-100 px-2 py-1 text-[11px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+                              {category.format ? FORMAT_META[category.format]?.label || 'Custom' : currentFormatMeta?.label || 'Pool Play'}
+                            </span>
+                          </div>
+                          <p className="mt-2 truncate text-xs text-slate-500 dark:text-slate-400" title={courtNames.join(', ')}>
+                            {courtNames.join(', ')}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="mt-3 rounded-lg border border-dashed border-slate-300 bg-white/70 p-4 text-sm font-medium text-slate-500 dark:border-slate-700 dark:bg-slate-950/25 dark:text-slate-400">
+                    Add active categories below to configure category courts and groups.
+                  </div>
+                )}
               </div>
-            </div>
+            ) : (
+              <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                <Input label="Number of Courts" type="number" min="1" max="10" value={courts} onChange={(e) => handleCourtCountChange(e.target.value)} />
+                {formatUsesGroups && (
+                  <div>
+                    <Select label="Number of Groups" value={numGroups} onChange={(e) => setNumGroups(e.target.value)}
+                      options={[
+                      {value:'0',label:'Auto (recommended — ~3 teams per group)'},
+                      {value:'2',label:'2 groups'},
+                      {value:'3',label:'3 groups'},
+                      {value:'4',label:'4 groups'},
+                      {value:'5',label:'5 groups'},
+                      {value:'6',label:'6 groups'},
+                      {value:'7',label:'7 groups'},
+                      {value:'8',label:'8 groups'},
+                      {value:'9',label:'9 groups'},
+                      {value:'10',label:'10 groups'},
+                      {value:'11',label:'11 groups'},
+                      {value:'12',label:'12 groups'},
+                    ]} />
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">More groups = fewer matches per team. Auto works best for most tournaments.</p>
+                  </div>
+                )}
+                <div className="sm:col-span-2">
+                  <Input
+                    label="Court Names (comma separated)"
+                    value={courtNamesInput}
+                    onChange={(e) => setCourtNamesInput(e.target.value)}
+                    placeholder="e.g. Court 7, Court 8, Center Court"
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
           <div className={insetPanel}>
