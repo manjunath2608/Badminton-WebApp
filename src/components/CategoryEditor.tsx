@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ChevronDown,
   ArrowDown,
   ArrowUp,
   Check,
@@ -10,6 +11,7 @@ import {
   Layers,
   Plus,
   Sparkles,
+  Settings,
   Tag,
   Trash2,
   Trophy,
@@ -180,6 +182,7 @@ export function CategoryEditor({
   const [newName, setNewName] = useState('');
   const [newTier, setNewTier] = useState<SkillTier | ''>('');
   const [addMessage, setAddMessage] = useState('');
+  const [expandedCategoryId, setExpandedCategoryId] = useState<string | null>(null);
   const fallbackSettings = defaultSettings || FALLBACK_SETTINGS;
 
   const names = useMemo(() => categories.map(category => normalizeName(editableCategoryName(category))), [categories]);
@@ -463,6 +466,10 @@ export function CategoryEditor({
                 numberOfSets: 1,
                 deuceRule: 'standard' as DeuceRule,
               };
+              const settingsExpanded = expandedCategoryId === cat.id;
+              const resultLabel = categorySettings.numberOfSets === 2
+                ? (categorySettings.allowMatchDraws ? 'no third set' : `${categorySettings.killGamePoints || 3}-point tiebreaker`)
+                : categorySettings.numberOfSets === 1 ? 'single set' : `best of ${categorySettings.numberOfSets}`;
 
               return (
                 <article
@@ -504,6 +511,12 @@ export function CategoryEditor({
                             : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
                         }`}>
                           {cat.isActive ? 'Active' : 'Paused'}
+                        </span>
+                        <span className="rounded-full bg-slate-100 px-2 py-1 text-[11px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+                          {categorySettings.pointsPerSet} pts · {resultLabel}
+                        </span>
+                        <span className="rounded-full bg-slate-100 px-2 py-1 text-[11px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+                          {categoryCourtCount} court{categoryCourtCount === 1 ? '' : 's'}
                         </span>
                       </div>
 
@@ -557,6 +570,22 @@ export function CategoryEditor({
                     <div className="flex shrink-0 items-center gap-1">
                       <button
                         type="button"
+                        onClick={() => setExpandedCategoryId(settingsExpanded ? null : cat.id)}
+                        title={settingsExpanded ? 'Hide settings' : 'Show settings'}
+                        aria-label={`${settingsExpanded ? 'Hide' : 'Show'} settings for ${name}`}
+                        aria-expanded={settingsExpanded}
+                        className={`flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold transition-colors ${
+                          settingsExpanded
+                            ? 'bg-primary-50 text-primary-700 dark:bg-primary-900/30 dark:text-primary-200'
+                            : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100'
+                        }`}
+                      >
+                        <Settings size={14} />
+                        <span className="hidden sm:inline">Settings</span>
+                        <ChevronDown size={14} className={`transition-transform ${settingsExpanded ? 'rotate-180' : ''}`} />
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => handleMove(index, -1)}
                         disabled={index === 0}
                         title="Move up"
@@ -607,39 +636,40 @@ export function CategoryEditor({
                     })}
                   </div>
 
-                  <div className="mt-4 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-700/70 dark:bg-slate-950/35">
-                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <p className="text-[11px] font-black uppercase tracking-[0.14em] text-primary-700 dark:text-primary-300">Category Rules</p>
-                        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                          {FORMAT_META[categoryFormat]?.label || 'Pool Play'} · {categorySettings.pointsPerSet} pts · {categoryCourtCount} court{categoryCourtCount === 1 ? '' : 's'}
-                        </p>
+                  {settingsExpanded && (
+                    <div className="mt-4 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-700/70 dark:bg-slate-950/35">
+                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="text-[11px] font-black uppercase tracking-[0.14em] text-primary-700 dark:text-primary-300">Category Rules</p>
+                          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                            {FORMAT_META[categoryFormat]?.label || 'Pool Play'} · {categorySettings.pointsPerSet} pts · {categoryCourtCount} court{categoryCourtCount === 1 ? '' : 's'}
+                          </p>
+                        </div>
                       </div>
-                    </div>
 
-                    <div className="grid gap-3 md:grid-cols-3">
-                      <label>
-                        <span className={miniLabel}>Format</span>
-                        <select
-                          value={categoryFormat}
-                          onChange={(e) => {
-                            const nextFormat = e.target.value as TournamentFormat;
-                            const patch: Partial<CategoryConfig> = { format: nextFormat };
-                            const settingsPatch: Partial<TournamentSettings> = {};
-                            if (!formatUsesGroups(nextFormat)) settingsPatch.numberOfGroups = 0;
-                            if (!formatUsesGroupQualifiers(nextFormat)) settingsPatch.pairsAdvancingPerGroup = 1;
-                            handleCategoryPatch(cat.id, {
-                              ...patch,
-                              settings: { ...categorySettings, ...settingsPatch },
-                            });
-                          }}
-                          className={`${controlClass} mt-1.5`}
-                        >
-                          {SELECTABLE_TOURNAMENT_FORMATS.map((option) => (
-                            <option key={option} value={option}>{FORMAT_META[option].label}</option>
-                          ))}
-                        </select>
-                      </label>
+                      <div className="grid gap-3 md:grid-cols-3">
+                        <label>
+                          <span className={miniLabel}>Format</span>
+                          <select
+                            value={categoryFormat}
+                            onChange={(e) => {
+                              const nextFormat = e.target.value as TournamentFormat;
+                              const patch: Partial<CategoryConfig> = { format: nextFormat };
+                              const settingsPatch: Partial<TournamentSettings> = {};
+                              if (!formatUsesGroups(nextFormat)) settingsPatch.numberOfGroups = 0;
+                              if (!formatUsesGroupQualifiers(nextFormat)) settingsPatch.pairsAdvancingPerGroup = 1;
+                              handleCategoryPatch(cat.id, {
+                                ...patch,
+                                settings: { ...categorySettings, ...settingsPatch },
+                              });
+                            }}
+                            className={`${controlClass} mt-1.5`}
+                          >
+                            {SELECTABLE_TOURNAMENT_FORMATS.map((option) => (
+                              <option key={option} value={option}>{FORMAT_META[option].label}</option>
+                            ))}
+                          </select>
+                        </label>
 
                       <label>
                         <span className={miniLabel}>Courts</span>
@@ -836,6 +866,7 @@ export function CategoryEditor({
                       )}
                     </div>
                   </div>
+                  )}
                 </article>
               );
             })}

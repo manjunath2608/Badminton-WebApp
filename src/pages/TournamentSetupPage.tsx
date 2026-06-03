@@ -619,158 +619,161 @@ export function TournamentSetupPage() {
         </Card>
       )}
 
-      {/* ═══ Format ═══ */}
-      <Card className={surfaceCard}>
-        <CardHeader title="Format" subtitle="How teams will play each other" />
-        <button
-          type="button"
-          onClick={() => setShowFormatPicker(true)}
-          className="group w-full rounded-lg border-2 border-slate-200 bg-slate-50 p-4 text-left transition-colors hover:border-primary-300 hover:bg-primary-50/30 dark:border-slate-700 dark:bg-slate-800/50 dark:hover:border-primary-600 dark:hover:bg-primary-900/10"
-        >
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 font-medium mb-0.5 flex items-center gap-1.5">
-                Selected format
-              </div>
-              <div className="text-base font-semibold text-slate-900 dark:text-slate-100">{FORMAT_META[format]?.label || 'Pool Play → Bracket'}</div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">{FORMAT_META[format]?.description}</p>
-              {(!FORMAT_META[format]?.available || !isSelectableTournamentFormat(format)) && (
-                <p className="mt-2 inline-flex rounded-full bg-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">
-                  Not event-ready - choose a supported format before saving
-                </p>
-              )}
-            </div>
-            <div className="shrink-0 inline-flex items-center gap-1 text-xs text-primary-600 dark:text-primary-400 font-medium">
-              <Pencil size={13} /> Change
-            </div>
-          </div>
-        </button>
-      </Card>
-
-      <Card className={surfaceCard}>
-        <CardHeader title="Match Rules" subtitle="Configure scoring and game format" />
-        <div className={insetPanel}>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Select label="Points per Set" value={pts} onChange={(e) => setPts(e.target.value)}
-              options={[{value:'11',label:'11 points'},{value:'15',label:'15 points'},{value:'21',label:'21 points'}]} />
-            <Select label="Sets per Match" value={numSets} onChange={(e) => setNumSets(e.target.value)}
-              options={[
-                { value: '1', label: 'Single set' },
-                { value: '2', label: 'Best of 2 games' },
-                { value: '3', label: 'Best of 3' },
-                { value: '5', label: 'Best of 5' },
-              ]} />
-            {numSets === '2' && (
-              <Select label="2-game Result" value={allowMatchDraws ? 'draw' : 'tiebreaker'} onChange={(e) => setAllowMatchDraws(e.target.value === 'draw')}
-                options={[
-                  { value: 'draw', label: 'Allow 1-1 draw' },
-                  { value: 'tiebreaker', label: 'Use tiebreaker game' },
-                ]} />
-            )}
-            <Select label="Deuce Rule" value={deuce} onChange={(e) => setDeuce(e.target.value as DeuceRule)}
-              options={[{value:'standard',label:'Standard (2pt lead, cap 30)'},{value:'no_deuce',label:'No deuce'}]} />
-          </div>
-
-          {/* Tiebreaker Settings (shown when Best of 2 is selected) */}
-          {showKillGame && (
-            <div className="mt-4 rounded-lg border border-orange-200 bg-orange-50/70 p-4 dark:border-orange-800/40 dark:bg-orange-900/15">
-              <div className="flex items-center gap-2 mb-3">
-                <span className="text-lg">🔥</span>
-                <h4 className="font-semibold text-slate-800 dark:text-slate-200">Tiebreaker Game (3rd Set Decider)</h4>
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
-                When both teams win one set each, a short tiebreaker game decides the match. First team to reach the selected points wins — no deuce.
-              </p>
-              <div className="w-40">
-                <Select label="Tiebreaker Points" value={killGamePts} onChange={(e) => setKillGamePts(e.target.value)}
-                  options={[{value:'3',label:'3 points (fastest)'},{value:'5',label:'5 points'},{value:'7',label:'7 points'},{value:'11',label:'11 points'}]} />
-              </div>
-            </div>
-          )}
-
-          <div className="mt-4 flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-sm text-amber-900 dark:border-amber-800/50 dark:bg-amber-900/15 dark:text-amber-100">
-            <Medal size={18} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-300" />
-            <div>
-              <div className="font-semibold">3rd place is always awarded</div>
-              <p className="mt-0.5 text-xs text-amber-800/80 dark:text-amber-100/75">
-                Bracket formats include the required 3rd-place resolution. Round-robin formats award the podium from final standings.
-              </p>
-            </div>
-          </div>
-        </div>
-      </Card>
-
-      {showKnockoutSettings && (
-        <Card className={surfaceCard}>
-          <CardHeader title="Knockout Format" subtitle="How the knockout stage is played" />
-          <div className={insetPanel}>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <Select label="Teams Advancing to Knockout" value={pairsAdvancing} onChange={(e) => {
-                  const val = e.target.value;
-                  setPairsAdvancing(val);
-                  if (val === '2' && !selectedFormatUsesRoundRobinPlayoff) setKnockoutFormat('bracket');
-                }}
-                  options={[
-                    {value:'1',label:'1 team per group (group winners only)'},
-                    {value:'2',label:'2 teams per group (top 2 → Super 8)'},
-                  ]} />
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">More teams advancing = more knockout matches and a longer tournament.</p>
-              </div>
-              {selectedFormatUsesRoundRobinPlayoff ? (
-                <div className="rounded-lg border border-primary-100 bg-primary-50/60 p-3 text-sm text-primary-900 dark:border-primary-800/50 dark:bg-primary-900/15 dark:text-primary-100">
-                  <div className="text-xs font-semibold uppercase tracking-[0.16em] text-primary-500 dark:text-primary-300">Playoff format</div>
-                  <div className="mt-1 font-semibold">Round-Robin Playoffs</div>
-                  <p className="mt-1 text-xs text-primary-800/75 dark:text-primary-100/70">All qualified teams play one final pool.</p>
+      {eventMode !== 'tourny_style' && (
+        <>
+          {/* ═══ Format ═══ */}
+          <Card className={surfaceCard}>
+            <CardHeader title="Format" subtitle="How teams will play each other" />
+            <button
+              type="button"
+              onClick={() => setShowFormatPicker(true)}
+              className="group w-full rounded-lg border-2 border-slate-200 bg-slate-50 p-4 text-left transition-colors hover:border-primary-300 hover:bg-primary-50/30 dark:border-slate-700 dark:bg-slate-800/50 dark:hover:border-primary-600 dark:hover:bg-primary-900/10"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 font-medium mb-0.5 flex items-center gap-1.5">
+                    Selected format
+                  </div>
+                  <div className="text-base font-semibold text-slate-900 dark:text-slate-100">{FORMAT_META[format]?.label || 'Pool Play → Bracket'}</div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2">{FORMAT_META[format]?.description}</p>
+                  {(!FORMAT_META[format]?.available || !isSelectableTournamentFormat(format)) && (
+                    <p className="mt-2 inline-flex rounded-full bg-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                      Not event-ready - choose a supported format before saving
+                    </p>
+                  )}
                 </div>
-              ) : (
-                <Select label="Knockout Format" value={knockoutFormat} onChange={(e) => setKnockoutFormat(e.target.value as KnockoutFormat)}
-                  disabled={pairsAdvancing === '2'}
-                  options={[
-                    {value:'bracket',label: pairsAdvancing === '2' ? 'Super 8 Bracket (QF → SF → Final)' : 'Bracket (Semis + Final)'},
-                    {value:'round_robin_points',label:'Round-Robin (Total Points)'},
-                  ]} />
-              )}
-            </div>
-            <div className="mt-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-500 dark:bg-slate-700/50 dark:text-slate-400">
-              {selectedFormatUsesRoundRobinPlayoff ? (
-                <span>🎯 <strong>Round-Robin Playoffs:</strong> Every qualified team plays every other qualified team once. Final standings award 1st, 2nd, and 3rd place.</span>
-              ) : pairsAdvancing === '2' ? (
-                <span>🏆 <strong>Super 8 format:</strong> Top 2 from each group advance. Quarter-finals → Semi-finals → Final. Group winners face runners-up from different groups.</span>
-              ) : knockoutFormat === 'bracket' ? (
-                <span>⚔️ <strong>Bracket mode:</strong> Group winners play in a bracket (semis → final). With 4 groups: Court A vs Court C, Court B vs Court D.</span>
-              ) : (
-                <span>🎯 <strong>Round-Robin mode:</strong> All group winners play each other once. Team with the highest total points scored wins the tournament!</span>
-              )}
-            </div>
-
-            <div className="mt-4 rounded-lg border border-primary-100 bg-primary-50/55 p-4 dark:border-primary-800/50 dark:bg-primary-900/15">
-              <div className="mb-3">
-                <div className="text-xs font-semibold uppercase tracking-[0.16em] text-primary-600 dark:text-primary-300">Finals scoring</div>
-                <p className="mt-1 text-xs text-primary-900/75 dark:text-primary-100/70">
-                  Use this when group play allows draws but semifinals/finals must produce a winner with different rules.
-                </p>
+                <div className="shrink-0 inline-flex items-center gap-1 text-xs text-primary-600 dark:text-primary-400 font-medium">
+                  <Pencil size={13} /> Change
+                </div>
               </div>
+            </button>
+          </Card>
+
+          <Card className={surfaceCard}>
+            <CardHeader title="Match Rules" subtitle="Configure scoring and game format" />
+            <div className={insetPanel}>
               <div className="grid gap-4 sm:grid-cols-3">
-                <Select label="Finals Points" value={knockoutPts} onChange={(e) => setKnockoutPts(e.target.value)}
+                <Select label="Points per Set" value={pts} onChange={(e) => setPts(e.target.value)}
                   options={[{value:'11',label:'11 points'},{value:'15',label:'15 points'},{value:'21',label:'21 points'}]} />
-                <Select label="Finals Sets" value={knockoutNumSets} onChange={(e) => setKnockoutNumSets(e.target.value)}
+                <Select label="Sets per Match" value={numSets} onChange={(e) => setNumSets(e.target.value)}
                   options={[
                     { value: '1', label: 'Single set' },
-                    { value: '2', label: 'Best of 2 + tiebreaker' },
+                    { value: '2', label: 'Best of 2 games' },
                     { value: '3', label: 'Best of 3' },
                     { value: '5', label: 'Best of 5' },
                   ]} />
-                <Select label="Finals Deuce" value={knockoutDeuce} onChange={(e) => setKnockoutDeuce(e.target.value as DeuceRule)}
-                  options={[{value:'standard',label:'Standard (2pt lead, cap 30)'},{value:'no_deuce',label:'No deuce'}]} />
-                {showKnockoutKillGame && (
-                  <Select label="Finals Tiebreaker" value={knockoutKillGamePts} onChange={(e) => setKnockoutKillGamePts(e.target.value)}
-                    options={[{value:'3',label:'3 points'},{value:'5',label:'5 points'},{value:'7',label:'7 points'},{value:'11',label:'11 points'}]} />
+                {numSets === '2' && (
+                  <Select label="2-game Result" value={allowMatchDraws ? 'draw' : 'tiebreaker'} onChange={(e) => setAllowMatchDraws(e.target.value === 'draw')}
+                    options={[
+                      { value: 'draw', label: 'Allow 1-1 draw' },
+                      { value: 'tiebreaker', label: 'Use tiebreaker game' },
+                    ]} />
                 )}
+                <Select label="Deuce Rule" value={deuce} onChange={(e) => setDeuce(e.target.value as DeuceRule)}
+                  options={[{value:'standard',label:'Standard (2pt lead, cap 30)'},{value:'no_deuce',label:'No deuce'}]} />
+              </div>
+
+              {showKillGame && (
+                <div className="mt-4 rounded-lg border border-orange-200 bg-orange-50/70 p-4 dark:border-orange-800/40 dark:bg-orange-900/15">
+                  <div className="flex items-center gap-2 mb-3">
+                    <span className="text-lg">🔥</span>
+                    <h4 className="font-semibold text-slate-800 dark:text-slate-200">Tiebreaker Game (3rd Set Decider)</h4>
+                  </div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
+                    When both teams win one set each, a short tiebreaker game decides the match. First team to reach the selected points wins — no deuce.
+                  </p>
+                  <div className="w-40">
+                    <Select label="Tiebreaker Points" value={killGamePts} onChange={(e) => setKillGamePts(e.target.value)}
+                      options={[{value:'3',label:'3 points (fastest)'},{value:'5',label:'5 points'},{value:'7',label:'7 points'},{value:'11',label:'11 points'}]} />
+                  </div>
+                </div>
+              )}
+
+              <div className="mt-4 flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-sm text-amber-900 dark:border-amber-800/50 dark:bg-amber-900/15 dark:text-amber-100">
+                <Medal size={18} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-300" />
+                <div>
+                  <div className="font-semibold">3rd place is always awarded</div>
+                  <p className="mt-0.5 text-xs text-amber-800/80 dark:text-amber-100/75">
+                    Bracket formats include the required 3rd-place resolution. Round-robin formats award the podium from final standings.
+                  </p>
+                </div>
               </div>
             </div>
-          </div>
-        </Card>
+          </Card>
+
+          {showKnockoutSettings && (
+            <Card className={surfaceCard}>
+              <CardHeader title="Knockout Format" subtitle="How the knockout stage is played" />
+              <div className={insetPanel}>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <Select label="Teams Advancing to Knockout" value={pairsAdvancing} onChange={(e) => {
+                      const val = e.target.value;
+                      setPairsAdvancing(val);
+                      if (val === '2' && !selectedFormatUsesRoundRobinPlayoff) setKnockoutFormat('bracket');
+                    }}
+                      options={[
+                        {value:'1',label:'1 team per group (group winners only)'},
+                        {value:'2',label:'2 teams per group (top 2 → Super 8)'},
+                      ]} />
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5">More teams advancing = more knockout matches and a longer tournament.</p>
+                  </div>
+                  {selectedFormatUsesRoundRobinPlayoff ? (
+                    <div className="rounded-lg border border-primary-100 bg-primary-50/60 p-3 text-sm text-primary-900 dark:border-primary-800/50 dark:bg-primary-900/15 dark:text-primary-100">
+                      <div className="text-xs font-semibold uppercase tracking-[0.16em] text-primary-500 dark:text-primary-300">Playoff format</div>
+                      <div className="mt-1 font-semibold">Round-Robin Playoffs</div>
+                      <p className="mt-1 text-xs text-primary-800/75 dark:text-primary-100/70">All qualified teams play one final pool.</p>
+                    </div>
+                  ) : (
+                    <Select label="Knockout Format" value={knockoutFormat} onChange={(e) => setKnockoutFormat(e.target.value as KnockoutFormat)}
+                      disabled={pairsAdvancing === '2'}
+                      options={[
+                        {value:'bracket',label: pairsAdvancing === '2' ? 'Super 8 Bracket (QF → SF → Final)' : 'Bracket (Semis + Final)'},
+                        {value:'round_robin_points',label:'Round-Robin (Total Points)'},
+                      ]} />
+                  )}
+                </div>
+                <div className="mt-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-500 dark:bg-slate-700/50 dark:text-slate-400">
+                  {selectedFormatUsesRoundRobinPlayoff ? (
+                    <span>🎯 <strong>Round-Robin Playoffs:</strong> Every qualified team plays every other qualified team once. Final standings award 1st, 2nd, and 3rd place.</span>
+                  ) : pairsAdvancing === '2' ? (
+                    <span>🏆 <strong>Super 8 format:</strong> Top 2 from each group advance. Quarter-finals → Semi-finals → Final. Group winners face runners-up from different groups.</span>
+                  ) : knockoutFormat === 'bracket' ? (
+                    <span>⚔️ <strong>Bracket mode:</strong> Group winners play in a bracket (semis → final). With 4 groups: Court A vs Court C, Court B vs Court D.</span>
+                  ) : (
+                    <span>🎯 <strong>Round-Robin mode:</strong> All group winners play each other once. Team with the highest total points scored wins the tournament!</span>
+                  )}
+                </div>
+
+                <div className="mt-4 rounded-lg border border-primary-100 bg-primary-50/55 p-4 dark:border-primary-800/50 dark:bg-primary-900/15">
+                  <div className="mb-3">
+                    <div className="text-xs font-semibold uppercase tracking-[0.16em] text-primary-600 dark:text-primary-300">Finals scoring</div>
+                    <p className="mt-1 text-xs text-primary-900/75 dark:text-primary-100/70">
+                      Use this when group play allows draws but semifinals/finals must produce a winner with different rules.
+                    </p>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-3">
+                    <Select label="Finals Points" value={knockoutPts} onChange={(e) => setKnockoutPts(e.target.value)}
+                      options={[{value:'11',label:'11 points'},{value:'15',label:'15 points'},{value:'21',label:'21 points'}]} />
+                    <Select label="Finals Sets" value={knockoutNumSets} onChange={(e) => setKnockoutNumSets(e.target.value)}
+                      options={[
+                        { value: '1', label: 'Single set' },
+                        { value: '2', label: 'Best of 2 + tiebreaker' },
+                        { value: '3', label: 'Best of 3' },
+                        { value: '5', label: 'Best of 5' },
+                      ]} />
+                    <Select label="Finals Deuce" value={knockoutDeuce} onChange={(e) => setKnockoutDeuce(e.target.value as DeuceRule)}
+                      options={[{value:'standard',label:'Standard (2pt lead, cap 30)'},{value:'no_deuce',label:'No deuce'}]} />
+                    {showKnockoutKillGame && (
+                      <Select label="Finals Tiebreaker" value={knockoutKillGamePts} onChange={(e) => setKnockoutKillGamePts(e.target.value)}
+                        options={[{value:'3',label:'3 points'},{value:'5',label:'5 points'},{value:'7',label:'7 points'},{value:'11',label:'11 points'}]} />
+                    )}
+                  </div>
+                </div>
+              </div>
+            </Card>
+          )}
+        </>
       )}
 
       <div className="rounded-lg border border-slate-200/80 bg-white/90 p-4 shadow-lg shadow-slate-950/10 backdrop-blur-xl dark:border-slate-700/70 dark:bg-slate-900/76">
