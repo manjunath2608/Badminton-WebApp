@@ -166,6 +166,20 @@ function parseCourtNames(value: string): string[] {
   return value.split(/[\n,]/).map((name) => name.trim()).filter(Boolean);
 }
 
+function joinCourtNames(names: string[]): string {
+  return names.join(', ');
+}
+
+function normalizeCourtNamesForCount(names: string[], count: number, fallbackNames: string[] = []): string[] {
+  const safeCount = Math.max(1, count);
+  return Array.from({ length: safeCount }, (_, index) => {
+    const configuredName = names[index]?.trim();
+    if (configuredName) return configuredName;
+    const fallbackName = fallbackNames[index]?.trim();
+    return fallbackName || `Court ${index + 1}`;
+  });
+}
+
 function deuceCapOptions(target: number) {
   return [15, 21, 25, 30].filter((cap) => cap >= target);
 }
@@ -182,6 +196,7 @@ export function CategoryEditor({
   const [newTier, setNewTier] = useState<SkillTier | ''>('');
   const [addMessage, setAddMessage] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
+  const [courtNameDrafts, setCourtNameDrafts] = useState<Record<string, string>>({});
   const fallbackSettings = defaultSettings || FALLBACK_SETTINGS;
 
   const names = useMemo(() => categories.map(category => normalizeName(editableCategoryName(category))), [categories]);
@@ -212,7 +227,7 @@ export function CategoryEditor({
           isActive: true,
           format: defaultFormat,
           numberOfCourts: defaultCourtCount,
-          courtNames: defaultCourtNames.slice(0, defaultCourtCount),
+          courtNames: normalizeCourtNamesForCount(defaultCourtNames, defaultCourtCount),
           settings: cloneSettings(fallbackSettings),
           ...(item.skillTier ? { skillTier: item.skillTier } : {}),
         };
@@ -247,7 +262,7 @@ export function CategoryEditor({
       isActive: true,
       format: defaultFormat,
       numberOfCourts: defaultCourtCount,
-      courtNames: defaultCourtNames.slice(0, defaultCourtCount),
+      courtNames: normalizeCourtNamesForCount(defaultCourtNames, defaultCourtCount),
       settings: cloneSettings(fallbackSettings),
       ...(resolvedTier ? { skillTier: resolvedTier as SkillTier } : {}),
     };
@@ -260,6 +275,11 @@ export function CategoryEditor({
 
   const handleRemove = (id: string) => {
     if (selectedCategoryId === id) setSelectedCategoryId(null);
+    setCourtNameDrafts(prev => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
     onChange(categories.filter(category => category.id !== id));
   };
   const handleRename = (id: string, name: string) => onChange(categories.map(category => category.id === id ? { ...category, name } : category));
@@ -287,6 +307,34 @@ export function CategoryEditor({
       },
     };
   }));
+  const resolveCategoryCourtNames = (category: CategoryConfig, count: number) => (
+    normalizeCourtNamesForCount(category.courtNames || [], count, defaultCourtNames)
+  );
+  const handleCourtCountChange = (category: CategoryConfig, count: number) => {
+    const nextCount = Math.max(1, count);
+    const draft = courtNameDrafts[category.id];
+    const sourceNames = draft !== undefined ? parseCourtNames(draft) : (category.courtNames || []);
+    const nextCourtNames = normalizeCourtNamesForCount(sourceNames, nextCount, defaultCourtNames);
+    setCourtNameDrafts(prev => {
+      const next = { ...prev };
+      delete next[category.id];
+      return next;
+    });
+    handleCategoryPatch(category.id, {
+      numberOfCourts: nextCount,
+      courtNames: nextCourtNames,
+    });
+  };
+  const handleCourtNamesBlur = (category: CategoryConfig, value: string) => {
+    const count = category.numberOfCourts || defaultCourtCount;
+    const nextCourtNames = normalizeCourtNamesForCount(parseCourtNames(value), count, defaultCourtNames);
+    setCourtNameDrafts(prev => {
+      const next = { ...prev };
+      delete next[category.id];
+      return next;
+    });
+    handleCategoryPatch(category.id, { courtNames: nextCourtNames });
+  };
   const handleToggle = (id: string) => onChange(categories.map(category => category.id === id ? { ...category, isActive: !category.isActive } : category));
   const handleMove = (index: number, direction: -1 | 1) => {
     const nextIndex = index + direction;
@@ -649,7 +697,8 @@ export function CategoryEditor({
               const categoryFormat = cat.format || defaultFormat;
               const categorySettings = resolveCategorySettings(cat, fallbackSettings);
               const categoryCourtCount = cat.numberOfCourts || defaultCourtCount;
-              const categoryCourtNames = cat.courtNames?.length ? cat.courtNames.join(', ') : defaultCourtNames.slice(0, categoryCourtCount).join(', ');
+              const categoryCourtNames = joinCourtNames(resolveCategoryCourtNames(cat, categoryCourtCount));
+              const categoryCourtNameValue = courtNameDrafts[cat.id] ?? categoryCourtNames;
               const categoryUsesGroups = formatUsesGroups(categoryFormat);
               const categoryUsesAdvancers = formatUsesGroupQualifiers(categoryFormat);
               const categoryUsesKnockout = formatUsesKnockoutSettings(categoryFormat);
@@ -729,10 +778,7 @@ export function CategoryEditor({
                             value={categoryCourtCount}
                             onChange={(e) => {
                               const nextCount = Math.max(1, parseInt(e.target.value) || 1);
-                              handleCategoryPatch(cat.id, {
-                                numberOfCourts: nextCount,
-                                courtNames: (cat.courtNames?.length ? cat.courtNames : defaultCourtNames).slice(0, nextCount),
-                              });
+                              handleCourtCountChange(cat, nextCount);
                             }}
                             className={`${controlClass} mt-1.5`}
                           />
@@ -741,8 +787,18 @@ export function CategoryEditor({
                         <label>
                           <span className={miniLabel}>Court names</span>
                           <input
-                            value={categoryCourtNames}
-                            onChange={(e) => handleCategoryPatch(cat.id, { courtNames: parseCourtNames(e.target.value) })}
+                            value={categoryCourtNameValue}
+                            onFocus={() => {
+                              setCourtNameDrafts(prev => (
+                                prev[cat.id] === undefined ? { ...prev, [cat.id]: categoryCourtNames } : prev
+                              ));
+                            }}
+                            onChange={(e) => {
+                              const value = e.target.value;
+                              setCourtNameDrafts(prev => ({ ...prev, [cat.id]: value }));
+                              handleCategoryPatch(cat.id, { courtNames: parseCourtNames(value) });
+                            }}
+                            onBlur={(e) => handleCourtNamesBlur(cat, e.target.value)}
                             placeholder="Court 1, Court 2"
                             className={`${controlClass} mt-1.5`}
                           />
