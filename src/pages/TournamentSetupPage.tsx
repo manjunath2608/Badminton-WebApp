@@ -378,39 +378,33 @@ export function TournamentSetupPage() {
 
   return (
     <div className="space-y-6 pb-8">
-      <section className="relative overflow-hidden rounded-lg border border-slate-200/80 bg-white/90 p-5 shadow-lg shadow-slate-950/10 backdrop-blur-xl dark:border-slate-700/70 dark:bg-slate-900/88 sm:p-7">
+      <section className="relative overflow-hidden rounded-lg border border-slate-200/80 bg-white/90 p-5 shadow-lg shadow-slate-950/10 backdrop-blur-xl dark:border-slate-700/70 dark:bg-slate-900/88 sm:p-6">
         <div className="absolute inset-x-0 top-0 h-1 bg-primary-500" />
 
-        <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-2xl">
+        <div className="relative">
+          <div className="max-w-4xl">
             <p className={sectionEyebrow}>Advanced Settings</p>
-            <h2 className="mt-2 text-3xl sm:text-4xl font-black tracking-tight leading-[0.96] text-slate-900 dark:text-slate-100">
+            <h2 className="mt-2 text-2xl font-black leading-tight tracking-tight text-slate-900 dark:text-slate-100 sm:text-3xl">
               {name || tournament.name}
             </h2>
-            <p className="mt-3 text-sm sm:text-base leading-relaxed text-slate-600 dark:text-slate-300">
+            <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600 dark:text-slate-300 sm:text-base">
               Fine-tune event details, rules, categories, and knockout flow before match day so registration and scoring stay smooth later.
             </p>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 sm:min-w-[320px]">
-            <div className="rounded-lg border border-slate-200/80 bg-white/90 p-3 shadow-sm shadow-slate-900/5 dark:border-slate-700/70 dark:bg-slate-800/78">
-              <p className={sectionEyebrow}>Mode</p>
-              <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100">{eventMode === 'tourny_style' ? 'Tourny Style' : 'Shuttle Smashers'}</p>
-            </div>
-            <div className="rounded-lg border border-slate-200/80 bg-white/90 p-3 shadow-sm shadow-slate-900/5 dark:border-slate-700/70 dark:bg-slate-800/78">
-              <p className={sectionEyebrow}>Format</p>
-              <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100">{currentFormatMeta?.label || 'Pool Play → Bracket'}</p>
-            </div>
-            <div className="rounded-lg border border-slate-200/80 bg-white/90 p-3 shadow-sm shadow-slate-900/5 dark:border-slate-700/70 dark:bg-slate-800/78">
-              <p className={sectionEyebrow}>{eventMode === 'tourny_style' ? 'Categories' : 'Courts'}</p>
-              <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100">
-                {eventMode === 'tourny_style' ? `${activeCategoryCount} active` : `${courts} configured`}
-              </p>
-            </div>
-            <div className="rounded-lg border border-slate-200/80 bg-white/90 p-3 shadow-sm shadow-slate-900/5 dark:border-slate-700/70 dark:bg-slate-800/78">
-              <p className={sectionEyebrow}>Venue</p>
-              <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">{venue || 'Not set yet'}</p>
-            </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <span className="inline-flex min-h-8 items-center rounded-full border border-slate-200 bg-white/86 px-3 py-1 text-xs font-bold text-slate-700 shadow-sm shadow-slate-900/5 dark:border-slate-700 dark:bg-slate-950/35 dark:text-slate-200">
+              Mode · {eventMode === 'tourny_style' ? 'Tourny Style' : 'Shuttle Smashers'}
+            </span>
+            <span className="inline-flex min-h-8 items-center rounded-full border border-slate-200 bg-white/86 px-3 py-1 text-xs font-bold text-slate-700 shadow-sm shadow-slate-900/5 dark:border-slate-700 dark:bg-slate-950/35 dark:text-slate-200">
+              Format · {currentFormatMeta?.label || 'Pool Play'}
+            </span>
+            <span className="inline-flex min-h-8 items-center rounded-full border border-slate-200 bg-white/86 px-3 py-1 text-xs font-bold text-slate-700 shadow-sm shadow-slate-900/5 dark:border-slate-700 dark:bg-slate-950/35 dark:text-slate-200">
+              {eventMode === 'tourny_style' ? `${activeCategoryCount} active categories` : `${courts} courts`}
+            </span>
+            <span className="inline-flex min-h-8 max-w-full items-center rounded-full border border-slate-200 bg-white/86 px-3 py-1 text-xs font-bold text-slate-700 shadow-sm shadow-slate-900/5 dark:border-slate-700 dark:bg-slate-950/35 dark:text-slate-200">
+              <span className="truncate">{venue || 'Venue not set'}</span>
+            </span>
           </div>
         </div>
       </section>
@@ -462,78 +456,75 @@ export function TournamentSetupPage() {
       <Card className={surfaceCard}>
         <CardHeader title="General Information" />
         <div className="grid gap-4">
-          <div className={`${insetPanel} overflow-hidden p-0`}>
-            <div className="grid gap-0 xl:grid-cols-[minmax(280px,0.82fr)_minmax(0,1.18fr)]">
-              <div className="self-start p-4 sm:p-5">
+          <div className={`${insetPanel} p-4 sm:p-5`}>
+            <div className="grid items-start gap-5 xl:grid-cols-[minmax(320px,0.9fr)_minmax(0,1.1fr)]">
+              <div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className={sectionEyebrow}>Event Details</p>
-                  <span className="inline-flex rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-500 dark:border-slate-700 dark:bg-slate-950/50 dark:text-slate-300">
+                  <span className="inline-flex min-h-7 items-center rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-500 dark:border-slate-700 dark:bg-slate-950/45 dark:text-slate-300">
                     {eventMode === 'tourny_style' ? `${activeCategoryCount} active categories` : `${courts} courts`}
                   </span>
                 </div>
-                <div className="mt-4">
+                <div className="mt-3">
                   <Input label="Tournament Name" value={name} onChange={(e) => setName(e.target.value)} required />
                 </div>
-
-                <div className="mt-4 grid grid-cols-2 gap-2">
-                  <div className="rounded-lg border border-white/80 bg-white/72 p-3 dark:border-slate-700/70 dark:bg-slate-950/35">
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  <div className="min-h-16 rounded-lg border border-white/80 bg-white/76 p-3 dark:border-slate-700/70 dark:bg-slate-950/35">
                     <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400 dark:text-slate-500">Mode</p>
                     <p className="mt-1 truncate text-sm font-bold text-slate-900 dark:text-slate-100">{eventMode === 'tourny_style' ? 'Tourny Style' : 'Shuttle Smashers'}</p>
                   </div>
-                  <div className="rounded-lg border border-white/80 bg-white/72 p-3 dark:border-slate-700/70 dark:bg-slate-950/35">
+                  <div className="min-h-16 rounded-lg border border-white/80 bg-white/76 p-3 dark:border-slate-700/70 dark:bg-slate-950/35">
                     <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400 dark:text-slate-500">Format</p>
                     <p className="mt-1 truncate text-sm font-bold text-slate-900 dark:text-slate-100">{currentFormatMeta?.label || 'Pool Play'}</p>
                   </div>
                 </div>
               </div>
 
-              <div className="border-t border-slate-200/80 p-4 dark:border-slate-700/70 sm:p-5 xl:border-l xl:border-t-0">
+              <div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className={sectionEyebrow}>Schedule & Venue</p>
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-500 dark:border-slate-700 dark:bg-slate-950/50 dark:text-slate-300">
+                  <span className="inline-flex min-h-7 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-500 dark:border-slate-700 dark:bg-slate-950/45 dark:text-slate-300">
                     <MapPin size={12} />
                     {venueLat !== undefined && venueLon !== undefined ? 'Mapped' : 'Venue'}
                   </span>
                 </div>
-                <div className="mt-4 space-y-4">
-                  <div className="grid gap-4 2xl:grid-cols-2">
-                    <div>
-                      <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"><Calendar size={12} className="inline mr-1" /> Starts</label>
-                      <div className="grid gap-2 sm:grid-cols-[minmax(9rem,1fr)_minmax(7.25rem,0.7fr)]">
-                        <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)}
-                          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition-all focus:border-primary-500 focus:ring-2 focus:ring-primary-200 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100" />
-                        <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)}
-                          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition-all focus:border-primary-500 focus:ring-2 focus:ring-primary-200 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100" />
-                      </div>
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"><Clock size={12} className="inline mr-1" /> Ends</label>
-                      <div className="grid gap-2 sm:grid-cols-[minmax(9rem,1fr)_minmax(7.25rem,0.7fr)]">
-                        <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)}
-                          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition-all focus:border-primary-500 focus:ring-2 focus:ring-primary-200 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100" />
-                        <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)}
-                          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition-all focus:border-primary-500 focus:ring-2 focus:ring-primary-200 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100" />
-                      </div>
-                    </div>
-                  </div>
-
+                <div className="mt-3 grid gap-3 lg:grid-cols-2">
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"><MapPin size={12} className="inline mr-1" /> Venue</label>
-                    <VenueSearch
-                      value={venue}
-                      onChange={(v) => { setVenue(v); setVenueLat(undefined); setVenueLon(undefined); }}
-                      onSelect={(s) => { setVenue(s.name); setVenueLat(s.lat); setVenueLon(s.lon); }}
-                      placeholder="e.g. City Sports Hall"
-                    />
-                    {venueLat !== undefined && venueLon !== undefined && (
-                      <div className="mt-3">
-                        <VenueMap lat={venueLat} lon={venueLon} name={venue} />
-                      </div>
-                    )}
+                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"><Calendar size={12} className="inline mr-1" /> Starts</label>
+                    <div className="grid gap-2 sm:grid-cols-[minmax(9rem,1fr)_minmax(7.25rem,0.7fr)]">
+                      <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)}
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition-all focus:border-primary-500 focus:ring-2 focus:ring-primary-200 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100" />
+                      <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)}
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition-all focus:border-primary-500 focus:ring-2 focus:ring-primary-200 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100" />
+                    </div>
                   </div>
+                  <div>
+                    <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"><Clock size={12} className="inline mr-1" /> Ends</label>
+                    <div className="grid gap-2 sm:grid-cols-[minmax(9rem,1fr)_minmax(7.25rem,0.7fr)]">
+                      <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)}
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition-all focus:border-primary-500 focus:ring-2 focus:ring-primary-200 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100" />
+                      <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)}
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition-all focus:border-primary-500 focus:ring-2 focus:ring-primary-200 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100" />
+                    </div>
+                  </div>
+                </div>
+                <div className="mt-3">
+                  <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"><MapPin size={12} className="inline mr-1" /> Venue</label>
+                  <VenueSearch
+                    value={venue}
+                    onChange={(v) => { setVenue(v); setVenueLat(undefined); setVenueLon(undefined); }}
+                    onSelect={(s) => { setVenue(s.name); setVenueLat(s.lat); setVenueLon(s.lon); }}
+                    placeholder="e.g. City Sports Hall"
+                  />
                 </div>
               </div>
             </div>
+
+            {venueLat !== undefined && venueLon !== undefined && (
+              <div className="mt-4 border-t border-slate-200/80 pt-4 dark:border-slate-700/70">
+                <VenueMap lat={venueLat} lon={venueLon} name={venue} className="bg-white/80 dark:bg-slate-950/35" />
+              </div>
+            )}
           </div>
 
           <div className={insetPanel}>

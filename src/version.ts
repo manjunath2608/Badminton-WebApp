@@ -1,6 +1,15 @@
-export const APP_VERSION = '10.1.1';
+export const APP_VERSION = '10.1.2';
 export const BUILD_DATE = '2026-06-03';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '10.1.2',
+    date: '2026-06-03',
+    changes: [
+      'Polished Advanced Settings with a calmer compact header and fewer bulky summary cards',
+      'Rebalanced General Information so event details, schedule, venue, and map fit cleanly without empty columns',
+      'Aligned setup panel chips and fields for a cleaner tournament-day editing flow',
+    ],
+  },
   {
     version: '10.1.1',
     date: '2026-06-03',
