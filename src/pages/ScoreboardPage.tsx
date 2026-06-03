@@ -39,7 +39,7 @@ import {
 import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
 import { useNotificationStore } from '../stores/notificationStore';
 import { useMatchNotifications } from '../hooks/useMatchNotifications';
-import { Match, Pair, SkillLevel, Tournament } from '../types';
+import { Group, Match, Pair, SkillLevel, Tournament } from '../types';
 import { useSyncStatus } from '../components/FirebaseSyncProvider';
 import { AppBackground } from '../components/AppBackground';
 import { WinnerPodium } from '../components/WinnerPodium';
@@ -180,6 +180,8 @@ export function ScoreboardPage() {
   const [activeTab, setActiveTab] = useState<Tab>('live');
   const [refreshing, setRefreshing] = useState(false);
   const [showNotifSettings, setShowNotifSettings] = useState(false);
+  const [activeScheduleCategoryId, setActiveScheduleCategoryId] = useState<string | null>(null);
+  const [activeStandingsCategoryId, setActiveStandingsCategoryId] = useState<string | null>(null);
   const syncStatus = useSyncStatus();
   const {
     enabled: notifEnabled,
@@ -345,6 +347,30 @@ export function ScoreboardPage() {
         progress: categoryMatches.length > 0 ? Math.round((categoryCompleted / categoryMatches.length) * 100) : 0,
       };
     });
+  const scheduledMatchesByTournament = scheduledMatches.reduce<Map<string, Match[]>>((acc, match) => {
+    const existing = acc.get(match.tournamentId) || [];
+    existing.push(match);
+    acc.set(match.tournamentId, existing);
+    return acc;
+  }, new Map());
+  const groupsByTournament = groups.reduce<Map<string, Group[]>>((acc, group) => {
+    const existing = acc.get(group.tournamentId) || [];
+    existing.push(group);
+    acc.set(group.tournamentId, existing);
+    return acc;
+  }, new Map());
+  const activeScheduleSummary = activeScheduleCategoryId
+    ? categorySummaries.find((summary) => summary.tournament.id === activeScheduleCategoryId) || null
+    : null;
+  const activeStandingsSummary = activeStandingsCategoryId
+    ? categorySummaries.find((summary) => summary.tournament.id === activeStandingsCategoryId) || null
+    : null;
+  const visibleScheduledMatches = isMultiCategoryView && activeScheduleSummary
+    ? scheduledMatchesByTournament.get(activeScheduleSummary.tournament.id) || []
+    : scheduledMatches;
+  const visibleStandingGroups = isMultiCategoryView && activeStandingsSummary
+    ? groupsByTournament.get(activeStandingsSummary.tournament.id) || []
+    : groups;
   const completedPodiums = categorySummaries.filter(
     (summary) => summary.placementSummary.complete && summary.placementSummary.placements.length > 0
   );
@@ -367,6 +393,87 @@ export function ScoreboardPage() {
     { key: 'schedule', label: 'Schedule', count: scheduledMatches.length, icon: CalendarDays },
     { key: 'results', label: 'Results', count: completedMatches.length, icon: CheckCircle2 },
   ];
+
+  const renderCategoryPicker = ({
+    selectedId,
+    onSelect,
+    mode,
+  }: {
+    selectedId: string | null;
+    onSelect: (id: string) => void;
+    mode: 'schedule' | 'standings';
+  }) => {
+    if (!isMultiCategoryView || categorySummaries.length === 0) return null;
+
+    return (
+      <div className="mb-4 rounded-lg border border-white/70 bg-white/72 p-3 shadow-sm backdrop-blur dark:border-slate-800 dark:bg-slate-900/70 sm:p-4">
+        <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-[11px] font-black uppercase tracking-[0.16em] text-primary-700 dark:text-primary-300">
+              Choose Category
+            </p>
+            <h3 className="text-base font-black text-slate-950 dark:text-slate-100">
+              {mode === 'schedule' ? 'Open one category schedule' : 'Open one category table'}
+            </h3>
+          </div>
+          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+            {categorySummaries.length} categories
+          </span>
+        </div>
+        <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-3">
+          {categorySummaries.map((summary) => {
+            const selected = selectedId === summary.tournament.id;
+            const categorySchedule = scheduledMatchesByTournament.get(summary.tournament.id) || [];
+            const categoryGroups = groupsByTournament.get(summary.tournament.id) || [];
+            const nextMatch = categorySchedule[0];
+            const nextSchedule = nextMatch
+              ? formatMatchSchedule(nextMatch.scheduledTime, nextMatch.courtId ? getCourt(nextMatch.courtId)?.name : undefined)
+              : '';
+            const primaryMeta = mode === 'schedule'
+              ? `${categorySchedule.length} upcoming`
+              : `${categoryGroups.length} group${categoryGroups.length === 1 ? '' : 's'}`;
+            const secondaryMeta = mode === 'schedule'
+              ? nextSchedule || 'No scheduled matches'
+              : `${summary.completed}/${summary.matches} matches complete`;
+
+            return (
+              <button
+                key={summary.tournament.id}
+                type="button"
+                onClick={() => onSelect(summary.tournament.id)}
+                className={`group min-h-24 rounded-lg border p-3 text-left shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-slate-950 ${
+                  selected
+                    ? 'border-primary-300 bg-primary-50/90 text-primary-950 ring-2 ring-primary-100 dark:border-primary-700 dark:bg-primary-950/35 dark:text-primary-100 dark:ring-primary-900/40'
+                    : 'border-white/80 bg-white/76 text-slate-900 hover:border-primary-200 hover:bg-primary-50/55 dark:border-slate-800 dark:bg-slate-950/35 dark:text-slate-100 dark:hover:border-primary-800/70 dark:hover:bg-primary-950/20'
+                }`}
+                aria-pressed={selected}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-black">{tournamentDisplayLabel(summary.tournament)}</div>
+                    <div className={`mt-1 text-xs font-bold ${selected ? 'text-primary-700 dark:text-primary-200' : 'text-slate-500 dark:text-slate-400'}`}>
+                      {primaryMeta}
+                    </div>
+                  </div>
+                  <span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-black ${
+                    selected
+                      ? 'bg-primary-600 text-white dark:bg-primary-300 dark:text-primary-950'
+                      : 'bg-slate-100 text-slate-500 group-hover:bg-primary-100 group-hover:text-primary-700 dark:bg-slate-800 dark:text-slate-300 dark:group-hover:bg-primary-900/40 dark:group-hover:text-primary-200'
+                  }`}>
+                    {selected ? 'Open' : 'View'}
+                  </span>
+                </div>
+                <div className="mt-3 flex items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                  {mode === 'schedule' ? <Clock3 size={13} /> : <Table2 size={13} />}
+                  <span className="truncate">{secondaryMeta}</span>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  };
 
   const SkillBadge = ({ pairId }: { pairId: string }) => {
     const level = pairSkills.get(pairId);
@@ -849,12 +956,23 @@ export function ScoreboardPage() {
 
         {activeTab === 'standings' && (
           <section>
-            <SectionTitle icon={Table2} title="Group standings" meta={`${groups.length} groups`} />
-            {groups.length === 0 ? (
+            <SectionTitle
+              icon={Table2}
+              title={isMultiCategoryView ? 'Standings by category' : 'Group standings'}
+              meta={isMultiCategoryView && activeStandingsSummary ? `${visibleStandingGroups.length} groups` : `${groups.length} groups`}
+            />
+            {isMultiCategoryView && renderCategoryPicker({
+              selectedId: activeStandingsCategoryId,
+              onSelect: setActiveStandingsCategoryId,
+              mode: 'standings',
+            })}
+            {isMultiCategoryView && !activeStandingsSummary ? (
+              <EmptyPanel icon={Table2} title="Choose a category" detail="Select a category above to open its standings table." />
+            ) : visibleStandingGroups.length === 0 ? (
               <EmptyPanel icon={Table2} title="No group standings yet" />
             ) : (
               <div className="grid gap-4 lg:grid-cols-2">
-                {groups.map((group) => {
+                {visibleStandingGroups.map((group) => {
                   const ms = allMatches.filter((match) => match.groupId === group.id);
                   const groupTournament = tournamentsById[group.tournamentId] || tournament;
                   const st = calculateGroupStandings(group.pairIds, ms, pairNames, groupTournament.settings.pairsAdvancingPerGroup || 1);
@@ -911,12 +1029,23 @@ export function ScoreboardPage() {
 
         {activeTab === 'schedule' && (
           <section>
-            <SectionTitle icon={CalendarDays} title="Schedule" meta={`${scheduledMatches.length} upcoming`} />
-            {scheduledMatches.length === 0 ? (
+            <SectionTitle
+              icon={CalendarDays}
+              title={isMultiCategoryView ? 'Schedule by category' : 'Schedule'}
+              meta={isMultiCategoryView && activeScheduleSummary ? `${visibleScheduledMatches.length} upcoming` : `${scheduledMatches.length} upcoming`}
+            />
+            {isMultiCategoryView && renderCategoryPicker({
+              selectedId: activeScheduleCategoryId,
+              onSelect: setActiveScheduleCategoryId,
+              mode: 'schedule',
+            })}
+            {isMultiCategoryView && !activeScheduleSummary ? (
+              <EmptyPanel icon={CalendarDays} title="Choose a category" detail="Select a category above to open its match schedule." />
+            ) : visibleScheduledMatches.length === 0 ? (
               <EmptyPanel icon={CalendarDays} title="No upcoming matches" />
             ) : (
               <div className="grid gap-3 lg:grid-cols-2">
-                {scheduledMatches.map((match) => <MatchCard key={match.id} match={match} mode="scheduled" />)}
+                {visibleScheduledMatches.map((match) => <MatchCard key={match.id} match={match} mode="scheduled" />)}
               </div>
             )}
           </section>
