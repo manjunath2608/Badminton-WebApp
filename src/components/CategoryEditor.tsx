@@ -1,7 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type KeyboardEvent } from 'react';
 import {
   AlertTriangle,
-  ChevronDown,
   ArrowDown,
   ArrowUp,
   Check,
@@ -182,7 +181,7 @@ export function CategoryEditor({
   const [newName, setNewName] = useState('');
   const [newTier, setNewTier] = useState<SkillTier | ''>('');
   const [addMessage, setAddMessage] = useState('');
-  const [expandedCategoryId, setExpandedCategoryId] = useState<string | null>(null);
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const fallbackSettings = defaultSettings || FALLBACK_SETTINGS;
 
   const names = useMemo(() => categories.map(category => normalizeName(editableCategoryName(category))), [categories]);
@@ -259,7 +258,10 @@ export function CategoryEditor({
     setAddMessage('');
   };
 
-  const handleRemove = (id: string) => onChange(categories.filter(category => category.id !== id));
+  const handleRemove = (id: string) => {
+    if (selectedCategoryId === id) setSelectedCategoryId(null);
+    onChange(categories.filter(category => category.id !== id));
+  };
   const handleRename = (id: string, name: string) => onChange(categories.map(category => category.id === id ? { ...category, name } : category));
   const handleTier = (id: string, tier: SkillTier | '') => onChange(categories.map(category => category.id === id ? { ...category, skillTier: tier ? (tier as SkillTier) : undefined } : category));
   const handleStartTime = (id: string, startTime: string) => onChange(categories.map(category => category.id === id ? { ...category, startTime: startTime || undefined } : category));
@@ -294,6 +296,19 @@ export function CategoryEditor({
     next.splice(nextIndex, 0, item);
     onChange(next);
   };
+  const handleCategoryCardKeyDown = (event: KeyboardEvent<HTMLElement>, id: string) => {
+    if (event.target !== event.currentTarget) return;
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      setSelectedCategoryId(id);
+    }
+  };
+  const selectedCategory = selectedCategoryId
+    ? categories.find(category => category.id === selectedCategoryId) || null
+    : null;
+  const selectedCategoryIndex = selectedCategory
+    ? categories.findIndex(category => category.id === selectedCategory.id)
+    : -1;
 
   return (
     <div className="space-y-5">
@@ -447,26 +462,17 @@ export function CategoryEditor({
             </p>
           </div>
         ) : (
-          <div className="grid gap-3 lg:grid-cols-2">
-            {categories.map((cat, index) => {
+          <>
+            <div className="grid gap-3 lg:grid-cols-2">
+              {categories.map((cat, index) => {
               const rawName = editableCategoryName(cat);
               const name = rawName || `Category ${index + 1}`;
               const normalized = normalizeName(rawName);
               const duplicate = !!normalized && nameCounts[normalized] > 1;
               const tier = getTier(cat.skillTier);
-              const categoryFormat = cat.format || defaultFormat;
               const categorySettings = resolveCategorySettings(cat, fallbackSettings);
               const categoryCourtCount = cat.numberOfCourts || defaultCourtCount;
-              const categoryCourtNames = cat.courtNames?.length ? cat.courtNames.join(', ') : defaultCourtNames.slice(0, categoryCourtCount).join(', ');
-              const categoryUsesGroups = formatUsesGroups(categoryFormat);
-              const categoryUsesAdvancers = formatUsesGroupQualifiers(categoryFormat);
-              const categoryUsesKnockout = formatUsesKnockoutSettings(categoryFormat);
-              const knockoutSettings = categorySettings.knockoutSettings || {
-                pointsPerSet: categorySettings.pointsPerSet,
-                numberOfSets: 1,
-                deuceRule: 'standard' as DeuceRule,
-              };
-              const settingsExpanded = expandedCategoryId === cat.id;
+              const isSelected = selectedCategoryId === cat.id;
               const resultLabel = categorySettings.numberOfSets === 2
                 ? (categorySettings.allowMatchDraws ? 'no third set' : `${categorySettings.killGamePoints || 3}-point tiebreaker`)
                 : categorySettings.numberOfSets === 1 ? 'single set' : `best of ${categorySettings.numberOfSets}`;
@@ -474,8 +480,15 @@ export function CategoryEditor({
               return (
                 <article
                   key={cat.id}
-                  className={`relative overflow-hidden rounded-2xl border bg-white p-4 shadow-sm transition-all dark:bg-slate-900/75 ${
-                    cat.isActive
+                  tabIndex={0}
+                  onClick={() => setSelectedCategoryId(cat.id)}
+                  onKeyDown={(event) => handleCategoryCardKeyDown(event, cat.id)}
+                  aria-label={`${name} category lane`}
+                  aria-current={isSelected ? 'true' : undefined}
+                  className={`relative cursor-pointer overflow-hidden rounded-2xl border bg-white p-4 shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:bg-slate-900/75 dark:focus:ring-offset-slate-900 ${
+                    isSelected
+                      ? 'border-primary-300 shadow-primary-900/10 ring-2 ring-primary-100 dark:border-primary-600 dark:ring-primary-900/35'
+                      : cat.isActive
                       ? 'border-slate-200 shadow-slate-900/5 dark:border-slate-700'
                       : 'border-slate-200/70 opacity-70 dark:border-slate-800'
                   }`}
@@ -484,7 +497,10 @@ export function CategoryEditor({
                   <div className="flex items-start gap-3 pl-1">
                     <button
                       type="button"
-                      onClick={() => handleToggle(cat.id)}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        handleToggle(cat.id);
+                      }}
                       title={cat.isActive ? 'Pause category' : 'Activate category'}
                       aria-label={cat.isActive ? `Pause ${name}` : `Activate ${name}`}
                       className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-all focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-slate-900 ${
@@ -567,23 +583,7 @@ export function CategoryEditor({
                       </div>
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => setExpandedCategoryId(settingsExpanded ? null : cat.id)}
-                        title={settingsExpanded ? 'Hide settings' : 'Show settings'}
-                        aria-label={`${settingsExpanded ? 'Hide' : 'Show'} settings for ${name}`}
-                        aria-expanded={settingsExpanded}
-                        className={`flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold transition-colors ${
-                          settingsExpanded
-                            ? 'bg-primary-50 text-primary-700 dark:bg-primary-900/30 dark:text-primary-200'
-                            : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100'
-                        }`}
-                      >
-                        <Settings size={14} />
-                        <span className="hidden sm:inline">Settings</span>
-                        <ChevronDown size={14} className={`transition-transform ${settingsExpanded ? 'rotate-180' : ''}`} />
-                      </button>
+                    <div className="flex shrink-0 items-center gap-1" onClick={(event) => event.stopPropagation()}>
                       <button
                         type="button"
                         onClick={() => handleMove(index, -1)}
@@ -636,18 +636,67 @@ export function CategoryEditor({
                     })}
                   </div>
 
-                  {settingsExpanded && (
-                    <div className="mt-4 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 dark:border-slate-700/70 dark:bg-slate-950/35">
-                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <p className="text-[11px] font-black uppercase tracking-[0.14em] text-primary-700 dark:text-primary-300">Category Rules</p>
-                          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                            {FORMAT_META[categoryFormat]?.label || 'Pool Play'} · {categorySettings.pointsPerSet} pts · {categoryCourtCount} court{categoryCourtCount === 1 ? '' : 's'}
-                          </p>
+                </article>
+              );
+              })}
+            </div>
+
+            {selectedCategory && (() => {
+              const cat = selectedCategory;
+              const rawName = editableCategoryName(cat);
+              const name = rawName || `Category ${selectedCategoryIndex + 1}`;
+              const tier = getTier(cat.skillTier);
+              const categoryFormat = cat.format || defaultFormat;
+              const categorySettings = resolveCategorySettings(cat, fallbackSettings);
+              const categoryCourtCount = cat.numberOfCourts || defaultCourtCount;
+              const categoryCourtNames = cat.courtNames?.length ? cat.courtNames.join(', ') : defaultCourtNames.slice(0, categoryCourtCount).join(', ');
+              const categoryUsesGroups = formatUsesGroups(categoryFormat);
+              const categoryUsesAdvancers = formatUsesGroupQualifiers(categoryFormat);
+              const categoryUsesKnockout = formatUsesKnockoutSettings(categoryFormat);
+              const knockoutSettings = categorySettings.knockoutSettings || {
+                pointsPerSet: categorySettings.pointsPerSet,
+                numberOfSets: 1,
+                deuceRule: 'standard' as DeuceRule,
+              };
+              const resultLabel = categorySettings.numberOfSets === 2
+                ? (categorySettings.allowMatchDraws ? 'no third set' : `${categorySettings.killGamePoints || 3}-point tiebreaker`)
+                : categorySettings.numberOfSets === 1 ? 'single set' : `best of ${categorySettings.numberOfSets}`;
+
+              return (
+                <article className="mt-4 overflow-hidden rounded-2xl border border-primary-200 bg-white/95 shadow-lg shadow-primary-950/5 dark:border-primary-800/70 dark:bg-slate-900/88">
+                  <div className="border-b border-primary-100 bg-primary-50/70 p-4 dark:border-primary-900/50 dark:bg-primary-950/22 sm:p-5">
+                    <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                      <div className="flex min-w-0 items-start gap-3">
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-primary-700 shadow-sm shadow-primary-900/10 dark:bg-slate-900 dark:text-primary-300">
+                          <Settings size={20} />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-xs font-black uppercase tracking-[0.18em] text-primary-700 dark:text-primary-300">Selected Category Rules</p>
+                          <h4 className="mt-1 truncate text-xl font-black text-slate-950 dark:text-slate-100">{name}</h4>
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-bold ${tier.chipClass}`}>
+                              <span className={`h-1.5 w-1.5 rounded-full ${tier.indicatorClass}`} />
+                              {formatSkillTier(cat.skillTier) || 'No tier'}
+                            </span>
+                            <span className="rounded-full bg-white px-2.5 py-1 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                              {FORMAT_META[categoryFormat]?.label || 'Pool Play'}
+                            </span>
+                            <span className="rounded-full bg-white px-2.5 py-1 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                              {categorySettings.pointsPerSet} pts · {resultLabel}
+                            </span>
+                            <span className="rounded-full bg-white px-2.5 py-1 text-xs font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                              {categoryCourtCount} court{categoryCourtCount === 1 ? '' : 's'}
+                            </span>
+                          </div>
                         </div>
                       </div>
+                    </div>
+                  </div>
 
-                      <div className="grid gap-3 md:grid-cols-3">
+                  <div className="p-4 sm:p-5">
+                    <div>
+                      <h5 className="text-sm font-black text-slate-950 dark:text-slate-100">Lane Setup</h5>
+                      <div className="mt-3 grid gap-3 md:grid-cols-3">
                         <label>
                           <span className={miniLabel}>Format</span>
                           <select
@@ -671,139 +720,148 @@ export function CategoryEditor({
                           </select>
                         </label>
 
-                      <label>
-                        <span className={miniLabel}>Courts</span>
-                        <input
-                          type="number"
-                          min="1"
-                          max="12"
-                          value={categoryCourtCount}
-                          onChange={(e) => {
-                            const nextCount = Math.max(1, parseInt(e.target.value) || 1);
-                            handleCategoryPatch(cat.id, {
-                              numberOfCourts: nextCount,
-                              courtNames: (cat.courtNames?.length ? cat.courtNames : defaultCourtNames).slice(0, nextCount),
-                            });
-                          }}
-                          className={`${controlClass} mt-1.5`}
-                        />
-                      </label>
-
-                      <label>
-                        <span className={miniLabel}>Court names</span>
-                        <input
-                          value={categoryCourtNames}
-                          onChange={(e) => handleCategoryPatch(cat.id, { courtNames: parseCourtNames(e.target.value) })}
-                          placeholder="Court 1, Court 2"
-                          className={`${controlClass} mt-1.5`}
-                        />
-                      </label>
-
-                      <label>
-                        <span className={miniLabel}>Group points</span>
-                        <select
-                          value={categorySettings.pointsPerSet}
-                          onChange={(e) => handleSettingsPatch(cat.id, { pointsPerSet: parseInt(e.target.value) || 21 })}
-                          className={`${controlClass} mt-1.5`}
-                        >
-                          {[11, 15, 21].map((points) => <option key={points} value={points}>{points} points</option>)}
-                        </select>
-                      </label>
-
-                      <label>
-                        <span className={miniLabel}>Group sets</span>
-                        <select
-                          value={categorySettings.numberOfSets}
-                          onChange={(e) => {
-                            const nextSets = parseInt(e.target.value) || 1;
-                            handleSettingsPatch(cat.id, {
-                              numberOfSets: nextSets,
-                              allowMatchDraws: nextSets === 2 ? (categorySettings.numberOfSets === 2 ? !!categorySettings.allowMatchDraws : true) : false,
-                              ...(nextSets === 2 && !categorySettings.allowMatchDraws ? { killGamePoints: categorySettings.killGamePoints || 3 } : {}),
-                            });
-                          }}
-                          className={`${controlClass} mt-1.5`}
-                        >
-                          <option value={1}>Single set</option>
-                          <option value={2}>2 games</option>
-                          <option value={3}>Best of 3</option>
-                          <option value={5}>Best of 5</option>
-                        </select>
-                      </label>
-
-                      {categorySettings.numberOfSets === 2 && (
                         <label>
-                          <span className={miniLabel}>2-game result</span>
+                          <span className={miniLabel}>Courts</span>
+                          <input
+                            type="number"
+                            min="1"
+                            max="12"
+                            value={categoryCourtCount}
+                            onChange={(e) => {
+                              const nextCount = Math.max(1, parseInt(e.target.value) || 1);
+                              handleCategoryPatch(cat.id, {
+                                numberOfCourts: nextCount,
+                                courtNames: (cat.courtNames?.length ? cat.courtNames : defaultCourtNames).slice(0, nextCount),
+                              });
+                            }}
+                            className={`${controlClass} mt-1.5`}
+                          />
+                        </label>
+
+                        <label>
+                          <span className={miniLabel}>Court names</span>
+                          <input
+                            value={categoryCourtNames}
+                            onChange={(e) => handleCategoryPatch(cat.id, { courtNames: parseCourtNames(e.target.value) })}
+                            placeholder="Court 1, Court 2"
+                            className={`${controlClass} mt-1.5`}
+                          />
+                        </label>
+                      </div>
+                    </div>
+
+                    <div className="mt-6 border-t border-slate-200 pt-5 dark:border-slate-700/70">
+                      <h5 className="text-sm font-black text-slate-950 dark:text-slate-100">Group Play</h5>
+                      <div className="mt-3 grid gap-3 md:grid-cols-3">
+                        <label>
+                          <span className={miniLabel}>Group points</span>
                           <select
-                            value={categorySettings.allowMatchDraws ? 'draw' : 'tiebreaker'}
-                            onChange={(e) => handleSettingsPatch(cat.id, {
-                              allowMatchDraws: e.target.value === 'draw',
-                              killGamePoints: e.target.value === 'draw' ? undefined : categorySettings.killGamePoints || 3,
-                            })}
+                            value={categorySettings.pointsPerSet}
+                            onChange={(e) => handleSettingsPatch(cat.id, { pointsPerSet: parseInt(e.target.value) || 21 })}
                             className={`${controlClass} mt-1.5`}
                           >
-                            <option value="draw">No third set</option>
-                            <option value="tiebreaker">Short tiebreaker</option>
+                            {[11, 15, 21].map((points) => <option key={points} value={points}>{points} points</option>)}
                           </select>
                         </label>
-                      )}
 
-                      <label>
-                        <span className={miniLabel}>Group deuce</span>
-                        <select
-                          value={categorySettings.deuceRule}
-                          onChange={(e) => handleSettingsPatch(cat.id, { deuceRule: e.target.value as DeuceRule })}
-                          className={`${controlClass} mt-1.5`}
-                        >
-                          <option value="standard">Deuce on</option>
-                          <option value="no_deuce">No deuce</option>
-                        </select>
-                      </label>
-
-                      {categorySettings.deuceRule === 'standard' && (
                         <label>
-                          <span className={miniLabel}>Group cap</span>
+                          <span className={miniLabel}>Group sets</span>
                           <select
-                            value={categorySettings.deuceCap || ''}
-                            onChange={(e) => handleSettingsPatch(cat.id, { deuceCap: e.target.value ? parseInt(e.target.value) : undefined })}
+                            value={categorySettings.numberOfSets}
+                            onChange={(e) => {
+                              const nextSets = parseInt(e.target.value) || 1;
+                              handleSettingsPatch(cat.id, {
+                                numberOfSets: nextSets,
+                                allowMatchDraws: nextSets === 2 ? (categorySettings.numberOfSets === 2 ? !!categorySettings.allowMatchDraws : true) : false,
+                                ...(nextSets === 2 && !categorySettings.allowMatchDraws ? { killGamePoints: categorySettings.killGamePoints || 3 } : {}),
+                              });
+                            }}
                             className={`${controlClass} mt-1.5`}
                           >
-                            <option value="">Default cap</option>
-                            {deuceCapOptions(categorySettings.pointsPerSet).map((cap) => <option key={cap} value={cap}>Until {cap}</option>)}
+                            <option value={1}>Single set</option>
+                            <option value={2}>2 games</option>
+                            <option value={3}>Best of 3</option>
+                            <option value={5}>Best of 5</option>
                           </select>
                         </label>
-                      )}
 
-                      {categoryUsesGroups && (
+                        {categorySettings.numberOfSets === 2 && (
+                          <label>
+                            <span className={miniLabel}>2-game result</span>
+                            <select
+                              value={categorySettings.allowMatchDraws ? 'draw' : 'tiebreaker'}
+                              onChange={(e) => handleSettingsPatch(cat.id, {
+                                allowMatchDraws: e.target.value === 'draw',
+                                killGamePoints: e.target.value === 'draw' ? undefined : categorySettings.killGamePoints || 3,
+                              })}
+                              className={`${controlClass} mt-1.5`}
+                            >
+                              <option value="draw">No third set</option>
+                              <option value="tiebreaker">Short tiebreaker</option>
+                            </select>
+                          </label>
+                        )}
+
                         <label>
-                          <span className={miniLabel}>Groups</span>
+                          <span className={miniLabel}>Group deuce</span>
                           <select
-                            value={categorySettings.numberOfGroups || 0}
-                            onChange={(e) => handleSettingsPatch(cat.id, { numberOfGroups: parseInt(e.target.value) || 0 })}
+                            value={categorySettings.deuceRule}
+                            onChange={(e) => handleSettingsPatch(cat.id, { deuceRule: e.target.value as DeuceRule })}
                             className={`${controlClass} mt-1.5`}
                           >
-                            <option value={0}>Auto groups</option>
-                            {[1, 2, 3, 4, 5, 6].map((count) => <option key={count} value={count}>{count} group{count === 1 ? '' : 's'}</option>)}
+                            <option value="standard">Deuce on</option>
+                            <option value="no_deuce">No deuce</option>
                           </select>
                         </label>
-                      )}
 
-                      {categoryUsesAdvancers && (
-                        <label>
-                          <span className={miniLabel}>Advance</span>
-                          <select
-                            value={categorySettings.pairsAdvancingPerGroup || 1}
-                            onChange={(e) => handleSettingsPatch(cat.id, { pairsAdvancingPerGroup: parseInt(e.target.value) || 1 })}
-                            className={`${controlClass} mt-1.5`}
-                          >
-                            <option value={1}>1 per group</option>
-                            <option value={2}>2 per group</option>
-                          </select>
-                        </label>
-                      )}
+                        {categorySettings.deuceRule === 'standard' && (
+                          <label>
+                            <span className={miniLabel}>Group cap</span>
+                            <select
+                              value={categorySettings.deuceCap || ''}
+                              onChange={(e) => handleSettingsPatch(cat.id, { deuceCap: e.target.value ? parseInt(e.target.value) : undefined })}
+                              className={`${controlClass} mt-1.5`}
+                            >
+                              <option value="">Default cap</option>
+                              {deuceCapOptions(categorySettings.pointsPerSet).map((cap) => <option key={cap} value={cap}>Until {cap}</option>)}
+                            </select>
+                          </label>
+                        )}
 
-                      {categoryUsesKnockout && (
-                        <>
+                        {categoryUsesGroups && (
+                          <label>
+                            <span className={miniLabel}>Groups</span>
+                            <select
+                              value={categorySettings.numberOfGroups || 0}
+                              onChange={(e) => handleSettingsPatch(cat.id, { numberOfGroups: parseInt(e.target.value) || 0 })}
+                              className={`${controlClass} mt-1.5`}
+                            >
+                              <option value={0}>Auto groups</option>
+                              {[1, 2, 3, 4, 5, 6].map((count) => <option key={count} value={count}>{count} group{count === 1 ? '' : 's'}</option>)}
+                            </select>
+                          </label>
+                        )}
+
+                        {categoryUsesAdvancers && (
+                          <label>
+                            <span className={miniLabel}>Advance</span>
+                            <select
+                              value={categorySettings.pairsAdvancingPerGroup || 1}
+                              onChange={(e) => handleSettingsPatch(cat.id, { pairsAdvancingPerGroup: parseInt(e.target.value) || 1 })}
+                              className={`${controlClass} mt-1.5`}
+                            >
+                              <option value={1}>1 per group</option>
+                              <option value={2}>2 per group</option>
+                            </select>
+                          </label>
+                        )}
+                      </div>
+                    </div>
+
+                    {categoryUsesKnockout && (
+                      <div className="mt-6 border-t border-slate-200 pt-5 dark:border-slate-700/70">
+                        <h5 className="text-sm font-black text-slate-950 dark:text-slate-100">Finals</h5>
+                        <div className="mt-3 grid gap-3 md:grid-cols-3">
                           <label>
                             <span className={miniLabel}>Finals type</span>
                             <select
@@ -862,15 +920,14 @@ export function CategoryEditor({
                               </select>
                             </label>
                           )}
-                        </>
-                      )}
-                    </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                  )}
                 </article>
               );
-            })}
-          </div>
+            })()}
+          </>
         )}
       </section>
 
