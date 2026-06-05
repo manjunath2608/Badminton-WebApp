@@ -1,6 +1,15 @@
-export const APP_VERSION = '10.1.2';
-export const BUILD_DATE = '2026-06-03';
+export const APP_VERSION = '10.1.3';
+export const BUILD_DATE = '2026-06-05';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '10.1.3',
+    date: '2026-06-05',
+    changes: [
+      'Added Tourny Style playoff field sizing so uneven categories can advance best-next wildcard teams into fixed knockout brackets',
+      'Added direct rank placement finals for one-group categories, including rank 1 vs 2 and rank 3 vs 4 placement matches',
+      'Aligned organizer, public, print, final pool, and knockout qualification views around the same wildcard advancement rules',
+    ],
+  },
   {
     version: '10.1.2',
     date: '2026-06-03',

@@ -11,13 +11,14 @@ export function getWithdrawnPairIds(pairs: Pair[]): Set<string> {
 export function removeWithdrawnFromStandings(
   standings: GroupStanding[],
   withdrawnPairIds: Set<string>,
-  pairsAdvancing: number
+  pairsAdvancing: number,
+  wildcardPairIds: Set<string> = new Set()
 ): GroupStanding[] {
   return standings
     .filter((standing) => !withdrawnPairIds.has(standing.pairId))
     .map((standing, index) => ({
       ...standing,
       rank: index + 1,
-      qualified: index < pairsAdvancing,
+      qualified: index < pairsAdvancing || wildcardPairIds.has(standing.pairId),
     }));
 }

@@ -85,6 +85,9 @@ export interface TournamentSettings {
   deuceCap?: number;
   allowMatchDraws?: boolean;
   pairsAdvancingPerGroup: number;
+  wildcardAdvancers?: number;
+  qualifiedTeamsCount?: number;
+  placementPlayoffType?: 'bracket' | 'direct_rank_matches';
   thirdPlacePlayoff: boolean;
   numberOfGroups?: number; // 0 or undefined = auto
   killGamePoints?: number; // Points to win the kill game (3rd set tiebreaker), default 3

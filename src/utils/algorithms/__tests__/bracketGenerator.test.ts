@@ -247,6 +247,47 @@ describe('generateKnockoutBracket placement rules', () => {
     expect(state.bracket.slots.some((slot) => slot.stage === 'third_place')).toBe(true);
   });
 
+  it('fills an 8-team playoff from 3 groups using best-next wildcard teams', () => {
+    const state = generateKnockoutBracket(
+      't1',
+      standingsByGroup({
+        A: ['a1', 'a2', 'a3', 'a4'],
+        B: ['b1', 'b2', 'b3', 'b4'],
+        C: ['c1', 'c2', 'c3', 'c4'],
+      }),
+      ['A', 'B', 'C'],
+      true,
+      2,
+      { qualifiedTeamsCount: 8 }
+    );
+
+    const quarterfinalMatches = state.matches.filter((match) => match.stage === 'quarterfinal');
+    const playoffPairIds = new Set(
+      quarterfinalMatches.flatMap((match) => [match.pair1Id, match.pair2Id]).filter(Boolean)
+    );
+
+    expect(quarterfinalMatches).toHaveLength(4);
+    expect(playoffPairIds).toEqual(new Set(['a1', 'a2', 'a3', 'b1', 'b2', 'b3', 'c1', 'c2']));
+  });
+
+  it('creates direct rank placement matches from one round-robin group', () => {
+    const state = generateKnockoutBracket(
+      't1',
+      standingsByGroup({ A: ['rank1', 'rank2', 'rank3', 'rank4'] }),
+      ['A'],
+      true,
+      2,
+      { placementPlayoffType: 'direct_rank_matches' }
+    );
+
+    const finalMatch = getMatch(state.bracket.slots.find((slot) => slot.stage === 'final'), state.matches);
+    const thirdPlaceMatch = getMatch(state.bracket.slots.find((slot) => slot.stage === 'third_place'), state.matches);
+
+    expect(state.matches).toHaveLength(2);
+    expect(finalMatch).toMatchObject({ pair1Id: 'rank1', pair2Id: 'rank2' });
+    expect(thirdPlaceMatch).toMatchObject({ pair1Id: 'rank3', pair2Id: 'rank4' });
+  });
+
   it('detects downstream scored matches before an upstream knockout result is changed', () => {
     const state = generateKnockoutBracket(
       't1',

@@ -37,6 +37,7 @@ import {
   formatTournamentStatus,
 } from '../utils/formatters';
 import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
+import { markWildcardQualification } from '../utils/qualification';
 import { useNotificationStore } from '../stores/notificationStore';
 import { useMatchNotifications } from '../hooks/useMatchNotifications';
 import { Group, Match, Pair, SkillLevel, Tournament } from '../types';
@@ -359,6 +360,24 @@ export function ScoreboardPage() {
     acc.set(group.tournamentId, existing);
     return acc;
   }, new Map());
+  const standingsByGroupId = new Map<string, ReturnType<typeof calculateGroupStandings>>();
+  groupsByTournament.forEach((tournamentGroups, tournamentId) => {
+    const groupTournament = tournamentsById[tournamentId] || tournament;
+    const advancersPerGroup = groupTournament.settings.pairsAdvancingPerGroup || 1;
+    const rawByName = new Map<string, ReturnType<typeof calculateGroupStandings>>();
+    tournamentGroups.forEach((group) => {
+      const ms = allMatches.filter((match) => match.groupId === group.id);
+      rawByName.set(group.name, calculateGroupStandings(group.pairIds, ms, pairNames, advancersPerGroup));
+    });
+    const groupNames = tournamentGroups.map((group) => group.name).sort();
+    const markedByName = markWildcardQualification(rawByName, groupNames, advancersPerGroup, {
+      wildcardAdvancers: groupTournament.settings.wildcardAdvancers,
+      qualifiedTeamsCount: groupTournament.settings.qualifiedTeamsCount,
+    });
+    tournamentGroups.forEach((group) => {
+      standingsByGroupId.set(group.id, markedByName.get(group.name) || rawByName.get(group.name) || []);
+    });
+  });
   const activeScheduleSummary = activeScheduleCategoryId
     ? categorySummaries.find((summary) => summary.tournament.id === activeScheduleCategoryId) || null
     : null;
@@ -974,8 +993,7 @@ export function ScoreboardPage() {
               <div className="grid gap-4 lg:grid-cols-2">
                 {visibleStandingGroups.map((group) => {
                   const ms = allMatches.filter((match) => match.groupId === group.id);
-                  const groupTournament = tournamentsById[group.tournamentId] || tournament;
-                  const st = calculateGroupStandings(group.pairIds, ms, pairNames, groupTournament.settings.pairsAdvancingPerGroup || 1);
+                  const st = standingsByGroupId.get(group.id) || [];
                   const categoryLabel = isMultiCategoryView ? getTournamentLabel(group.tournamentId) : undefined;
                   return (
                     <div key={group.id} className="surface-glass overflow-hidden rounded-lg">

@@ -20,6 +20,10 @@ function positiveNumber(value: number | undefined, fallback: number): number {
   return value && value > 0 ? value : fallback;
 }
 
+function nonNegativeNumber(value: number | undefined, fallback: number): number {
+  return value !== undefined && value >= 0 ? value : fallback;
+}
+
 function categoryCourtCount(parent: Tournament, category?: CategoryConfig): number {
   return positiveNumber(category?.numberOfCourts, parent.numberOfCourts);
 }
@@ -52,6 +56,9 @@ function categorySettings(parent: Tournament, category?: CategoryConfig): Tourna
       : {}),
     allowMatchDraws,
     pairsAdvancingPerGroup: positiveNumber(categoryRules?.pairsAdvancingPerGroup, parentSettings.pairsAdvancingPerGroup || 1),
+    wildcardAdvancers: nonNegativeNumber(categoryRules?.wildcardAdvancers, parentSettings.wildcardAdvancers || 0),
+    qualifiedTeamsCount: categoryRules?.qualifiedTeamsCount ?? parentSettings.qualifiedTeamsCount,
+    placementPlayoffType: categoryRules?.placementPlayoffType || parentSettings.placementPlayoffType,
     thirdPlacePlayoff: categoryRules?.thirdPlacePlayoff ?? parentSettings.thirdPlacePlayoff ?? true,
     numberOfGroups: categoryRules?.numberOfGroups ?? parentSettings.numberOfGroups ?? 0,
     ...(killGamePoints ? { killGamePoints } : {}),

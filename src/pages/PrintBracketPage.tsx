@@ -6,6 +6,7 @@ import { useGroupStore } from '../stores/groupStore';
 import { useCourtStore } from '../stores/courtStore';
 import { formatMatchSchedule, formatMatchScoreLine, formatStageName, formatDate } from '../utils/formatters';
 import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
+import { markWildcardQualification } from '../utils/qualification';
 import { generateQRCodeDataURL } from '../utils/qrCode';
 import { useMemo } from 'react';
 import { useSyncStatus } from '../components/FirebaseSyncProvider';
@@ -104,6 +105,25 @@ export function PrintBracketPage() {
     pair1Id: slot.pair1Id || match?.pair1Id,
     pair2Id: slot.pair2Id || match?.pair2Id,
   });
+  const advancersPerGroup = tournament.settings.pairsAdvancingPerGroup || 1;
+  const rawStandingsByName = new Map(
+    groups.map((group) => [
+      group.name,
+      calculateGroupStandings(group.pairIds, getMatchesByGroup(group.id), pairNames, advancersPerGroup),
+    ])
+  );
+  const markedStandingsByName = markWildcardQualification(
+    rawStandingsByName,
+    groups.map((group) => group.name).sort(),
+    advancersPerGroup,
+    {
+      wildcardAdvancers: tournament.settings.wildcardAdvancers,
+      qualifiedTeamsCount: tournament.settings.qualifiedTeamsCount,
+    }
+  );
+  const standingsByGroupId = new Map(
+    groups.map((group) => [group.id, markedStandingsByName.get(group.name) || rawStandingsByName.get(group.name) || []])
+  );
   const renderBracketSlotCard = (slot: BracketSlot) => {
     const match = slot.matchId ? bracketMatchesById.get(slot.matchId) : undefined;
     const { pair1Id, pair2Id } = getSlotPairIds(slot, match);
@@ -191,8 +211,7 @@ export function PrintBracketPage() {
             <h2 className="text-xl font-bold mb-4">Group Stage Standings</h2>
             <div className="grid gap-4 grid-cols-2">
               {groups.map((group) => {
-                const ms = getMatchesByGroup(group.id);
-                const st = calculateGroupStandings(group.pairIds, ms, pairNames, tournament.settings.pairsAdvancingPerGroup || 1);
+                const st = standingsByGroupId.get(group.id) || [];
                 return (
                   <div key={group.id} className="border rounded-lg p-3 no-page-break">
                     <h3 className="font-bold mb-2">Group {group.name}</h3>

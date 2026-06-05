@@ -184,6 +184,14 @@ function deuceCapOptions(target: number) {
   return [15, 21, 25, 30].filter((cap) => cap >= target);
 }
 
+function playoffFieldSizeOptions(groupCount: number, advancersPerGroup: number) {
+  const baseQualifiers = Math.max(1, groupCount) * Math.max(1, advancersPerGroup);
+  const options = new Set<number>([baseQualifiers, 2, 4, 8, 16]);
+  return [...options]
+    .filter((count) => count >= baseQualifiers && count <= 32)
+    .sort((a, b) => a - b);
+}
+
 export function CategoryEditor({
   categories,
   onChange,
@@ -889,7 +897,18 @@ export function CategoryEditor({
                             <span className={miniLabel}>Groups</span>
                             <select
                               value={categorySettings.numberOfGroups || 0}
-                              onChange={(e) => handleSettingsPatch(cat.id, { numberOfGroups: parseInt(e.target.value) || 0 })}
+                              onChange={(e) => {
+                                const nextGroups = parseInt(e.target.value) || 0;
+                                const baseQualifiers = Math.max(1, nextGroups || 1) * (categorySettings.pairsAdvancingPerGroup || 1);
+                                handleSettingsPatch(cat.id, {
+                                  numberOfGroups: nextGroups,
+                                  qualifiedTeamsCount: nextGroups > 1 && categorySettings.qualifiedTeamsCount && categorySettings.qualifiedTeamsCount > baseQualifiers
+                                    ? categorySettings.qualifiedTeamsCount
+                                    : undefined,
+                                  wildcardAdvancers: undefined,
+                                  placementPlayoffType: nextGroups === 1 ? categorySettings.placementPlayoffType : undefined,
+                                });
+                              }}
                               className={`${controlClass} mt-1.5`}
                             >
                               <option value={0}>Auto groups</option>
@@ -903,11 +922,50 @@ export function CategoryEditor({
                             <span className={miniLabel}>Advance</span>
                             <select
                               value={categorySettings.pairsAdvancingPerGroup || 1}
-                              onChange={(e) => handleSettingsPatch(cat.id, { pairsAdvancingPerGroup: parseInt(e.target.value) || 1 })}
+                              onChange={(e) => {
+                                const nextAdvancers = parseInt(e.target.value) || 1;
+                                const groupCount = categorySettings.numberOfGroups || 0;
+                                const qualifiedTeamsCount = categorySettings.qualifiedTeamsCount;
+                                const baseQualifiers = Math.max(1, groupCount || 1) * nextAdvancers;
+                                handleSettingsPatch(cat.id, {
+                                  pairsAdvancingPerGroup: nextAdvancers,
+                                  qualifiedTeamsCount: qualifiedTeamsCount && qualifiedTeamsCount > baseQualifiers ? qualifiedTeamsCount : undefined,
+                                  wildcardAdvancers: undefined,
+                                });
+                              }}
                               className={`${controlClass} mt-1.5`}
                             >
                               <option value={1}>1 per group</option>
                               <option value={2}>2 per group</option>
+                            </select>
+                          </label>
+                        )}
+
+                        {categoryUsesAdvancers && (categorySettings.numberOfGroups || 0) > 1 && (
+                          <label>
+                            <span className={miniLabel}>Playoff teams</span>
+                            <select
+                              value={categorySettings.qualifiedTeamsCount || ''}
+                              onChange={(e) => {
+                                const nextFieldSize = e.target.value ? parseInt(e.target.value) : undefined;
+                                const baseQualifiers = (categorySettings.numberOfGroups || 1) * (categorySettings.pairsAdvancingPerGroup || 1);
+                                handleSettingsPatch(cat.id, {
+                                  qualifiedTeamsCount: nextFieldSize && nextFieldSize > baseQualifiers ? nextFieldSize : undefined,
+                                  wildcardAdvancers: undefined,
+                                });
+                              }}
+                              className={`${controlClass} mt-1.5`}
+                            >
+                              <option value="">Top from each group</option>
+                              {playoffFieldSizeOptions(categorySettings.numberOfGroups || 1, categorySettings.pairsAdvancingPerGroup || 1).map((count) => {
+                                const baseQualifiers = (categorySettings.numberOfGroups || 1) * (categorySettings.pairsAdvancingPerGroup || 1);
+                                const extras = Math.max(0, count - baseQualifiers);
+                                return (
+                                  <option key={count} value={count}>
+                                    {count} teams{extras > 0 ? ` (${extras} best next)` : ''}
+                                  </option>
+                                );
+                              })}
                             </select>
                           </label>
                         )}
@@ -922,13 +980,34 @@ export function CategoryEditor({
                             <span className={miniLabel}>Finals type</span>
                             <select
                               value={categorySettings.knockoutFormat || 'bracket'}
-                              onChange={(e) => handleSettingsPatch(cat.id, { knockoutFormat: e.target.value as KnockoutFormat })}
+                              onChange={(e) => {
+                                const nextFormat = e.target.value as KnockoutFormat;
+                                handleSettingsPatch(cat.id, {
+                                  knockoutFormat: nextFormat,
+                                  placementPlayoffType: nextFormat === 'bracket' ? categorySettings.placementPlayoffType : undefined,
+                                });
+                              }}
                               className={`${controlClass} mt-1.5`}
                             >
                               <option value="bracket">Bracket final</option>
                               <option value="round_robin_points">Final pool</option>
                             </select>
                           </label>
+                          {(categorySettings.numberOfGroups || 0) === 1 && (categorySettings.knockoutFormat || 'bracket') === 'bracket' && (
+                            <label>
+                              <span className={miniLabel}>Placement matches</span>
+                              <select
+                                value={categorySettings.placementPlayoffType || 'bracket'}
+                                onChange={(e) => handleSettingsPatch(cat.id, {
+                                  placementPlayoffType: e.target.value === 'direct_rank_matches' ? 'direct_rank_matches' : undefined,
+                                })}
+                                className={`${controlClass} mt-1.5`}
+                              >
+                                <option value="bracket">Bracket from qualifiers</option>
+                                <option value="direct_rank_matches">Rank 1v2 + 3v4</option>
+                              </select>
+                            </label>
+                          )}
                           <label>
                             <span className={miniLabel}>Finals points</span>
                             <select

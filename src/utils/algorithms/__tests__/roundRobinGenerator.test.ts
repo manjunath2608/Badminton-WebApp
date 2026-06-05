@@ -61,6 +61,18 @@ describe('distributeIntoGroups', () => {
 
     expect(Math.max(...sizes) - Math.min(...sizes)).toBeLessThanOrEqual(1);
   });
+
+  it('supports a 13-team category with three requested groups', () => {
+    const pairIds = Array.from({ length: 13 }, (_, idx) => `p${idx + 1}`);
+    const groupCount = getBalancedGroupCount(pairIds.length, 3);
+    const groups = distributeIntoGroups(pairIds, groupCount);
+    const matchCount = groups.reduce((sum, group) => sum + (group.length * (group.length - 1)) / 2, 0);
+
+    expect(groupCount).toBe(3);
+    expect(groups.map((group) => group.length).sort((a, b) => a - b)).toEqual([4, 4, 5]);
+    expect(matchCount).toBe(22);
+    expect(new Set(groups.flat()).size).toBe(13);
+  });
 });
 
 describe('generateRoundRobinMatches', () => {

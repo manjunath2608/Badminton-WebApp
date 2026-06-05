@@ -395,7 +395,11 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
           gn.sort();
         }
 
-        const { bracket: nb, matches } = generateKnockoutBracket(tournamentId, sbg, gn, true, advancersPerGroup);
+        const { bracket: nb, matches } = generateKnockoutBracket(tournamentId, sbg, gn, true, advancersPerGroup, {
+          wildcardAdvancers: baseSettings.wildcardAdvancers,
+          qualifiedTeamsCount: baseSettings.qualifiedTeamsCount,
+          placementPlayoffType: baseSettings.placementPlayoffType,
+        });
         if (matches.length === 0 || nb.slots.length === 0) {
           addToast({ type: 'error', message: 'At least 2 non-withdrawn teams must qualify before generating the bracket.' });
           return;
@@ -412,7 +416,27 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
         setGenerating(false);
       }
     }, 50);
-  }, [tournamentId, tournament, pairs, competingPairs, groups, allTournamentMatches, pairNames, knockoutAdvancersPerGroup, withdrawnPairIds, getMatchesByGroup, addMatches, addToast, updateTournament, canManageKnockout, bracket, generating]);
+  }, [
+    tournamentId,
+    tournament,
+    pairs,
+    competingPairs,
+    groups,
+    allTournamentMatches,
+    pairNames,
+    knockoutAdvancersPerGroup,
+    withdrawnPairIds,
+    getMatchesByGroup,
+    addMatches,
+    addToast,
+    updateTournament,
+    canManageKnockout,
+    bracket,
+    generating,
+    baseSettings.wildcardAdvancers,
+    baseSettings.qualifiedTeamsCount,
+    baseSettings.placementPlayoffType,
+  ]);
 
   const resetKnockoutStage = () => {
     if (!canManageKnockout) return;

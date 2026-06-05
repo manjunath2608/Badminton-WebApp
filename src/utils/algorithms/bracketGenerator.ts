@@ -1,5 +1,6 @@
 import { v4 as uuidv4 } from 'uuid';
 import { BracketSlot, KnockoutBracket, GroupStanding, Match, MatchStage } from '../../types';
+import { getQualifiedPairIds } from '../qualification';
 
 export interface BracketPlacementStatus {
   championId?: string;
@@ -9,6 +10,12 @@ export interface BracketPlacementStatus {
   thirdPlaceMatchRequired: boolean;
   thirdPlacePending: boolean;
   complete: boolean;
+}
+
+export interface BracketGenerationOptions {
+  wildcardAdvancers?: number;
+  qualifiedTeamsCount?: number;
+  placementPlayoffType?: 'bracket' | 'direct_rank_matches';
 }
 
 function createEmptyMatch(tournamentId: string, stage: MatchStage): Match {
@@ -91,18 +98,10 @@ function getStageForRound(roundsFromFinal: number): MatchStage {
 function collectQualifiedPairs(
   standingsByGroup: Map<string, GroupStanding[]>,
   groupNames: string[],
-  pairsAdvancingPerGroup: number
+  pairsAdvancingPerGroup: number,
+  options: BracketGenerationOptions = {}
 ): string[] {
-  const qualified: string[] = [];
-
-  for (let rank = 0; rank < pairsAdvancingPerGroup; rank++) {
-    for (const groupName of groupNames) {
-      const standings = standingsByGroup.get(groupName);
-      if (standings && standings.length > rank) {
-        qualified.push(standings[rank].pairId);
-      }
-    }
-  }
+  const qualified = getQualifiedPairIds(standingsByGroup, groupNames, pairsAdvancingPerGroup, options);
 
   // Shuttle Smashers 4-court cross-pairing: A vs C, B vs D
   if (groupNames.length === 4 && pairsAdvancingPerGroup === 1 && qualified.length === 4) {
@@ -128,18 +127,69 @@ function collectQualifiedPairs(
   return qualified;
 }
 
+function generateDirectRankPlacementBracket(
+  tournamentId: string,
+  standingsByGroup: Map<string, GroupStanding[]>,
+  groupNames: string[]
+): { bracket: KnockoutBracket; matches: Match[] } | null {
+  if (groupNames.length !== 1) return null;
+  const standings = standingsByGroup.get(groupNames[0]) || [];
+  if (standings.length < 2) return null;
+
+  const slots: BracketSlot[] = [];
+  const matches: Match[] = [];
+  const finalMatch = createEmptyMatch(tournamentId, 'final');
+  finalMatch.pair1Id = standings[0]?.pairId || '';
+  finalMatch.pair2Id = standings[1]?.pairId || '';
+  matches.push(finalMatch);
+  slots.push({
+    id: uuidv4(),
+    stage: 'final',
+    position: 0,
+    pair1Id: finalMatch.pair1Id || undefined,
+    pair2Id: finalMatch.pair2Id || undefined,
+    matchId: finalMatch.id,
+  });
+
+  if (standings.length >= 4) {
+    const thirdMatch = createEmptyMatch(tournamentId, 'third_place');
+    thirdMatch.pair1Id = standings[2]?.pairId || '';
+    thirdMatch.pair2Id = standings[3]?.pairId || '';
+    matches.push(thirdMatch);
+    slots.push({
+      id: uuidv4(),
+      stage: 'third_place',
+      position: 0,
+      pair1Id: thirdMatch.pair1Id || undefined,
+      pair2Id: thirdMatch.pair2Id || undefined,
+      matchId: thirdMatch.id,
+    });
+  }
+
+  return {
+    bracket: { id: uuidv4(), tournamentId, slots, createdAt: new Date().toISOString() },
+    matches,
+  };
+}
+
 export function generateKnockoutBracket(
   tournamentId: string,
   standingsByGroup: Map<string, GroupStanding[]>,
   groupNames: string[],
   thirdPlacePlayoff: boolean,
-  pairsAdvancingPerGroup: number = 2
+  pairsAdvancingPerGroup: number = 2,
+  options: BracketGenerationOptions = {}
 ): { bracket: KnockoutBracket; matches: Match[] } {
+  if (options.placementPlayoffType === 'direct_rank_matches') {
+    const placementBracket = generateDirectRankPlacementBracket(tournamentId, standingsByGroup, groupNames);
+    if (placementBracket) return placementBracket;
+  }
+
   const slots: BracketSlot[] = [];
   const matches: Match[] = [];
 
   // Collect all qualified pairs with proper seeding order
-  const qualifiedPairs = collectQualifiedPairs(standingsByGroup, groupNames, pairsAdvancingPerGroup);
+  const qualifiedPairs = collectQualifiedPairs(standingsByGroup, groupNames, pairsAdvancingPerGroup, options);
   const numPairs = qualifiedPairs.length;
 
   if (numPairs < 2) {

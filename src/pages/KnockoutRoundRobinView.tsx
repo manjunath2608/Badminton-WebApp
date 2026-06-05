@@ -27,6 +27,7 @@ import { getKnockoutStageGate } from '../utils/tournamentStageGates';
 import { getMatchScoreRevision } from '../utils/scoreRevision';
 import { getKnockoutMatchIds, hasManualKnockoutResults } from '../utils/knockoutMaintenance';
 import { getWithdrawnPairIds, removeWithdrawnFromStandings } from '../utils/tournamentEligibility';
+import { markWildcardQualification } from '../utils/qualification';
 
 interface Props {
   tournamentId: string;
@@ -270,7 +271,11 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
           gn.push(g.name);
         });
         gn.sort();
-        const matches = generateKnockoutRoundRobin(tournamentId, sbg, gn);
+        const markedStandings = markWildcardQualification(sbg, gn, knockoutAdvancersPerGroup, {
+          wildcardAdvancers: effectiveSettings.wildcardAdvancers,
+          qualifiedTeamsCount: effectiveSettings.qualifiedTeamsCount,
+        });
+        const matches = generateKnockoutRoundRobin(tournamentId, markedStandings, gn);
         if (matches.length === 0) {
           addToast({ type: 'error', message: 'At least 2 non-withdrawn teams must qualify before generating the final pool.' });
           return;

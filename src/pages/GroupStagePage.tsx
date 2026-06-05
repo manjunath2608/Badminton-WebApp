@@ -31,6 +31,7 @@ import { ensureArray } from '../utils/firebaseSanitize';
 import { getMatchScoreRevision } from '../utils/scoreRevision';
 import { getMinimumTeamsForFormat } from '../utils/tournamentFormats';
 import { getCompetingPairs } from '../utils/tournamentEligibility';
+import { markWildcardQualification } from '../utils/qualification';
 import { v4 as uuidv4 } from 'uuid';
 
 const DEFAULT_GROUP_SETTINGS: TournamentSettings = {
@@ -204,12 +205,21 @@ export function GroupStagePage() {
   // Pre-compute standings for all groups to avoid redundant recalculations in render
   const groupStandingsCache = useMemo(() => {
     const cache = new Map<string, ReturnType<typeof calculateGroupStandings>>();
+    const rawByName = new Map<string, ReturnType<typeof calculateGroupStandings>>();
     groups.forEach(group => {
       const ms = getMatchesByGroup(group.id);
-      cache.set(group.id, calculateGroupStandings(group.pairIds, ms, pairNames, knockoutAdvancersPerGroup));
+      rawByName.set(group.name, calculateGroupStandings(group.pairIds, ms, pairNames, knockoutAdvancersPerGroup));
+    });
+    const groupNames = groups.map(group => group.name).sort();
+    const markedByName = markWildcardQualification(rawByName, groupNames, knockoutAdvancersPerGroup, {
+      wildcardAdvancers: effectiveSettings.wildcardAdvancers,
+      qualifiedTeamsCount: effectiveSettings.qualifiedTeamsCount,
+    });
+    groups.forEach(group => {
+      cache.set(group.id, markedByName.get(group.name) || rawByName.get(group.name) || []);
     });
     return cache;
-  }, [groups, pairNames, knockoutAdvancersPerGroup, getMatchesByGroup]);
+  }, [effectiveSettings.qualifiedTeamsCount, effectiveSettings.wildcardAdvancers, groups, pairNames, knockoutAdvancersPerGroup, getMatchesByGroup]);
 
   const handleAutoGenerate = () => {
     if (!tid) return;
@@ -433,7 +443,11 @@ export function GroupStagePage() {
     return ms.length > 0 && ms.every(m => m.status === 'completed' || m.status === 'forfeit');
   });
   const showDrawColumn = !!groupScoringSettings.allowMatchDraws;
-  const qualifiedPairCount = groups.reduce((sum, group) => sum + Math.min(knockoutAdvancersPerGroup, group.pairIds.length), 0);
+  const baseQualifiedPairCount = groups.reduce((sum, group) => sum + Math.min(knockoutAdvancersPerGroup, group.pairIds.length), 0);
+  const maxQualifiedPairCount = groups.reduce((sum, group) => sum + group.pairIds.length, 0);
+  const qualifiedPairCount = effectiveSettings.qualifiedTeamsCount
+    ? Math.min(effectiveSettings.qualifiedTeamsCount, maxQualifiedPairCount)
+    : baseQualifiedPairCount;
   const canGenerateKnockout = hasKnockoutStage && allDone && qualifiedPairCount >= 2;
 
   const totalGroupMatches = groups.reduce((sum, g) => sum + getMatchesByGroup(g.id).length, 0);

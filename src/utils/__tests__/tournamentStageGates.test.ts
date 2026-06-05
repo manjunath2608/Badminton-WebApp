@@ -144,6 +144,42 @@ describe('tournament stage gates', () => {
     expect(gate.allowed).toBe(true);
   });
 
+  it('counts a configured playoff field size when wildcard teams fill the bracket', () => {
+    const wildcardTournament = tournament({
+      settings: {
+        pointsPerSet: 15,
+        numberOfSets: 2,
+        allowMatchDraws: true,
+        deuceRule: 'standard',
+        pairsAdvancingPerGroup: 2,
+        qualifiedTeamsCount: 8,
+        thirdPlacePlayoff: true,
+      },
+    });
+    const wildcardGroups = [
+      group('g1', ['a1', 'a2', 'a3', 'a4']),
+      group('g2', ['b1', 'b2', 'b3', 'b4']),
+      group('g3', ['c1', 'c2', 'c3', 'c4']),
+    ];
+    const wildcardMatches = wildcardGroups.map((g) => completedMatch({
+      id: `${g.id}-m1`,
+      groupId: g.id,
+      pair1Id: g.pairIds[0],
+      pair2Id: g.pairIds[1],
+    }));
+
+    const gate = getKnockoutStageGate(
+      wildcardTournament,
+      wildcardGroups,
+      wildcardMatches,
+      wildcardGroups.flatMap((g) => g.pairIds.map(pair)),
+      2
+    );
+
+    expect(gate.allowed).toBe(true);
+    expect(gate.progress.qualifiedPairCount).toBe(8);
+  });
+
   it('allows single elimination after registration has at least two active teams', () => {
     const gate = getKnockoutStageGate(
       tournament({ status: 'registration', format: 'single_elimination' }),

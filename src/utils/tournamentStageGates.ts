@@ -23,7 +23,8 @@ function isDone(match: Match): boolean {
 export function getGroupStageProgress(
   groups: Group[],
   matches: Match[],
-  advancersPerGroup: number
+  advancersPerGroup: number,
+  targetQualifiedTeams?: number
 ): GroupStageProgress {
   const groupIds = new Set(groups.map((group) => group.id));
   const displayableMatches = matches.filter((match) => match.stage === 'group')
@@ -35,6 +36,18 @@ export function getGroupStageProgress(
     return !displayableMatches.some((match) => match.groupId === group.id || group.matchIds.includes(match.id));
   });
 
+  const baseQualifiedPairCount = groups.reduce(
+    (sum, group) => sum + Math.min(advancersPerGroup, group.pairIds.length),
+    0
+  );
+  const maxPossibleQualifiedPairCount = groups.reduce(
+    (sum, group) => sum + group.pairIds.length,
+    0
+  );
+  const qualifiedPairCount = targetQualifiedTeams
+    ? Math.min(targetQualifiedTeams, maxPossibleQualifiedPairCount)
+    : baseQualifiedPairCount;
+
   return {
     totalMatches: displayableMatches.length,
     completedMatches,
@@ -42,10 +55,7 @@ export function getGroupStageProgress(
       && groupsWithMissingMatches.length === 0
       && displayableMatches.length > 0
       && completedMatches === displayableMatches.length,
-    qualifiedPairCount: groups.reduce(
-      (sum, group) => sum + Math.min(advancersPerGroup, group.pairIds.length),
-      0
-    ),
+    qualifiedPairCount,
   };
 }
 
@@ -56,7 +66,12 @@ export function getKnockoutStageGate(
   pairs: Pair[],
   advancersPerGroup: number
 ): StageGate {
-  const progress = getGroupStageProgress(groups, matches, advancersPerGroup);
+  const progress = getGroupStageProgress(
+    groups,
+    matches,
+    advancersPerGroup,
+    tournament.settings.qualifiedTeamsCount
+  );
   const tournamentMatches = getDisplayableTournamentMatches(tournament, matches);
   const existingKnockoutMatches = tournamentMatches.some((match) => match.stage !== 'group');
   const existingBracket = !!tournament.knockoutBracket?.slots.length;
