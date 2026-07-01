@@ -13,7 +13,6 @@ import { EmptyState } from '../components/common/EmptyState';
 import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
 import { AppBackground } from '../components/AppBackground';
 import organizerManjunath from '../assets/organizer-manjunath.png';
-import organizerNadia from '../assets/organizer-nadia.jpg';
 import { Plus, Trash2, Search, Archive, LogOut, UserCircle, ShieldCheck, Copy, Code2, Phone, Mail, Layers, Trophy, Calendar, MapPin, Clock, Activity, ArrowRight, Repeat, Target, Zap, Shuffle, Settings, Grid3X3, Medal } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { formatDate, formatDateRange, formatTournamentStatus, formatTournamentType } from '../utils/formatters';
@@ -1057,16 +1056,16 @@ export function HomePage() {
         )}
         </div>
 
-        {/* ═══ Unified Footer: Organizers + About + Dev Signature ═══ */}
+        {/* ═══ Unified Footer: Organizer + About + Dev Signature ═══ */}
         <div className="mt-12 sm:mt-16 pt-10 border-t border-slate-200 dark:border-slate-800">
           <div className="text-center mb-8">
             <h3 className="text-xs font-bold uppercase tracking-widest text-slate-400 dark:text-slate-500">
-              Shuttle Smashers Organizers
+              Shuttle Smashers Organizer
             </h3>
           </div>
 
           <div className="flex flex-col md:flex-row gap-8 md:gap-12 items-start">
-            {/* Organizer Photos + Contact */}
+            {/* Organizer Photo + Contact */}
             <div className="flex flex-col gap-6 md:w-2/5 w-full">
               <div className="flex items-start gap-4">
                 <img
@@ -1089,24 +1088,6 @@ export function HomePage() {
                   </div>
                 </div>
               </div>
-
-              <div className="flex items-start gap-4">
-                <img
-                  src={organizerNadia}
-                  alt="Nadia D"
-                  className="w-16 h-16 sm:w-20 sm:h-20 rounded-full object-cover border border-slate-200 dark:border-slate-700 shadow-sm shrink-0"
-                />
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Nadia D</p>
-                  <p className="text-[10px] text-slate-400 dark:text-slate-500 mb-2 uppercase tracking-wider">Organizer</p>
-                  <div className="flex flex-col gap-1">
-                    <a href="tel:+46707714692" className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors">
-                      <Phone size={11} className="shrink-0" />
-                      <span>+46 70 771 4692</span>
-                    </a>
-                  </div>
-                </div>
-              </div>
             </div>
 
             {/* About Us */}
@@ -1122,7 +1103,7 @@ export function HomePage() {
                 We're a community of badminton enthusiasts who show up for the rallies and stay for the vibes. Whether you're here for sharp smashes, long defensive battles, or just a great Sunday workout — you're in the right place.
               </p>
               <p className="text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-                To join our group, reach out to <span className="text-slate-700 dark:text-slate-200 font-medium">Nadia or Manjunath</span>.
+                To join our group, reach out to <span className="text-slate-700 dark:text-slate-200 font-medium">Manjunath</span>.
               </p>
             </div>
           </div>

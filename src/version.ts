@@ -863,9 +863,9 @@ export const CHANGELOG: { version: string; date: string; changes: string[] }[] =
     changes: [
       'Unified footer with 3D gradient background — organizers, about us, and dev signature in one section',
       'About Us section — community welcome message with contact info for new members',
-      'Organizer contact links — clickable phone and email for Manjunath K and Nadia D',
+      'Organizer contact links — clickable phone and email for Manjunath K',
       'Middle divider section with subtle 3D background between content and footer',
-      'Two-column responsive layout — organizer photos left, about text right',
+      'Two-column responsive layout — organizer photo left, about text right',
     ],
   },
   {
