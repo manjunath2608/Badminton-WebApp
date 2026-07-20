@@ -82,3 +82,34 @@ describe('validateMatchSets', () => {
     expect(result.errors.some(e => e.startsWith('Kill Game:'))).toBe(true);
   });
 });
+
+describe('validateMatchSets with raw stored settings', () => {
+  it('normalizes stored 2-set no-draw settings to the kill-game format internally', () => {
+    // The store keeps numberOfSets=2 for the "2 games + kill game" format.
+    // Passing those raw settings must behave like the normalized 3-set format.
+    const rawStoredSettings: TournamentSettings = {
+      ...baseSettings,
+      numberOfSets: 2,
+      allowMatchDraws: false,
+      killGamePoints: undefined,
+    };
+
+    // Split 1-1 with an invalid kill-game score (5 > default kill-game cap of 3)
+    const sets: SetScore[] = [
+      { pair1Points: 21, pair2Points: 15, isComplete: true },
+      { pair1Points: 17, pair2Points: 21, isComplete: true },
+      { pair1Points: 5, pair2Points: 1, isComplete: false },
+    ];
+    const result = validateMatchSets(sets, rawStoredSettings);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some(e => e.startsWith('Kill Game:'))).toBe(true);
+
+    // A valid kill game passes
+    const validSets: SetScore[] = [
+      { pair1Points: 21, pair2Points: 15, isComplete: true },
+      { pair1Points: 17, pair2Points: 21, isComplete: true },
+      { pair1Points: 3, pair2Points: 1, isComplete: true },
+    ];
+    expect(validateMatchSets(validSets, rawStoredSettings).valid).toBe(true);
+  });
+});

@@ -7,7 +7,7 @@ import { ToastContainer } from '../components/common/Toast';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
 import { ROLE_PERMISSIONS, AdminRequest } from '../types/auth';
 import { useNavigate } from 'react-router-dom';
-import { LogOut, Shield, Mail, Clock, User, ChevronLeft, Phone, Save, ShieldCheck, AlertTriangle } from 'lucide-react';
+import { LogOut, Shield, Mail, Clock, User, ChevronLeft, Phone, Save, ShieldCheck, AlertTriangle, Check, Lock, XCircle, Hourglass } from 'lucide-react';
 import { formatDate } from '../utils/formatters';
 import { AppBackground } from '../components/AppBackground';
 import { updateUserPhone } from '../stores/authStore';
@@ -153,10 +153,10 @@ export function ProfilePage() {
                 <div className="mt-1">
                   {roleInfo ? (
                     <Badge variant={displayRole === 'owner' || displayRole === 'admin' ? 'purple' : displayRole === 'editor' ? 'warning' : 'info'}>
-                      {roleInfo.emoji} {roleInfo.label}
+                      {roleInfo.label}
                     </Badge>
                   ) : (
-                    <Badge variant="info">👀 Viewer</Badge>
+                    <Badge variant="info">Viewer</Badge>
                   )}
                 </div>
               </div>
@@ -168,7 +168,7 @@ export function ProfilePage() {
                 <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
                   <Shield size={16} className="text-primary-500" />
                   <span className="font-medium">Role:</span>
-                  <span>{roleInfo.emoji} {roleInfo.label} — {roleInfo.description}</span>
+                  <span>{roleInfo.label} — {roleInfo.description}</span>
                 </div>
               )}
               <div className="flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
@@ -219,7 +219,7 @@ export function ProfilePage() {
           {/* Permissions Card — only show when we have role info */}
           {roleInfo && (
             <Card>
-              <CardHeader title="Your Permissions" subtitle={`What you can do as ${roleInfo.emoji} ${roleInfo.label}`} />
+              <CardHeader title="Your Permissions" subtitle={`What you can do as ${roleInfo.label}`} />
               <div className="grid grid-cols-2 gap-2">
                 {[
                   { label: 'Create tournaments', value: roleInfo.canCreateTournament },
@@ -235,7 +235,7 @@ export function ProfilePage() {
                   { label: 'Share tournaments', value: roleInfo.canShareTournament },
                 ].map(({ label, value }) => (
                   <div key={label} className={`flex items-center gap-2 text-xs px-3 py-2 rounded-lg ${value ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400' : 'bg-slate-50 dark:bg-slate-700/40 text-slate-400 dark:text-slate-500'}`}>
-                    <span>{value ? '✅' : '🔒'}</span>
+                    {value ? <Check size={14} className="shrink-0" /> : <Lock size={14} className="shrink-0" />}
                     <span>{label}</span>
                   </div>
                 ))}
@@ -251,7 +251,7 @@ export function ProfilePage() {
                 <div className="space-y-3">
                   {adminReq?.status === 'denied' && (
                     <div className="flex items-center gap-2 p-3 rounded-lg bg-red-50 dark:bg-red-900/20 text-sm text-red-700 dark:text-red-400">
-                      <span>❌</span>
+                      <XCircle size={16} className="shrink-0" />
                       <span>Your previous request was denied. You can submit a new one if needed.</span>
                     </div>
                   )}
@@ -267,7 +267,7 @@ export function ProfilePage() {
                 </div>
               ) : adminReq.status === 'pending' ? (
                 <div className="flex items-center gap-3 p-4 rounded-xl bg-amber-50 dark:bg-amber-900/20">
-                  <span className="text-2xl">⏳</span>
+                  <Hourglass size={22} className="shrink-0 text-amber-500" />
                   <div>
                     <p className="font-medium text-amber-800 dark:text-amber-300">Request Pending</p>
                     <p className="text-sm text-amber-600 dark:text-amber-400 mt-0.5">

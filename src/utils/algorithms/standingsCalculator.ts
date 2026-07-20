@@ -18,7 +18,7 @@ export interface KnockoutRRStanding {
 
 /**
  * Calculate standings for the knockout round-robin format (3-court).
- * Ranked by total points scored (descending), tiebreaker: point difference → head-to-head.
+ * Ranked by total points scored (descending), tiebreakers: point difference → wins → team name.
  */
 export function calculateKnockoutRRStandings(
   matches: Match[],
@@ -86,6 +86,55 @@ export function calculateKnockoutRRStandings(
   sorted.forEach((s, i) => { s.rank = i + 1; });
 
   return sorted;
+}
+
+/**
+ * Head-to-head tiebreaker for group standings.
+ *
+ * After the metric sort, when EXACTLY two pairs are tied on (wins, draws), a
+ * decisive completed/forfeit match between them decides their order — the
+ * head-to-head winner ranks first, overriding set/point difference. Cohorts of
+ * three or more tied pairs keep the metric ordering (head-to-head is
+ * ill-defined there without a mini-table). Mutates `sorted` in place.
+ */
+function applyHeadToHeadTiebreaker(sorted: GroupStanding[], matches: Match[]): void {
+  const decisiveMatches = matches.filter(
+    m => (m.status === 'completed' || m.status === 'forfeit') && !!m.score.winnerId
+  );
+
+  for (let start = 0; start < sorted.length; ) {
+    let end = start + 1;
+    while (
+      end < sorted.length &&
+      sorted[end].wins === sorted[start].wins &&
+      (sorted[end].draws || 0) === (sorted[start].draws || 0)
+    ) {
+      end++;
+    }
+
+    if (end - start === 2) {
+      const upper = sorted[start];
+      const lower = sorted[start + 1];
+      let upperH2hWins = 0;
+      let lowerH2hWins = 0;
+
+      decisiveMatches.forEach(m => {
+        const isBetweenPair =
+          (m.pair1Id === upper.pairId && m.pair2Id === lower.pairId) ||
+          (m.pair1Id === lower.pairId && m.pair2Id === upper.pairId);
+        if (!isBetweenPair) return;
+        if (m.score.winnerId === upper.pairId) upperH2hWins++;
+        if (m.score.winnerId === lower.pairId) lowerH2hWins++;
+      });
+
+      if (lowerH2hWins > upperH2hWins) {
+        sorted[start] = lower;
+        sorted[start + 1] = upper;
+      }
+    }
+
+    start = end;
+  }
 }
 
 export function calculateGroupStandings(
@@ -181,6 +230,8 @@ export function calculateGroupStandings(
     if (a.pointsAgainst !== b.pointsAgainst) return a.pointsAgainst - b.pointsAgainst;
     return a.teamName.localeCompare(b.teamName);
   });
+
+  applyHeadToHeadTiebreaker(sorted, matches);
 
   sorted.forEach((s, index) => {
     s.rank = index + 1;

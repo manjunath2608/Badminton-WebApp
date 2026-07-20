@@ -46,7 +46,10 @@ export interface MatchForfeitCommand extends MatchCommandBase {
   type: 'forfeit';
   matchId: string;
   winnerId: string;
+  /** Sets the winner is awarded (majority of the tournament's effective set count). Defaults to 2. */
   setsToWin?: number;
+  /** Points recorded per walkover set (the tournament's pointsPerSet). Defaults to 21 for back-compat. */
+  pointsPerSet?: number;
   expectedRevision?: string | null;
 }
 
@@ -387,9 +390,10 @@ function buildForfeitCommand(
   }
 
   const setsToWin = Math.max(1, command.setsToWin || 2);
+  const pointsPerSet = Math.max(1, command.pointsPerSet || 21);
   const sets: SetScore[] = Array.from({ length: setsToWin }, () => ({
-    pair1Points: command.winnerId === match.pair1Id ? 21 : 0,
-    pair2Points: command.winnerId === match.pair2Id ? 21 : 0,
+    pair1Points: command.winnerId === match.pair1Id ? pointsPerSet : 0,
+    pair2Points: command.winnerId === match.pair2Id ? pointsPerSet : 0,
     isComplete: true,
     winnerId: command.winnerId,
   }));

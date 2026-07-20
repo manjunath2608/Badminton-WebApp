@@ -1,6 +1,6 @@
 import { ReactNode } from 'react';
 const v: Record<string, string> = {
-  default: 'border-white/70 bg-white/60 text-slate-700 backdrop-blur dark:border-slate-700/70 dark:bg-slate-800/60 dark:text-slate-300',
+  default: 'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-700/70 dark:bg-slate-800/60 dark:text-slate-300',
   success: 'border-emerald-200/80 bg-emerald-100/80 text-emerald-700 backdrop-blur dark:border-emerald-800/60 dark:bg-emerald-900/35 dark:text-emerald-300',
   warning: 'border-amber-200/80 bg-amber-100/80 text-amber-700 backdrop-blur dark:border-amber-800/60 dark:bg-amber-900/35 dark:text-amber-300',
   danger: 'border-red-200/80 bg-red-100/80 text-red-700 backdrop-blur dark:border-red-800/60 dark:bg-red-900/35 dark:text-red-300',

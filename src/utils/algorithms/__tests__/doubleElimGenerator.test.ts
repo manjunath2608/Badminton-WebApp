@@ -1,5 +1,33 @@
 import { describe, it, expect } from 'vitest';
 import { buildDoubleElimBracket, advanceDoubleElim } from '../doubleElimGenerator';
+import type { DESlot, DoubleElimBracket } from '../../../types/doubleElim';
+
+/** Play every currently-playable slot (pair1 always wins) until a champion emerges. */
+function runToChampion(
+  bracket: DoubleElimBracket,
+  pickWinner: (slot: DESlot) => string = (slot) => slot.pair1Id!
+): DoubleElimBracket {
+  let b = bracket;
+  let guard = 200;
+  while (!b.championPairId && guard-- > 0) {
+    const playable = b.slots.find(
+      (slot) => slot.pair1Id && slot.pair2Id && !slot.winnerPairId
+    );
+    if (!playable) break;
+    b = advanceDoubleElim(b, playable.id, pickWinner(playable));
+  }
+  return b;
+}
+
+/** Every LB slot must either have been decided or explicitly resolved as a bye. */
+function expectNoStalledLoserSlots(bracket: DoubleElimBracket): void {
+  for (const slot of bracket.slots.filter((s) => s.bracket === 'losers')) {
+    expect(
+      slot.winnerPairId !== undefined || slot.isBye === true,
+      `LB slot ${slot.id} stalled: no winner and not resolved as bye`
+    ).toBe(true);
+  }
+}
 
 describe('buildDoubleElimBracket', () => {
   it('returns empty bracket for fewer than 2 pairs', () => {
@@ -142,5 +170,82 @@ describe('advanceDoubleElim', () => {
     expect(gf.pair2Id).toBeDefined();
     b = advanceDoubleElim(b, 'gf', 'A');
     expect(b.championPairId).toBe('A');
+  });
+});
+
+describe('losers-bracket bye handling (non-power-of-2 fields)', () => {
+  it('marks LB seats fed by WB-R1 bye "losers" at build time', () => {
+    const b = buildDoubleElimBracket(['A', 'B', 'C', 'D', 'E', 'F']); // 2 byes
+    const wbR1Byes = b.slots.filter(s => s.bracket === 'winners' && s.round === 1 && s.isBye);
+    expect(wbR1Byes.length).toBe(2);
+
+    for (const byeSlot of wbR1Byes) {
+      expect(byeSlot.loserTo).toBeDefined();
+      const target = b.slots.find(s => s.id === byeSlot.loserTo!.slotId)!;
+      const seatMarked = byeSlot.loserTo!.seat === 1 ? target.pair1IsBye : target.pair2IsBye;
+      expect(seatMarked).toBe(true);
+    }
+  });
+
+  it('6-team bracket: no LB slot stalls and a full run produces a champion', () => {
+    let b = buildDoubleElimBracket(['A', 'B', 'C', 'D', 'E', 'F']);
+    b = runToChampion(b);
+
+    expect(b.championPairId).toBeDefined();
+    expectNoStalledLoserSlots(b);
+  });
+
+  it('6-team bracket: an LB slot with one bye seat auto-resolves when the real loser drops in', () => {
+    let b = buildDoubleElimBracket(['A', 'B', 'C', 'D', 'E', 'F']);
+    // Find a real WB-R1 match whose loser drops into a bye-seated LB slot
+    const realWbR1 = b.slots.find(s =>
+      s.bracket === 'winners' && s.round === 1 && !s.isBye && s.pair1Id && s.pair2Id
+      && (() => {
+        const t = b.slots.find(x => x.id === s.loserTo!.slotId)!;
+        return t.pair1IsBye || t.pair2IsBye;
+      })()
+    )!;
+    expect(realWbR1).toBeDefined();
+
+    const loserId = realWbR1.pair2Id!;
+    b = advanceDoubleElim(b, realWbR1.id, realWbR1.pair1Id!);
+
+    const lbTarget = b.slots.find(s => s.id === realWbR1.loserTo!.slotId)!;
+    expect(lbTarget.winnerPairId).toBe(loserId); // auto-resolved against the phantom
+    expect(lbTarget.isBye).toBe(true);
+
+    // ...and the auto-resolved winner cascaded into the next LB slot
+    const next = b.slots.find(s => s.id === lbTarget.winnerTo!.slotId)!;
+    const seated = lbTarget.winnerTo!.seat === 1 ? next.pair1Id : next.pair2Id;
+    expect(seated).toBe(loserId);
+  });
+
+  it('5-team bracket: two bye "losers" meeting in LB resolve to nothing and forward a bye seat', () => {
+    const b = buildDoubleElimBracket(['A', 'B', 'C', 'D', 'E']); // 3 byes
+    const doubleBye = b.slots.find(s => s.bracket === 'losers' && s.pair1IsBye && s.pair2IsBye);
+    expect(doubleBye).toBeDefined();
+    expect(doubleBye!.isBye).toBe(true);
+    expect(doubleBye!.winnerPairId).toBeUndefined();
+
+    const forwarded = b.slots.find(s => s.id === doubleBye!.winnerTo!.slotId)!;
+    const seatMarked = doubleBye!.winnerTo!.seat === 1 ? forwarded.pair1IsBye : forwarded.pair2IsBye;
+    expect(seatMarked).toBe(true);
+  });
+
+  it('5-team bracket: no LB slot stalls and a full run produces a champion', () => {
+    let b = buildDoubleElimBracket(['A', 'B', 'C', 'D', 'E']);
+    b = runToChampion(b);
+
+    expect(b.championPairId).toBeDefined();
+    expectNoStalledLoserSlots(b);
+  });
+
+  it('5-team bracket: full run with underdog winners still crowns a champion via reset', () => {
+    let b = buildDoubleElimBracket(['A', 'B', 'C', 'D', 'E']);
+    // pair2 always wins → the LB survivor wins the GF, forcing a reset
+    b = runToChampion(b, (slot) => slot.pair2Id!);
+
+    expect(b.championPairId).toBeDefined();
+    expectNoStalledLoserSlots(b);
   });
 });

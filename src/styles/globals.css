@@ -3,6 +3,8 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
+  --font-sans: 'Archivo Variable', system-ui, -apple-system, sans-serif;
+
   --color-primary-50: #f0fdfa;
   --color-primary-100: #ccfbf1;
   --color-primary-200: #99f6e4;
@@ -51,13 +53,18 @@
 
 /* ─── Base ─── */
 body {
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
-  background-color: #f6f8fb;
+  font-family: 'Archivo Variable', system-ui, -apple-system, sans-serif;
+  background-color: #f4f6f9;
   color: #172033;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   text-rendering: optimizeLegibility;
+}
+
+/* Display headings: expanded-width Archivo for a confident scoreboard voice */
+.font-display {
+  font-variation-settings: 'wdth' 118;
+  letter-spacing: -0.02em;
 }
 
 html {
@@ -94,27 +101,16 @@ html.dark body {
 }
 
 @layer components {
+  /*
+   * v2.0 surface system: solid, quiet, professional.
+   * The old glassmorphism classes keep their names so every page updates
+   * centrally — but they now render as clean opaque cards.
+   */
   .surface-glass {
     position: relative;
-    border: 1px solid rgb(255 255 255 / 0.68);
-    background:
-      linear-gradient(135deg, rgb(255 255 255 / 0.82), rgb(255 255 255 / 0.62)),
-      linear-gradient(110deg, rgb(20 184 166 / 0.10), rgb(56 189 248 / 0.08) 42%, rgb(245 158 11 / 0.10));
-    box-shadow:
-      0 22px 60px -36px rgb(15 23 42 / 0.46),
-      inset 0 1px 0 rgb(255 255 255 / 0.74);
-    backdrop-filter: blur(18px) saturate(1.22);
-  }
-
-  .surface-glass::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    background:
-      linear-gradient(180deg, rgb(255 255 255 / 0.42), transparent 34%),
-      linear-gradient(90deg, rgb(20 184 166 / 0.08), transparent 34%, rgb(245 158 11 / 0.09));
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    box-shadow: 0 1px 2px 0 rgb(15 23 42 / 0.04), 0 8px 24px -20px rgb(15 23 42 / 0.18);
   }
 
   .surface-glass > * {
@@ -123,98 +119,66 @@ html.dark body {
   }
 
   .surface-glass-strong {
-    background:
-      linear-gradient(135deg, rgb(255 255 255 / 0.88), rgb(255 255 255 / 0.70)),
-      linear-gradient(120deg, rgb(20 184 166 / 0.12), rgb(56 189 248 / 0.09), rgb(245 158 11 / 0.10));
+    box-shadow: 0 1px 2px 0 rgb(15 23 42 / 0.05), 0 16px 40px -28px rgb(15 23 42 / 0.28);
   }
 
   .surface-glass-dark {
-    border-color: rgb(255 255 255 / 0.14);
-    background:
-      linear-gradient(145deg, rgb(15 23 42 / 0.94), rgb(30 41 59 / 0.86)),
-      linear-gradient(125deg, rgb(20 184 166 / 0.16), rgb(56 189 248 / 0.12) 48%, rgb(245 158 11 / 0.14));
-    box-shadow:
-      0 24px 70px -34px rgb(15 23 42 / 0.78),
-      inset 0 1px 0 rgb(255 255 255 / 0.12);
+    border-color: #1e293b;
+    background: #0f172a;
+    box-shadow: 0 16px 40px -28px rgb(2 6 23 / 0.6);
   }
 
   .accent-bar {
     height: 3px;
     border-radius: inherit;
-    background: linear-gradient(90deg, #14b8a6, #38bdf8 45%, #f59e0b 76%, #a855f7);
+    background: #0d9488;
   }
 
   .icon-glass {
     border-radius: 9999px;
     color: white;
-    background: linear-gradient(135deg, #14b8a6, #38bdf8 54%, #f59e0b);
-    box-shadow:
-      0 14px 30px -18px rgb(14 116 144 / 0.9),
-      inset 0 1px 0 rgb(255 255 255 / 0.34);
+    background: #0d9488;
+    box-shadow: 0 8px 20px -12px rgb(13 148 136 / 0.55);
   }
 
   .icon-glass-success {
     border-radius: 9999px;
     color: white;
-    background: linear-gradient(135deg, #10b981, #22c55e 52%, #facc15);
-    box-shadow: 0 14px 30px -18px rgb(22 101 52 / 0.9), inset 0 1px 0 rgb(255 255 255 / 0.32);
+    background: #059669;
+    box-shadow: 0 8px 20px -12px rgb(5 150 105 / 0.55);
   }
 
   .icon-glass-warning {
     border-radius: 9999px;
     color: white;
-    background: linear-gradient(135deg, #f59e0b, #f97316 54%, #ef4444);
-    box-shadow: 0 14px 30px -18px rgb(180 83 9 / 0.9), inset 0 1px 0 rgb(255 255 255 / 0.32);
+    background: #d97706;
+    box-shadow: 0 8px 20px -12px rgb(217 119 6 / 0.55);
   }
 
   .icon-glass-purple {
     border-radius: 9999px;
     color: white;
-    background: linear-gradient(135deg, #8b5cf6, #38bdf8 56%, #14b8a6);
-    box-shadow: 0 14px 30px -18px rgb(91 33 182 / 0.9), inset 0 1px 0 rgb(255 255 255 / 0.32);
+    background: #7c3aed;
+    box-shadow: 0 8px 20px -12px rgb(124 58 237 / 0.55);
   }
 
   .icon-glass-muted {
     border-radius: 9999px;
     color: #0f766e;
-    background:
-      linear-gradient(135deg, rgb(255 255 255 / 0.82), rgb(255 255 255 / 0.46)),
-      linear-gradient(135deg, rgb(20 184 166 / 0.24), rgb(56 189 248 / 0.18), rgb(245 158 11 / 0.18));
-    box-shadow:
-      0 12px 28px -20px rgb(15 23 42 / 0.58),
-      inset 0 1px 0 rgb(255 255 255 / 0.76);
+    background: #f0fdfa;
+    box-shadow: inset 0 0 0 1px rgb(13 148 136 / 0.18);
   }
 
   html.dark .surface-glass {
-    border-color: rgb(148 163 184 / 0.20);
-    background:
-      linear-gradient(135deg, rgb(15 23 42 / 0.82), rgb(30 41 59 / 0.64)),
-      linear-gradient(115deg, rgb(20 184 166 / 0.16), rgb(56 189 248 / 0.10) 45%, rgb(245 158 11 / 0.12));
-    box-shadow:
-      0 24px 70px -34px rgb(0 0 0 / 0.76),
-      inset 0 1px 0 rgb(255 255 255 / 0.10);
-  }
-
-  html.dark .surface-glass::after {
-    background:
-      linear-gradient(180deg, rgb(255 255 255 / 0.08), transparent 32%),
-      linear-gradient(90deg, rgb(20 184 166 / 0.10), transparent 36%, rgb(245 158 11 / 0.08));
-  }
-
-  html.dark .surface-glass-strong {
-    background:
-      linear-gradient(135deg, rgb(15 23 42 / 0.88), rgb(30 41 59 / 0.72)),
-      linear-gradient(120deg, rgb(20 184 166 / 0.16), rgb(56 189 248 / 0.12), rgb(245 158 11 / 0.12));
+    border-color: #1e293b;
+    background: #0f172a;
+    box-shadow: 0 16px 40px -28px rgb(2 6 23 / 0.7);
   }
 
   html.dark .icon-glass-muted {
     color: #ccfbf1;
-    background:
-      linear-gradient(135deg, rgb(15 23 42 / 0.84), rgb(30 41 59 / 0.56)),
-      linear-gradient(135deg, rgb(20 184 166 / 0.34), rgb(56 189 248 / 0.20), rgb(245 158 11 / 0.18));
-    box-shadow:
-      0 12px 30px -20px rgb(0 0 0 / 0.88),
-      inset 0 1px 0 rgb(255 255 255 / 0.12);
+    background: #134e4a;
+    box-shadow: inset 0 0 0 1px rgb(20 184 166 / 0.3);
   }
 }
 

@@ -6,7 +6,6 @@ import {
   Check,
   ChevronRight,
   Circle,
-  Clock,
   Layers,
   Plus,
   Sparkles,
@@ -28,6 +27,7 @@ interface Props {
   defaultSettings?: TournamentSettings;
   defaultCourtCount?: number;
   defaultCourtNames?: string[];
+  mode?: 'create' | 'settings';
 }
 
 type TierOption = {
@@ -199,6 +199,7 @@ export function CategoryEditor({
   defaultSettings = FALLBACK_SETTINGS,
   defaultCourtCount = 2,
   defaultCourtNames = [],
+  mode = 'settings',
 }: Props) {
   const [newName, setNewName] = useState('');
   const [newTier, setNewTier] = useState<SkillTier | ''>('');
@@ -221,6 +222,7 @@ export function CategoryEditor({
   const hasEmptyNames = categories.some(category => !editableCategoryName(category));
   const newNameNormalized = normalizeName(newName);
   const newNameExists = !!newNameNormalized && names.includes(newNameNormalized);
+  const showDetailedSettings = mode !== 'create';
 
   const appendCategories = (items: { name: string; skillTier?: SkillTier }[]) => {
     const existing = new Set(names);
@@ -536,13 +538,15 @@ export function CategoryEditor({
               return (
                 <article
                   key={cat.id}
-                  tabIndex={0}
-                  onClick={() => setSelectedCategoryId(cat.id)}
-                  onKeyDown={(event) => handleCategoryCardKeyDown(event, cat.id)}
+                  tabIndex={showDetailedSettings ? 0 : undefined}
+                  onClick={showDetailedSettings ? () => setSelectedCategoryId(cat.id) : undefined}
+                  onKeyDown={showDetailedSettings ? (event) => handleCategoryCardKeyDown(event, cat.id) : undefined}
                   aria-label={`${name} category lane`}
-                  aria-current={isSelected ? 'true' : undefined}
-                  className={`relative cursor-pointer overflow-hidden rounded-2xl border bg-white p-4 shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:bg-slate-900/75 dark:focus:ring-offset-slate-900 ${
-                    isSelected
+                  aria-current={showDetailedSettings && isSelected ? 'true' : undefined}
+                  className={`relative overflow-hidden rounded-2xl border bg-white p-4 shadow-sm transition-all focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:bg-slate-900/75 dark:focus:ring-offset-slate-900 ${
+                    showDetailedSettings ? 'cursor-pointer' : ''
+                  } ${
+                    showDetailedSettings && isSelected
                       ? 'border-primary-300 shadow-primary-900/10 ring-2 ring-primary-100 dark:border-primary-600 dark:ring-primary-900/35'
                       : cat.isActive
                       ? 'border-slate-200 shadow-slate-900/5 dark:border-slate-700'
@@ -584,12 +588,16 @@ export function CategoryEditor({
                         }`}>
                           {cat.isActive ? 'Active' : 'Paused'}
                         </span>
-                        <span className="rounded-full bg-slate-100 px-2 py-1 text-[11px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
-                          {categorySettings.pointsPerSet} pts · {resultLabel}
-                        </span>
-                        <span className="rounded-full bg-slate-100 px-2 py-1 text-[11px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
-                          {categoryCourtCount} court{categoryCourtCount === 1 ? '' : 's'}
-                        </span>
+                        {showDetailedSettings && (
+                          <>
+                            <span className="rounded-full bg-slate-100 px-2 py-1 text-[11px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+                              {categorySettings.pointsPerSet} pts · {resultLabel}
+                            </span>
+                            <span className="rounded-full bg-slate-100 px-2 py-1 text-[11px] font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
+                              {categoryCourtCount} court{categoryCourtCount === 1 ? '' : 's'}
+                            </span>
+                          </>
+                        )}
                       </div>
 
                       <input
@@ -609,34 +617,6 @@ export function CategoryEditor({
                           {duplicate ? 'This name is already used.' : 'Category name is required.'}
                         </p>
                       )}
-                      <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                        <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                          <span className="inline-flex items-center gap-1.5">
-                            <Clock size={13} />
-                            Start time
-                          </span>
-                          <input
-                            type="time"
-                            value={cat.startTime || ''}
-                            onChange={(e) => handleStartTime(cat.id, e.target.value)}
-                            className="min-h-10 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 text-sm font-semibold text-slate-900 outline-none transition-all hover:border-slate-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-100 dark:hover:border-slate-500 dark:focus:ring-primary-900/40"
-                            aria-label={`${name} start time`}
-                          />
-                        </label>
-                        <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                          <span className="inline-flex items-center gap-1.5">
-                            <Clock size={13} />
-                            End time
-                          </span>
-                          <input
-                            type="time"
-                            value={cat.endTime || ''}
-                            onChange={(e) => handleEndTime(cat.id, e.target.value)}
-                            className="min-h-10 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 text-sm font-semibold text-slate-900 outline-none transition-all hover:border-slate-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-100 dark:hover:border-slate-500 dark:focus:ring-primary-900/40"
-                            aria-label={`${name} end time`}
-                          />
-                        </label>
-                      </div>
                     </div>
 
                     <div className="flex shrink-0 items-center gap-1" onClick={(event) => event.stopPropagation()}>
@@ -697,7 +677,7 @@ export function CategoryEditor({
               })}
             </div>
 
-            {selectedCategory && (() => {
+            {showDetailedSettings && selectedCategory && (() => {
               const cat = selectedCategory;
               const rawName = editableCategoryName(cat);
               const name = rawName || `Category ${selectedCategoryIndex + 1}`;
@@ -753,7 +733,7 @@ export function CategoryEditor({
                   <div className="p-4 sm:p-5">
                     <div>
                       <h5 className="text-sm font-black text-slate-950 dark:text-slate-100">Lane Setup</h5>
-                      <div className="mt-3 grid gap-3 md:grid-cols-3">
+                      <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
                         <label>
                           <span className={miniLabel}>Format</span>
                           <select
@@ -778,6 +758,28 @@ export function CategoryEditor({
                         </label>
 
                         <label>
+                          <span className={miniLabel}>Start time</span>
+                          <input
+                            type="time"
+                            value={cat.startTime || ''}
+                            onChange={(e) => handleStartTime(cat.id, e.target.value)}
+                            className={`${controlClass} mt-1.5`}
+                            aria-label={`${name} start time`}
+                          />
+                        </label>
+
+                        <label>
+                          <span className={miniLabel}>End time</span>
+                          <input
+                            type="time"
+                            value={cat.endTime || ''}
+                            onChange={(e) => handleEndTime(cat.id, e.target.value)}
+                            className={`${controlClass} mt-1.5`}
+                            aria-label={`${name} end time`}
+                          />
+                        </label>
+
+                        <label>
                           <span className={miniLabel}>Courts</span>
                           <input
                             type="number"
@@ -792,7 +794,7 @@ export function CategoryEditor({
                           />
                         </label>
 
-                        <label>
+                        <label className="md:col-span-2 xl:col-span-4">
                           <span className={miniLabel}>Court names</span>
                           <input
                             value={categoryCourtNameValue}

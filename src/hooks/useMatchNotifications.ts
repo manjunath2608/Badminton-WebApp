@@ -10,6 +10,8 @@ function formatStage(stage: MatchStage, groupName?: string): string {
   if (stage === 'group' && groupName) return `Group ${groupName}`;
   const map: Record<string, string> = {
     group: 'Group Stage',
+    round_of_64: 'Round of 64',
+    round_of_32: 'Round of 32',
     round_of_16: 'Round of 16',
     quarterfinal: 'Quarterfinal',
     semifinal: 'Semifinal',

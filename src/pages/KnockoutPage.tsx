@@ -14,7 +14,7 @@ import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useKeyboardScoring } from '../hooks/useKeyboardScoring';
 import { generateKnockoutBracket, advanceWinner, getBracketPlacementStatus, getLockedDependentBracketSlot } from '../utils/algorithms/bracketGenerator';
 import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
-import { calculateMatchScore, getSetWinner } from '../utils/scoring/badmintonRules';
+import { calculateMatchScore, getSetWinner, normalizeScoringSettings } from '../utils/scoring/badmintonRules';
 import { validateMatchSets } from '../utils/scoring/matchValidation';
 import { incompleteMatchMessage } from '../utils/scoring/scoreMessages';
 import { formatMatchSchedule, formatMatchScoreLine, formatStageName } from '../utils/formatters';
@@ -248,14 +248,8 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
         };
 
     // Knockout tie-breaker rule: if finals are best-of-2, use a kill game as set 3.
-    if (finalsSettings.numberOfSets === 2) {
-      return {
-        ...finalsSettings,
-        numberOfSets: 3,
-        killGamePoints: finalsSettings.killGamePoints || 3,
-      };
-    }
-    return finalsSettings;
+    // finalsSettings always forces allowMatchDraws: false, so this upgrades 2 sets → 3 + kill game.
+    return normalizeScoringSettings(finalsSettings);
   }, [baseSettings, tournament]);
   const configuredSetCount = Math.max(1, knockoutScoringSettings.numberOfSets || 1);
   const killGamePoints = knockoutScoringSettings.killGamePoints;
@@ -737,7 +731,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   }
 
   /* ─── Organize stages ─── */
-  const stageOrder: MatchStage[] = ['round_of_16', 'quarterfinal', 'semifinal', 'final'];
+  const stageOrder: MatchStage[] = ['round_of_64', 'round_of_32', 'round_of_16', 'quarterfinal', 'semifinal', 'final'];
   const mainStages = stageOrder.filter(s => bracket.slots.some(sl => sl.stage === s));
   const thirdPlaceSlot = bracket.slots.find(s => s.stage === 'third_place');
   const champion = placementStatus.championId;

@@ -1,5 +1,5 @@
 import { SetScore, TournamentSettings } from '../../types';
-import { validateSetScore, isKillGameSet } from './badmintonRules';
+import { validateSetScore, isKillGameSet, normalizeScoringSettings } from './badmintonRules';
 
 export interface ValidationResult {
   valid: boolean;
@@ -12,8 +12,9 @@ export interface ValidationResult {
  */
 export function validateMatchSets(
   sets: SetScore[],
-  settings: TournamentSettings
+  rawSettings: TournamentSettings
 ): ValidationResult {
+  const settings = normalizeScoringSettings(rawSettings);
   const errors: string[] = [];
   const configuredSetCount = Math.max(1, settings.numberOfSets || 1);
   const hasKillGame = configuredSetCount === 3 && !!settings.killGamePoints && settings.killGamePoints > 0;

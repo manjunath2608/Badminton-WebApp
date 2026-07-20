@@ -186,6 +186,17 @@ export function buildDoubleElimBracket(pairIds: string[]): DoubleElimBracket {
     }
   }
 
+  // ── Step 6: Propagate bye "losers" into the losers bracket ────
+  // A WB-R1 bye has no loser, so its loserTo seat in LB-R1 would wait
+  // forever. Mark that seat as a bye seat and cascade: slots with one
+  // bye seat auto-resolve once the other seat fills; slots with two
+  // bye seats resolve to nothing and forward a bye seat recursively.
+  for (const slot of wbSlotsByRound[0]) {
+    if (slot.isBye) {
+      propagateByeSeat(allSlots, slot.loserTo);
+    }
+  }
+
   return {
     pairCount: realCount,
     bracketSize,
@@ -196,6 +207,57 @@ export function buildDoubleElimBracket(pairIds: string[]): DoubleElimBracket {
 // ── Helpers ────────────────────────────────────────────────────
 const BYE = '__BYE__';
 const isBye = (id: string | undefined): boolean => id === BYE || !id;
+
+function setSeat(slot: DESlot, seat: 1 | 2, pairId: string): void {
+  if (seat === 1) slot.pair1Id = pairId;
+  else slot.pair2Id = pairId;
+}
+
+/** Mark a seat of the linked slot as fed by a bye, then try to resolve it. */
+function propagateByeSeat(slots: DESlot[], link: { slotId: string; seat: 1 | 2 } | undefined): void {
+  if (!link) return;
+  const target = slots.find(s => s.id === link.slotId);
+  if (!target) return;
+  if (link.seat === 1) target.pair1IsBye = true;
+  else target.pair2IsBye = true;
+  resolveByeSeats(slots, target);
+}
+
+/**
+ * Auto-resolve a slot whose seat(s) are bye seats:
+ * - one bye seat + the other seat occupied → the occupant wins immediately;
+ * - two bye seats → the slot resolves to nothing and forwards a bye seat.
+ * Winners cascade through the existing winnerTo/loserTo wiring (recursive,
+ * forward-only — the bracket links form a DAG, so this terminates).
+ * Grand final / reset are never auto-resolved (champion logic is explicit).
+ */
+function resolveByeSeats(slots: DESlot[], slot: DESlot): void {
+  if (slot.winnerPairId || slot.bracket === 'grand_final' || slot.bracket === 'reset') return;
+
+  if (slot.pair1IsBye && slot.pair2IsBye) {
+    // Two phantom losers met: nothing to play, propagate the bye onward.
+    if (slot.isBye) return; // already resolved as an empty bye
+    slot.isBye = true;
+    propagateByeSeat(slots, slot.winnerTo);
+    propagateByeSeat(slots, slot.loserTo);
+    return;
+  }
+
+  const winnerPairId = slot.pair1IsBye ? slot.pair2Id : slot.pair2IsBye ? slot.pair1Id : undefined;
+  if (!winnerPairId) return; // no bye seat, or the real opponent hasn't arrived yet
+
+  slot.isBye = true;
+  slot.winnerPairId = winnerPairId;
+  if (slot.winnerTo) {
+    const next = slots.find(s => s.id === slot.winnerTo!.slotId);
+    if (next) {
+      setSeat(next, slot.winnerTo.seat, winnerPairId);
+      resolveByeSeats(slots, next);
+    }
+  }
+  // The "loser" of a bye resolution is a phantom — forward the bye marker.
+  propagateByeSeat(slots, slot.loserTo);
+}
 
 function nextPow2(n: number): number {
   let p = 1;
@@ -270,12 +332,9 @@ export function advanceDoubleElim(
   if (completed.winnerTo) {
     const next = slots.find(s => s.id === completed.winnerTo!.slotId);
     if (next) {
-      if (completed.winnerTo.seat === 1) next.pair1Id = winnerPairId;
-      else next.pair2Id = winnerPairId;
-      // Auto-resolve if next slot now has a bye opponent (rare but possible)
-      if (next.isBye && next.winnerPairId === undefined) {
-        next.winnerPairId = winnerPairId;
-      }
+      setSeat(next, completed.winnerTo.seat, winnerPairId);
+      // Auto-resolve (and cascade) if the other seat is fed by a bye
+      resolveByeSeats(slots, next);
     }
   }
 
@@ -283,8 +342,9 @@ export function advanceDoubleElim(
   if (completed.bracket === 'winners' && completed.loserTo && loserPairId) {
     const dropTo = slots.find(s => s.id === completed.loserTo!.slotId);
     if (dropTo) {
-      if (completed.loserTo.seat === 1) dropTo.pair1Id = loserPairId;
-      else dropTo.pair2Id = loserPairId;
+      setSeat(dropTo, completed.loserTo.seat, loserPairId);
+      // Auto-resolve (and cascade) if the loser dropped in next to a bye seat
+      resolveByeSeats(slots, dropTo);
     }
   }
 

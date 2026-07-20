@@ -6,6 +6,7 @@ import { ThemeProvider } from './components/ThemeProvider';
 import { AuthProvider } from './components/AuthProvider';
 import { FirebaseSyncProvider } from './components/FirebaseSyncProvider';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import '@fontsource-variable/archivo';
 import './styles/globals.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

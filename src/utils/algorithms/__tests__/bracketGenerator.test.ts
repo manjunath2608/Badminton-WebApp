@@ -320,6 +320,27 @@ describe('generateKnockoutBracket placement rules', () => {
     expect(getLockedDependentBracketSlot(bracket, semifinalSlot!, withLiveFinal)?.stage).toBe('final');
   });
 
+  it('marks first-round bye matches with isBye and keeps real matches unflagged', () => {
+    const state = generateKnockoutBracket(
+      't1',
+      standingsByGroup({ A: ['a1'], B: ['b1'], C: ['c1'] }),
+      ['A', 'B', 'C'],
+      false,
+      1
+    );
+
+    const byeMatches = state.matches.filter((match) => match.isBye);
+    expect(byeMatches).toHaveLength(1);
+    byeMatches.forEach((match) => {
+      expect(match.status).toBe('completed');
+      expect(!match.pair1Id || !match.pair2Id).toBe(true);
+      expect(match.score.winnerId).toBeTruthy();
+    });
+
+    const realMatches = state.matches.filter((match) => !match.isBye);
+    realMatches.forEach((match) => expect(match.isBye).toBeUndefined());
+  });
+
   it('self-heals legacy 3-team brackets that already contain a one-sided third-place placeholder', () => {
     const state = generateKnockoutBracket(
       't1',
@@ -365,5 +386,80 @@ describe('generateKnockoutBracket placement rules', () => {
     expect(placement.thirdPlaceMatchRequired).toBe(false);
     expect(placement.thirdPlacePending).toBe(false);
     expect(placement.complete).toBe(true);
+  });
+});
+
+describe('deep brackets (17+ qualifiers)', () => {
+  // 5 groups × 4 advancing = 20 qualifiers → 32-slot bracket → 5 rounds
+  function twentyTeamBracket() {
+    return generateKnockoutBracket(
+      't1',
+      standingsByGroup({
+        A: ['a1', 'a2', 'a3', 'a4'],
+        B: ['b1', 'b2', 'b3', 'b4'],
+        C: ['c1', 'c2', 'c3', 'c4'],
+        D: ['d1', 'd2', 'd3', 'd4'],
+        E: ['e1', 'e2', 'e3', 'e4'],
+      }),
+      ['A', 'B', 'C', 'D', 'E'],
+      false,
+      4
+    );
+  }
+
+  it('assigns a distinct stage to every round of a 20-team bracket', () => {
+    const state = twentyTeamBracket();
+
+    const slotsByStage = (stage: MatchStage) =>
+      state.bracket.slots.filter((slot) => slot.stage === stage);
+
+    expect(slotsByStage('round_of_32')).toHaveLength(16);
+    expect(slotsByStage('round_of_16')).toHaveLength(8);
+    expect(slotsByStage('quarterfinal')).toHaveLength(4);
+    expect(slotsByStage('semifinal')).toHaveLength(2);
+    expect(slotsByStage('final')).toHaveLength(1);
+  });
+
+  it('never assigns the same stage+position identity to two slots', () => {
+    const state = twentyTeamBracket();
+
+    const keys = new Set(state.bracket.slots.map((slot) => `${slot.stage}:${slot.position}`));
+    expect(keys.size).toBe(state.bracket.slots.length);
+  });
+
+  it('routes a first-round winner into exactly the matching round_of_16 slot', () => {
+    const state = twentyTeamBracket();
+
+    // 20 teams in a 32 bracket leaves some playable first-round matches
+    const playableSlot = state.bracket.slots.find(
+      (slot) => slot.stage === 'round_of_32' && slot.pair1Id && slot.pair2Id
+    );
+    expect(playableSlot).toBeDefined();
+
+    const firstRoundMatch = getMatch(playableSlot, state.matches);
+    const winnerId = firstRoundMatch.pair1Id;
+    const { bracket } = completeAndAdvance(state.bracket, state.matches, firstRoundMatch, winnerId);
+
+    const dependents = bracket.slots.filter((slot) =>
+      (slot.pair1Source?.stage === 'round_of_32' && slot.pair1Source.position === playableSlot!.position)
+      || (slot.pair2Source?.stage === 'round_of_32' && slot.pair2Source.position === playableSlot!.position)
+    );
+    expect(dependents).toHaveLength(1);
+    const target = dependents[0];
+    expect(target.stage).toBe('round_of_16');
+
+    const seatedInTarget = target.pair1Source?.stage === 'round_of_32'
+      && target.pair1Source.position === playableSlot!.position
+      ? target.pair1Id
+      : target.pair2Id;
+    expect(seatedInTarget).toBe(winnerId);
+
+    // No other slot may receive the winner (this is what collided pre-fix)
+    const polluted = bracket.slots.filter((slot) =>
+      slot.id !== playableSlot!.id
+      && slot.id !== target.id
+      && (slot.pair1Id === winnerId || slot.pair2Id === winnerId)
+    );
+    expect(polluted).toHaveLength(0);
   });
 });

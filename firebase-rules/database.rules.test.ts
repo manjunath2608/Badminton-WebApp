@@ -852,6 +852,88 @@ describe('Realtime Database tournament data rules', () => {
     }));
   });
 
+  it('allows tournament scorekeeper member batched score writes but rejects batches touching pairs or groups', async () => {
+    const completedScore = {
+      sets: {
+        0: { pair1Points: 21, pair2Points: 12, isComplete: true, winnerId: 'p1' },
+      },
+      setsWonByPair1: 1,
+      setsWonByPair2: 0,
+      totalPointsPair1: 21,
+      totalPointsPair2: 12,
+      winnerId: 'p1',
+      isComplete: true,
+    };
+    const completedMatch = {
+      id: 'm1',
+      tournamentId: 't1',
+      pair1Id: 'p1',
+      pair2Id: 'p2',
+      status: 'completed',
+      score: completedScore,
+      stage: 'group',
+      groupId: 'g1',
+      round: 1,
+      createdAt: '2026-05-01T00:00:00.000Z',
+      completedAt: '2026-05-01T00:30:00.000Z',
+    };
+    const scoreHistoryEvent = {
+      id: 'e2',
+      matchId: 'm1',
+      tournamentId: 't1',
+      timestamp: '2026-05-01T00:30:00.000Z',
+      type: 'match_complete',
+      previousScore: {
+        sets: [],
+        setsWonByPair1: 0,
+        setsWonByPair2: 0,
+        totalPointsPair1: 0,
+        totalPointsPair2: 0,
+        isComplete: false,
+      },
+      newScore: completedScore,
+      previousStatus: 'scheduled',
+      newStatus: 'completed',
+      description: 'Match completed',
+    };
+
+    // The client sync flushes score submissions as one atomic multi-path update;
+    // scorekeeper members must be able to land matches, courts, and history together.
+    await assertSucceeds(update(ref(dbAs('tournamentScorekeeper')), {
+      'matches/m1': completedMatch,
+      'courts/c1': {
+        id: 'c1',
+        tournamentId: 't1',
+        name: 'Court 1',
+        status: 'available',
+        matchesPlayed: 1,
+      },
+      'scoreHistory/e2': scoreHistoryEvent,
+    }));
+
+    // A batch that also touches pairs or groups must fail atomically.
+    await assertFails(update(ref(dbAs('tournamentScorekeeper')), {
+      'matches/m1': completedMatch,
+      'pairs/p2': {
+        id: 'p2',
+        tournamentId: 't1',
+        teamName: 'Smuggled Pair',
+        player1: { id: 'u5', name: 'Player Five' },
+        player2: { id: 'u6', name: 'Player Six' },
+        isActive: true,
+        createdAt: '2026-05-01T00:30:00.000Z',
+      },
+    }));
+    await assertFails(update(ref(dbAs('tournamentScorekeeper')), {
+      'matches/m1': completedMatch,
+      'groups/g2': { id: 'g2', tournamentId: 't1', name: 'B', pairIds: ['p2'], matchIds: [] },
+    }));
+    await assertFails(update(ref(dbAs('scorekeeper')), {
+      'matches/m1': completedMatch,
+      'tournaments/scorekeeper-created': { id: 'scorekeeper-created', name: 'Scorekeeper Created' },
+    }));
+  });
+
   it('rejects editor and scorekeeper public snapshot root replacement', async () => {
     await assertFails(set(ref(dbAs('editor'), 'publicTournaments'), {
       t1: { updatedAt: '2026-05-01T00:10:00.000Z' },

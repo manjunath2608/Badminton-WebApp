@@ -153,7 +153,7 @@ export function UserManagementPage() {
     const ok = await updateUserRole(uid, newRole);
     if (ok) {
       setUsers((prev) => prev.map((u) => (u.uid === uid ? { ...u, role: newRole } : u)));
-      addToast({ type: 'success', message: `Role updated to ${ROLE_PERMISSIONS[newRole].emoji} ${ROLE_PERMISSIONS[newRole].label}` });
+      addToast({ type: 'success', message: `Role updated to ${ROLE_PERMISSIONS[newRole].label}` });
     } else {
       addToast({ type: 'error', message: 'Failed to update role' });
     }
@@ -329,7 +329,7 @@ export function UserManagementPage() {
             const val = ROLE_PERMISSIONS[key];
             return (
               <div key={key} className="flex min-w-0 items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
-                <Badge variant={key} className="shrink-0">{val.emoji} {val.label}</Badge>
+                <Badge variant={key} className="shrink-0">{val.label}</Badge>
                 <span className="min-w-0 truncate text-slate-500 dark:text-slate-400">{val.description}</span>
               </div>
             );
@@ -441,7 +441,7 @@ export function UserManagementPage() {
                         <div className="flex shrink-0 items-center gap-2 md:justify-end">
                           {isMe ? (
                             <Badge variant="purple">
-                              <Crown size={12} /> {roleInfo.emoji} {roleInfo.label}
+                              <Crown size={12} /> {roleInfo.label}
                             </Badge>
                           ) : (
                             <select
@@ -454,7 +454,7 @@ export function UserManagementPage() {
                                 const option = ROLE_PERMISSIONS[roleKey];
                                 return (
                                   <option key={roleKey} value={roleKey}>
-                                    {option.emoji} {option.label}
+                                    {option.label}
                                   </option>
                                 );
                               })}

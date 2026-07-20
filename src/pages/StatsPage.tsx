@@ -32,7 +32,8 @@ export function StatsPage() {
   const stats = useMemo((): PS[] => {
     const m = new Map<string, PS>();
     pairs.forEach(p => m.set(p.id, { pairId:p.id, teamName:p.teamName, played:0, won:0, lost:0, winRate:0, ptsFor:0, ptsAgn:0, avg:0, sw:0, sl:0 }));
-    allM.filter(x => x.status==='completed'||x.status==='forfeit').forEach(x => {
+    // Exclude bracket byes (isBye, or one-sided legacy matches) — they're not real matches
+    allM.filter(x => (x.status==='completed'||x.status==='forfeit') && !x.isBye && x.pair1Id && x.pair2Id).forEach(x => {
       const a=m.get(x.pair1Id), b=m.get(x.pair2Id);
       if(a){a.played++;a.ptsFor+=x.score.totalPointsPair1;a.ptsAgn+=x.score.totalPointsPair2;a.sw+=x.score.setsWonByPair1;a.sl+=x.score.setsWonByPair2;if(x.score.winnerId===x.pair1Id)a.won++;else if(x.score.winnerId)a.lost++;}
       if(b){b.played++;b.ptsFor+=x.score.totalPointsPair2;b.ptsAgn+=x.score.totalPointsPair1;b.sw+=x.score.setsWonByPair2;b.sl+=x.score.setsWonByPair1;if(x.score.winnerId===x.pair2Id)b.won++;else if(x.score.winnerId)b.lost++;}

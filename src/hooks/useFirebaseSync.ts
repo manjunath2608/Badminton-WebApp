@@ -61,6 +61,46 @@ function stripUndefined(obj: unknown): unknown {
   return cleaned;
 }
 
+const PENDING_WRITES_STORAGE_KEY = 'badminton-pending-sync-writes';
+
+/**
+ * Safety net for debounced writes: failed or unload-interrupted child writes
+ * are persisted to localStorage so they can be replayed on the next sync
+ * startup instead of being silently lost. All localStorage access is wrapped
+ * in try/catch (private mode, quota, unavailable storage).
+ */
+function readPersistedPendingWrites(): Record<string, unknown> | null {
+  try {
+    const raw = localStorage.getItem(PENDING_WRITES_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (!isRecord(parsed) || Object.keys(parsed).length === 0) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function persistPendingWrites(writes: Record<string, unknown>) {
+  try {
+    if (Object.keys(writes).length === 0) {
+      localStorage.removeItem(PENDING_WRITES_STORAGE_KEY);
+      return;
+    }
+    localStorage.setItem(PENDING_WRITES_STORAGE_KEY, JSON.stringify(writes));
+  } catch {
+    // Ignore storage failures; pending writes stay in memory for this session.
+  }
+}
+
+function clearPersistedPendingWrites() {
+  try {
+    localStorage.removeItem(PENDING_WRITES_STORAGE_KEY);
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
 /**
  * Firebase Realtime Database converts arrays to objects with numeric keys.
  * e.g. ["a","b"] becomes {"0":"a","1":"b"}
@@ -336,17 +376,21 @@ export function useFirebaseSync({
       const unsubscribePublicSnapshot = onValue(
         publicSnapshotRef,
         (snap) => {
+          // Zustand store subscribers fire synchronously during setState, so the
+          // remote-echo flag can be cleared synchronously once applyRemote returns.
+          // An async clear window would wrongly swallow unrelated local writes.
           isRemoteUpdate.current = true;
 
           try {
             applyPublicTournamentSnapshot(snap.val());
           } catch (err) {
             console.error(`Error processing public Firebase data for ${publicTournamentId}:`, err);
+          } finally {
+            isRemoteUpdate.current = false;
           }
 
           publicSnapshotLoaded = true;
           syncPublicStatus();
-          setTimeout(() => { isRemoteUpdate.current = false; }, 50);
         },
         (err) => {
           console.error(`Firebase public listener error for ${publicTournamentId}:`, err);
@@ -363,6 +407,22 @@ export function useFirebaseSync({
         pendingPublicSnapshotSet.clear();
         pendingDeletedPublicSnapshotSet.clear();
       };
+    }
+
+    // Replay pending writes persisted by a previous session (tab closed within
+    // the debounce window, or a write that failed offline) before subscribing
+    // the stores, so those edits are recovered instead of lost.
+    if (!readOnly) {
+      const persistedWrites = readPersistedPendingWrites();
+      if (persistedWrites) {
+        update(ref(db), persistedWrites)
+          .then(() => clearPersistedPendingWrites())
+          .catch((err) => {
+            console.error('Failed to replay persisted pending sync writes:', err);
+            // Keep them pending so the next successful flush retries and clears them.
+            pendingChildWrites.current = { ...persistedWrites, ...pendingChildWrites.current };
+          });
+      }
     }
 
     const stores = [
@@ -471,12 +531,18 @@ export function useFirebaseSync({
       const unsubscribe = onValue(
         dbRef,
         (snap) => {
+          // Zustand store subscribers fire synchronously during setState, so the
+          // remote-echo flag can be cleared synchronously once applyRemote returns.
+          // An async clear window would wrongly swallow unrelated local writes
+          // that happen right after a remote update (e.g. derived status writes).
           isRemoteUpdate.current = true;
 
           try {
             applyRemote(snap.val());
           } catch (err) {
             console.error(`Error processing Firebase data for ${key}:`, err);
+          } finally {
+            isRemoteUpdate.current = false;
           }
 
           initialLoads.add(key);
@@ -486,8 +552,6 @@ export function useFirebaseSync({
             hasPublishedAfterInitialLoad = true;
             debouncedPublicSnapshotSync(db, replacePublicSnapshots);
           }
-
-          setTimeout(() => { isRemoteUpdate.current = false; }, 50);
         },
         (err) => {
           console.error(`Firebase listener error for ${key}:`, err);
@@ -503,6 +567,16 @@ export function useFirebaseSync({
     const canWriteStore = (key: SyncStoreKey) => !writableKeys || writableKeys.includes(key);
     const canPatchChild = (key: SyncStoreKey) => childWriteKeys.length === 0 || childWriteKeys.includes(key);
     const canDeleteChild = (key: SyncStoreKey) => !childDeleteKeys || childDeleteKeys.includes(key);
+
+    const handlePageHide = () => {
+      flushPendingWrites(db, true);
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        flushPendingWrites(db, true);
+      }
+    };
 
     if (!readOnly) {
       // Zustand → Firebase (outgoing local changes)
@@ -580,6 +654,11 @@ export function useFirebaseSync({
           }
         });
       }
+
+      // Flush pending debounced writes when the tab is hidden or closing so
+      // edits made within the debounce window are not lost.
+      window.addEventListener('pagehide', handlePageHide);
+      document.addEventListener('visibilitychange', handleVisibilityChange);
     }
 
     function debouncedSync(
@@ -615,17 +694,44 @@ export function useFirebaseSync({
 
       setStatus('syncing');
       debounceTimers.current.__childBatch = setTimeout(() => {
-        const updates = pendingChildWrites.current;
-        pendingChildWrites.current = {};
-
-        update(ref(database), updates)
-          .then(() => setStatus('synced'))
-          .catch((err) => {
-            console.error(`Firebase atomic child sync error for ${key}:`, err);
-            clearDisconnectTimer();
-            setStatus('disconnected');
-          });
+        delete debounceTimers.current.__childBatch;
+        sendPendingWrites(database, key);
       }, 300);
+    }
+
+    function sendPendingWrites(database: Database, context: string) {
+      const updates = pendingChildWrites.current;
+      pendingChildWrites.current = {};
+      if (Object.keys(updates).length === 0) return;
+
+      update(ref(database), updates)
+        .then(() => {
+          clearPersistedPendingWrites();
+          setStatus('synced');
+        })
+        .catch((err) => {
+          console.error(`Firebase atomic child sync error for ${context}:`, err);
+          // Safety net: merge the failed updates back (newer pending writes win)
+          // and persist them so offline edits survive reloads and tab closes.
+          pendingChildWrites.current = { ...updates, ...pendingChildWrites.current };
+          persistPendingWrites(pendingChildWrites.current);
+          clearDisconnectTimer();
+          setStatus('disconnected');
+        });
+    }
+
+    function flushPendingWrites(database: Database, persistBeforeFlush = false) {
+      if (debounceTimers.current.__childBatch) {
+        clearTimeout(debounceTimers.current.__childBatch);
+        delete debounceTimers.current.__childBatch;
+      }
+      if (Object.keys(pendingChildWrites.current).length === 0) return;
+      if (persistBeforeFlush) {
+        // The page may unload before the flush completes; persist first so the
+        // write can be replayed next startup. Cleared once the flush succeeds.
+        persistPendingWrites(pendingChildWrites.current);
+      }
+      sendPendingWrites(database, 'pending write flush');
     }
 
     function debouncedPublicSnapshotSyncForChange(
@@ -713,6 +819,8 @@ export function useFirebaseSync({
     }
 
     return () => {
+      window.removeEventListener('pagehide', handlePageHide);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       clearDisconnectTimer();
       unsubscribers.forEach(fn => fn());
       storeUnsubscribers.forEach(fn => fn());

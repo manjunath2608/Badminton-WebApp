@@ -74,14 +74,23 @@ function generateSeedPositions(bracketSize: number): number[] {
 
 /**
  * Determine the stage name for a given round depth from the final.
- * roundsFromFinal: 0 = final, 1 = semifinal, 2 = quarterfinal, 3 = round_of_16
+ * roundsFromFinal: 0 = final, 1 = semifinal, 2 = quarterfinal,
+ * 3 = round_of_16, 4 = round_of_32, 5 = round_of_64.
+ * Every round MUST get a distinct stage — bracket slot identity is
+ * `${stage}:${position}`, so reusing a stage across rounds corrupts
+ * winner propagation.
  */
 function getStageForRound(roundsFromFinal: number): MatchStage {
   switch (roundsFromFinal) {
     case 0: return 'final';
     case 1: return 'semifinal';
     case 2: return 'quarterfinal';
-    default: return 'round_of_16';
+    case 3: return 'round_of_16';
+    case 4: return 'round_of_32';
+    case 5: return 'round_of_64';
+    default:
+      console.warn(`getStageForRound: unsupported bracket depth ${roundsFromFinal} rounds from final; reusing round_of_64`);
+      return 'round_of_64';
   }
 }
 
@@ -244,6 +253,7 @@ export function generateKnockoutBracket(
     if (isBye) {
       const winnerId = p1 || p2 || '';
       match.status = 'completed';
+      match.isBye = true;
       match.score = {
         sets: [],
         setsWonByPair1: p1 ? 1 : 0,

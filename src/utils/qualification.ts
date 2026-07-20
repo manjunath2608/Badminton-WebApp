@@ -5,14 +5,35 @@ export interface QualificationOptions {
   qualifiedTeamsCount?: number;
 }
 
+/** Per-match value so candidates from groups of different sizes compare fairly. */
+function perMatch(value: number, played: number): number {
+  return played > 0 ? value / played : 0;
+}
+
+/**
+ * Compare wildcard candidates across groups.
+ * Groups can have different sizes, so raw totals (wins, set/point difference)
+ * are normalized per match played before comparing.
+ */
 export function compareWildcardCandidates(a: GroupStanding, b: GroupStanding): number {
   if (a.rank !== b.rank) return a.rank - b.rank;
-  if (b.wins !== a.wins) return b.wins - a.wins;
-  if ((b.draws || 0) !== (a.draws || 0)) return (b.draws || 0) - (a.draws || 0);
-  if (b.setDifference !== a.setDifference) return b.setDifference - a.setDifference;
-  if (b.pointDifference !== a.pointDifference) return b.pointDifference - a.pointDifference;
-  if (b.pointsFor !== a.pointsFor) return b.pointsFor - a.pointsFor;
-  if (a.pointsAgainst !== b.pointsAgainst) return a.pointsAgainst - b.pointsAgainst;
+
+  const winRatioA = perMatch(a.wins, a.played);
+  const winRatioB = perMatch(b.wins, b.played);
+  if (winRatioB !== winRatioA) return winRatioB - winRatioA;
+
+  const setDiffA = perMatch(a.setDifference, a.played);
+  const setDiffB = perMatch(b.setDifference, b.played);
+  if (setDiffB !== setDiffA) return setDiffB - setDiffA;
+
+  const pointDiffA = perMatch(a.pointDifference, a.played);
+  const pointDiffB = perMatch(b.pointDifference, b.played);
+  if (pointDiffB !== pointDiffA) return pointDiffB - pointDiffA;
+
+  const pointsForA = perMatch(a.pointsFor, a.played);
+  const pointsForB = perMatch(b.pointsFor, b.played);
+  if (pointsForB !== pointsForA) return pointsForB - pointsForA;
+
   return a.teamName.localeCompare(b.teamName);
 }
 

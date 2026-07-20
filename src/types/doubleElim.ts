@@ -18,8 +18,12 @@ export interface DESlot {
   winnerTo?: { slotId: string; seat: 1 | 2 };
   /** Where the loser drops to (winners-bracket only; losers-bracket losers are eliminated) */
   loserTo?: { slotId: string; seat: 1 | 2 };
-  /** True if this slot is a bye (only one pair, auto-advances) */
+  /** True if this slot is a bye (auto-resolves; with two bye seats it resolves to nothing) */
   isBye?: boolean;
+  /** Seat 1 is fed by a bye "loser" — no pair will ever arrive; auto-resolve once seat 2 fills */
+  pair1IsBye?: boolean;
+  /** Seat 2 is fed by a bye "loser" — no pair will ever arrive; auto-resolve once seat 1 fills */
+  pair2IsBye?: boolean;
 }
 
 export interface DoubleElimBracket {

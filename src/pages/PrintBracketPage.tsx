@@ -12,7 +12,7 @@ import { useMemo } from 'react';
 import { useSyncStatus } from '../components/FirebaseSyncProvider';
 import type { BracketSlot, Match, MatchStage } from '../types';
 
-const PRINT_STAGE_ORDER: MatchStage[] = ['round_of_16', 'quarterfinal', 'semifinal', 'final'];
+const PRINT_STAGE_ORDER: MatchStage[] = ['round_of_64', 'round_of_32', 'round_of_16', 'quarterfinal', 'semifinal', 'final'];
 const PRINT_MATCH_STAGE_ORDER: MatchStage[] = [...PRINT_STAGE_ORDER, 'third_place'];
 
 function comparePrintMatches(a: Match, b: Match): number {

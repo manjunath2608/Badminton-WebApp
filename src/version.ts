@@ -1,6 +1,26 @@
-export const APP_VERSION = '10.1.3';
-export const BUILD_DATE = '2026-06-05';
+export const APP_VERSION = '2.0.0';
+export const BUILD_DATE = '2026-07-20';
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    // Version line restarted at 2.0 to mark the professional redesign +
+    // correctness overhaul (previous line ended at 10.1.3).
+    version: '2.0.0',
+    date: '2026-07-20',
+    changes: [
+      'Professional redesign: solid surfaces, single teal brand color, Archivo typeface, quiet backgrounds, and an emoji-free status system',
+      'Duplicating a tournament now copies its court setup — copies previously had no courts until settings were re-saved',
+      'Forfeits record walkover scores using the tournament’s real points-per-set and set count instead of hardcoded 21-0 × 2',
+      'Group standings apply a head-to-head tiebreaker for two-way ties before set/point difference',
+      'Wildcard qualification compares teams by per-match ratios so different group sizes are treated fairly',
+      'Brackets with 17+ qualifiers generate distinct Round of 32/64 stages, fixing winner routing in deep draws',
+      'Bye matches are flagged and excluded from player statistics',
+      'Sync hardening: remote updates no longer swallow immediate local writes; pending writes flush on tab close and are persisted for replay if the connection drops',
+      'Public registration blocks duplicate submissions for the same player or email',
+      'Double-elimination losers bracket now resolves byes without stalling (format still in development)',
+      'Centralized the 2-games-plus-tiebreaker scoring normalization that pages previously duplicated',
+      'Removed roughly 2MB of unused images and dead theme-toggle components; compressed the organizer photo',
+    ],
+  },
   {
     version: '10.1.3',
     date: '2026-06-05',

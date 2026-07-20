@@ -36,7 +36,7 @@ export function PageHeader({ eyebrow, title, description, icon: Icon, meta, acti
 
 export function HeaderChip({ children }: { children: ReactNode }) {
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/70 bg-white/60 px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm shadow-slate-950/5 backdrop-blur dark:border-slate-700/70 dark:bg-slate-800/60 dark:text-slate-200">
+    <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm shadow-slate-950/5 dark:border-slate-700/70 dark:bg-slate-800/60 dark:text-slate-200">
       {children}
     </span>
   );

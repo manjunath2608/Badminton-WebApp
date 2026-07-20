@@ -69,6 +69,35 @@ export function disableTournyStyleCascade(parentId: string): void {
 }
 
 /**
+ * Duplicate a tournament including its court records. The store's
+ * duplicateTournament copies the tournament (and rebuilds Tourny Style child
+ * lanes) but owns no court data, so without this cascade the copy has zero
+ * courts until Advanced Settings is re-saved.
+ */
+export function duplicateTournamentCascade(sourceId: string, newName: string): string | null {
+  const store = useTournamentStore.getState();
+  const courtStore = useCourtStore.getState();
+  const source = store.getTournament(sourceId);
+  if (!source) return null;
+
+  const newId = store.duplicateTournament(sourceId, newName);
+  if (!newId) return null;
+
+  const duplicated = store.getTournament(newId);
+  if (!duplicated) return newId;
+
+  const sourceCourtNames = courtStore.getCourtsByTournament(sourceId).map((court) => court.name);
+  courtStore.createCourts(newId, duplicated.numberOfCourts, sourceCourtNames);
+
+  for (const child of store.getChildTournaments(newId)) {
+    const category = duplicated.tournyStyleCategories?.find((c) => c.id === child.categoryId);
+    courtStore.createCourts(child.id, child.numberOfCourts, categoryCourtNames(category, child, sourceCourtNames));
+  }
+
+  return newId;
+}
+
+/**
  * Reconcile child tournaments against the current list of active categories:
  * - Active categories without a child → create new child (with courts)
  * - Existing children whose category is no longer active → delete child + data

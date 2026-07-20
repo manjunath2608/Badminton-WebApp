@@ -16,7 +16,7 @@ import organizerManjunath from '../assets/organizer-manjunath.png';
 import { Plus, Trash2, Search, Archive, LogOut, UserCircle, ShieldCheck, Copy, Code2, Phone, Mail, Layers, Trophy, Calendar, MapPin, Clock, Activity, ArrowRight, Repeat, Target, Zap, Shuffle, Settings, Grid3X3, Medal } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { formatDate, formatDateRange, formatTournamentStatus, formatTournamentType } from '../utils/formatters';
-import { deleteTournamentCascade, reconcileChildTournaments } from '../utils/tournamentActions';
+import { deleteTournamentCascade, duplicateTournamentCascade, reconcileChildTournaments } from '../utils/tournamentActions';
 import { useToastStore } from '../stores/toastStore';
 import { useAuth } from '../components/AuthContext';
 import { usePermissions } from '../hooks/usePermissions';
@@ -49,7 +49,6 @@ export function HomePage() {
   const navigate = useNavigate();
   const tournaments = useTournamentStore((s) => s.tournaments);
   const createTournament = useTournamentStore((s) => s.createTournament);
-  const duplicateTournament = useTournamentStore((s) => s.duplicateTournament);
   const setTournamentStatus = useTournamentStore((s) => s.setTournamentStatus);
   const createCourts = useCourtStore((s) => s.createCourts);
   const addToast = useToastStore((s) => s.addToast);
@@ -232,7 +231,7 @@ export function HomePage() {
     if (!deleteId) return;
     const t = tournaments[deleteId];
     deleteTournamentCascade(deleteId);
-    addToast({ type: 'success', message: `✅ "${t?.name}" deleted` });
+    addToast({ type: 'success', message: `"${t?.name}" deleted` });
     setDeleteId(null);
   };
 
@@ -240,9 +239,9 @@ export function HomePage() {
     e.stopPropagation();
     const source = tournaments[tournamentId];
     if (!source) return;
-    const newId = duplicateTournament(tournamentId, `Copy of ${source.name}`);
+    const newId = duplicateTournamentCascade(tournamentId, `Copy of ${source.name}`);
     if (newId) {
-      addToast({ type: 'success', message: `✅ Tournament duplicated! Redirecting to teams...` });
+      addToast({ type: 'success', message: 'Tournament duplicated — opening registration' });
       navigate(`/tournament/${newId}/registration`);
     }
   };
@@ -266,32 +265,23 @@ export function HomePage() {
     navigate('/login');
   };
 
-  const statusEmoji: Record<string, string> = {
-    all: '',
-    setup: '🔧',
-    registration: '📝',
-    group_stage: '⚔️',
-    knockout: '🏆',
-    completed: '✅',
-  };
-
+  // Note: no 'setup' filter — tournaments move straight to registration on create.
   const statusFilters: { key: TournamentStatus | 'all'; label: string }[] = [
     { key: 'all', label: 'All' },
-    { key: 'setup', label: `${statusEmoji.setup} Setup` },
-    { key: 'registration', label: `${statusEmoji.registration} Registration` },
-    { key: 'group_stage', label: `${statusEmoji.group_stage} Group Stage` },
-    { key: 'knockout', label: `${statusEmoji.knockout} Knockout` },
-    { key: 'completed', label: `${statusEmoji.completed} Completed` },
+    { key: 'registration', label: 'Registration' },
+    { key: 'group_stage', label: 'Group Stage' },
+    { key: 'knockout', label: 'Knockout' },
+    { key: 'completed', label: 'Completed' },
   ];
 
   const featuredType = featured?.tournamentType ? formatTournamentType(featured.tournamentType) : null;
   const listSummary = `${filtered.length} tournament${filtered.length === 1 ? '' : 's'} shown`;
   const heroActionBase = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-4 py-3 text-sm font-semibold transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 focus:ring-offset-white active:translate-y-px';
-  const headerActionBase = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-white/70 bg-white/65 px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm shadow-slate-950/5 backdrop-blur transition-colors hover:bg-white/90 hover:text-slate-950 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 focus:ring-offset-white dark:border-slate-700 dark:bg-slate-800/65 dark:text-slate-200 dark:hover:bg-slate-700 dark:hover:text-white dark:focus:ring-offset-slate-900';
+  const headerActionBase = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm shadow-slate-950/5 transition-colors hover:bg-slate-50 hover:text-slate-950 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 focus:ring-offset-white dark:border-slate-700 dark:bg-slate-800/65 dark:text-slate-200 dark:hover:bg-slate-700 dark:hover:text-white dark:focus:ring-offset-slate-900';
   const floatingFormCard = 'surface-glass surface-glass-strong relative overflow-hidden rounded-lg';
   const formPanel = 'surface-glass rounded-lg p-4';
   const sectionEyebrow = 'text-[11px] font-semibold uppercase tracking-[0.14em] text-primary-700 dark:text-primary-300';
-  const createInputClass = 'w-full min-w-0 rounded-lg border border-white/70 bg-white/72 px-4 py-3.5 text-[15px] text-slate-950 shadow-sm shadow-slate-900/5 outline-none backdrop-blur transition-all hover:border-primary-200 focus:border-primary-500 focus:ring-2 focus:ring-primary-200 dark:border-slate-700/70 dark:bg-slate-900/72 dark:text-slate-100 dark:hover:border-primary-700 dark:focus:ring-primary-900/40';
+  const createInputClass = 'w-full min-w-0 rounded-lg border border-slate-200 bg-white px-4 py-3.5 text-[15px] text-slate-950 shadow-sm shadow-slate-900/5 outline-none transition-all hover:border-primary-200 focus:border-primary-500 focus:ring-2 focus:ring-primary-200 dark:border-slate-700/70 dark:bg-slate-900/72 dark:text-slate-100 dark:hover:border-primary-700 dark:focus:ring-primary-900/40';
   const compactInfoPanel = 'surface-glass rounded-lg p-4';
   const pageShellWidth = showCreate ? 'max-w-6xl xl:max-w-[88rem]' : 'max-w-5xl';
   const selectedModeMeta = eventModes.find((option) => option.value === eventMode) ?? eventModes[0];
@@ -325,7 +315,7 @@ export function HomePage() {
       <AppBackground />
 
       {/* ═══ Top bar: transparent so AppBackground image shows through top-to-bottom ═══ */}
-      <header className="sticky top-0 z-30 border-b border-white/60 bg-white/74 shadow-lg shadow-slate-950/10 backdrop-blur-xl safe-area-pt dark:border-slate-800/70 dark:bg-slate-950/76">
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 shadow-lg shadow-slate-950/10 backdrop-blur-xl safe-area-pt dark:border-slate-800/70 dark:bg-slate-950/76">
         <div className={`${pageShellWidth} mx-auto px-4 sm:px-6 py-3`}>
           {isConfigured && (appUser || user) && (
             <div className="flex flex-wrap items-center justify-center gap-2">
@@ -393,9 +383,9 @@ export function HomePage() {
                   />
                   <span>Shuttle Smashers Club</span>
                 </div>
-                <h2 className="mt-4 pb-1 text-4xl font-black leading-[0.96] tracking-tight text-slate-950 dark:text-white sm:text-5xl">
+                <h1 className="font-display mt-4 pb-1 text-4xl font-black leading-[0.96] text-slate-950 dark:text-white sm:text-5xl">
                   Tournament Manager
-                </h2>
+                </h1>
                 <p className="mt-4 max-w-2xl text-sm sm:text-base leading-relaxed text-slate-600 dark:text-slate-300">
                   Run registrations, track match day momentum, and keep every tournament looking organized from first sign-up to final podium.
                 </p>
@@ -404,7 +394,7 @@ export function HomePage() {
                   {canCreateTournament && (
                     <button
                       onClick={() => setShowCreate(true)}
-                      className={`${heroActionBase} w-full max-w-md border border-white/25 bg-[linear-gradient(135deg,#0d9488,#0ea5e9_55%,#f59e0b)] text-white shadow-lg shadow-primary-900/20 hover:shadow-xl hover:saturate-110 sm:min-w-[22rem] sm:w-auto`}
+                      className={`${heroActionBase} w-full max-w-md bg-primary-600 text-white shadow-sm shadow-primary-900/25 hover:bg-primary-700 sm:min-w-[22rem] sm:w-auto`}
                     >
                       <Plus size={16} /> Create Tournament
                     </button>
@@ -450,7 +440,6 @@ export function HomePage() {
                         </span>
                         {featuredType && (
                           <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-400/14 px-2.5 py-1 text-[11px] text-primary-100">
-                            <span>{featuredType.emoji}</span>
                             <span>{featuredType.label}</span>
                           </span>
                         )}
@@ -484,7 +473,9 @@ export function HomePage() {
                   <p className={sectionEyebrow}>Create Tournament</p>
                   <h2 className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">Create an event</h2>
                   <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                    Set format, scoring, courts, categories, timing, and venue before registration starts.
+                    {eventMode === 'tourny_style'
+                      ? 'Set the event basics and category lanes now, then tune each category after creation.'
+                      : 'Set format, scoring, courts, timing, and venue before registration starts.'}
                   </p>
                 </div>
               </div>
@@ -571,7 +562,7 @@ export function HomePage() {
                       placeholder="Type to search a venue or enter a custom one"
                     />
                     <div className="mt-3 flex flex-wrap gap-2 text-[11px]">
-                      <span className="inline-flex items-center rounded-full bg-white/60 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">
+                      <span className="inline-flex items-center rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">
                         {venue ? 'Venue captured' : 'Venue still optional'}
                       </span>
                       {venueLat !== undefined && venueLon !== undefined && (
@@ -601,10 +592,10 @@ export function HomePage() {
                             className={`relative overflow-hidden rounded-lg border-2 p-5 text-left transition-all sm:p-6 ${
                               selected
                                 ? 'border-primary-400 bg-primary-50/70 shadow-lg shadow-primary-900/10 dark:border-primary-400 dark:bg-primary-900/22'
-                                : 'border-white/70 dark:border-slate-700/70 bg-white/55 dark:bg-slate-800/60 hover:border-primary-200 dark:hover:border-primary-700 hover:-translate-y-0.5'
+                                : 'border-slate-200 dark:border-slate-700/70 bg-white dark:bg-slate-800/60 hover:border-primary-200 dark:hover:border-primary-700 hover:-translate-y-0.5'
                             }`}
                           >
-                            <div className={`absolute inset-x-0 top-0 h-1 ${selected ? 'accent-bar' : 'bg-white/60 dark:bg-slate-700'}`} />
+                            <div className={`absolute inset-x-0 top-0 h-1 ${selected ? 'accent-bar' : 'bg-slate-100 dark:bg-slate-700'}`} />
                             <div className="relative flex h-full flex-col">
                               <div className="flex items-start gap-3">
                                 <span className={`flex h-12 w-12 shrink-0 items-center justify-center ${selected ? 'icon-glass' : 'icon-glass-muted'}`}>
@@ -656,10 +647,10 @@ export function HomePage() {
                             }}
                             className={`relative min-h-[8.25rem] overflow-hidden rounded-lg border-2 p-4 text-left transition-all ${
                               disabled
-                                ? 'cursor-not-allowed border-slate-200 bg-white/45 opacity-70 dark:border-slate-700 dark:bg-slate-800/50'
+                                ? 'cursor-not-allowed border-slate-200 bg-slate-50 opacity-70 dark:border-slate-700 dark:bg-slate-800/50'
                                 : selected
                                 ? 'border-primary-400 bg-primary-50/75 shadow-lg shadow-primary-900/10 dark:border-primary-400 dark:bg-primary-900/22'
-                                : 'border-white/70 bg-white/55 hover:-translate-y-0.5 hover:border-primary-200 dark:border-slate-700/70 dark:bg-slate-800/60 dark:hover:border-primary-700'
+                                : 'border-slate-200 bg-white hover:-translate-y-0.5 hover:border-primary-200 dark:border-slate-700/70 dark:bg-slate-800/60 dark:hover:border-primary-700'
                             }`}
                           >
                             {meta.recommended && (
@@ -746,7 +737,7 @@ export function HomePage() {
                         <p className={sectionEyebrow}>Court Setup</p>
                         <h3 className="mt-3 text-sm font-semibold text-slate-800 dark:text-slate-100">Prepare courts before scheduling</h3>
                       </div>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-white/60 px-3 py-1 text-[11px] font-semibold text-slate-600 dark:bg-slate-700/70 dark:text-slate-300">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-[11px] font-semibold text-slate-600 dark:bg-slate-700/70 dark:text-slate-300">
                         <Grid3X3 size={12} /> {createCourtCount} court{createCourtCount === 1 ? '' : 's'}
                       </span>
                     </div>
@@ -782,7 +773,7 @@ export function HomePage() {
                       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
                         <div>
                           <p className={sectionEyebrow}>Categories</p>
-                          <h3 className="mt-3 text-sm font-semibold text-slate-800 dark:text-slate-100">Create category lanes now</h3>
+                          <h3 className="mt-3 text-sm font-semibold text-slate-800 dark:text-slate-100">Choose category lanes</h3>
                         </div>
                         <span className={`inline-flex items-center rounded-full px-3 py-1 text-[11px] font-semibold ${
                           categorySetupReady
@@ -800,6 +791,7 @@ export function HomePage() {
                           defaultSettings={categoryDefaultSettings}
                           defaultCourtCount={createCourtCount}
                           defaultCourtNames={createCourtNames}
+                          mode="create"
                         />
                       </div>
                     </div>
@@ -860,12 +852,16 @@ export function HomePage() {
                         <div className="rounded-lg bg-white/8 px-4 py-3">
                           <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400">
                             <Grid3X3 size={12} className="text-sky-300" />
-                            Courts & Categories
+                            {eventMode === 'tourny_style' ? 'Categories' : 'Courts & Groups'}
                           </div>
-                          <div className="mt-2 text-sm font-semibold text-white">{createCourtCount} court{createCourtCount === 1 ? '' : 's'}</div>
-                          <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                          <div className="mt-2 text-sm font-semibold text-white">
                             {eventMode === 'tourny_style'
                               ? `${activeCategories.length} active categor${activeCategories.length === 1 ? 'y' : 'ies'}`
+                              : `${createCourtCount} court${createCourtCount === 1 ? '' : 's'}`}
+                          </div>
+                          <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                            {eventMode === 'tourny_style'
+                              ? 'Category timings, courts, groups, and rules are finalized per lane after creation.'
                               : formatUsesGroups ? `${numberOfGroups === '0' ? 'Auto' : numberOfGroups} group setup` : 'No group setup required'}
                           </p>
                         </div>
@@ -879,10 +875,10 @@ export function HomePage() {
                       After this blueprint is saved, you’ll move into Teams for registration. Groups and Knockout stay separate and unlock when the previous stage is ready.
                     </p>
                     <div className="mt-4 flex flex-wrap gap-2 text-[11px]">
-                      <span className="rounded-full bg-white/60 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">Teams</span>
-                      <span className="rounded-full bg-white/60 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">Groups</span>
-                      <span className="rounded-full bg-white/60 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">Knockout</span>
-                      <span className="rounded-full bg-white/60 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">Advanced Settings</span>
+                      <span className="rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">Teams</span>
+                      <span className="rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">Groups</span>
+                      <span className="rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">Knockout</span>
+                      <span className="rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-slate-600 dark:text-slate-300">Advanced Settings</span>
                     </div>
                   </div>
                 </div>
@@ -930,7 +926,7 @@ export function HomePage() {
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
                       placeholder="Search tournaments..."
-                      className="w-full rounded-lg border border-white/70 bg-white/72 py-2.5 pl-9 pr-3 text-sm outline-none backdrop-blur transition-all focus:border-primary-500 focus:ring-2 focus:ring-primary-200 dark:border-slate-700/70 dark:bg-slate-900/72 dark:text-slate-100"
+                      className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm outline-none transition-all focus:border-primary-500 focus:ring-2 focus:ring-primary-200 dark:border-slate-700/70 dark:bg-slate-900/72 dark:text-slate-100"
                     />
                   </div>
                   <div className="flex gap-1.5 overflow-x-auto">
@@ -940,8 +936,8 @@ export function HomePage() {
                         onClick={() => setStatusFilter(f.key)}
                         className={`rounded-lg px-3 py-2 text-xs font-medium whitespace-nowrap transition-all ${
                           statusFilter === f.key
-                            ? 'bg-[linear-gradient(135deg,#0d9488,#0ea5e9_58%,#f59e0b)] text-white shadow-sm'
-                            : 'bg-white/60 text-slate-600 hover:bg-white/85 dark:bg-slate-700/70 dark:text-slate-300 dark:hover:bg-slate-600/90'
+                            ? 'bg-primary-600 text-white shadow-sm'
+                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-700/70 dark:text-slate-300 dark:hover:bg-slate-600/90'
                         }`}
                       >
                         {f.label}
@@ -956,22 +952,24 @@ export function HomePage() {
               {filtered.length === 0 ? (
                 <EmptyState icon={Search} title="No tournaments found" description="Try adjusting your search or filter criteria." />
               ) : filtered.map((t) => (
-                <Card key={t.id} className="group cursor-pointer transition-all hover:-translate-y-0.5 hover:border-primary-300 hover:shadow-xl dark:hover:border-primary-700" padding={false}>
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    aria-label={`Open tournament ${t.name}`}
-                    className="rounded-lg p-4 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-                    onClick={() => navigate(`/tournament/${t.id}`)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        navigate(`/tournament/${t.id}`);
-                      }
-                    }}
-                  >
+                <Card key={t.id} className="group transition-all hover:-translate-y-0.5 hover:border-primary-300 hover:shadow-xl dark:hover:border-primary-700" padding={false}>
+                  {/* Clickable content and row actions are siblings — nesting buttons
+                      inside a role="button" region breaks assistive tech. */}
+                  <div className="rounded-lg p-4">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                      <div className="min-w-0 flex flex-1 items-start gap-3">
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`Open tournament ${t.name}`}
+                        className="min-w-0 flex flex-1 cursor-pointer items-start gap-3 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                        onClick={() => navigate(`/tournament/${t.id}`)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            navigate(`/tournament/${t.id}`);
+                          }
+                        }}
+                      >
                         <div className={`mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center ${
                           t.status === 'completed'
                             ? 'icon-glass-success'
@@ -985,11 +983,11 @@ export function HomePage() {
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <Badge variant={t.status === 'completed' ? 'success' : t.status === 'group_stage' ? 'warning' : t.status === 'knockout' ? 'purple' : 'info'}>
-                              {statusEmoji[t.status] || ''} {formatTournamentStatus(t.status)}
+                              {formatTournamentStatus(t.status)}
                             </Badge>
                             {t.tournyStyleEnabled && (
                               <Badge variant="purple">
-                                🏸 {t.tournyStyleCategories?.filter(c => c.isActive).length || 0} Categories
+                                {t.tournyStyleCategories?.filter(c => c.isActive).length || 0} Categories
                               </Badge>
                             )}
                           </div>
@@ -998,12 +996,12 @@ export function HomePage() {
 
                           <div className="mt-3 flex flex-wrap gap-2">
                             {t.venue && (
-                              <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-white/60 dark:bg-slate-700/70 px-2.5 py-1 text-[11px] text-slate-600 dark:text-slate-300">
+                              <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-[11px] text-slate-600 dark:text-slate-300">
                                 <MapPin size={12} className="shrink-0 text-primary-500" />
                                 <span className="min-w-0 break-words">{t.venue}</span>
                               </span>
                             )}
-                            <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-white/60 dark:bg-slate-700/70 px-2.5 py-1 text-[11px] text-slate-600 dark:text-slate-300">
+                            <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-700/70 px-2.5 py-1 text-[11px] text-slate-600 dark:text-slate-300">
                               <Calendar size={12} className="shrink-0 text-primary-500" />
                               <span className="min-w-0 break-words">{formatDateRange(t.startsAt, t.endsAt, t.date) || formatDate(t.date)}</span>
                             </span>
@@ -1011,7 +1009,6 @@ export function HomePage() {
                               const tt = formatTournamentType(t.tournamentType);
                               return (
                                 <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-50 dark:bg-primary-900/20 px-2.5 py-1 text-[11px] text-primary-700 dark:text-primary-300">
-                                  <span>{tt.emoji}</span>
                                   <span>{tt.label}</span>
                                 </span>
                               );

@@ -110,6 +110,8 @@ export function formatTournamentType(type?: TournamentType): { label: string; em
 export function formatStageName(stage: string): string {
   const labels: Record<string, string> = {
     group: 'Group Stage',
+    round_of_64: 'Round of 64',
+    round_of_32: 'Round of 32',
     round_of_16: 'Round of 16',
     quarterfinal: 'Quarter-Final',
     semifinal: 'Semi-Final',

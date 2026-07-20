@@ -62,7 +62,7 @@ export function LoginPage() {
             alt="Shuttle Smashers logo"
             className="w-20 h-20 sm:w-24 sm:h-24 rounded-full border-2 border-white/70 mb-4 shadow-2xl shadow-black/40 object-cover bg-slate-950/90"
           />
-          <h1 className="text-3xl sm:text-4xl font-black text-white mb-2 tracking-tight">
+          <h1 className="font-display text-3xl sm:text-4xl font-black text-white mb-2">
             Shuttle Smashers Tournament
           </h1>
           <p className="text-slate-100/85 text-sm sm:text-base tracking-wide">
@@ -76,10 +76,10 @@ export function LoginPage() {
         <Card className="shadow-xl">
           <div className="text-center mb-6">
             <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
-              {mode === 'login' ? '👋 Welcome back!' : '🎉 Create Account'}
+              {mode === 'login' ? 'Welcome back' : 'Create account'}
             </h2>
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-              {mode === 'login' ? 'Sign in to manage your tournaments' : 'Join Shuttle Smashers today'}
+              {mode === 'login' ? 'Use your organizer or club account' : 'Join Shuttle Smashers today'}
             </p>
           </div>
 
@@ -164,7 +164,7 @@ export function LoginPage() {
             {/* Error */}
             {error && (
               <div className="p-3 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-sm text-red-700 dark:text-red-400">
-                ⚠️ {error}
+                {error}
               </div>
             )}
 
@@ -174,7 +174,7 @@ export function LoginPage() {
               disabled={submitting || loading}
               loading={submitting}
             >
-              {mode === 'login' ? '🔑 Sign In' : '🚀 Create Account'}
+              {mode === 'login' ? 'Sign in' : 'Create account'}
             </Button>
           </form>
 
@@ -196,7 +196,7 @@ export function LoginPage() {
         {/* Info */}
         <div className="text-center mt-6 space-y-1">
           <p className="text-xs text-slate-400 dark:text-slate-500">
-            🏸 Shuttle Smashers Tournament v{APP_VERSION}
+            Shuttle Smashers Tournament v{APP_VERSION}
           </p>
         </div>
       </div>

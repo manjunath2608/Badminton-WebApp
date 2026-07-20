@@ -22,7 +22,7 @@ import { useToastStore } from '../stores/toastStore';
 import { usePermissions } from '../hooks/usePermissions';
 import { distributeIntoGroups, generateRoundRobinMatches, getBalancedGroupCount } from '../utils/algorithms/roundRobinGenerator';
 import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
-import { calculateMatchScore, getSetWinner } from '../utils/scoring/badmintonRules';
+import { calculateMatchScore, getSetWinner, normalizeScoringSettings } from '../utils/scoring/badmintonRules';
 import { validateMatchSets } from '../utils/scoring/matchValidation';
 import { incompleteMatchMessage } from '../utils/scoring/scoreMessages';
 import { formatMatchSchedule, formatMatchScoreLine } from '../utils/formatters';
@@ -152,16 +152,10 @@ export function GroupStagePage() {
   };
 
   // If best-of-2 is not draw-enabled, auto-upgrade to best-of-3 with a kill game tiebreaker.
-  const groupScoringSettings = useMemo(() => {
-    if (effectiveSettings.numberOfSets === 2 && !effectiveSettings.allowMatchDraws) {
-      return {
-        ...effectiveSettings,
-        numberOfSets: 3,
-        killGamePoints: effectiveSettings.killGamePoints || 3,
-      };
-    }
-    return effectiveSettings;
-  }, [effectiveSettings]);
+  const groupScoringSettings = useMemo(
+    () => normalizeScoringSettings(effectiveSettings),
+    [effectiveSettings]
+  );
   const configuredSetCount = Math.max(1, groupScoringSettings.numberOfSets || 1);
   const killGamePoints = groupScoringSettings.killGamePoints;
   const hasKillGame = configuredSetCount === 3 && !!killGamePoints && killGamePoints > 0;

@@ -14,12 +14,14 @@ interface AutoScheduleOptions {
 
 const STAGE_ORDER: Record<string, number> = {
   group: 1,
-  round_of_16: 2,
-  quarterfinal: 3,
-  semifinal: 4,
-  third_place: 5,
-  final: 6,
-  knockout_round_robin: 7,
+  round_of_64: 2,
+  round_of_32: 3,
+  round_of_16: 4,
+  quarterfinal: 5,
+  semifinal: 6,
+  third_place: 7,
+  final: 8,
+  knockout_round_robin: 9,
 };
 
 function toLocalTimestamp(date: Date): string {

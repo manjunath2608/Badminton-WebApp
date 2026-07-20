@@ -163,6 +163,71 @@ describe('calculateGroupStandings', () => {
     expect(standings[2].wins).toBe(1);
   });
 
+  it('ranks the head-to-head winner first when exactly two teams are tied on wins', () => {
+    const names = new Map([['a', 'Team A'], ['b', 'Team B'], ['c', 'Team C'], ['d', 'Team D']]);
+    const matches: Match[] = [
+      // a beats b narrowly (head-to-head between the eventual tied pair)
+      makeMatch({ id: 'm1', pair1Id: 'a', pair2Id: 'b', score: { sets: [], setsWonByPair1: 2, setsWonByPair2: 0, totalPointsPair1: 42, totalPointsPair2: 38, winnerId: 'a', isComplete: true } }),
+      // b crushes c and d, giving b a far better point difference than a
+      makeMatch({ id: 'm2', pair1Id: 'b', pair2Id: 'c', score: { sets: [], setsWonByPair1: 2, setsWonByPair2: 0, totalPointsPair1: 42, totalPointsPair2: 0, winnerId: 'b', isComplete: true } }),
+      makeMatch({ id: 'm3', pair1Id: 'b', pair2Id: 'd', score: { sets: [], setsWonByPair1: 2, setsWonByPair2: 0, totalPointsPair1: 42, totalPointsPair2: 0, winnerId: 'b', isComplete: true } }),
+      // a beats c narrowly, loses to d — a and b both finish on 2 wins
+      makeMatch({ id: 'm4', pair1Id: 'a', pair2Id: 'c', score: { sets: [], setsWonByPair1: 2, setsWonByPair2: 0, totalPointsPair1: 42, totalPointsPair2: 30, winnerId: 'a', isComplete: true } }),
+      makeMatch({ id: 'm5', pair1Id: 'd', pair2Id: 'a', score: { sets: [], setsWonByPair1: 2, setsWonByPair2: 0, totalPointsPair1: 42, totalPointsPair2: 38, winnerId: 'd', isComplete: true } }),
+      makeMatch({ id: 'm6', pair1Id: 'c', pair2Id: 'd', score: { sets: [], setsWonByPair1: 2, setsWonByPair2: 0, totalPointsPair1: 42, totalPointsPair2: 30, winnerId: 'c', isComplete: true } }),
+    ];
+
+    const standings = calculateGroupStandings(['a', 'b', 'c', 'd'], matches, names, 1);
+
+    // Both a and b have 2 wins; b has the much better point difference,
+    // but a won the head-to-head so a must rank first.
+    expect(standings[0].pairId).toBe('a');
+    expect(standings[1].pairId).toBe('b');
+    expect(standings[0].wins).toBe(2);
+    expect(standings[1].wins).toBe(2);
+    expect(standings[1].pointDifference).toBeGreaterThan(standings[0].pointDifference);
+    expect(standings[0].rank).toBe(1);
+    expect(standings[1].rank).toBe(2);
+    expect(standings[0].qualified).toBe(true);
+    expect(standings[1].qualified).toBe(false);
+  });
+
+  it('keeps metric ordering for a three-way tie (no head-to-head mini-table)', () => {
+    // Circular results: a beats b, b beats c, c beats a — all on 1 win.
+    const matches: Match[] = [
+      makeMatch({ id: 'm1', pair1Id: 'a', pair2Id: 'b', score: { sets: [], setsWonByPair1: 2, setsWonByPair2: 0, totalPointsPair1: 42, totalPointsPair2: 20, winnerId: 'a', isComplete: true } }),
+      makeMatch({ id: 'm2', pair1Id: 'b', pair2Id: 'c', score: { sets: [], setsWonByPair1: 2, setsWonByPair2: 0, totalPointsPair1: 42, totalPointsPair2: 40, winnerId: 'b', isComplete: true } }),
+      makeMatch({ id: 'm3', pair1Id: 'c', pair2Id: 'a', score: { sets: [], setsWonByPair1: 2, setsWonByPair2: 0, totalPointsPair1: 42, totalPointsPair2: 40, winnerId: 'c', isComplete: true } }),
+    ];
+
+    const standings = calculateGroupStandings(['a', 'b', 'c'], matches, pairNames, 1);
+
+    // All tied on 1 win and 0 set difference — point difference decides:
+    // a: +22 -2 = +20, c: +2 -2 = 0, b: -22 +2 = -20.
+    expect(standings.map(s => s.pairId)).toEqual(['a', 'c', 'b']);
+  });
+
+  it('applies head-to-head from forfeit results too', () => {
+    const names = new Map([['a', 'Team A'], ['b', 'Team B'], ['c', 'Team C'], ['d', 'Team D']]);
+    const matches: Match[] = [
+      // b forfeits to a (head-to-head between the tied pair)
+      makeMatch({ id: 'm1', pair1Id: 'a', pair2Id: 'b', status: 'forfeit', score: { sets: [], setsWonByPair1: 2, setsWonByPair2: 0, totalPointsPair1: 42, totalPointsPair2: 0, winnerId: 'a', isComplete: true } }),
+      makeMatch({ id: 'm2', pair1Id: 'b', pair2Id: 'c', score: { sets: [], setsWonByPair1: 2, setsWonByPair2: 0, totalPointsPair1: 42, totalPointsPair2: 0, winnerId: 'b', isComplete: true } }),
+      makeMatch({ id: 'm3', pair1Id: 'b', pair2Id: 'd', score: { sets: [], setsWonByPair1: 2, setsWonByPair2: 0, totalPointsPair1: 42, totalPointsPair2: 0, winnerId: 'b', isComplete: true } }),
+      makeMatch({ id: 'm4', pair1Id: 'a', pair2Id: 'c', score: { sets: [], setsWonByPair1: 2, setsWonByPair2: 0, totalPointsPair1: 42, totalPointsPair2: 30, winnerId: 'a', isComplete: true } }),
+      makeMatch({ id: 'm5', pair1Id: 'd', pair2Id: 'a', score: { sets: [], setsWonByPair1: 2, setsWonByPair2: 0, totalPointsPair1: 42, totalPointsPair2: 0, winnerId: 'd', isComplete: true } }),
+      makeMatch({ id: 'm6', pair1Id: 'c', pair2Id: 'd', score: { sets: [], setsWonByPair1: 2, setsWonByPair2: 0, totalPointsPair1: 42, totalPointsPair2: 30, winnerId: 'c', isComplete: true } }),
+    ];
+
+    const standings = calculateGroupStandings(['a', 'b', 'c', 'd'], matches, names, 1);
+    const a = standings.find(s => s.pairId === 'a')!;
+    const b = standings.find(s => s.pairId === 'b')!;
+    // b still has the better point difference; the forfeit head-to-head puts a first.
+    expect(b.pointDifference).toBeGreaterThan(a.pointDifference);
+    expect(standings[0].pairId).toBe('a');
+    expect(standings[1].pairId).toBe('b');
+  });
+
   it('handles empty matches gracefully', () => {
     const standings = calculateGroupStandings(['a', 'b'], [], pairNames, 1);
     expect(standings.length).toBe(2);

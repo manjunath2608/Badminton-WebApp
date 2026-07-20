@@ -194,6 +194,51 @@ describe('match command builder', () => {
     expect(result.patch.scoreHistoryEvents['event-1'].type).toBe('match_forfeit');
   });
 
+  it('records forfeit walkover sets using the tournament scoring settings (11-point single set)', () => {
+    const m1 = match();
+
+    const result = buildMatchCommand(context({ m1 }, { c1: court() }), {
+      type: 'forfeit',
+      matchId: 'm1',
+      winnerId: 'p1',
+      setsToWin: 1,
+      pointsPerSet: 11,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    expect(result.patch.matches.m1.score.sets).toEqual([
+      { pair1Points: 11, pair2Points: 0, isComplete: true, winnerId: 'p1' },
+    ]);
+    expect(result.patch.matches.m1.score).toMatchObject({
+      setsWonByPair1: 1,
+      setsWonByPair2: 0,
+      totalPointsPair1: 11,
+      totalPointsPair2: 0,
+      winnerId: 'p1',
+      isComplete: true,
+    });
+  });
+
+  it('defaults forfeit walkover sets to 21 points when pointsPerSet is omitted (back-compat)', () => {
+    const result = buildMatchCommand(context({ m1: match() }, { c1: court() }), {
+      type: 'forfeit',
+      matchId: 'm1',
+      winnerId: 'p2',
+      setsToWin: 3,
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    expect(result.patch.matches.m1.score.sets).toHaveLength(3);
+    result.patch.matches.m1.score.sets.forEach((set) => {
+      expect(set).toMatchObject({ pair1Points: 0, pair2Points: 21, winnerId: 'p2' });
+    });
+    expect(result.patch.matches.m1.score.totalPointsPair2).toBe(63);
+  });
+
   it('checks court revisions before releasing a court', () => {
     const c1 = court({ status: 'in_use', currentMatchId: 'm1', matchesPlayed: 2 });
     const staleRevision = getCourtCommandRevision({ ...c1, matchesPlayed: 1 });

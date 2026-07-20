@@ -17,7 +17,7 @@ import { usePermissions } from '../hooks/usePermissions';
 import { generateKnockoutRoundRobin } from '../utils/algorithms/knockoutRoundRobinGenerator';
 import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
 import { calculateKnockoutRRStandings } from '../utils/algorithms/standingsCalculator';
-import { calculateMatchScore } from '../utils/scoring/badmintonRules';
+import { calculateMatchScore, normalizeScoringSettings } from '../utils/scoring/badmintonRules';
 import { validateMatchSets } from '../utils/scoring/matchValidation';
 import { incompleteMatchMessage } from '../utils/scoring/scoreMessages';
 import { formatMatchSchedule, formatMatchScoreLine } from '../utils/formatters';
@@ -364,12 +364,14 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
     const finalsBaseSettings = effectiveSettings.knockoutSettings
       ? { ...effectiveSettings, ...effectiveSettings.knockoutSettings }
       : effectiveSettings;
-    const rrSettings = {
+    // numberOfSets is forced to 1 here, so normalization is a no-op today; it guards
+    // this call site if the single-set override is ever relaxed.
+    const rrSettings = normalizeScoringSettings({
       ...finalsBaseSettings,
       numberOfSets: 1,
       killGamePoints: undefined,
       allowMatchDraws: false,
-    };
+    });
     const validation = validateMatchSets(sets, rrSettings);
     if (!validation.valid) {
       setScoreErrors(validation.errors);

@@ -50,7 +50,7 @@ interface MatchState {
   assignCourt: (matchId: string, courtId: string) => void;
   startMatch: (id: string, options?: MatchCommandOptions) => MatchCommandResult;
   completeMatch: (id: string, score: MatchScore, options?: MatchCommandOptions) => MatchCommandResult;
-  forfeitMatch: (id: string, winnerId: string, setsToWin?: number, options?: MatchCommandOptions) => MatchCommandResult;
+  forfeitMatch: (id: string, winnerId: string, setsToWin?: number, pointsPerSet?: number, options?: MatchCommandOptions) => MatchCommandResult;
   scheduleMatches: (updates: Array<{ matchId: string; courtId: string; scheduledTime: string }>) => void;
   getMatch: (id: string) => Match | undefined;
   getMatchesByTournament: (tournamentId: string) => Match[];
@@ -167,7 +167,7 @@ export const useMatchStore = create<MatchState>()(
         return result;
       },
 
-      forfeitMatch: (id, winnerId, setsToWin = 2, options = {}) => {
+      forfeitMatch: (id, winnerId, setsToWin = 2, pointsPerSet = 21, options = {}) => {
         const matches = get().matches;
         const courts = useCourtStore.getState().courts;
         const result = buildMatchCommand({
@@ -180,6 +180,7 @@ export const useMatchStore = create<MatchState>()(
           matchId: id,
           winnerId,
           setsToWin,
+          pointsPerSet,
           expectedRevision: options.expectedRevision,
         });
         logCommandFailure(result);

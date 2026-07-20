@@ -85,7 +85,7 @@ export function TournamentStepper({
                         : isCurrent
                         ? 'icon-glass ring-4 ring-primary-200/60 dark:ring-primary-900/50'
                         : lockedReason
-                        ? 'bg-white/45 text-slate-300 ring-1 ring-white/60 dark:bg-slate-800/45 dark:text-slate-600 dark:ring-slate-700/70'
+                        ? 'bg-slate-50 text-slate-300 ring-1 ring-slate-200 dark:bg-slate-800/45 dark:text-slate-600 dark:ring-slate-700/70'
                         : 'icon-glass-muted text-slate-500 dark:text-slate-300'
                     }`}
                   >

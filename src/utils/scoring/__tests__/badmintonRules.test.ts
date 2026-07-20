@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { validateSetScore, isSetComplete, calculateMatchScore, isKillGameSet } from '../badmintonRules';
+import { validateSetScore, isSetComplete, calculateMatchScore, isKillGameSet, normalizeScoringSettings } from '../badmintonRules';
 import { TournamentSettings } from '../../../types';
 
 const defaultSettings: TournamentSettings = {
@@ -214,5 +214,53 @@ describe('calculateMatchScore', () => {
     expect(result.winnerId).toBeUndefined();
     expect(result.setsWonByPair1).toBe(1);
     expect(result.setsWonByPair2).toBe(1);
+  });
+});
+
+describe('normalizeScoringSettings', () => {
+  it('upgrades 2 sets without draws to 3 sets with a kill game', () => {
+    const stored: TournamentSettings = {
+      ...defaultSettings,
+      numberOfSets: 2,
+      allowMatchDraws: false,
+      killGamePoints: undefined,
+    };
+
+    const normalized = normalizeScoringSettings(stored);
+    expect(normalized.numberOfSets).toBe(3);
+    expect(normalized.killGamePoints).toBe(3);
+    // Other settings are preserved
+    expect(normalized.pointsPerSet).toBe(stored.pointsPerSet);
+    expect(normalized.deuceRule).toBe(stored.deuceRule);
+    // Input is not mutated
+    expect(stored.numberOfSets).toBe(2);
+  });
+
+  it('keeps a configured killGamePoints when upgrading', () => {
+    const stored: TournamentSettings = {
+      ...defaultSettings,
+      numberOfSets: 2,
+      allowMatchDraws: false,
+      killGamePoints: 5,
+    };
+
+    expect(normalizeScoringSettings(stored).killGamePoints).toBe(5);
+  });
+
+  it('returns 2-set draw-enabled settings unchanged', () => {
+    const stored: TournamentSettings = {
+      ...defaultSettings,
+      numberOfSets: 2,
+      allowMatchDraws: true,
+    };
+
+    expect(normalizeScoringSettings(stored)).toBe(stored);
+  });
+
+  it('returns 1, 3, and 5 set settings unchanged', () => {
+    [1, 3, 5].forEach((numberOfSets) => {
+      const stored: TournamentSettings = { ...defaultSettings, numberOfSets };
+      expect(normalizeScoringSettings(stored)).toBe(stored);
+    });
   });
 });

@@ -9,6 +9,7 @@ import { Button } from './common/Button';
 import { Badge } from './common/Badge';
 import { Pair, Match, KnockoutBracket } from '../types';
 import { advanceWinner, getBracketPlacementStatus } from '../utils/algorithms/bracketGenerator';
+import { getForfeitScoring } from '../utils/scoring/forfeitScoring';
 import { formatMatchSchedule, formatStageName } from '../utils/formatters';
 import { usePermissions } from '../hooks/usePermissions';
 
@@ -26,11 +27,6 @@ function opponentId(match: Match, pairId: string): string | undefined {
   if (match.pair1Id === pairId) return match.pair2Id || undefined;
   if (match.pair2Id === pairId) return match.pair1Id || undefined;
   return undefined;
-}
-
-function getSetsToWin(match: Match, baseSets: number) {
-  if (match.stage === 'knockout_round_robin') return 1;
-  return Math.max(1, Math.ceil(baseSets / 2));
 }
 
 function buildBracketMatches(bracket: KnockoutBracket, matches: Record<string, Match>): Match[] {
@@ -102,7 +98,8 @@ export function WithdrawalForfeitWizard({ pair, isOpen, onClose }: Props) {
         return;
       }
 
-      forfeitMatch(match.id, winnerId, getSetsToWin(match, tournament.settings.numberOfSets || 3));
+      const { setsToWin, pointsPerSet } = getForfeitScoring(match, tournament.settings);
+      forfeitMatch(match.id, winnerId, setsToWin, pointsPerSet);
       forfeited += 1;
 
       if (currentBracket && match.stage !== 'group' && match.stage !== 'knockout_round_robin') {

@@ -621,7 +621,7 @@ export function TournamentSetupPage() {
                       : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300 dark:hover:border-slate-600'
                   }`}
                 >
-                  <span className="text-xl">{tt.emoji}</span>
+                  
                   <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">{tt.label}</span>
                   <span className="text-[10px] text-slate-400 dark:text-slate-500 leading-tight">{tt.description}</span>
                 </button>

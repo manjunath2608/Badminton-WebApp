@@ -68,6 +68,10 @@ function requestReference(id: string) {
   return id.slice(0, 8).toUpperCase();
 }
 
+function normalizeEmail(value?: string) {
+  return value?.trim().toLowerCase() || '';
+}
+
 export function PublicRegistrationPage() {
   const { id } = useParams<{ id: string }>();
   const tournaments = useTournamentStore((s) => s.tournaments);
@@ -180,12 +184,42 @@ export function PublicRegistrationPage() {
     return nextErrors;
   };
 
+  const hasExistingRegistrationForSamePlayers = () => {
+    const submittedNames = [player1Name, player2Name]
+      .map((name) => normalizePlayerName(name))
+      .filter(Boolean);
+    const submittedEmails = [captainEmail, player1Email, player2Email]
+      .map(normalizeEmail)
+      .filter(Boolean);
+
+    return localRequests.some((request) => {
+      if (request.type !== 'team_registration') return false;
+      if (request.status !== 'pending' && request.status !== 'approved') return false;
+
+      const existingNames = [request.player1.name, request.player2.name]
+        .map((name) => normalizePlayerName(name))
+        .filter(Boolean);
+      const existingEmails = [request.requester.email, request.player1.email, request.player2.email]
+        .map(normalizeEmail)
+        .filter(Boolean);
+
+      return existingNames.some((name) => submittedNames.includes(name))
+        || existingEmails.some((email) => submittedEmails.includes(email));
+    });
+  };
+
   const handleRegistrationSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setMessage(null);
     const nextErrors = validateRegistration();
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
+      return;
+    }
+
+    if (hasExistingRegistrationForSamePlayers()) {
+      setErrors({});
+      setMessage({ type: 'error', text: 'You have already registered — the organizer will review your request.' });
       return;
     }
 

@@ -22,6 +22,23 @@ function getConfiguredSetCount(settings: TournamentSettings): number {
   return Math.max(1, settings.numberOfSets || 1);
 }
 
+/**
+ * Normalize stored tournament settings into the shape the scoring engine expects.
+ * The store keeps numberOfSets=2 for the "2 games + kill-game tiebreaker" format,
+ * but the engine models that format as 3 sets where set 3 is the kill game.
+ * Returns the settings unchanged for every other configuration.
+ */
+export function normalizeScoringSettings(settings: TournamentSettings): TournamentSettings {
+  if (settings.numberOfSets === 2 && !settings.allowMatchDraws) {
+    return {
+      ...settings,
+      numberOfSets: 3,
+      killGamePoints: settings.killGamePoints || 3,
+    };
+  }
+  return settings;
+}
+
 function usesKillGameFormat(settings: TournamentSettings): boolean {
   return getConfiguredSetCount(settings) === 3 && !!settings.killGamePoints && settings.killGamePoints > 0;
 }
