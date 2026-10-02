@@ -1,11 +1,13 @@
 import { Match, Tournament } from '../types';
 import { getBracketPlacementStatus } from './algorithms/bracketGenerator';
-import { calculateKnockoutRRStandings } from './algorithms/standingsCalculator';
+import { calculateGroupStandings, calculateKnockoutRRStandings } from './algorithms/standingsCalculator';
 
 export interface TournamentPlacement {
   place: 1 | 2 | 3;
   pairId: string;
   teamName: string;
+  /** True when this pair is still level with another after every tiebreak. */
+  tieUnresolved?: boolean;
 }
 
 export interface TournamentPlacementSummary {
@@ -63,60 +65,21 @@ export function getDisplayableTournamentMatches(tournament: Tournament, matches:
 }
 
 function getOverallPlacements(matches: Match[], pairNames: Map<string, string>): TournamentPlacement[] {
-  const stats = new Map<string, {
-    pairId: string;
-    teamName: string;
-    wins: number;
-    losses: number;
-    pointsFor: number;
-    pointsAgainst: number;
-  }>();
-
-  matches.filter(isDone).forEach((match) => {
-    [match.pair1Id, match.pair2Id].forEach((pairId) => {
-      if (!pairId || stats.has(pairId)) return;
-      stats.set(pairId, {
-        pairId,
-        teamName: pairNames.get(pairId) || 'Unknown',
-        wins: 0,
-        losses: 0,
-        pointsFor: 0,
-        pointsAgainst: 0,
-      });
-    });
-
-    const p1 = stats.get(match.pair1Id);
-    const p2 = stats.get(match.pair2Id);
-    if (!p1 || !p2) return;
-
-    p1.pointsFor += match.score.totalPointsPair1;
-    p1.pointsAgainst += match.score.totalPointsPair2;
-    p2.pointsFor += match.score.totalPointsPair2;
-    p2.pointsAgainst += match.score.totalPointsPair1;
-
-    if (match.score.winnerId === match.pair1Id) {
-      p1.wins++;
-      p2.losses++;
-    } else if (match.score.winnerId === match.pair2Id) {
-      p2.wins++;
-      p1.losses++;
-    }
+  const done = matches.filter(isDone);
+  const pairIds = new Set<string>();
+  done.forEach((m) => {
+    if (m.pair1Id) pairIds.add(m.pair1Id);
+    if (m.pair2Id) pairIds.add(m.pair2Id);
   });
 
-  return Array.from(stats.values())
-    .sort((a, b) => {
-      const pointDiffA = a.pointsFor - a.pointsAgainst;
-      const pointDiffB = b.pointsFor - b.pointsAgainst;
-      return b.wins - a.wins
-        || pointDiffB - pointDiffA
-        || b.pointsFor - a.pointsFor
-        || a.teamName.localeCompare(b.teamName);
-    })
+  // Same ranking (incl. head-to-head / mini-table tiebreaks) as the group standings table.
+  return calculateGroupStandings(Array.from(pairIds), done, pairNames, 0)
     .slice(0, 3)
     .map((entry, idx) => ({
       place: (idx + 1) as 1 | 2 | 3,
       pairId: entry.pairId,
       teamName: entry.teamName,
+      ...(entry.tieUnresolved ? { tieUnresolved: true } : {}),
     }));
 }
 

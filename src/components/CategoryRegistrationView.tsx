@@ -286,8 +286,9 @@ export function CategoryRegistrationView({ tournament }: Props) {
         <RegistrationRequestsPanel
           tournamentId={activeChild.id}
           pairs={pairs}
+          categories={children.map((child) => ({ id: child.id, label: child.categoryLabel || child.name }))}
           canManageTeams={canManageTeams}
-          title={`${activeChild.categoryLabel || activeChild.name} Requests`}
+          title="Registration Requests"
           publicRegistrationTournamentId={tournament.id}
         />
       )}

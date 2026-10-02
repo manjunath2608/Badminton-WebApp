@@ -156,4 +156,73 @@ describe('PublicRegistrationPage', () => {
     expect(screen.getByText(/Already checked in/i)).toBeTruthy();
     expect((screen.getByRole('button', { name: /Submit Check-In/i }) as HTMLButtonElement).disabled).toBe(true);
   });
+
+  describe('registration window and categories', () => {
+    function renderMultiCategory(rootOverrides: Partial<Tournament> = {}) {
+      const root = makeTournament({
+        id: 'root-1',
+        tournyStyleEnabled: true,
+        tournyStyleCategories: [
+          { id: 'c-md', name: "Men's Doubles Intermediate", isActive: true },
+          { id: 'c-xd', name: 'Mixed Doubles Beginner', isActive: true },
+          { id: 'c-off', name: 'Retired Category', isActive: false },
+        ],
+        childTournamentIds: ['child-md', 'child-xd', 'child-off'],
+        ...rootOverrides,
+      });
+      const child = (id: string, categoryId: string, label: string) => makeTournament({
+        id, parentTournamentId: 'root-1', categoryId, categoryLabel: label, status: 'setup',
+      });
+      useTournamentStore.setState({
+        tournaments: {
+          'root-1': root,
+          'child-md': child('child-md', 'c-md', "Men's Doubles Intermediate"),
+          'child-xd': child('child-xd', 'c-xd', 'Mixed Doubles Beginner'),
+          'child-off': child('child-off', 'c-off', 'Retired Category'),
+        },
+        activeTournamentId: null,
+      });
+      return render(
+        <MemoryRouter initialEntries={['/tournament/root-1/join']}>
+          <Routes>
+            <Route path="/tournament/:id/join" element={<PublicRegistrationPage />} />
+          </Routes>
+        </MemoryRouter>
+      );
+    }
+
+    function fillAndSubmit() {
+      fireEvent.change(screen.getByLabelText(/Team name/i), { target: { value: 'Net Ninjas' } });
+      fireEvent.change(screen.getByLabelText('Player 1'), { target: { value: 'Alice' } });
+      fireEvent.change(screen.getByLabelText('Player 2'), { target: { value: 'Bob' } });
+      fireEvent.change(screen.getByLabelText(/Captain name/i), { target: { value: 'Alice' } });
+      fireEvent.change(screen.getByLabelText(/Captain email/i), { target: { value: 'alice@example.com' } });
+      fireEvent.click(screen.getByRole('button', { name: /Submit Request/i }));
+    }
+
+    it('files the request under the category the registrant chose', async () => {
+      renderMultiCategory({ registrationDeadlineAt: '2099-01-01T10:00:00.000Z' });
+      const select = screen.getByLabelText('Category') as HTMLSelectElement;
+      const labels = Array.from(select.options).map((option) => option.text);
+      expect(labels).toEqual(["Men's Doubles Intermediate", 'Mixed Doubles Beginner']);
+
+      fireEvent.change(select, { target: { value: 'child-xd' } });
+      fillAndSubmit();
+
+      await waitFor(() => expect(screen.getByText(/Registration request submitted/i)).toBeTruthy());
+      expect(mocks.set).toHaveBeenCalledWith(
+        { path: 'registrationRequests/child-xd/request-1' },
+        expect.objectContaining({ tournamentId: 'child-xd', type: 'team_registration' })
+      );
+    });
+
+    it('hides the form and rejects submission once the deadline has passed', () => {
+      renderMultiCategory({ registrationDeadlineAt: '2020-01-01T10:00:00.000Z' });
+      expect(screen.getByText('Team registration is not available')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: /Submit Request/i })).toBeNull();
+      expect(screen.getAllByText(/Registration closed/i).length).toBeGreaterThan(0);
+      expect(mocks.set).not.toHaveBeenCalled();
+    });
+  });
 });
+

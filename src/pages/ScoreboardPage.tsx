@@ -44,6 +44,7 @@ import { Group, Match, Pair, SkillLevel, Tournament } from '../types';
 import { useSyncStatus } from '../components/FirebaseSyncProvider';
 import { AppBackground } from '../components/AppBackground';
 import { WinnerPodium } from '../components/WinnerPodium';
+import { RegistrationBanner } from '../components/RegistrationBanner';
 import { getTournamentPlacementSummary } from '../utils/tournamentPlacements';
 import { APP_VERSION } from '../version';
 import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
@@ -696,6 +697,10 @@ export function ScoreboardPage() {
                 <StatTile icon={Radio} label="Live" value={liveMatches.length} tone="bg-red-50 text-red-700 dark:bg-red-900/25 dark:text-red-300" />
                 <StatTile icon={Trophy} label="Matches" value={`${completedMatchCount}/${totalMatches}`} tone="bg-emerald-50 text-emerald-700 dark:bg-emerald-900/25 dark:text-emerald-300" />
               </div>
+            </div>
+
+            <div className="mt-4 sm:mt-6 empty:hidden">
+              <RegistrationBanner tournament={tournament} />
             </div>
 
             <div className="mt-4 grid gap-3 sm:mt-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.58fr)]">

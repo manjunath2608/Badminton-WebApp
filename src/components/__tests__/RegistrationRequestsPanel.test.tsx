@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthContext, type AuthContextValue } from '../AuthContext';
 import { RegistrationRequestsPanel } from '../RegistrationRequestsPanel';
@@ -6,6 +6,7 @@ import { usePairStore } from '../../stores/pairStore';
 import { useRegistrationRequestStore } from '../../stores/registrationRequestStore';
 import { useToastStore } from '../../stores/toastStore';
 import type { RegistrationRequest } from '../../types';
+import type { TeamRegistrationRequest } from '../../types/registrationRequest';
 
 const mocks = vi.hoisted(() => ({
   db: { name: 'database' },
@@ -116,4 +117,101 @@ describe('RegistrationRequestsPanel', () => {
     }));
     expect(useRegistrationRequestStore.getState().requests['request-1'].status).toBe('approved');
   });
+
+  describe('multi-category events', () => {
+    const categories = [
+      { id: 'cat-md', label: "Men's Doubles Intermediate" },
+      { id: 'cat-xd', label: 'Mixed Doubles Beginner' },
+    ];
+
+    function categoryRequest(id: string, tournamentId: string, teamName: string): RegistrationRequest {
+      return { ...(pendingTeamRequest() as TeamRegistrationRequest), id, tournamentId, teamName, player1: { name: `${teamName} A` }, player2: { name: `${teamName} B` } };
+    }
+
+    function renderCategoryPanel(activeId = 'cat-md') {
+      return render(
+        <AuthContext.Provider value={authValue()}>
+          <RegistrationRequestsPanel
+            tournamentId={activeId}
+            pairs={Object.values(usePairStore.getState().pairs).filter((pair) => pair.tournamentId === activeId)}
+            categories={categories}
+            canManageTeams
+          />
+        </AuthContext.Provider>
+      );
+    }
+
+    beforeEach(() => {
+      useRegistrationRequestStore.setState({
+        requests: {
+          r1: categoryRequest('r1', 'cat-md', 'Smash Bros'),
+          r2: categoryRequest('r2', 'cat-xd', 'Mixed Nuts'),
+          r3: categoryRequest('r3', 'cat-xd', 'Net Gains'),
+          gone: categoryRequest('gone', 'cat-deleted', 'Ghosts'),
+        },
+      });
+    });
+
+    it('shows per-category counts and filters pending requests by category', () => {
+      renderCategoryPanel();
+      expect(screen.getByRole('button', { name: /All categories/ }).textContent).toMatch(/3$/);
+      expect(screen.getByRole('button', { name: /Men's Doubles Intermediate/ }).textContent).toMatch(/1$/);
+      expect(screen.getByRole('button', { name: /Mixed Doubles Beginner/ }).textContent).toMatch(/2$/);
+      expect(screen.getByText('Smash Bros')).toBeTruthy();
+      expect(screen.queryByText('Mixed Nuts')).toBeNull();
+      expect(screen.queryByText('Ghosts')).toBeNull();
+
+      fireEvent.click(screen.getByRole('button', { name: /Mixed Doubles Beginner/ }));
+      expect(screen.getByText('Mixed Nuts')).toBeTruthy();
+      expect(screen.getByText('Net Gains')).toBeTruthy();
+      expect(screen.queryByText('Smash Bros')).toBeNull();
+    });
+
+    it('approves a request into the category it was submitted for, not the active tab', async () => {
+      renderCategoryPanel('cat-md');
+      fireEvent.click(screen.getByRole('button', { name: /All categories/ }));
+      const card = screen.getByText('Mixed Nuts').closest('div.rounded-lg') as HTMLElement;
+      fireEvent.click(within(card).getByRole('button', { name: /Approve/i }));
+
+      await waitFor(() => expect(Object.values(usePairStore.getState().pairs)).toHaveLength(1));
+      expect(Object.values(usePairStore.getState().pairs)[0]).toMatchObject({ tournamentId: 'cat-xd', teamName: 'Mixed Nuts' });
+      expect(mocks.update).toHaveBeenCalledWith({ path: 'registrationRequests/cat-xd/r2' }, expect.objectContaining({ status: 'approved' }));
+    });
+
+    it('allows the same team name in a different category', async () => {
+      usePairStore.getState().addPair({
+        tournamentId: 'cat-md', teamName: 'Mixed Nuts',
+        player1: { name: 'Other One' }, player2: { name: 'Other Two' },
+      });
+      renderCategoryPanel('cat-xd');
+      const card = screen.getByText('Mixed Nuts').closest('div.rounded-lg') as HTMLElement;
+      fireEvent.click(within(card).getByRole('button', { name: /Approve/i }));
+      await waitFor(() => expect(mocks.update).toHaveBeenCalled());
+      expect(Object.values(usePairStore.getState().pairs).filter((pair) => pair.tournamentId === 'cat-xd')).toHaveLength(1);
+    });
+
+    it('retries safely: a failed resolve leaves the team once, and a second approve completes the request', async () => {
+      mocks.update.mockRejectedValueOnce(new Error('offline'));
+      renderCategoryPanel('cat-md');
+      fireEvent.click(screen.getByRole('button', { name: /Approve/i }));
+      await waitFor(() => expect(mocks.update).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect((screen.getByRole('button', { name: /Approve/i }) as HTMLButtonElement).disabled).toBe(false));
+      expect(Object.values(usePairStore.getState().pairs)).toHaveLength(1);
+      expect(useRegistrationRequestStore.getState().requests.r1.status).toBe('pending');
+
+      fireEvent.click(screen.getByRole('button', { name: /Approve/i }));
+      await waitFor(() => expect(useRegistrationRequestStore.getState().requests.r1.status).toBe('approved'));
+      expect(Object.values(usePairStore.getState().pairs)).toHaveLength(1);
+    });
+
+    it('does not add the team twice on a rapid double click', async () => {
+      renderCategoryPanel('cat-md');
+      const button = screen.getByRole('button', { name: /Approve/i });
+      fireEvent.click(button);
+      fireEvent.click(button);
+      await waitFor(() => expect(useRegistrationRequestStore.getState().requests.r1.status).toBe('approved'));
+      expect(Object.values(usePairStore.getState().pairs)).toHaveLength(1);
+    });
+  });
 });
+

@@ -1,12 +1,15 @@
 import { FormEvent, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { AlertCircle, CheckCircle2, ClipboardCheck, Clock3, Search, Send, ShieldCheck, Trophy, UserPlus } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ClipboardCheck, Clock3, Lock, Search, Send, ShieldCheck, Trophy, UserPlus } from 'lucide-react';
 import { Card, CardHeader } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { Input } from '../components/common/Input';
 import { Select } from '../components/common/Select';
 import { Badge } from '../components/common/Badge';
 import { EmptyState } from '../components/common/EmptyState';
+import { RegistrationBanner } from '../components/RegistrationBanner';
+import { useRegistrationWindow } from '../hooks/useRegistrationWindow';
+import { isRegistrationStatus, registrationRejectionMessage } from '../utils/registrationWindow';
 import { usePairStore } from '../stores/pairStore';
 import { useRegistrationRequestStore } from '../stores/registrationRequestStore';
 import { useTournamentStore } from '../stores/tournamentStore';
@@ -55,6 +58,12 @@ function getRegistrationTargets(root: Tournament | undefined, tournaments: Recor
   const children = Array.from(childIds)
     .map((id) => tournaments[id])
     .filter((candidate): candidate is Tournament => !!candidate)
+    // Skip categories the organizer has since deactivated or removed.
+    .filter((candidate) => {
+      if (!candidate.categoryId || !root.tournyStyleCategories?.length) return true;
+      const category = root.tournyStyleCategories.find((entry) => entry.id === candidate.categoryId);
+      return !!category && category.isActive !== false;
+    })
     .sort((a, b) => tournamentLabel(a).localeCompare(tournamentLabel(b)));
 
   return children.length > 0 ? children : [root];
@@ -81,11 +90,13 @@ export function PublicRegistrationPage() {
   const submitCheckInRequest = useRegistrationRequestStore((s) => s.submitCheckInRequest);
   const rootTournament = id ? tournaments[id] : undefined;
   const targets = useMemo(() => getRegistrationTargets(rootTournament, tournaments), [rootTournament, tournaments]);
-  const [selectedTournamentId, setSelectedTournamentId] = useState(() => targets[0]?.id || '');
+  const defaultTarget = targets.find((tournament) => isRegistrationStatus(tournament.status)) || targets[0];
+  const [selectedTournamentId, setSelectedTournamentId] = useState(() => defaultTarget?.id || '');
   const resolvedSelectedTournamentId = targets.some((tournament) => tournament.id === selectedTournamentId)
     ? selectedTournamentId
-    : targets[0]?.id || '';
+    : defaultTarget?.id || '';
   const targetTournament = targets.find((tournament) => tournament.id === resolvedSelectedTournamentId) || targets[0];
+  const registrationWindow = useRegistrationWindow(targetTournament);
   const targetTournamentId = targetTournament?.id || '';
   const pairs = useMemo<Pair[]>(
     () => getActivePairsForTournament(pairsRecord, targetTournamentId),
@@ -144,11 +155,12 @@ export function PublicRegistrationPage() {
     );
   }
 
-  const registrationOpen = targetTournament.status === 'setup' || targetTournament.status === 'registration';
+  const registrationOpen = registrationWindow?.phase === 'open';
+  const registrationClosedMessage = registrationWindow ? registrationRejectionMessage(registrationWindow) : null;
   const checkedInPairs = pairs.filter((pair) => pair.checkedIn).length;
   const targetOptions = targets.map((tournament) => ({
     value: tournament.id,
-    label: tournamentLabel(tournament),
+    label: isRegistrationStatus(tournament.status) ? tournamentLabel(tournament) : `${tournamentLabel(tournament)} (closed)`,
   }));
 
   const validateRegistration = () => {
@@ -211,6 +223,10 @@ export function PublicRegistrationPage() {
   const handleRegistrationSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setMessage(null);
+    if (!registrationOpen) {
+      setMessage({ type: 'error', text: registrationClosedMessage || 'Registration is closed.' });
+      return;
+    }
     const nextErrors = validateRegistration();
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
@@ -301,7 +317,7 @@ export function PublicRegistrationPage() {
               <div className="mb-3 flex flex-wrap items-center gap-2">
                 <Badge variant="info">Public portal</Badge>
                 <Badge variant={registrationOpen ? 'success' : 'warning'}>
-                  {registrationOpen ? 'Registration open' : 'Registration review only'}
+                  {registrationOpen ? 'Registration open' : registrationWindow?.phase === 'before_open' ? 'Registration not open yet' : 'Registration closed'}
                 </Badge>
               </div>
               <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{rootTournament.name}</h1>
@@ -315,6 +331,8 @@ export function PublicRegistrationPage() {
             </div>
           </div>
         </section>
+
+        <RegistrationBanner tournament={targetTournament} variant="compact" />
 
         {targetOptions.length > 1 && (
           <Card>
@@ -354,7 +372,7 @@ export function PublicRegistrationPage() {
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
               <ShieldCheck size={14} /> Status
             </div>
-            <p className="mt-2 text-sm font-bold text-slate-950 dark:text-slate-100">{registrationOpen ? 'Open for registration' : 'Check-in and review'}</p>
+            <p className="mt-2 text-sm font-bold text-slate-950 dark:text-slate-100">{registrationOpen ? 'Open for registration' : registrationWindow?.phase === 'before_open' ? 'Opens later' : 'Registration closed'}</p>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{targetTournament.status.replace('_', ' ')}</p>
           </div>
         </div>
@@ -419,7 +437,17 @@ export function PublicRegistrationPage() {
           </div>
         )}
 
-        {mode === 'register' ? (
+        {mode === 'register' && !registrationOpen ? (
+          <Card>
+            <div role="status" className="flex items-start gap-3 py-2 text-sm text-slate-700 dark:text-slate-200">
+              <Lock size={18} className="mt-0.5 shrink-0 text-slate-400" />
+              <div>
+                <p className="font-bold text-slate-950 dark:text-slate-100">Team registration is not available</p>
+                <p className="mt-1">{registrationClosedMessage || 'Registration is closed.'} You can still request a check-in for a registered team.</p>
+              </div>
+            </div>
+          </Card>
+        ) : mode === 'register' ? (
           <Card>
             <CardHeader
               title="Team Registration Request"

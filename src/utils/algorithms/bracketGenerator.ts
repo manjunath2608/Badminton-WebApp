@@ -136,6 +136,80 @@ function collectQualifiedPairs(
   return qualified;
 }
 
+/**
+ * Swap pass: remove same-group pairings from the first knockout round wherever
+ * possible. Only teams in real (non-bye) first-round matches are moved, so bye
+ * holders (top seeds) never change. Swap partners are preferred from the same
+ * finishing rank, then the closest seed, to keep bracket fairness. Each swap
+ * strictly reduces the number of clashes, so the pass terminates; clashes that
+ * cannot be fixed (e.g. a single group) are left as-is.
+ */
+function separateSameGroupFirstRound(
+  bracketPairs: (string | null)[],
+  qualifiedPairs: string[],
+  standingsByGroup: Map<string, GroupStanding[]>
+): void {
+  const groupOf = new Map<string, string>();
+  const rankOf = new Map<string, number>();
+  standingsByGroup.forEach((standings, groupName) => {
+    standings.forEach((s, idx) => {
+      groupOf.set(s.pairId, groupName);
+      rankOf.set(s.pairId, idx);
+    });
+  });
+  const seedOf = new Map<string, number>();
+  qualifiedPairs.forEach((id, idx) => seedOf.set(id, idx));
+
+  const clashes = (a: string | null, b: string | null): boolean => {
+    if (!a || !b) return false;
+    const ga = groupOf.get(a);
+    return ga !== undefined && ga === groupOf.get(b);
+  };
+  const matchCount = bracketPairs.length / 2;
+  const isReal = (m: number) => !!bracketPairs[m * 2] && !!bracketPairs[m * 2 + 1];
+
+  for (let guard = 0; guard < bracketPairs.length * bracketPairs.length; guard++) {
+    let fixed = false;
+    for (let m = 0; m < matchCount && !fixed; m++) {
+      if (!clashes(bracketPairs[m * 2], bracketPairs[m * 2 + 1])) continue;
+      // Move the lower-seeded (higher index) team first.
+      const slotsToTry = [m * 2, m * 2 + 1].sort(
+        (x, y) => (seedOf.get(bracketPairs[y]!) ?? 0) - (seedOf.get(bracketPairs[x]!) ?? 0)
+      );
+      for (const slot of slotsToTry) {
+        const mover = bracketPairs[slot]!;
+        const stayer = bracketPairs[slot ^ 1];
+        const candidates: number[] = [];
+        for (let o = 0; o < matchCount; o++) {
+          if (o === m || !isReal(o)) continue;
+          candidates.push(o * 2, o * 2 + 1);
+        }
+        candidates.sort((x, y) => {
+          const cx = bracketPairs[x]!;
+          const cy = bracketPairs[y]!;
+          const rx = rankOf.get(cx) === rankOf.get(mover) ? 0 : 1;
+          const ry = rankOf.get(cy) === rankOf.get(mover) ? 0 : 1;
+          if (rx !== ry) return rx - ry;
+          const dx = Math.abs((seedOf.get(cx) ?? 0) - (seedOf.get(mover) ?? 0));
+          const dy = Math.abs((seedOf.get(cy) ?? 0) - (seedOf.get(mover) ?? 0));
+          return dx - dy || x - y;
+        });
+        for (const c of candidates) {
+          const cand = bracketPairs[c]!;
+          const candPartner = bracketPairs[c ^ 1];
+          if (clashes(cand, stayer) || clashes(mover, candPartner)) continue;
+          bracketPairs[slot] = cand;
+          bracketPairs[c] = mover;
+          fixed = true;
+          break;
+        }
+        if (fixed) break;
+      }
+    }
+    if (!fixed) break;
+  }
+}
+
 function generateDirectRankPlacementBracket(
   tournamentId: string,
   standingsByGroup: Map<string, GroupStanding[]>,
@@ -223,6 +297,8 @@ export function generateKnockoutBracket(
       bracketPairs[i] = qualifiedPairs[seedIndex];
     }
   }
+
+  separateSameGroupFirstRound(bracketPairs, qualifiedPairs, standingsByGroup);
 
   // Track rounds for building source references
   interface RoundInfo {

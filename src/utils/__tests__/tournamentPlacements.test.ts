@@ -171,4 +171,18 @@ describe('tournament placement helpers', () => {
     expect(summary.complete).toBe(false);
     expect(summary.placements).toEqual([]);
   });
+
+  it('round-robin podium agrees with group standings in a 3-way head-to-head cycle', () => {
+    const summary = getTournamentPlacementSummary(
+      tournament({ status: 'group_stage', format: 'round_robin', knockoutBracket: undefined }),
+      [
+        match({ id: 'g1', stage: 'group', pair1Id: 'a', pair2Id: 'b', score: score('a', true) }),
+        match({ id: 'g2', stage: 'group', pair1Id: 'b', pair2Id: 'c', score: score('b', true) }),
+        match({ id: 'g3', stage: 'group', pair1Id: 'c', pair2Id: 'a', score: score('c', true) }),
+      ],
+      pairNames
+    );
+    expect(summary.placements).toHaveLength(3);
+    expect(summary.placements.every((p) => p.tieUnresolved === true)).toBe(true);
+  });
 });

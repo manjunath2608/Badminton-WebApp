@@ -14,6 +14,7 @@ import { useMatchStore } from '../stores/matchStore';
 import { useToastStore } from '../stores/toastStore';
 import { usePermissions } from '../hooks/usePermissions';
 import { reconcileChildTournaments } from '../utils/tournamentActions';
+import { RegistrationWindowEditor } from './RegistrationWindowEditor';
 
 interface RegistrationSetupPanelProps {
   tournament: Tournament;
@@ -268,6 +269,12 @@ export function RegistrationSetupPanel({
           </div>
         ))}
       </div>
+
+      {canEditSettings && (
+        <div className="mt-4">
+          <RegistrationWindowEditor tournamentId={tournament.parentTournamentId || tournament.id} />
+        </div>
+      )}
 
       {!editable && (
         <div className="mt-4 rounded-2xl border border-slate-100 bg-slate-50/75 p-3 text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-800/45 dark:text-slate-300">

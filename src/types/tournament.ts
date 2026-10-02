@@ -107,6 +107,8 @@ export interface Tournament {
   date: string;                 // back-compat (date only, e.g. "2026-04-26")
   startsAt?: string;            // ISO timestamp (date+time) — preferred
   endsAt?: string;              // ISO timestamp (date+time) — optional
+  registrationOpensAt?: string;     // ISO instant — public registration opens (optional; entered in Europe/Stockholm)
+  registrationDeadlineAt?: string;  // ISO instant — public registration closes (optional; '' = cleared)
   venue: string;
   venueLat?: number;            // optional geocoded latitude (from OSM Nominatim)
   venueLon?: number;            // optional geocoded longitude

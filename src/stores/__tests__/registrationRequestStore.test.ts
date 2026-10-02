@@ -1,5 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { usePairStore } from '../pairStore';
+import { useTournamentStore } from '../tournamentStore';
+import type { Tournament } from '../../types';
 import { useRegistrationRequestStore } from '../registrationRequestStore';
 import { publicRegistrationRequestSummary, type TeamRegistrationRequest } from '../../types/registrationRequest';
 
@@ -120,3 +122,93 @@ describe('registrationRequestStore', () => {
     expect(serialized).not.toContain('Bob Private');
   });
 });
+
+describe('registrationRequestStore registration window enforcement', () => {
+  const input = {
+    tournamentId: 'cat-1',
+    teamName: 'Net Ninjas',
+    player1: { name: 'Alice' },
+    player2: { name: 'Bob' },
+    requester: { name: 'Alice', email: 'alice@example.com' },
+  };
+
+  function tournament(overrides: Partial<Tournament>): Tournament {
+    return {
+      id: 'x', name: 'Cup', date: '2026-05-02', venue: 'Hall', numberOfCourts: 1, status: 'registration',
+      settings: { pointsPerSet: 21, numberOfSets: 3, deuceRule: 'standard', pairsAdvancingPerGroup: 1, thirdPlacePlayoff: true },
+      createdAt: '', updatedAt: '', ...overrides,
+    } as Tournament;
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-03-29T08:00:00.000Z'));
+    mocks.uuid.mockReturnValue('request-1');
+    mocks.set.mockResolvedValue(undefined);
+    useRegistrationRequestStore.setState({ requests: {} });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    useTournamentStore.setState({ tournaments: {} });
+  });
+
+  function setTournaments(parent: Partial<Tournament>, child: Partial<Tournament> = {}) {
+    useTournamentStore.setState({
+      tournaments: {
+        'root-1': tournament({ id: 'root-1', ...parent }),
+        'cat-1': tournament({ id: 'cat-1', parentTournamentId: 'root-1', status: 'setup', ...child }),
+      },
+    });
+  }
+
+  it('accepts submissions before the deadline (deadline inherited from parent)', async () => {
+    setTournaments({ registrationDeadlineAt: '2026-03-29T10:00:00.000Z' });
+    const result = await useRegistrationRequestStore.getState().submitTeamRegistrationRequest(input);
+    expect(result.ok).toBe(true);
+    expect(mocks.set).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects submissions at and after the deadline without writing', async () => {
+    setTournaments({ registrationDeadlineAt: '2026-03-29T08:00:00.000Z' });
+    const result = await useRegistrationRequestStore.getState().submitTeamRegistrationRequest(input);
+    expect(result).toEqual({ ok: false, error: 'Registration has closed.' });
+    expect(mocks.set).not.toHaveBeenCalled();
+  });
+
+  it('rejects submissions before the opening time', async () => {
+    setTournaments({ registrationOpensAt: '2026-03-30T08:00:00.000Z' });
+    const result = await useRegistrationRequestStore.getState().submitTeamRegistrationRequest(input);
+    expect(result.ok).toBe(false);
+    expect(mocks.set).not.toHaveBeenCalled();
+  });
+
+  it('rejects when the category is past registration even without a deadline', async () => {
+    setTournaments({}, { status: 'group_stage' });
+    const result = await useRegistrationRequestStore.getState().submitTeamRegistrationRequest(input);
+    expect(result).toEqual({ ok: false, error: 'Registration is no longer open for this tournament.' });
+    expect(mocks.set).not.toHaveBeenCalled();
+  });
+
+  it('keeps current behaviour with no deadline while in setup', async () => {
+    setTournaments({});
+    const result = await useRegistrationRequestStore.getState().submitTeamRegistrationRequest(input);
+    expect(result.ok).toBe(true);
+  });
+});
+
+describe('registrationRequestStore per-tournament subscription state', () => {
+  it('replaces only the requests of the subscribed tournament', () => {
+    const base = { type: 'check_in' as const, status: 'pending' as const, pairId: 'p', teamName: 'T', requester: { name: 'A', email: 'a@b.c' }, createdAt: '', updatedAt: '' };
+    useRegistrationRequestStore.setState({
+      requests: {
+        a: { ...base, id: 'a', tournamentId: 'cat-1' },
+        b: { ...base, id: 'b', tournamentId: 'cat-2' },
+      },
+    });
+    useRegistrationRequestStore.getState().setRequestsForTournament('cat-1', {});
+    expect(Object.keys(useRegistrationRequestStore.getState().requests)).toEqual(['b']);
+  });
+});
+

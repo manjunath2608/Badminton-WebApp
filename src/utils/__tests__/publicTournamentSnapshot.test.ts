@@ -192,3 +192,20 @@ describe('public tournament snapshots', () => {
     expect(updates['publicTournaments/t2']).not.toBeNull();
   });
 });
+
+describe('registration window in public snapshot', () => {
+  it('exposes the registration window fields to anonymous spectators', () => {
+    const tournament: Tournament = {
+      ...baseTournament,
+      status: 'registration',
+      registrationOpensAt: '2026-03-01T09:00:00.000Z',
+      registrationDeadlineAt: '2026-03-29T10:00:00.000Z',
+    };
+    const snapshot = buildPublicTournamentSnapshot('t1', { t1: tournament }, {}, {}, {}, {}, {});
+    expect(snapshot?.tournaments.t1).toMatchObject({
+      registrationOpensAt: '2026-03-01T09:00:00.000Z',
+      registrationDeadlineAt: '2026-03-29T10:00:00.000Z',
+    });
+  });
+});
+

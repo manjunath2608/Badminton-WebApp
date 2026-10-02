@@ -357,3 +357,57 @@ input[type="time"] {
   .page-break-before { page-break-before: always; }
   .no-page-break { page-break-inside: avoid; }
 }
+
+/* ─── Registration window indicator (pulse intensity follows deadline stage) ─── */
+.reg-pulse {
+  --reg-accent: var(--color-primary-500, #14b8a6);
+  --reg-dur: 2.4s;
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 9999px;
+  background: var(--reg-accent);
+}
+.reg-pulse::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--reg-accent);
+  animation: reg-ring var(--reg-dur) ease-out infinite;
+}
+.reg-pulse[data-stage='approaching'] { --reg-accent: var(--color-amber-500, #f59e0b); --reg-dur: 3.6s; }
+.reg-pulse[data-stage='imminent'] { --reg-accent: var(--color-orange-500, #f97316); --reg-dur: 1.2s; }
+.reg-pulse[data-stage='urgent'] { --reg-accent: var(--color-red-500, #ef4444); --reg-dur: 0.7s; }
+.reg-pulse[data-stage='closed'] { --reg-accent: var(--color-slate-400, #94a3b8); }
+.reg-pulse[data-stage='closed']::after { display: none; }
+
+@keyframes reg-ring {
+  0% { transform: scale(1); opacity: 0.55; }
+  100% { transform: scale(3.2); opacity: 0; }
+}
+
+/* Slow glow around the whole banner while the deadline is within a week */
+.reg-banner[data-stage='approaching'] { animation: reg-glow-amber 3.6s ease-in-out infinite; }
+.reg-banner[data-stage='imminent'] { animation: reg-glow-orange 1.4s ease-in-out infinite; }
+.reg-banner[data-stage='urgent'] { animation: reg-glow-red 0.9s ease-in-out infinite; }
+
+@keyframes reg-glow-amber {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(245 158 11 / 0); }
+  50% { box-shadow: 0 0 0 4px rgb(245 158 11 / 0.18); }
+}
+@keyframes reg-glow-orange {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(249 115 22 / 0); }
+  50% { box-shadow: 0 0 0 4px rgb(249 115 22 / 0.24); }
+}
+@keyframes reg-glow-red {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(239 68 68 / 0); }
+  50% { box-shadow: 0 0 0 5px rgb(239 68 68 / 0.28); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reg-pulse::after { animation: none; opacity: 0; }
+  .reg-banner { animation: none !important; }
+}

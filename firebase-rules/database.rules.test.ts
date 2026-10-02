@@ -390,8 +390,64 @@ describe('Realtime Database admin request rules', () => {
 describe('Realtime Database tournament data rules', () => {
   it('lets authenticated users read tournament data', async () => {
     await assertSucceeds(get(ref(dbAs('viewer'), 'tournaments')));
-    await assertSucceeds(get(ref(dbAs('viewer'), 'pairs')));
     await assertSucceeds(get(ref(dbAs('viewer'), 'scoreHistory')));
+  });
+
+  it('keeps pairs (player phone/email) readable by staff only', async () => {
+    await assertFails(get(ref(publicDb(), 'pairs')));
+    await assertFails(get(ref(dbAs('viewer'), 'pairs')));
+    await assertFails(get(ref(dbAs('viewer'), 'pairs/p1')));
+    await assertFails(get(ref(dbAs('tournamentViewer'), 'pairs/p1')));
+    for (const uid of ['owner', 'admin', 'editor', 'scorekeeper']) {
+      await assertSucceeds(get(ref(dbAs(uid), 'pairs')));
+    }
+    for (const uid of ['tournamentOwner', 'tournamentAdmin', 'tournamentEditor', 'tournamentScorekeeper']) {
+      await assertSucceeds(get(ref(dbAs(uid), 'pairs/p1')));
+    }
+  });
+
+  it('does not let scorekeepers change match pair ids but allows filling empty bracket slots', async () => {
+    await assertFails(update(ref(dbAs('scorekeeper'), 'matches/m1'), { pair1Id: 'p9' }));
+    await assertFails(update(ref(dbAs('scorekeeper'), 'matches/m1'), { pair2Id: null }));
+    await assertFails(update(ref(dbAs('tournamentScorekeeper'), 'matches/m1'), { pair2Id: 'p9' }));
+    await assertSucceeds(update(ref(dbAs('scorekeeper'), 'matches/m1'), { status: 'in_progress' }));
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await set(ref(context.database(), 'matches/m2'), {
+        id: 'm2', tournamentId: 't1', pair1Id: '', pair2Id: '', status: 'scheduled', stage: 'knockout',
+        groupId: 'g1', round: 2, createdAt: '2026-05-01T00:00:00.000Z',
+      });
+    });
+    await assertSucceeds(update(ref(dbAs('scorekeeper'), 'matches/m2'), { pair1Id: 'p1' }));
+    await assertFails(update(ref(dbAs('scorekeeper'), 'matches/m2'), { pair1Id: 'p9' }));
+    await assertSucceeds(update(ref(dbAs('editor'), 'matches/m1'), { pair1Id: 'p9' }));
+  });
+
+  it('makes scoreHistory create-only for scorekeepers', async () => {
+    const event = (id: string, description: string) => ({
+      id, matchId: 'm1', tournamentId: 't1', timestamp: '2026-05-01T00:30:00.000Z', type: 'score_update',
+      previousScore: { sets: [], isComplete: false }, newScore: { sets: [], isComplete: false },
+      previousStatus: 'scheduled', newStatus: 'in_progress', description,
+    });
+    await assertSucceeds(set(ref(dbAs('scorekeeper'), 'scoreHistory/e5'), event('e5', 'first')));
+    await assertFails(set(ref(dbAs('scorekeeper'), 'scoreHistory/e5'), event('e5', 'tampered')));
+    await assertFails(set(ref(dbAs('scorekeeper'), 'scoreHistory/e5'), null));
+    await assertSucceeds(set(ref(dbAs('tournamentScorekeeper'), 'scoreHistory/e6'), event('e6', 'first')));
+    await assertFails(set(ref(dbAs('tournamentScorekeeper'), 'scoreHistory/e6'), event('e6', 'tampered')));
+  });
+
+  it('stops scorekeepers from deleting or gutting public snapshots', async () => {
+    await assertFails(set(ref(dbAs('scorekeeper'), 'publicTournaments/t1'), null));
+    await assertFails(set(ref(dbAs('tournamentScorekeeper'), 'publicTournaments/t1'), null));
+    await assertFails(set(ref(dbAs('scorekeeper'), 'publicTournaments/t1/tournaments'), null));
+    await assertFails(set(ref(dbAs('scorekeeper'), 'publicTournaments/t1/matches/m1'), { junk: true }));
+    await assertFails(set(ref(dbAs('viewer'), 'publicTournaments/t1/updatedAt'), 'x'));
+    await assertSucceeds(get(ref(publicDb(), 'publicTournaments/t1')));
+  });
+
+  it('keeps public snapshots open to new optional registration fields', async () => {
+    await assertSucceeds(update(ref(dbAs('owner'), 'publicTournaments/t1/tournaments/t1'), {
+      registration: { opensAt: '2026-05-01T00:00:00.000Z', deadline: '2026-05-10T00:00:00.000Z' },
+    }));
   });
 
   it('lets public spectator pages read only sanitized public snapshots', async () => {

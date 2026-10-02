@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Check, ClipboardCheck, Copy, ExternalLink, Inbox, UserPlus, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { CalendarClock, Check, ClipboardCheck, Copy, ExternalLink, Inbox, UserPlus, X } from 'lucide-react';
 import { useAuth } from './AuthContext';
 import { Badge } from './common/Badge';
 import { Button } from './common/Button';
@@ -11,13 +11,26 @@ import {
   useRegistrationRequestStore,
 } from '../stores/registrationRequestStore';
 import { useToastStore } from '../stores/toastStore';
+import { RegistrationWindowEditor } from './RegistrationWindowEditor';
+import { useTournamentStore } from '../stores/tournamentStore';
+import { formatStockholmDateTime } from '../utils/registrationWindow';
 import type { Pair, RegistrationRequest } from '../types';
 import { formatSkillLevel } from '../utils/formatters';
 import { hasDuplicatePlayerInPairs } from '../utils/pairs';
 
+export interface RegistrationRequestCategory {
+  /** Category tournament id (requests are stored under it). */
+  id: string;
+  label: string;
+}
+
 interface RegistrationRequestsPanelProps {
+  /** Tournament (or category tournament) shown by default. */
   tournamentId: string;
-  pairs: Pair[];
+  /** @deprecated Unused: duplicate checks read the pair store for each request's own category. */
+  pairs?: Pair[];
+  /** All categories of the event: enables the per-category filter with counts. */
+  categories?: RegistrationRequestCategory[];
   canManageTeams: boolean;
   title?: string;
   publicRegistrationTournamentId?: string;
@@ -33,19 +46,27 @@ function requesterLabel(request: RegistrationRequest) {
 
 export function RegistrationRequestsPanel({
   tournamentId,
-  pairs,
+  categories,
   canManageTeams,
   title = 'Pending Requests',
   publicRegistrationTournamentId,
 }: RegistrationRequestsPanelProps) {
   const { appUser, user } = useAuth();
   const addPair = usePairStore((s) => s.addPair);
+  const rootTournament = useTournamentStore((s) => s.tournaments[publicRegistrationTournamentId || tournamentId]);
   const setPairCheckIn = usePairStore((s) => s.setPairCheckIn);
   const requestsRecord = useRegistrationRequestStore((s) => s.requests);
   const approveRegistrationRequest = useRegistrationRequestStore((s) => s.approveRegistrationRequest);
   const rejectRegistrationRequest = useRegistrationRequestStore((s) => s.rejectRegistrationRequest);
   const addToast = useToastStore((s) => s.addToast);
   const [resolvingId, setResolvingId] = useState<string | null>(null);
+  const resolvingRef = useRef(new Set<string>());
+  // The filter follows the parent's active category tab until the organizer picks one.
+  const [filterChoice, setFilterChoice] = useState<{ forTournament: string; value: string } | null>(null);
+  const categoryFilter = filterChoice?.forTournament === tournamentId ? filterChoice.value : tournamentId;
+  const setCategoryFilter = (value: string) => setFilterChoice({ forTournament: tournamentId, value });
+  const [showWindow, setShowWindow] = useState(false);
+  const categoryKey = categories?.map((category) => category.id).join('|') || '';
   const publicTargetId = publicRegistrationTournamentId || tournamentId;
   const publicRegistrationUrl = useMemo(() => {
     const route = `#/tournament/${publicTargetId}/join`;
@@ -53,16 +74,41 @@ export function RegistrationRequestsPanel({
     return `${window.location.origin}${window.location.pathname}${route}`;
   }, [publicTargetId]);
 
+  // Requests live under each category tournament, so subscribe to all of them.
+  const subscribedIds = useMemo(
+    () => Array.from(new Set([tournamentId, ...(categoryKey ? categoryKey.split('|') : [])])).filter(Boolean),
+    [tournamentId, categoryKey]
+  );
   useEffect(() => {
-    if (!canManageTeams || !tournamentId) return undefined;
-    return subscribeToRegistrationRequests(tournamentId, () => {});
-  }, [canManageTeams, tournamentId]);
+    if (!canManageTeams) return undefined;
+    const unsubscribers = subscribedIds.map((id) => subscribeToRegistrationRequests(id, () => {}));
+    return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
+  }, [canManageTeams, subscribedIds]);
 
-  const requests = useMemo(
+  const categoryLabels = useMemo(
+    () => new Map((categories || []).map((category) => [category.id, category.label])),
+    [categories]
+  );
+  const allPending = useMemo(
     () => Object.values(requestsRecord)
-      .filter((request) => request.tournamentId === tournamentId && request.status === 'pending')
+      .filter((request) => request.status === 'pending')
+      .filter((request) => (categories
+        ? categoryLabels.has(request.tournamentId)
+        : request.tournamentId === tournamentId))
       .sort(requestSort),
-    [requestsRecord, tournamentId]
+    [requestsRecord, tournamentId, categories, categoryLabels]
+  );
+  const countsByCategory = useMemo(() => {
+    const counts = new Map<string, number>();
+    allPending.forEach((request) => counts.set(request.tournamentId, (counts.get(request.tournamentId) || 0) + 1));
+    return counts;
+  }, [allPending]);
+  const showAll = categoryFilter === '__all';
+  const requests = useMemo(
+    () => (categories && !showAll
+      ? allPending.filter((request) => request.tournamentId === categoryFilter)
+      : allPending),
+    [allPending, categories, categoryFilter, showAll]
   );
 
   if (!canManageTeams) return null;
@@ -70,65 +116,95 @@ export function RegistrationRequestsPanel({
   const resolvedBy = appUser?.uid || user?.uid || 'local-organizer';
 
   const approveRequest = async (request: RegistrationRequest) => {
+    // Synchronous guard: a double click must not add the team twice.
+    if (resolvingRef.current.has(request.id)) return;
+    resolvingRef.current.add(request.id);
     setResolvingId(request.id);
+    const finish = () => {
+      resolvingRef.current.delete(request.id);
+      setResolvingId(null);
+    };
 
+    // Each request belongs to the category tournament it was submitted for.
+    const targetId = request.tournamentId;
+    if (categories && !categoryLabels.has(targetId)) {
+      addToast({ type: 'error', message: 'This category no longer exists' });
+      finish();
+      return;
+    }
+    // Read straight from the store so retries and other categories see current data.
+    const targetPairs = Object.values(usePairStore.getState().pairs)
+      .filter((pair) => pair.tournamentId === targetId && pair.isActive !== false);
+
+    let toastMessage = '';
     if (request.type === 'team_registration') {
-      if (pairs.some((pair) => pair.teamName.toLowerCase() === request.teamName.toLowerCase())) {
-        addToast({ type: 'error', message: `"${request.teamName}" is already registered` });
-        setResolvingId(null);
-        return;
-      }
-      if (hasDuplicatePlayerInPairs(pairs, request.player1.name) || hasDuplicatePlayerInPairs(pairs, request.player2.name)) {
-        addToast({ type: 'error', message: 'One of these players is already registered' });
-        setResolvingId(null);
-        return;
-      }
+      const sameTeam = targetPairs.find((pair) => pair.teamName.toLowerCase() === request.teamName.toLowerCase());
+      const alreadyCreated = !!sameTeam
+        && sameTeam.player1.name.trim().toLowerCase() === request.player1.name.trim().toLowerCase()
+        && sameTeam.player2.name.trim().toLowerCase() === request.player2.name.trim().toLowerCase();
 
-      addPair({
-        tournamentId,
-        teamName: request.teamName,
-        player1: {
-          name: request.player1.name,
-          phone: request.player1.phone,
-          email: request.player1.email,
-        },
-        player2: {
-          name: request.player2.name,
-          phone: request.player2.phone,
-          email: request.player2.email,
-        },
-        ...(request.skillLevel ? { skillLevel: request.skillLevel } : {}),
-      });
+      // Retry-safe: if an earlier attempt created the team but failed to resolve
+      // the request, finish resolving instead of reporting a duplicate.
+      if (!alreadyCreated) {
+        if (sameTeam) {
+          addToast({ type: 'error', message: `"${request.teamName}" is already registered` });
+          finish();
+          return;
+        }
+        if (hasDuplicatePlayerInPairs(targetPairs, request.player1.name) || hasDuplicatePlayerInPairs(targetPairs, request.player2.name)) {
+          addToast({ type: 'error', message: 'One of these players is already registered' });
+          finish();
+          return;
+        }
+
+        addPair({
+          tournamentId: targetId,
+          teamName: request.teamName,
+          player1: {
+            name: request.player1.name,
+            phone: request.player1.phone,
+            email: request.player1.email,
+          },
+          player2: {
+            name: request.player2.name,
+            phone: request.player2.phone,
+            email: request.player2.email,
+          },
+          ...(request.skillLevel ? { skillLevel: request.skillLevel } : {}),
+        });
+      }
+      toastMessage = `"${request.teamName}" approved`;
     } else {
-      const pair = pairs.find((candidate) => candidate.id === request.pairId);
+      const pair = targetPairs.find((candidate) => candidate.id === request.pairId);
       if (!pair) {
         addToast({ type: 'error', message: 'Team no longer exists in this tournament' });
-        setResolvingId(null);
+        finish();
         return;
       }
       setPairCheckIn(pair.id, true);
+      toastMessage = `"${request.teamName}" checked in`;
     }
 
-    const result = await approveRegistrationRequest(tournamentId, request.id, resolvedBy);
-    setResolvingId(null);
+    const result = await approveRegistrationRequest(targetId, request.id, resolvedBy);
+    finish();
 
     if (!result.ok) {
-      addToast({ type: 'error', message: result.error });
+      addToast({
+        type: 'error',
+        message: request.type === 'team_registration'
+          ? `${result.error} The team was added; press Approve again to finish.`
+          : result.error,
+      });
       return;
     }
 
-    addToast({
-      type: 'success',
-      message: request.type === 'team_registration'
-        ? `"${request.teamName}" approved`
-        : `"${request.teamName}" checked in`,
-    });
+    addToast({ type: 'success', message: toastMessage });
   };
 
   const rejectRequest = async (request: RegistrationRequest) => {
     setResolvingId(request.id);
     const result = await rejectRegistrationRequest(
-      tournamentId,
+      request.tournamentId,
       request.id,
       resolvedBy,
       'Rejected by organizer'
@@ -171,6 +247,59 @@ export function RegistrationRequestsPanel({
           </>
         }
       />
+      {rootTournament && (
+        <div className="mb-4">
+          <button
+            type="button"
+            aria-expanded={showWindow}
+            onClick={() => setShowWindow((open) => !open)}
+            className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-primary-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+          >
+            <CalendarClock size={13} />
+            {rootTournament.registrationDeadlineAt
+              ? `Registration closes ${formatStockholmDateTime(rootTournament.registrationDeadlineAt)}`
+              : 'Set registration window'}
+          </button>
+          {showWindow && (
+            <div className="mt-3">
+              <RegistrationWindowEditor tournamentId={rootTournament.id} />
+            </div>
+          )}
+        </div>
+      )}
+
+      {categories && categories.length > 1 && (
+        <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Filter requests by category">
+          {[{ id: '__all', label: 'All categories', count: allPending.length }, ...categories.map((category) => ({
+            id: category.id,
+            label: category.label,
+            count: countsByCategory.get(category.id) || 0,
+          }))].map((option) => {
+            const active = categoryFilter === option.id;
+            return (
+              <button
+                key={option.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setCategoryFilter(option.id)}
+                className={`inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  active
+                    ? 'border-primary-600 bg-primary-600 text-white'
+                    : 'border-slate-200 bg-white text-slate-700 hover:border-primary-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                }`}
+              >
+                {option.label}
+                <span className={`rounded-full px-1.5 text-[11px] tabular-nums ${
+                  active ? 'bg-white/20' : option.count > 0 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-500'
+                }`}>
+                  {option.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {requests.length === 0 ? (
         <EmptyState
           icon={Inbox}
@@ -198,6 +327,9 @@ export function RegistrationRequestsPanel({
                         </>
                       )}
                     </Badge>
+                    {categories && categoryLabels.get(request.tournamentId) && (
+                      <Badge variant="default">{categoryLabels.get(request.tournamentId)}</Badge>
+                    )}
                     {request.type === 'team_registration' && request.skillLevel && (
                       <Badge variant="warning">{formatSkillLevel(request.skillLevel)}</Badge>
                     )}

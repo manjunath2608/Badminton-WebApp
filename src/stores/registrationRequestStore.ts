@@ -2,6 +2,12 @@ import { create } from 'zustand';
 import { v4 as uuidv4 } from 'uuid';
 import { getFirebaseDatabase } from '../lib/firebase';
 import { onValue, ref, set as firebaseSet, update as firebaseUpdate } from 'firebase/database';
+import { useTournamentStore } from './tournamentStore';
+import {
+  getRegistrationWindowState,
+  registrationRejectionMessage,
+  resolveRegistrationWindow,
+} from '../utils/registrationWindow';
 import type {
   CheckInRegistrationRequest,
   CheckInRegistrationRequestInput,
@@ -18,6 +24,8 @@ type ResolutionResult = { ok: true } | { ok: false; error: string };
 interface RegistrationRequestState {
   requests: Record<string, RegistrationRequest>;
   setRequests: (requests: Record<string, RegistrationRequest>) => void;
+  /** Replace only one tournament's requests so several subscriptions can coexist. */
+  setRequestsForTournament: (tournamentId: string, requests: Record<string, RegistrationRequest>) => void;
   submitTeamRegistrationRequest: (input: TeamRegistrationRequestInput) => Promise<RequestResult>;
   submitCheckInRequest: (input: CheckInRegistrationRequestInput) => Promise<RequestResult>;
   approveRegistrationRequest: (tournamentId: string, requestId: string, resolvedBy: string) => Promise<ResolutionResult>;
@@ -83,6 +91,18 @@ function requestsFromSnapshot(value: unknown): Record<string, RegistrationReques
   );
 }
 
+function registrationWindowError(tournamentId: string, now = Date.now()): string | null {
+  const tournaments = useTournamentStore.getState().tournaments;
+  const tournament = tournaments[tournamentId];
+  // Unknown tournament (snapshot not loaded): defer to the server-side rules.
+  if (!tournament) return null;
+  const state = getRegistrationWindowState(
+    { status: tournament.status, ...resolveRegistrationWindow(tournament, tournaments) },
+    now
+  );
+  return registrationRejectionMessage(state);
+}
+
 async function writeRequest(request: RegistrationRequest): Promise<RequestResult> {
   const db = getFirebaseDatabase();
   if (!db) {
@@ -125,6 +145,15 @@ export const useRegistrationRequestStore = create<RegistrationRequestState>()((s
 
   setRequests: (requests) => set({ requests }),
 
+  setRequestsForTournament: (tournamentId, requests) => set((state) => ({
+    requests: {
+      ...Object.fromEntries(
+        Object.entries(state.requests).filter(([, request]) => request.tournamentId !== tournamentId)
+      ),
+      ...requests,
+    },
+  })),
+
   submitTeamRegistrationRequest: async (input) => {
     if (!input.tournamentId.trim()) return { ok: false, error: 'Tournament is required' };
     if (!input.teamName.trim()) return { ok: false, error: 'Team name is required' };
@@ -135,6 +164,11 @@ export const useRegistrationRequestStore = create<RegistrationRequestState>()((s
     }
     const requesterError = validateRequester(input.requester);
     if (requesterError) return { ok: false, error: requesterError };
+
+    // Best-effort window check. Firebase rules cannot compare against the server
+    // clock for anonymous creates, so this client-side guard is the enforcement.
+    const windowError = registrationWindowError(input.tournamentId.trim());
+    if (windowError) return { ok: false, error: windowError };
 
     const now = new Date().toISOString();
     const request: TeamRegistrationRequest = {
@@ -233,7 +267,7 @@ export function subscribeToRegistrationRequests(
     requestsRef,
     (snap) => {
       const requests = requestsFromSnapshot(snap.val());
-      useRegistrationRequestStore.getState().setRequests(requests);
+      useRegistrationRequestStore.getState().setRequestsForTournament(tournamentId, requests);
       callback(Object.values(requests).sort((a, b) => b.createdAt.localeCompare(a.createdAt)));
     },
     (err) => {

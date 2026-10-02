@@ -463,3 +463,73 @@ describe('deep brackets (17+ qualifiers)', () => {
     expect(polluted).toHaveLength(0);
   });
 });
+
+describe('first-round same-group separation', () => {
+  function build(numGroups: number, advancing: number, perGroup: number, wildcards = 0) {
+    const names = Array.from({ length: numGroups }, (_, i) => String.fromCharCode(65 + i));
+    const groups: Record<string, string[]> = {};
+    names.forEach((g) => {
+      groups[g] = Array.from({ length: perGroup }, (_, r) => `${g}${r + 1}`);
+    });
+    const result = generateKnockoutBracket('t', standingsByGroup(groups), names, false, advancing, {
+      wildcardAdvancers: wildcards,
+    });
+    const first = result.matches.filter((m) => m.stage === result.bracket.slots[0].stage);
+    return { first, total: first.filter((m) => !m.isBye).length, names };
+  }
+  const grp = (id: string) => id[0];
+  function clashCount(first: Match[]) {
+    return first.filter((m) => m.pair1Id && m.pair2Id && grp(m.pair1Id) === grp(m.pair2Id)).length;
+  }
+
+  it.each([
+    [3, 2, 4],
+    [2, 3, 4],
+    [3, 3, 4],
+    [5, 2, 4],
+    [6, 2, 4],
+    [3, 1, 4],
+    [5, 1, 4],
+    [6, 3, 4],
+    [7, 2, 4],
+    [8, 2, 4],
+    [8, 3, 4],
+    [4, 3, 4],
+    [4, 4, 4],
+    [3, 4, 5],
+  ])('%i groups x %i advancing has no same-group first-round pairs', (g, a, per) => {
+    const { first } = build(g, a, per);
+    expect(clashCount(first)).toBe(0);
+  });
+
+  it('3x2: byes still go to the top seeds (A1, B1)', () => {
+    const { first } = build(3, 2, 3);
+    const byes = first.filter((m) => m.isBye).map((m) => m.pair1Id || m.pair2Id);
+    expect(byes.sort()).toEqual(['A1', 'B1']);
+  });
+
+  it('5x2: byes go to the 6 top seeds (5 winners + A2)', () => {
+    const { first } = build(5, 2, 3);
+    const byes = first.filter((m) => m.isBye).map((m) => m.pair1Id || m.pair2Id);
+    expect(byes.length).toBe(6);
+    expect(byes.sort()).toEqual(['A1', 'A2', 'B1', 'C1', 'D1', 'E1']);
+  });
+
+  it('wildcards: no same-group first-round pairs', () => {
+    expect(clashCount(build(3, 1, 4, 3).first)).toBe(0);
+    expect(clashCount(build(2, 2, 4, 2).first)).toBe(0);
+    expect(clashCount(build(3, 2, 4, 2).first)).toBe(0);
+  });
+
+  it('keeps the 4x1 and 4x2 layouts unchanged', () => {
+    const f1 = build(4, 1, 3).first.map((m) => [m.pair1Id, m.pair2Id]);
+    expect(f1).toEqual([['A1', 'C1'], ['D1', 'B1']]);
+    const f2 = build(4, 2, 3).first.map((m) => [m.pair1Id, m.pair2Id]);
+    expect(f2).toEqual([['A1', 'D2'], ['C2', 'B1'], ['A2', 'D1'], ['C1', 'B2']]);
+  });
+
+  it('single group clash is unavoidable and left alone', () => {
+    const { first } = build(1, 4, 4);
+    expect(clashCount(first)).toBe(2);
+  });
+});

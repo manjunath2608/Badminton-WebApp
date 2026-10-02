@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { ref, onValue, update } from 'firebase/database';
 import type { Database } from 'firebase/database';
-import { getFirebaseDatabase, isFirebaseConfigured } from '../lib/firebase';
+import { getFirebaseAuth, getFirebaseDatabase, isFirebaseConfigured } from '../lib/firebase';
+import { useToastStore } from '../stores/toastStore';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { usePairStore } from '../stores/pairStore';
 import { useMatchStore } from '../stores/matchStore';
@@ -64,41 +65,51 @@ function stripUndefined(obj: unknown): unknown {
 const PENDING_WRITES_STORAGE_KEY = 'badminton-pending-sync-writes';
 
 /**
- * Safety net for debounced writes: failed or unload-interrupted child writes
- * are persisted to localStorage so they can be replayed on the next sync
- * startup instead of being silently lost. All localStorage access is wrapped
- * in try/catch (private mode, quota, unavailable storage).
+ * Safety net for debounced writes: every batch is persisted to localStorage
+ * BEFORE update() is called and removed only when the server acknowledges it.
+ * (An offline update() never rejects, it just stays pending, so persisting only
+ * on failure would lose offline edits on reload.) The key is scoped to the
+ * signed-in uid so user B never replays user A's queue; with no uid nothing is
+ * persisted. All localStorage access is wrapped in try/catch (private mode,
+ * quota, unavailable storage).
  */
-function readPersistedPendingWrites(): Record<string, unknown> | null {
+interface PersistedPendingWrites {
+  savedAt: number;
+  writes: Record<string, unknown>;
+}
+
+function pendingWritesKey(uid: string) {
+  return `${PENDING_WRITES_STORAGE_KEY}:${uid}`;
+}
+
+function readPersistedPendingWrites(key: string): PersistedPendingWrites | null {
   try {
-    const raw = localStorage.getItem(PENDING_WRITES_STORAGE_KEY);
+    const raw = localStorage.getItem(key);
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
-    if (!isRecord(parsed) || Object.keys(parsed).length === 0) return null;
-    return parsed;
+    if (!isRecord(parsed) || !isRecord(parsed.writes) || Object.keys(parsed.writes).length === 0) return null;
+    return { savedAt: typeof parsed.savedAt === 'number' ? parsed.savedAt : 0, writes: parsed.writes };
   } catch {
     return null;
   }
 }
 
-function persistPendingWrites(writes: Record<string, unknown>) {
+function persistPendingWrites(key: string, writes: Record<string, unknown>) {
   try {
     if (Object.keys(writes).length === 0) {
-      localStorage.removeItem(PENDING_WRITES_STORAGE_KEY);
+      localStorage.removeItem(key);
       return;
     }
-    localStorage.setItem(PENDING_WRITES_STORAGE_KEY, JSON.stringify(writes));
+    const payload: PersistedPendingWrites = { savedAt: Date.now(), writes };
+    localStorage.setItem(key, JSON.stringify(payload));
   } catch {
     // Ignore storage failures; pending writes stay in memory for this session.
   }
 }
 
-function clearPersistedPendingWrites() {
-  try {
-    localStorage.removeItem(PENDING_WRITES_STORAGE_KEY);
-  } catch {
-    // Ignore storage failures.
-  }
+function isNetworkError(err: unknown): boolean {
+  const text = `${isRecord(err) ? String(err.code ?? '') : ''} ${err instanceof Error ? err.message : ''}`;
+  return /network|disconnect|unavailable|timeout|offline/i.test(text);
 }
 
 /**
@@ -282,6 +293,10 @@ export function useFirebaseSync({
   const pendingPublicSnapshotIds = useRef<Set<string>>(new Set());
   const pendingDeletedPublicSnapshotIds = useRef<Set<string>>(new Set());
   const isRemoteUpdate = useRef(false);
+  // Unacked batches survive effect re-runs; reset when the signed-in uid changes.
+  const queueState = useRef<{ uid: string | null; unacked: Map<number, Record<string, unknown>>; seq: number; replayed: boolean }>(
+    { uid: null, unacked: new Map(), seq: 0, replayed: false }
+  );
   const initialized = useRef(false);
   const queueStatusUpdate = (next: SyncStatus) => {
     queueMicrotask(() => {
@@ -409,21 +424,56 @@ export function useFirebaseSync({
       };
     }
 
-    // Replay pending writes persisted by a previous session (tab closed within
-    // the debounce window, or a write that failed offline) before subscribing
-    // the stores, so those edits are recovered instead of lost.
-    if (!readOnly) {
-      const persistedWrites = readPersistedPendingWrites();
-      if (persistedWrites) {
-        update(ref(db), persistedWrites)
-          .then(() => clearPersistedPendingWrites())
-          .catch((err) => {
-            console.error('Failed to replay persisted pending sync writes:', err);
-            // Keep them pending so the next successful flush retries and clears them.
-            pendingChildWrites.current = { ...persistedWrites, ...pendingChildWrites.current };
-          });
-      }
+    // Pending-write queue, scoped to the signed-in uid. `unacked` holds batches
+    // sent to update() that the server has not acknowledged yet.
+    const uid = getFirebaseAuth()?.currentUser?.uid ?? null;
+    const storageKey = uid ? pendingWritesKey(uid) : null;
+    if (queueState.current.uid !== uid) {
+      queueState.current = { uid, unacked: new Map(), seq: 0, replayed: false };
     }
+    const queue = queueState.current;
+    const unacked = queue.unacked;
+
+    const persistQueue = () => {
+      if (!storageKey) return;
+      // Older batches first, newest pending writes win.
+      persistPendingWrites(storageKey, Object.assign({}, ...unacked.values(), pendingChildWrites.current));
+    };
+
+    // Replay what a previous session left behind (offline edits, tab closed in
+    // the debounce window). Replaying blindly could clobber newer remote data
+    // written by someone else meanwhile, so a path is skipped when the remote
+    // record carries an `updatedAt` newer than when the queue was saved, or when
+    // a newer local write for the same path is already queued.
+    const replayPersistedWrites = () => {
+      if (queue.replayed) return;
+      queue.replayed = true;
+      const persisted = storageKey ? readPersistedPendingWrites(storageKey) : null;
+      if (!persisted) return;
+      const paths = Object.keys(persisted.writes);
+      // Hold the queue in `unacked` while filtering so other persists keep it.
+      const holdId = ++queue.seq;
+      unacked.set(holdId, persisted.writes);
+      Promise.all(paths.map((path) => new Promise<boolean>((resolve) => {
+        if (path in pendingChildWrites.current) return resolve(false);
+        onValue(ref(db, path), (snap) => {
+          const remote: unknown = snap.val();
+          const remoteUpdatedAt = isRecord(remote) && typeof remote.updatedAt === 'string' ? Date.parse(remote.updatedAt) : NaN;
+          resolve(!(persisted.savedAt > 0 && remoteUpdatedAt > persisted.savedAt));
+        }, () => resolve(true), { onlyOnce: true });
+      }))).then((keep) => {
+        const writes: Record<string, unknown> = {};
+        paths.forEach((path, i) => {
+          if (keep[i] && !(path in pendingChildWrites.current)) writes[path] = persisted.writes[path];
+        });
+        unacked.delete(holdId);
+        if (Object.keys(writes).length === 0) {
+          persistQueue();
+          return;
+        }
+        sendBatch(db, writes, 'persisted replay');
+      });
+    };
 
     const stores = [
       {
@@ -526,7 +576,23 @@ export function useFirebaseSync({
     // Firebase → Zustand (incoming remote changes)
     const unsubscribers: Array<() => void> = [unsubscribeConnection];
 
-    stores.forEach(({ key, path, applyRemote }) => {
+    stores.forEach((store) => {
+      const { key } = store;
+      // Read-only viewers can't read the private `pairs` node (it holds player
+      // phone/email). They get team names from the sanitized public snapshots.
+      const useSnapshotPairs = key === 'pairs' && readOnly;
+      const path = useSnapshotPairs ? 'publicTournaments' : store.path;
+      const applyRemote = useSnapshotPairs
+        ? (data: unknown) => {
+            const merged: Record<string, unknown> = {};
+            if (isRecord(data)) {
+              for (const snapshot of Object.values(data)) {
+                if (isRecord(snapshot)) Object.assign(merged, sanitizeRecord(snapshot.pairs));
+              }
+            }
+            usePairStore.setState({ pairs: merged as ReturnType<typeof usePairStore.getState>['pairs'] });
+          }
+        : store.applyRemote;
       const dbRef = ref(db, path);
       const unsubscribe = onValue(
         dbRef,
@@ -563,18 +629,20 @@ export function useFirebaseSync({
       unsubscribers.push(unsubscribe);
     });
 
+    if (!readOnly) replayPersistedWrites();
+
     const storeUnsubscribers: (() => void)[] = [];
     const canWriteStore = (key: SyncStoreKey) => !writableKeys || writableKeys.includes(key);
     const canPatchChild = (key: SyncStoreKey) => childWriteKeys.length === 0 || childWriteKeys.includes(key);
     const canDeleteChild = (key: SyncStoreKey) => !childDeleteKeys || childDeleteKeys.includes(key);
 
     const handlePageHide = () => {
-      flushPendingWrites(db, true);
+      flushPendingWrites(db);
     };
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
-        flushPendingWrites(db, true);
+        flushPendingWrites(db);
       }
     };
 
@@ -703,34 +771,57 @@ export function useFirebaseSync({
       const updates = pendingChildWrites.current;
       pendingChildWrites.current = {};
       if (Object.keys(updates).length === 0) return;
+      sendBatch(database, updates, context);
+    }
+
+    function sendBatch(database: Database, updates: Record<string, unknown>, context: string, isSingleRetry = false) {
+      // Persist BEFORE sending; removed only on server ack (see persistQueue).
+      const batchId = ++queue.seq;
+      unacked.set(batchId, updates);
+      persistQueue();
 
       update(ref(database), updates)
         .then(() => {
-          clearPersistedPendingWrites();
+          unacked.delete(batchId);
+          persistQueue();
           setStatus('synced');
         })
         .catch((err) => {
           console.error(`Firebase atomic child sync error for ${context}:`, err);
-          // Safety net: merge the failed updates back (newer pending writes win)
-          // and persist them so offline edits survive reloads and tab closes.
-          pendingChildWrites.current = { ...updates, ...pendingChildWrites.current };
-          persistPendingWrites(pendingChildWrites.current);
-          clearDisconnectTimer();
-          setStatus('disconnected');
+          unacked.delete(batchId);
+          const paths = Object.keys(updates);
+          if (isNetworkError(err)) {
+            // Transient: merge back (newer pending writes win) and keep persisted.
+            pendingChildWrites.current = { ...updates, ...pendingChildWrites.current };
+            persistQueue();
+            clearDisconnectTimer();
+            setStatus('disconnected');
+          } else if (paths.length > 1 && !isSingleRetry) {
+            // One rejected path (e.g. PERMISSION_DENIED) fails the whole atomic
+            // update; retry per path so the good writes still land.
+            paths.forEach((path) => sendBatch(database, { [path]: updates[path] }, context, true));
+          } else {
+            // Permanently failing path: drop it (never re-merged into future
+            // batches) and tell the organizer.
+            persistQueue();
+            clearDisconnectTimer();
+            setStatus('disconnected');
+            useToastStore.getState().addToast({
+              type: 'error',
+              message: `Some changes could not be saved (${paths.join(', ')}) and were discarded.`,
+              duration: 8000,
+            });
+          }
         });
     }
 
-    function flushPendingWrites(database: Database, persistBeforeFlush = false) {
+    function flushPendingWrites(database: Database) {
       if (debounceTimers.current.__childBatch) {
         clearTimeout(debounceTimers.current.__childBatch);
         delete debounceTimers.current.__childBatch;
       }
       if (Object.keys(pendingChildWrites.current).length === 0) return;
-      if (persistBeforeFlush) {
-        // The page may unload before the flush completes; persist first so the
-        // write can be replayed next startup. Cleared once the flush succeeds.
-        persistPendingWrites(pendingChildWrites.current);
-      }
+      // sendBatch persists the batch before update(), so a page unload is covered.
       sendPendingWrites(database, 'pending write flush');
     }
 

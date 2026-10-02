@@ -13,6 +13,7 @@ import { useAnnouncementStore } from '../../stores/announcementStore';
 const mocks = vi.hoisted(() => ({
   db: { name: 'database' },
   remoteData: {} as Record<string, unknown>,
+  uid: 'user-a' as string | null,
   ref: vi.fn((_db: unknown, path = '') => ({ path })),
   onValue: vi.fn((dbRef: { path: string }, callback: (snapshot: { exists: () => boolean; val: () => unknown }) => void) => {
     const value = dbRef.path === '.info/connected' ? true : mocks.remoteData[dbRef.path] ?? {};
@@ -28,6 +29,7 @@ const originalConsoleError = console.error.bind(console);
 
 vi.mock('../../lib/firebase', () => ({
   getFirebaseDatabase: vi.fn(() => mocks.db),
+  getFirebaseAuth: vi.fn(() => ({ currentUser: mocks.uid ? { uid: mocks.uid } : null })),
   isFirebaseConfigured: vi.fn(() => true),
 }));
 
@@ -127,6 +129,10 @@ describe('useFirebaseSync', () => {
     vi.clearAllMocks();
     resetStores();
     mocks.remoteData = {};
+    mocks.uid = 'user-a';
+    mocks.update.mockReset();
+    mocks.update.mockImplementation(() => Promise.resolve());
+    localStorage.clear();
   });
 
   afterEach(() => {
@@ -283,5 +289,88 @@ describe('useFirebaseSync', () => {
     await flushDebounce();
 
     expect(updatePayloads().some((payload) => Object.keys(payload).some((path) => path.startsWith('pairs/')))).toBe(false);
+  });
+
+  describe('offline/retry reliability', () => {
+    const KEY_A = 'badminton-pending-sync-writes:user-a';
+    const readQueue = (key = KEY_A) => {
+      const raw = localStorage.getItem(key);
+      return raw ? (JSON.parse(raw) as { writes: Record<string, unknown> }).writes : null;
+    };
+
+    it('persists a batch before update() and removes it only on server ack', async () => {
+      let ack: () => void = () => {};
+      let persistedAtSend: Record<string, unknown> | null = null;
+      mocks.update.mockImplementationOnce(() => {
+        persistedAtSend = readQueue();
+        return new Promise<void>((resolve) => { ack = resolve; });
+      });
+      render(<SyncHarness />);
+      act(() => { useMatchStore.setState({ matches: { m1: match('m1') } }); });
+      await flushDebounce();
+
+      expect(persistedAtSend).toHaveProperty(['matches/m1']);
+      expect(readQueue()).toHaveProperty(['matches/m1']); // still unacked (offline)
+
+      await act(async () => { ack(); await Promise.resolve(); await Promise.resolve(); });
+      expect(localStorage.getItem(KEY_A)).toBeNull();
+    });
+
+    it('replays an unacked offline batch after a simulated reload', async () => {
+      mocks.update.mockImplementationOnce(() => new Promise<void>(() => {})); // never acks
+      const first = render(<SyncHarness />);
+      act(() => { useMatchStore.setState({ matches: { m1: match('m1') } }); });
+      await flushDebounce();
+      first.unmount();
+      resetStores();
+      mocks.update.mockClear();
+
+      render(<SyncHarness />);
+      await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+      expect(updatePayloads()).toContainEqual(expect.objectContaining({ 'matches/m1': expect.anything() }));
+    });
+
+    it('does not replay a path when the remote record is newer than the saved queue', async () => {
+      localStorage.setItem(KEY_A, JSON.stringify({
+        savedAt: Date.parse('2026-05-02T09:00:00.000Z'),
+        writes: { 'matches/m1': match('m1') },
+      }));
+      mocks.remoteData = { 'matches/m1': { ...match('m1'), updatedAt: '2026-05-02T10:00:00.000Z' } };
+      render(<SyncHarness />);
+      await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+      expect(updatePayloads().some((u) => 'matches/m1' in u)).toBe(false);
+      expect(localStorage.getItem(KEY_A)).toBeNull();
+    });
+
+    it('scopes the queue by uid and never replays another user\'s queue', async () => {
+      localStorage.setItem(KEY_A, JSON.stringify({ savedAt: 0, writes: { 'matches/m1': match('m1') } }));
+      mocks.uid = 'user-b';
+      render(<SyncHarness />);
+      await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+      expect(updatePayloads().some((u) => 'matches/m1' in u)).toBe(false);
+      expect(readQueue()).toHaveProperty(['matches/m1']); // user A's queue untouched
+    });
+
+    it('retries per path so one rejected path does not block the others, and toasts', async () => {
+      mocks.update.mockImplementation(((_r: unknown, updates: Record<string, unknown>) => (
+        'matches/bad' in updates
+          ? Promise.reject(Object.assign(new Error('PERMISSION_DENIED'), { code: 'PERMISSION_DENIED' }))
+          : Promise.resolve()
+      )) as never);
+      render(<SyncHarness />);
+      act(() => { useMatchStore.setState({ matches: { good: match('good'), bad: match('bad') } }); });
+      await flushDebounce();
+      await act(async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); });
+
+      const payloads = updatePayloads();
+      expect(payloads).toContainEqual({ 'matches/good': expect.anything() });
+      expect(payloads).toContainEqual({ 'matches/bad': expect.anything() });
+      expect(localStorage.getItem(KEY_A)).toBeNull(); // bad path dropped, not re-queued
+
+      mocks.update.mockClear();
+      act(() => { useMatchStore.setState({ matches: { ...useMatchStore.getState().matches, g2: match('g2') } }); });
+      await flushDebounce();
+      expect(updatePayloads()).toContainEqual({ 'matches/g2': expect.anything() });
+    });
   });
 });

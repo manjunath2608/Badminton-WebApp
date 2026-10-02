@@ -89,52 +89,143 @@ export function calculateKnockoutRRStandings(
 }
 
 /**
- * Head-to-head tiebreaker for group standings.
- *
- * After the metric sort, when EXACTLY two pairs are tied on (wins, draws), a
- * decisive completed/forfeit match between them decides their order — the
- * head-to-head winner ranks first, overriding set/point difference. Cohorts of
- * three or more tied pairs keep the metric ordering (head-to-head is
- * ill-defined there without a mini-table). Mutates `sorted` in place.
+ * GroupStanding plus tie diagnostics. `tieUnresolved` is true when this pair is
+ * still level with another after every tiebreak (rows are then only in
+ * alphabetical display order); `tiedWithRank` is the first rank of that tie.
  */
-function applyHeadToHeadTiebreaker(sorted: GroupStanding[], matches: Match[]): void {
-  const decisiveMatches = matches.filter(
-    m => (m.status === 'completed' || m.status === 'forfeit') && !!m.score.winnerId
+export interface RankedGroupStanding extends GroupStanding {
+  tieUnresolved?: boolean;
+  tiedWithRank?: number;
+}
+
+type MiniRow = { row: GroupStanding; wins: number; setDiff: number; pointDiff: number };
+
+function overallMetricCmp(a: GroupStanding, b: GroupStanding): number {
+  return (b.setDifference - a.setDifference)
+    || (b.pointDifference - a.pointDifference)
+    || (b.pointsFor - a.pointsFor)
+    || (a.pointsAgainst - b.pointsAgainst);
+}
+
+function byName(a: GroupStanding, b: GroupStanding): number {
+  return a.teamName.localeCompare(b.teamName);
+}
+
+/** Sets won by each side of a finished match (forfeits default to 2-0 when unrecorded). */
+function matchSets(m: Match): [number, number] {
+  if (m.status === 'forfeit') {
+    return [
+      m.score.setsWonByPair1 || (m.score.winnerId === m.pair1Id ? 2 : 0),
+      m.score.setsWonByPair2 || (m.score.winnerId === m.pair2Id ? 2 : 0),
+    ];
+  }
+  return [m.score.setsWonByPair1, m.score.setsWonByPair2];
+}
+
+/**
+ * Tie-break a cohort of pairs that are level on wins (and draws). Returns
+ * ordered "tie groups": a group with more than one row is still tied after
+ * every criterion and is unresolved.
+ *
+ *  - 2 pairs: head-to-head winner, else overall set diff / point diff / points.
+ *  - 3+ pairs: mini-table from matches among the cohort only (wins, set diff,
+ *    point diff). A partial split recurses on each remaining sub-cohort with the
+ *    mini-table restarted; a cohort the mini-table cannot split at all falls
+ *    back to overall set diff / point diff / points.
+ */
+function resolveCohort(cohort: RankedGroupStanding[], doneMatches: Match[]): RankedGroupStanding[][] {
+  if (cohort.length === 1) return [cohort];
+
+  const ids = new Set(cohort.map(r => r.pairId));
+  const inner = doneMatches.filter(m => ids.has(m.pair1Id) && ids.has(m.pair2Id));
+
+  if (cohort.length === 2) {
+    const [x, y] = cohort;
+    let xWins = 0;
+    let yWins = 0;
+    inner.forEach(m => {
+      if (m.score.winnerId === x.pairId) xWins++;
+      if (m.score.winnerId === y.pairId) yWins++;
+    });
+    if (xWins !== yWins) return xWins > yWins ? [[x], [y]] : [[y], [x]];
+    const c = overallMetricCmp(x, y);
+    if (c !== 0) return c < 0 ? [[x], [y]] : [[y], [x]];
+    return [[x, y].sort(byName)];
+  }
+
+  const mini = new Map<string, MiniRow>(
+    cohort.map(r => [r.pairId, { row: r, wins: 0, setDiff: 0, pointDiff: 0 }])
+  );
+  inner.forEach(m => {
+    const r1 = mini.get(m.pair1Id)!;
+    const r2 = mini.get(m.pair2Id)!;
+    const [s1, s2] = matchSets(m);
+    r1.setDiff += s1 - s2;
+    r2.setDiff += s2 - s1;
+    r1.pointDiff += m.score.totalPointsPair1 - m.score.totalPointsPair2;
+    r2.pointDiff += m.score.totalPointsPair2 - m.score.totalPointsPair1;
+    if (m.score.winnerId === m.pair1Id) r1.wins++;
+    else if (m.score.winnerId === m.pair2Id) r2.wins++;
+  });
+
+  const miniCmp = (a: MiniRow, b: MiniRow) =>
+    (b.wins - a.wins) || (b.setDiff - a.setDiff) || (b.pointDiff - a.pointDiff);
+  const rows = Array.from(mini.values()).sort(miniCmp);
+
+  const subCohorts: GroupStanding[][] = [];
+  rows.forEach((r, i) => {
+    if (i > 0 && miniCmp(rows[i - 1], r) === 0) subCohorts[subCohorts.length - 1].push(r.row);
+    else subCohorts.push([r.row]);
+  });
+
+  if (subCohorts.length > 1) {
+    return subCohorts.flatMap(sub => resolveCohort(sub, doneMatches));
+  }
+
+  // Mini-table could not separate anyone: overall set diff / point diff / points.
+  const sorted = [...cohort].sort(overallMetricCmp);
+  const groups: GroupStanding[][] = [];
+  sorted.forEach((r, i) => {
+    if (i > 0 && overallMetricCmp(sorted[i - 1], r) === 0) groups[groups.length - 1].push(r);
+    else groups.push([r]);
+  });
+  return groups.map(g => g.sort(byName));
+}
+
+/**
+ * Order standings: wins, draws, then per-cohort tiebreaks (see resolveCohort).
+ * Pairs still tied after every criterion are listed alphabetically purely for
+ * stable display and flagged with `tieUnresolved` / `tiedWithRank`.
+ */
+function orderStandings(rows: RankedGroupStanding[], matches: Match[]): RankedGroupStanding[] {
+  const doneMatches = matches.filter(m => m.status === 'completed' || m.status === 'forfeit');
+  const primary = [...rows].sort((a, b) =>
+    (b.wins - a.wins) || ((b.draws || 0) - (a.draws || 0)) || byName(a, b)
   );
 
-  for (let start = 0; start < sorted.length; ) {
+  const result: RankedGroupStanding[] = [];
+  for (let start = 0; start < primary.length; ) {
     let end = start + 1;
     while (
-      end < sorted.length &&
-      sorted[end].wins === sorted[start].wins &&
-      (sorted[end].draws || 0) === (sorted[start].draws || 0)
+      end < primary.length &&
+      primary[end].wins === primary[start].wins &&
+      (primary[end].draws || 0) === (primary[start].draws || 0)
     ) {
       end++;
     }
-
-    if (end - start === 2) {
-      const upper = sorted[start];
-      const lower = sorted[start + 1];
-      let upperH2hWins = 0;
-      let lowerH2hWins = 0;
-
-      decisiveMatches.forEach(m => {
-        const isBetweenPair =
-          (m.pair1Id === upper.pairId && m.pair2Id === lower.pairId) ||
-          (m.pair1Id === lower.pairId && m.pair2Id === upper.pairId);
-        if (!isBetweenPair) return;
-        if (m.score.winnerId === upper.pairId) upperH2hWins++;
-        if (m.score.winnerId === lower.pairId) lowerH2hWins++;
+    resolveCohort(primary.slice(start, end), doneMatches).forEach(group => {
+      const firstRank = result.length + 1;
+      group.forEach(r => {
+        if (group.length > 1) {
+          r.tieUnresolved = true;
+          r.tiedWithRank = firstRank;
+        }
+        result.push(r);
       });
-
-      if (lowerH2hWins > upperH2hWins) {
-        sorted[start] = lower;
-        sorted[start + 1] = upper;
-      }
-    }
-
+    });
     start = end;
   }
+  return result;
 }
 
 export function calculateGroupStandings(
@@ -142,8 +233,8 @@ export function calculateGroupStandings(
   matches: Match[],
   pairNames: Map<string, string>,
   pairsAdvancing: number
-): GroupStanding[] {
-  const standings = new Map<string, GroupStanding>();
+): RankedGroupStanding[] {
+  const standings = new Map<string, RankedGroupStanding>();
   const safePairIds = ensureArray<string>(pairIds);
 
   safePairIds.forEach(pairId => {
@@ -221,17 +312,7 @@ export function calculateGroupStandings(
     s.pointDifference = s.pointsFor - s.pointsAgainst;
   });
 
-  const sorted = Array.from(standings.values()).sort((a, b) => {
-    if (b.wins !== a.wins) return b.wins - a.wins;
-    if ((b.draws || 0) !== (a.draws || 0)) return (b.draws || 0) - (a.draws || 0);
-    if (b.setDifference !== a.setDifference) return b.setDifference - a.setDifference;
-    if (b.pointDifference !== a.pointDifference) return b.pointDifference - a.pointDifference;
-    if (b.pointsFor !== a.pointsFor) return b.pointsFor - a.pointsFor;
-    if (a.pointsAgainst !== b.pointsAgainst) return a.pointsAgainst - b.pointsAgainst;
-    return a.teamName.localeCompare(b.teamName);
-  });
-
-  applyHeadToHeadTiebreaker(sorted, matches);
+  const sorted = orderStandings(Array.from(standings.values()), matches);
 
   sorted.forEach((s, index) => {
     s.rank = index + 1;
