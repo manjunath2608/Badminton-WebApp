@@ -62,7 +62,7 @@ export function LoginPage() {
             alt="Shuttle Smashers logo"
             className="w-20 h-20 sm:w-24 sm:h-24 rounded-full border-2 border-white/70 mb-4 shadow-2xl shadow-black/40 object-cover bg-slate-950/90"
           />
-          <h1 className="font-display text-3xl sm:text-4xl font-black text-white mb-2">
+          <h1 className="font-display text-3xl sm:text-5xl font-black text-white mb-2 [text-shadow:0_2px_16px_rgb(0_0_0/0.35)]">
             Shuttle Smashers Tournament
           </h1>
           <p className="text-slate-100/85 text-sm sm:text-base tracking-wide">
@@ -73,9 +73,9 @@ export function LoginPage() {
 
       {/* Login form */}
       <div className="max-w-md mx-auto px-4 -mt-8 relative z-20 pb-12">
-        <Card className="shadow-xl">
+        <Card className="shadow-xl animate-fadeIn">
           <div className="text-center mb-6">
-            <h2 className="text-xl font-bold text-slate-900 dark:text-slate-100">
+            <h2 className="text-xl font-bold tracking-[-0.02em] text-slate-900">
               {mode === 'login' ? 'Welcome back' : 'Create account'}
             </h2>
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
@@ -106,7 +106,7 @@ export function LoginPage() {
               <div className="w-full border-t border-slate-200 dark:border-slate-700" />
             </div>
             <div className="relative flex justify-center text-xs">
-              <span className="px-3 bg-white dark:bg-slate-800 text-slate-400 dark:text-slate-500">
+              <span className="px-3 bg-white dark:bg-slate-800 text-slate-500 dark:text-slate-500">
                 or {mode === 'login' ? 'sign in' : 'sign up'} with email
               </span>
             </div>
@@ -116,7 +116,7 @@ export function LoginPage() {
           <form onSubmit={handleEmailSubmit} className="space-y-3">
             {mode === 'register' && (
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                <label className="block text-sm font-semibold text-slate-700 mb-1.5">
                   Display Name *
                 </label>
                 <input
@@ -125,13 +125,13 @@ export function LoginPage() {
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="e.g. Manju"
                   required
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40 outline-none bg-white dark:bg-slate-900 dark:text-slate-100 placeholder:text-slate-400"
+                  className="min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-base text-slate-950 shadow-sm shadow-slate-950/5 outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-slate-400 hover:border-slate-300 focus:border-primary-500 focus:ring-[3px] focus:ring-primary-500/20 sm:text-sm"
                 />
               </div>
             )}
 
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-sm font-semibold text-slate-700 mb-1.5">
                 Email *
               </label>
               <input
@@ -141,12 +141,12 @@ export function LoginPage() {
                 placeholder="you@example.com"
                 required
                 autoComplete="email"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40 outline-none bg-white dark:bg-slate-900 dark:text-slate-100 placeholder:text-slate-400"
+                className="min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-base text-slate-950 shadow-sm shadow-slate-950/5 outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-slate-400 hover:border-slate-300 focus:border-primary-500 focus:ring-[3px] focus:ring-primary-500/20 sm:text-sm"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+              <label className="block text-sm font-semibold text-slate-700 mb-1.5">
                 Password *
               </label>
               <input
@@ -157,13 +157,13 @@ export function LoginPage() {
                 required
                 minLength={6}
                 autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-600 text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40 outline-none bg-white dark:bg-slate-900 dark:text-slate-100 placeholder:text-slate-400"
+                className="min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-base text-slate-950 shadow-sm shadow-slate-950/5 outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-slate-400 hover:border-slate-300 focus:border-primary-500 focus:ring-[3px] focus:ring-primary-500/20 sm:text-sm"
               />
             </div>
 
             {/* Error */}
             {error && (
-              <div className="p-3 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-sm text-red-700 dark:text-red-400">
+              <div role="alert" className="p-3 rounded-lg bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-sm text-red-700 dark:text-red-400">
                 {error}
               </div>
             )}
@@ -185,7 +185,7 @@ export function LoginPage() {
               <button
                 type="button"
                 onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); clearError(); }}
-                className="ml-1.5 text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 font-medium"
+                className="ml-1.5 inline-flex min-h-11 items-center rounded px-1 font-semibold text-primary-700 underline-offset-4 hover:text-primary-800 hover:underline"
               >
                 {mode === 'login' ? 'Create one' : 'Sign in'}
               </button>

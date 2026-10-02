@@ -87,3 +87,35 @@ export function formatSwedishMobile(e164: string): string {
   const match = /^\+46(\d{2})(\d{3})(\d{2})(\d{2})$/.exec(e164);
   return match ? `+46 ${match[1]} ${match[2]} ${match[3]} ${match[4]}` : e164;
 }
+
+/**
+ * Live formatting while the user types. Never rejects input; it only regroups digits:
+ *   "0701234567" -> "070 123 45 67", "+46701234567" -> "+46 70 123 45 67".
+ * Anything that is not clearly a Swedish number shape is returned with whitespace collapsed,
+ * so the validator (not the formatter) stays the single source of truth for errors.
+ */
+export function formatSwedishPhoneInput(raw: string): string {
+  const value = raw.trimStart();
+  if (!value) return '';
+  if (!/^[+\d\s\-().]*$/.test(value)) return value;
+  const digits = value.replace(/\D/g, '');
+  const group = (rest: string, sizes: number[]) => {
+    const parts: string[] = [];
+    let index = 0;
+    for (const size of sizes) {
+      if (index >= rest.length) break;
+      parts.push(rest.slice(index, index + size));
+      index += size;
+    }
+    if (index < rest.length) parts.push(rest.slice(index));
+    return parts.join(' ');
+  };
+  if (value.startsWith('+')) {
+    if (!digits.startsWith('46')) return `+${digits}`;
+    const national = digits.slice(2).replace(/^0/, '');
+    return national ? `+46 ${group(national, [2, 3, 2, 2])}` : '+46 ';
+  }
+  // Only mobile-shaped numbers are regrouped; anything else is left for the validator to explain.
+  if (digits.startsWith('07')) return group(digits, [3, 3, 2, 2]);
+  return value.replace(/\s+/g, ' ');
+}

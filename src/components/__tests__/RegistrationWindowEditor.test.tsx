@@ -21,16 +21,24 @@ describe('RegistrationWindowEditor auto-add setting', () => {
     useTournamentStore.setState({ tournaments: {} });
   });
 
-  it('is ON by default and stores the choice additively on the tournament', () => {
+  it('shows "Review registrations" OFF by default (auto-add on) and stores the inverse on the same field', () => {
     render(<RegistrationWindowEditor tournamentId="t1" />);
-    const checkbox = screen.getByLabelText(/Automatically add new registrations to the tournament/i) as HTMLInputElement;
-    expect(checkbox.checked).toBe(true);
+    const checkbox = screen.getByLabelText(/Review registrations before adding them/i) as HTMLInputElement;
+    expect(checkbox.checked).toBe(false);
+    expect(screen.getByText(/choose the category when you approve/i)).toBeTruthy();
 
     fireEvent.click(checkbox);
     expect(useTournamentStore.getState().tournaments.t1.autoAcceptRegistrations).toBe(false);
-    expect(checkbox.checked).toBe(false);
+    expect(checkbox.checked).toBe(true);
 
     fireEvent.click(checkbox);
     expect(useTournamentStore.getState().tournaments.t1.autoAcceptRegistrations).toBe(true);
+    expect(checkbox.checked).toBe(false);
+  });
+
+  it('reads an existing autoAcceptRegistrations=false as review ON', () => {
+    useTournamentStore.setState({ tournaments: { t1: tournament({ autoAcceptRegistrations: false }) } });
+    render(<RegistrationWindowEditor tournamentId="t1" />);
+    expect((screen.getByLabelText(/Review registrations before adding them/i) as HTMLInputElement).checked).toBe(true);
   });
 });

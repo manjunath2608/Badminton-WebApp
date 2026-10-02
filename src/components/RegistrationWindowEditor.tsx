@@ -55,14 +55,14 @@ export function RegistrationWindowEditor({ tournamentId }: RegistrationWindowEdi
   };
 
   return (
-    <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-700 dark:bg-slate-800/40">
+    <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-4">
       <div className="flex items-start gap-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-100 text-primary-700 dark:bg-primary-900/35 dark:text-primary-300">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-100 text-primary-700">
           <CalendarClock size={16} />
         </span>
         <div className="min-w-0">
-          <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Registration window</h3>
-          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+          <h3 className="text-sm font-bold text-slate-900">Registration window</h3>
+          <p className="mt-0.5 text-xs text-slate-500">
             Times are in {REGISTRATION_TIME_ZONE} (24h). Leave the closing time empty to keep registration open until the event starts.
           </p>
         </div>
@@ -88,33 +88,39 @@ export function RegistrationWindowEditor({ tournamentId }: RegistrationWindowEdi
       <label className="mt-4 flex cursor-pointer items-start gap-3">
         <input
           type="checkbox"
-          checked={autoAccept}
+          checked={!autoAccept}
+          aria-describedby={`review-hint-${tournament.id}`}
           onChange={(event) => {
-            updateTournament(tournament.id, { autoAcceptRegistrations: event.target.checked });
+            const review = event.target.checked;
+            // Same underlying field as before: review ON means automatic adding OFF.
+            updateTournament(tournament.id, { autoAcceptRegistrations: !review });
             addToast({
               type: 'success',
-              message: event.target.checked ? 'New registrations will be added automatically' : 'New registrations now need manual approval',
+              message: review
+                ? 'Registrations now wait for your review'
+                : 'New registrations will be added automatically',
             });
           }}
           className="mt-0.5 h-4 w-4 accent-primary-600"
         />
         <span>
-          <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">
-            Automatically add new registrations to the tournament
+          <span className="block text-sm font-semibold text-slate-900">
+            Review registrations before adding them
           </span>
-          <span className="block text-xs text-slate-500 dark:text-slate-400">
-            Works while an organizer has the app open. When off, approve each request manually.
+          <span id={`review-hint-${tournament.id}`} className="block text-xs text-slate-500">
+            Off: new teams are added to their category automatically while an organizer has the app open.
+            On: every request waits in the list so you can check it and choose the category when you approve.
           </span>
         </span>
       </label>
-      {error && <p role="alert" className="mt-2 text-xs font-medium text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-xs font-medium text-red-600">{error}</p>}
       {tournament.registrationDeadlineAt && !dirty && (
-        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+        <p className="mt-2 text-xs text-slate-500">
           Saved: closes {formatStockholmDateTime(tournament.registrationDeadlineAt)}
         </p>
       )}
       {!editable && (
-        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">The window is locked once the event has started.</p>
+        <p className="mt-2 text-xs text-slate-500">The window is locked once the event has started.</p>
       )}
       {editable && (
         <div className="mt-3 flex flex-wrap gap-2">

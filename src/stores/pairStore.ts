@@ -23,6 +23,8 @@ export interface AddPairInput {
   createdAt?: string;
   paymentStatus?: PaymentStatus;
   paymentConfirmed?: boolean;
+  /** Original category when an organizer approved the team into a different one. */
+  requestedCategoryId?: string;
 }
 
 interface PairState {
@@ -59,6 +61,7 @@ export const usePairStore = create<PairState>()(
           ...(data.paymentStatus ? { paymentStatus: data.paymentStatus } : {}),
           ...(data.paymentStatus === 'paid' && data.paymentConfirmed ? { paymentConfirmed: true } : {}),
           tournamentId: data.tournamentId,
+          ...(data.requestedCategoryId ? { requestedCategoryId: data.requestedCategoryId } : {}),
           isActive: true,
           checkedIn: false,
           createdAt: data.createdAt || new Date().toISOString(),

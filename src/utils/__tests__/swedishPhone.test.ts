@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatSwedishMobile, isValidSwedishMobile, normalizeSwedishMobile } from '../swedishPhone';
+import { formatSwedishMobile, formatSwedishPhoneInput, isValidSwedishMobile, normalizeSwedishMobile } from '../swedishPhone';
 import { normalizeEmail, validateEmail } from '../email';
 
 describe('normalizeSwedishMobile', () => {
@@ -91,5 +91,29 @@ describe('email validation', () => {
 
   it('asks for an email when empty', () => {
     expect(validateEmail('')).toEqual({ ok: false, error: 'Email is required' });
+  });
+});
+
+describe('formatSwedishPhoneInput (live formatting)', () => {
+  it.each([
+    ['', ''],
+    ['0', '0'],
+    ['070', '070'],
+    ['0701', '070 1'],
+    ['0701234567', '070 123 45 67'],
+    ['070-123 45 67', '070 123 45 67'],
+    ['+46701234567', '+46 70 123 45 67'],
+    ['+46 (0)70 123', '+46 70 123'],
+    ['+4', '+4'],
+    ['+46', '+46 '],
+    ['08 123 456 78', '08 123 456 78'],
+    ['abc', 'abc'],
+  ])('formats %j as %j', (input, expected) => {
+    expect(formatSwedishPhoneInput(input)).toBe(expected);
+  });
+
+  it('produces text the validator accepts', () => {
+    expect(normalizeSwedishMobile(formatSwedishPhoneInput('0729876543'))).toEqual({ ok: true, e164: '+46729876543' });
+    expect(normalizeSwedishMobile(formatSwedishPhoneInput('+46729876543'))).toEqual({ ok: true, e164: '+46729876543' });
   });
 });

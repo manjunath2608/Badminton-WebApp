@@ -8,12 +8,12 @@ import {
   registrationRejectionMessage,
   resolveRegistrationWindow,
 } from '../utils/registrationWindow';
-import { normalizeSwedishMobile } from '../utils/swedishPhone';
-import { validateEmail } from '../utils/email';
+import { firstTeamFieldError, validateTeamFields } from '../utils/registrationForm';
 import { paymentNote } from '../utils/payment';
-import { normalizePlayerName } from '../utils/pairs';
+import { usePairStore } from './pairStore';
 import {
   DUPLICATE_CONTACT_MESSAGE,
+  pairContacts,
   requestIsTeamRegistration,
   sharedContact,
   teamRequestContacts,
@@ -71,6 +71,20 @@ function normalizeContact(contact: RegistrationRequestContact): RegistrationRequ
     ...(trimOptional(contact.email) ? { email: trimOptional(contact.email) } : {}),
     ...(trimOptional(contact.phone) ? { phone: trimOptional(contact.phone) } : {}),
   };
+}
+
+interface ValidPlayer { name: string; phone: string; email: string }
+
+/**
+ * Both partners need a name, a Swedish mobile number and an email, and the two must be
+ * different people (different name, different number, different email). Phones are
+ * normalised to E.164 and emails lower-cased. Shared with the form (validateTeamFields).
+ */
+export function validateTeamInput(input: Pick<TeamRegistrationRequestInput, 'player1' | 'player2'>):
+  { ok: true; player1: ValidPlayer; player2: ValidPlayer } | { ok: false; error: string } {
+  const result = validateTeamFields(input);
+  if (!result.valid) return { ok: false, error: firstTeamFieldError(result.errors) ?? 'Check the registration details' };
+  return { ok: true, ...result.valid };
 }
 
 function validateRequester(requester: RegistrationRequestContact): string | null {
@@ -167,18 +181,15 @@ export const useRegistrationRequestStore = create<RegistrationRequestState>()((s
 
   submitTeamRegistrationRequest: async (input) => {
     const tournamentId = input.tournamentId.trim();
-    if (!tournamentId) return { ok: false, error: 'Tournament is required' };
-    const player1Name = input.player1.name.trim().replace(/\s+/g, ' ');
-    const player2Name = input.player2.name.trim().replace(/\s+/g, ' ');
-    if (!player1Name) return { ok: false, error: 'Player 1 name is required' };
-    if (!player2Name) return { ok: false, error: 'Player 2 name is required' };
-    if (normalizePlayerName(player1Name) === normalizePlayerName(player2Name)) {
-      return { ok: false, error: 'Player 2 must be a different player' };
+    if (!tournamentId) return { ok: false, error: 'Please choose a category' };
+    const target = useTournamentStore.getState().tournaments[tournamentId];
+    // A category-style event is entered through one of its categories, never the parent.
+    if (target && !target.parentTournamentId && target.tournyStyleEnabled && target.childTournamentIds?.length) {
+      return { ok: false, error: 'Please choose a category' };
     }
-    const phone = normalizeSwedishMobile(input.whatsapp);
-    if (!phone.ok) return { ok: false, error: phone.error };
-    const email = validateEmail(input.email);
-    if (!email.ok) return { ok: false, error: email.error };
+    const validated = validateTeamInput(input);
+    if (!validated.ok) return { ok: false, error: validated.error };
+    const { player1, player2 } = validated;
     if (input.paymentStatus !== 'paid' && input.paymentStatus !== 'unpaid') {
       return { ok: false, error: 'Please tell us whether you have paid the registration fee' };
     }
@@ -188,16 +199,27 @@ export const useRegistrationRequestStore = create<RegistrationRequestState>()((s
     const windowError = registrationWindowError(tournamentId);
     if (windowError) return { ok: false, error: windowError };
 
-    // Duplicate contact check against every request this client can see (public visitors only
-    // see their own device's requests; organizer clients see all and re-check on auto-accept).
-    const candidate = { phones: [phone.e164], emails: [email.email] };
+    // Duplicate contact check against every request and team this client can see, in the SAME
+    // category only (the same people may enter a second category). Public visitors only see
+    // their own device's requests; organizer clients see all and re-check on auto-accept.
+    const candidate = {
+      phones: [player1.phone, player2.phone],
+      emails: [player1.email, player2.email],
+    };
     for (const existing of Object.values(get().requests)) {
       if (!requestIsTeamRegistration(existing) || existing.tournamentId !== tournamentId) continue;
       if (existing.status !== 'pending' && existing.status !== 'approved') continue;
       const shared = sharedContact(candidate, teamRequestContacts(existing));
       if (shared) return { ok: false, error: DUPLICATE_CONTACT_MESSAGE[shared] };
     }
+    for (const pair of Object.values(usePairStore.getState().pairs)) {
+      if (pair.tournamentId !== tournamentId || pair.isActive === false) continue;
+      const shared = sharedContact(candidate, pairContacts(pair));
+      if (shared) return { ok: false, error: DUPLICATE_CONTACT_MESSAGE[shared] };
+    }
 
+    const player1Name = player1.name;
+    const player2Name = player2.name;
     const now = new Date().toISOString();
     let request: TeamRegistrationRequest = {
       id: uuidv4(),
@@ -205,9 +227,10 @@ export const useRegistrationRequestStore = create<RegistrationRequestState>()((s
       type: 'team_registration',
       status: 'pending',
       teamName: `${player1Name} / ${player2Name}`,
-      player1: { name: player1Name },
-      player2: { name: player2Name },
-      requester: { name: player1Name, email: email.email, phone: phone.e164 },
+      player1: { name: player1.name, phone: player1.phone, email: player1.email },
+      player2: { name: player2.name, phone: player2.phone, email: player2.email },
+      // The registrant is Player 1.
+      requester: { name: player1.name, email: player1.email, phone: player1.phone },
       paymentStatus: input.paymentStatus,
       createdAt: now,
       updatedAt: now,

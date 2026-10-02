@@ -1,69 +1,45 @@
-import { FormEvent, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { AlertCircle, CheckCircle2, ClipboardCheck, Clock3, Lock, Search, Send, ShieldCheck, Trophy, UserPlus } from 'lucide-react';
-import { Card, CardHeader } from '../components/common/Card';
+import {
+  AlertCircle, Banknote, CalendarDays, CheckCircle2, ClipboardCheck, Clock3, Lock, MapPin, Mail, MessageCircle,
+  RotateCcw, Search, Send, ShieldCheck, Trophy, User, UserPlus, Users,
+} from 'lucide-react';
 import { Button } from '../components/common/Button';
-import { Input } from '../components/common/Input';
-import { Select } from '../components/common/Select';
 import { Badge } from '../components/common/Badge';
 import { EmptyState } from '../components/common/EmptyState';
 import { RegistrationBanner } from '../components/RegistrationBanner';
+import { SegmentedChoice, SelectField, TextField } from '../components/PublicRegistrationFields';
 import { useRegistrationWindow } from '../hooks/useRegistrationWindow';
-import { isRegistrationStatus, registrationRejectionMessage } from '../utils/registrationWindow';
+import { registrationRejectionMessage } from '../utils/registrationWindow';
+import { getOpenRegistrationCategories, getRegistrationCategories, tournamentCategoryLabel } from '../utils/registrationCategories';
 import { usePairStore } from '../stores/pairStore';
 import { useRegistrationRequestStore } from '../stores/registrationRequestStore';
 import { useTournamentStore } from '../stores/tournamentStore';
-import type { Pair, PaymentStatus, Tournament } from '../types';
-import { normalizeSwedishMobile } from '../utils/swedishPhone';
-import { normalizeEmail, validateEmail } from '../utils/email';
+import type { Pair, PaymentStatus } from '../types';
+import { formatSwedishMobile, formatSwedishPhoneInput, normalizeSwedishMobile } from '../utils/swedishPhone';
+import { normalizeEmail } from '../utils/email';
 import { DUPLICATE_CONTACT_MESSAGE, requestIsTeamRegistration, sharedContact, teamRequestContacts } from '../utils/registrationContacts';
+import { cleanPlayerName, validateTeamFields, type TeamFieldKey } from '../utils/registrationForm';
 import { getActivePairsForTournament, normalizePlayerName } from '../utils/pairs';
 
 type PortalMode = 'register' | 'check_in';
 
-interface FormErrors {
-  [key: string]: string;
+interface PlayerDraft {
+  name: string;
+  whatsapp: string;
+  email: string;
 }
 
-interface LastSubmission {
+interface Confirmation {
   id: string;
   type: PortalMode;
   teamName: string;
+  categoryLabel: string;
+  players?: Array<{ name: string; phone: string; email: string }>;
   paymentStatus?: PaymentStatus;
 }
 
-function fieldClassName() {
-  return 'grid gap-3 sm:grid-cols-2';
-}
-
-function tournamentLabel(tournament: Tournament) {
-  return tournament.categoryLabel || tournament.name;
-}
-
-function getRegistrationTargets(root: Tournament | undefined, tournaments: Record<string, Tournament>) {
-  if (!root) return [];
-  if (root.parentTournamentId) return [root];
-
-  const childIds = new Set([
-    ...(root.childTournamentIds || []),
-    ...Object.values(tournaments)
-      .filter((candidate) => candidate.parentTournamentId === root.id)
-      .map((candidate) => candidate.id),
-  ]);
-
-  const children = Array.from(childIds)
-    .map((id) => tournaments[id])
-    .filter((candidate): candidate is Tournament => !!candidate)
-    // Skip categories the organizer has since deactivated or removed.
-    .filter((candidate) => {
-      if (!candidate.categoryId || !root.tournyStyleCategories?.length) return true;
-      const category = root.tournyStyleCategories.find((entry) => entry.id === candidate.categoryId);
-      return !!category && category.isActive !== false;
-    })
-    .sort((a, b) => tournamentLabel(a).localeCompare(tournamentLabel(b)));
-
-  return children.length > 0 ? children : [root];
-}
+const EMPTY_PLAYER: PlayerDraft = { name: '', whatsapp: '', email: '' };
 
 function hasCaptainContact(email: string, phone: string) {
   return !!email.trim() || !!phone.trim();
@@ -73,6 +49,9 @@ function requestReference(id: string) {
   return id.slice(0, 8).toUpperCase();
 }
 
+const SURFACE = 'rounded-lg border border-slate-200 bg-white';
+const FADE_IN = 'motion-safe:animate-fadeIn';
+
 export function PublicRegistrationPage() {
   const { id } = useParams<{ id: string }>();
   const tournaments = useTournamentStore((s) => s.tournaments);
@@ -81,39 +60,63 @@ export function PublicRegistrationPage() {
   const submitTeamRegistrationRequest = useRegistrationRequestStore((s) => s.submitTeamRegistrationRequest);
   const submitCheckInRequest = useRegistrationRequestStore((s) => s.submitCheckInRequest);
   const rootTournament = id ? tournaments[id] : undefined;
-  const targets = useMemo(() => getRegistrationTargets(rootTournament, tournaments), [rootTournament, tournaments]);
-  const defaultTarget = targets.find((tournament) => isRegistrationStatus(tournament.status)) || targets[0];
-  const [selectedTournamentId, setSelectedTournamentId] = useState(() => defaultTarget?.id || '');
-  const resolvedSelectedTournamentId = targets.some((tournament) => tournament.id === selectedTournamentId)
-    ? selectedTournamentId
-    : defaultTarget?.id || '';
-  const targetTournament = targets.find((tournament) => tournament.id === resolvedSelectedTournamentId) || targets[0];
-  const registrationWindow = useRegistrationWindow(targetTournament);
-  const targetTournamentId = targetTournament?.id || '';
+
+  // Re-evaluate which categories are open when a window opens or closes while the page stays open.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 15_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Categories exactly as created in tournament setup (child tournaments of the event).
+  const allCategories = useMemo(() => getRegistrationCategories(rootTournament, tournaments), [rootTournament, tournaments]);
+  const openCategories = useMemo(
+    () => getOpenRegistrationCategories(rootTournament, tournaments, now),
+    [rootTournament, tournaments, now]
+  );
+
+  const [mode, setMode] = useState<PortalMode>('register');
+  const [registerCategoryId, setRegisterCategoryId] = useState('');
+  const [checkInCategoryId, setCheckInCategoryId] = useState('');
+  // A single open category (or a link to one category) is pre-selected.
+  const registerTarget = openCategories.length === 1
+    ? openCategories[0]
+    : openCategories.find((category) => category.id === registerCategoryId);
+  const checkInTarget = allCategories.length === 1
+    ? allCategories[0]
+    : allCategories.find((category) => category.id === checkInCategoryId) || openCategories[0] || allCategories[0];
+  const activeTarget = mode === 'register' ? registerTarget : checkInTarget;
+  const bannerTarget = activeTarget || openCategories[0] || allCategories[0];
+  const registrationWindow = useRegistrationWindow(bannerTarget);
+  const targetTournamentId = activeTarget?.id || '';
+
   const pairs = useMemo<Pair[]>(
     () => getActivePairsForTournament(pairsRecord, targetTournamentId),
     [pairsRecord, targetTournamentId]
   );
-  const [mode, setMode] = useState<PortalMode>('register');
-  const [player1Name, setPlayer1Name] = useState('');
-  const [player2Name, setPlayer2Name] = useState('');
-  const [whatsapp, setWhatsapp] = useState('');
-  const [email, setEmail] = useState('');
+  const publicTeamCount = useMemo(
+    () => allCategories.reduce((sum, category) => sum + getActivePairsForTournament(pairsRecord, category.id).length, 0),
+    [allCategories, pairsRecord]
+  );
+
+  const [player1, setPlayer1] = useState<PlayerDraft>(EMPTY_PLAYER);
+  const [player2, setPlayer2] = useState<PlayerDraft>(EMPTY_PLAYER);
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus | ''>('');
+  const [touched, setTouched] = useState<Partial<Record<string, boolean>>>({});
+  const [submitAttempted, setSubmitAttempted] = useState(false);
   const [pairId, setPairId] = useState('');
   const [checkInCaptainName, setCheckInCaptainName] = useState('');
   const [checkInCaptainEmail, setCheckInCaptainEmail] = useState('');
   const [checkInCaptainPhone, setCheckInCaptainPhone] = useState('');
   const [checkInNote, setCheckInNote] = useState('');
   const [checkInSearch, setCheckInSearch] = useState('');
-  const [errors, setErrors] = useState<FormErrors>({});
+  const [checkInErrors, setCheckInErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [message, setMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-  const [lastSubmission, setLastSubmission] = useState<LastSubmission | null>(null);
+  const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
 
   const localRequests = useMemo(() => (
-    Object.values(requestsRecord)
-      .filter((request) => request.tournamentId === targetTournamentId)
+    Object.values(requestsRecord).filter((request) => request.tournamentId === targetTournamentId)
   ), [requestsRecord, targetTournamentId]);
   const localPendingRequests = localRequests.filter((request) => request.status === 'pending');
   const selectedPair = pairs.find((pair) => pair.id === pairId);
@@ -126,9 +129,24 @@ export function PublicRegistrationPage() {
     return pairs.filter((pair) => pair.teamName.toLowerCase().includes(query));
   }, [checkInSearch, pairs]);
 
-  if (!rootTournament || !targetTournament) {
+  const teamFields = useMemo(
+    () => validateTeamFields({ player1, player2 }),
+    [player1, player2]
+  );
+  const fieldErrors = useMemo(() => {
+    const errors = { ...teamFields.errors };
+    const generated = `${cleanPlayerName(player1.name)} / ${cleanPlayerName(player2.name)}`.toLowerCase();
+    if (!errors.p2Name && cleanPlayerName(player1.name) && cleanPlayerName(player2.name)
+      && pairs.some((pair) => pair.teamName.toLowerCase() === generated)) {
+      errors.p2Name = 'This team is already registered';
+    }
+    return errors;
+  }, [teamFields, player1.name, player2.name, pairs]);
+  const categoryError = !registerTarget ? 'Please choose a category' : undefined;
+
+  if (!rootTournament || allCategories.length === 0 || !bannerTarget) {
     return (
-      <div className="min-h-screen bg-slate-50 px-4 py-10 dark:bg-slate-950">
+      <div className="min-h-screen bg-slate-50 px-4 py-10">
         <div className="mx-auto max-w-3xl">
           <EmptyState
             title="Registration link unavailable"
@@ -140,56 +158,32 @@ export function PublicRegistrationPage() {
     );
   }
 
-  const registrationOpen = registrationWindow?.phase === 'open';
+  const registrationOpen = openCategories.length > 0;
   const registrationClosedMessage = registrationWindow ? registrationRejectionMessage(registrationWindow) : null;
-  const checkedInPairs = pairs.filter((pair) => pair.checkedIn).length;
-  const targetOptions = targets.map((tournament) => ({
-    value: tournament.id,
-    label: isRegistrationStatus(tournament.status) ? tournamentLabel(tournament) : `${tournamentLabel(tournament)} (closed)`,
-  }));
+  const statusLabel = registrationOpen
+    ? 'Registration open'
+    : registrationWindow?.phase === 'before_open' ? 'Registration not open yet' : 'Registration closed';
 
-  const validateRegistration = () => {
-    const nextErrors: FormErrors = {};
-    if (!player1Name.trim()) nextErrors.player1Name = 'Player 1 name is required';
-    if (!player2Name.trim()) nextErrors.player2Name = 'Player 2 name is required';
-    if (player1Name.trim() && player2Name.trim() && normalizePlayerName(player1Name) === normalizePlayerName(player2Name)) {
-      nextErrors.player2Name = 'Player 2 must be a different player';
-    }
-    const generatedTeamName = `${player1Name.trim().replace(/\s+/g, ' ')} / ${player2Name.trim().replace(/\s+/g, ' ')}`.toLowerCase();
-    if (player1Name.trim() && player2Name.trim()) {
-      if (pairs.some((pair) => pair.teamName.toLowerCase() === generatedTeamName)) {
-        nextErrors.player2Name = 'This team is already registered';
-      }
-    }
-    const phone = normalizeSwedishMobile(whatsapp);
-    if (!phone.ok) nextErrors.whatsapp = phone.error;
-    const emailResult = validateEmail(email);
-    if (!emailResult.ok) nextErrors.email = emailResult.error;
-    if (!paymentStatus) nextErrors.paymentStatus = 'Please answer this question';
-    return nextErrors;
-  };
+  const showError = (key: TeamFieldKey) => (touched[key] || submitAttempted ? fieldErrors[key] : undefined);
+  const isValid = (key: TeamFieldKey, value: string) => !!touched[key] && !fieldErrors[key] && !!value.trim();
+  const touch = (key: TeamFieldKey) => setTouched((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
 
-  const validateCheckIn = () => {
-    const nextErrors: FormErrors = {};
-    if (!pairId) nextErrors.pairId = 'Choose your team';
-    if (!checkInCaptainName.trim()) nextErrors.checkInCaptainName = 'Captain name is required';
-    if (!hasCaptainContact(checkInCaptainEmail, checkInCaptainPhone)) {
-      nextErrors.checkInCaptainEmail = 'Email or phone is required';
-    }
-    if (selectedPair?.checkedIn) nextErrors.pairId = 'This team is already checked in';
-    if (selectedPairPendingCheckIn) nextErrors.pairId = 'A check-in request is already pending from this device';
-    return nextErrors;
+  const switchMode = (next: PortalMode) => {
+    setMode(next);
+    setCheckInErrors({});
+    setMessage(null);
+    setConfirmation(null);
   };
 
   /** Friendly pre-check for this device's own earlier requests (the store enforces contacts too). */
   const existingRegistrationMessage = (): string | null => {
-    const submittedNames = [player1Name, player2Name]
-      .map((name) => normalizePlayerName(name))
-      .filter(Boolean);
-    const phone = normalizeSwedishMobile(whatsapp);
+    const submittedNames = [player1.name, player2.name].map((name) => normalizePlayerName(name)).filter(Boolean);
+    const phones = [player1.whatsapp, player2.whatsapp]
+      .map((value) => normalizeSwedishMobile(value))
+      .flatMap((result) => (result.ok ? [result.e164] : []));
     const candidate = {
-      phones: phone.ok ? [phone.e164] : [],
-      emails: [normalizeEmail(email)].filter(Boolean),
+      phones,
+      emails: [player1.email, player2.email].map((value) => normalizeEmail(value)).filter(Boolean),
     };
 
     for (const request of localRequests) {
@@ -199,7 +193,7 @@ export function PublicRegistrationPage() {
         .map((name) => normalizePlayerName(name))
         .filter(Boolean);
       if (existingNames.some((name) => submittedNames.includes(name))) {
-        return 'You have already registered. The organizer will confirm your request.';
+        return 'You have already registered in this category. The organizer will confirm your request.';
       }
       const shared = sharedContact(candidate, teamRequestContacts(request));
       if (shared) return DUPLICATE_CONTACT_MESSAGE[shared];
@@ -207,34 +201,43 @@ export function PublicRegistrationPage() {
     return null;
   };
 
+  const focusFirstInvalid = (errors: Partial<Record<TeamFieldKey | 'category' | 'payment', string>>) => {
+    const order: Array<TeamFieldKey | 'category' | 'payment'> = ['category', 'p1Name', 'p1Phone', 'p1Email', 'p2Name', 'p2Phone', 'p2Email', 'payment'];
+    const first = order.find((key) => errors[key]);
+    if (!first) return;
+    requestAnimationFrame(() => document.getElementById(`reg-${first}`)?.focus());
+  };
+
   const handleRegistrationSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setMessage(null);
+    setSubmitAttempted(true);
     if (!registrationOpen) {
       setMessage({ type: 'error', text: registrationClosedMessage || 'Registration is closed.' });
       return;
     }
-    const nextErrors = validateRegistration();
-    if (Object.keys(nextErrors).length > 0) {
-      setErrors(nextErrors);
+    const errors = {
+      ...fieldErrors,
+      ...(categoryError ? { category: categoryError } : {}),
+      ...(!paymentStatus ? { payment: 'Please answer this question' } : {}),
+    };
+    if (Object.keys(errors).length > 0) {
+      focusFirstInvalid(errors);
       return;
     }
+    if (!registerTarget || !teamFields.valid) return;
 
     const existingMessage = existingRegistrationMessage();
     if (existingMessage) {
-      setErrors({});
       setMessage({ type: 'error', text: existingMessage });
       return;
     }
 
-    setErrors({});
     setIsSubmitting(true);
     const result = await submitTeamRegistrationRequest({
-      tournamentId: targetTournamentId,
-      player1: { name: player1Name },
-      player2: { name: player2Name },
-      whatsapp,
-      email,
+      tournamentId: registerTarget.id,
+      player1,
+      player2,
       paymentStatus: paymentStatus || undefined,
     });
     setIsSubmitting(false);
@@ -244,35 +247,37 @@ export function PublicRegistrationPage() {
       return;
     }
 
-    const submittedTeamName = `${player1Name.trim().replace(/\s+/g, ' ')} / ${player2Name.trim().replace(/\s+/g, ' ')}`;
-    setMessage({
-      type: 'success',
-      text: `Registration received. You will appear in the tournament once confirmed. Reference ${requestReference(result.id)}.`,
-    });
-    setLastSubmission({
+    const { player1: p1, player2: p2 } = teamFields.valid;
+    setConfirmation({
       id: result.id,
       type: 'register',
-      teamName: submittedTeamName,
+      teamName: `${p1.name} / ${p2.name}`,
+      categoryLabel: tournamentCategoryLabel(registerTarget),
+      players: [p1, p2],
       ...(paymentStatus ? { paymentStatus } : {}),
     });
-    setPlayer1Name('');
-    setPlayer2Name('');
-    setWhatsapp('');
-    setEmail('');
+    setPlayer1(EMPTY_PLAYER);
+    setPlayer2(EMPTY_PLAYER);
     setPaymentStatus('');
+    setTouched({});
+    setSubmitAttempted(false);
+    setRegisterCategoryId('');
   };
 
   const handleCheckInSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setMessage(null);
-    const nextErrors = validateCheckIn();
-    if (Object.keys(nextErrors).length > 0) {
-      setErrors(nextErrors);
-      return;
+    const nextErrors: Record<string, string> = {};
+    if (!pairId) nextErrors.pairId = 'Choose your team';
+    if (!checkInCaptainName.trim()) nextErrors.checkInCaptainName = 'Captain name is required';
+    if (!hasCaptainContact(checkInCaptainEmail, checkInCaptainPhone)) {
+      nextErrors.checkInCaptainEmail = 'Email or phone is required';
     }
-    if (!selectedPair) return;
+    if (selectedPair?.checkedIn) nextErrors.pairId = 'This team is already checked in';
+    if (selectedPairPendingCheckIn) nextErrors.pairId = 'A check-in request is already pending from this device';
+    setCheckInErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0 || !selectedPair) return;
 
-    setErrors({});
     setIsSubmitting(true);
     const result = await submitCheckInRequest({
       tournamentId: targetTournamentId,
@@ -289,7 +294,12 @@ export function PublicRegistrationPage() {
     }
 
     setMessage({ type: 'success', text: `Check-in request submitted for organizer approval. Reference ${requestReference(result.id)}.` });
-    setLastSubmission({ id: result.id, type: 'check_in', teamName: selectedPair.teamName });
+    setConfirmation({
+      id: result.id,
+      type: 'check_in',
+      teamName: selectedPair.teamName,
+      categoryLabel: tournamentCategoryLabel(checkInTarget),
+    });
     setPairId('');
     setCheckInCaptainName('');
     setCheckInCaptainEmail('');
@@ -297,322 +307,421 @@ export function PublicRegistrationPage() {
     setCheckInNote('');
   };
 
+  const categoryOptions = [
+    { value: '', label: 'Choose a category' },
+    ...openCategories.map((category) => ({ value: category.id, label: tournamentCategoryLabel(category) })),
+  ];
+
+  const renderPartner = (index: 1 | 2) => {
+    const draft = index === 1 ? player1 : player2;
+    const setDraft = index === 1 ? setPlayer1 : setPlayer2;
+    const key = (field: 'Name' | 'Phone' | 'Email') => `p${index}${field}` as TeamFieldKey;
+    const phoneResult = normalizeSwedishMobile(draft.whatsapp);
+    return (
+      <section
+        aria-labelledby={`partner-${index}-title`}
+        className={`${SURFACE} p-4 sm:p-5`}
+      >
+        <div className="mb-4 flex items-center gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary-600 text-white">
+            <User size={20} aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <h3 id={`partner-${index}-title`} className="text-base font-bold text-slate-950">Player {index}</h3>
+            <p className="text-xs text-slate-500">
+              {index === 1 ? 'You, the person registering the team' : 'Your partner'}
+            </p>
+          </div>
+        </div>
+        <div className="space-y-4">
+          <TextField
+            id={`reg-${key('Name')}`}
+            label={`Player ${index} name`}
+            required
+            value={draft.name}
+            onChange={(value) => setDraft((prev) => ({ ...prev, name: value }))}
+            onBlur={() => touch(key('Name'))}
+            error={showError(key('Name'))}
+            valid={isValid(key('Name'), draft.name)}
+            autoComplete={index === 1 ? 'name' : 'off'}
+            placeholder="First and last name"
+            icon={<User size={18} />}
+          />
+          <TextField
+            id={`reg-${key('Phone')}`}
+            label={`Player ${index} WhatsApp number`}
+            required
+            type="tel"
+            inputMode="tel"
+            autoComplete={index === 1 ? 'tel' : 'off'}
+            value={draft.whatsapp}
+            onChange={(value) => setDraft((prev) => ({ ...prev, whatsapp: formatSwedishPhoneInput(value) }))}
+            onBlur={() => touch(key('Phone'))}
+            error={showError(key('Phone'))}
+            valid={isValid(key('Phone'), draft.whatsapp)}
+            placeholder="070 123 45 67"
+            icon={<MessageCircle size={18} />}
+            hint={phoneResult.ok
+              ? `We will save this as ${formatSwedishMobile(phoneResult.e164)}`
+              : 'Swedish mobile number. +46 is added for you, so 070 123 45 67 works.'}
+          />
+          <TextField
+            id={`reg-${key('Email')}`}
+            label={`Player ${index} email`}
+            required
+            type="email"
+            inputMode="email"
+            autoComplete={index === 1 ? 'email' : 'off'}
+            value={draft.email}
+            onChange={(value) => setDraft((prev) => ({ ...prev, email: value }))}
+            onBlur={() => touch(key('Email'))}
+            error={showError(key('Email'))}
+            valid={isValid(key('Email'), draft.email)}
+            placeholder="name@example.com"
+            icon={<Mail size={18} />}
+          />
+        </div>
+      </section>
+    );
+  };
+
+  const renderConfirmation = (details: Confirmation) => (
+    <section
+      aria-labelledby="confirmation-title"
+      className={`${SURFACE} overflow-hidden ${FADE_IN}`}
+      data-testid="registration-confirmation"
+    >
+      <div className="flex items-start gap-3 border-b border-primary-100 bg-primary-50 p-5">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-600 text-white">
+          <CheckCircle2 size={24} aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <h2 id="confirmation-title" className="text-lg font-bold text-primary-950">
+            {details.type === 'register' ? 'Registration received' : 'Check-in request received'}
+          </h2>
+          <p className="mt-0.5 text-sm text-primary-900">
+            {details.type === 'register'
+              ? 'You will appear in the tournament once the organizer confirms your place.'
+              : 'The organizer will confirm your arrival.'}
+          </p>
+        </div>
+      </div>
+      <dl className="grid gap-4 p-5 sm:grid-cols-2">
+        <div>
+          <dt className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Reference</dt>
+          <dd className="mt-1 font-mono text-base font-bold tracking-wider text-slate-950">{requestReference(details.id)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Category</dt>
+          <dd className="mt-1 text-base font-semibold text-slate-950">{details.categoryLabel}</dd>
+        </div>
+        <div className={details.players ? 'sm:col-span-2' : ''}>
+          <dt className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Team</dt>
+          <dd className="mt-1 text-base font-semibold text-slate-950">{details.teamName}</dd>
+        </div>
+        {details.players && details.players.map((player, index) => (
+          <div key={index} className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+            <dt className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Player {index + 1}</dt>
+            <dd className="mt-1 space-y-0.5 text-sm text-slate-800">
+              <p className="font-semibold text-slate-950">{player.name}</p>
+              <p className="flex items-center gap-1.5"><MessageCircle size={13} aria-hidden="true" /> {formatSwedishMobile(player.phone)}</p>
+              <p className="flex items-center gap-1.5 break-all"><Mail size={13} aria-hidden="true" /> {player.email}</p>
+            </dd>
+          </div>
+        ))}
+        {details.type === 'register' && details.paymentStatus && (
+          <div className="sm:col-span-2">
+            <dt className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Payment</dt>
+            <dd className="mt-1 flex items-start gap-2 text-sm text-slate-800">
+              <Banknote size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+              {details.paymentStatus === 'paid'
+                ? 'You reported that you have paid. The organizer will confirm.'
+                : 'Not paid yet. Please pay the registration fee as instructed by the organizer.'}
+            </dd>
+          </div>
+        )}
+      </dl>
+      {details.type === 'register' && (
+        <div className="border-t border-slate-200 p-5">
+          <h3 className="text-sm font-bold text-slate-950">What happens next</h3>
+          <ol className="mt-3 space-y-2.5 text-sm text-slate-700">
+            {[
+              'The organizer checks your registration and adds your team to the category.',
+              'Tournament updates are sent to both players on WhatsApp and email.',
+              'Keep your reference. It helps the organizer find you on the day.',
+            ].map((step, index) => (
+              <li key={step} className="flex items-start gap-3">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary-100 text-xs font-bold text-primary-800">{index + 1}</span>
+                <span className="pt-0.5">{step}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+      <div className="border-t border-slate-200 p-5">
+        <Button type="button" variant="secondary" onClick={() => setConfirmation(null)}>
+          <RotateCcw size={16} /> {details.type === 'register' ? 'Register another team' : 'Submit another request'}
+        </Button>
+      </div>
+    </section>
+  );
+
   return (
-    <div className="min-h-screen bg-slate-50 px-4 py-6 text-slate-950 dark:bg-slate-950 dark:text-slate-100 sm:py-10">
-      <main className="mx-auto flex w-full max-w-5xl flex-col gap-5">
-        <section className="rounded-lg border border-white/70 bg-white/75 p-5 shadow-sm shadow-slate-950/5 backdrop-blur dark:border-slate-800 dark:bg-slate-900/75">
+    <div className="min-h-screen bg-slate-50 px-4 py-6 text-slate-950 sm:py-10">
+      <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 sm:gap-5">
+        <header className={`${SURFACE} p-5`}>
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
               <div className="mb-3 flex flex-wrap items-center gap-2">
                 <Badge variant="info">Public portal</Badge>
-                <Badge variant={registrationOpen ? 'success' : 'warning'}>
-                  {registrationOpen ? 'Registration open' : registrationWindow?.phase === 'before_open' ? 'Registration not open yet' : 'Registration closed'}
-                </Badge>
+                <Badge variant={registrationOpen ? 'success' : 'warning'}>{statusLabel}</Badge>
               </div>
               <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{rootTournament.name}</h1>
-              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-300">
-                {rootTournament.date} · {rootTournament.venue}
+              <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600">
+                <span className="inline-flex items-center gap-1.5"><CalendarDays size={15} aria-hidden="true" /> {rootTournament.date}</span>
+                <span className="inline-flex items-center gap-1.5"><MapPin size={15} aria-hidden="true" /> {rootTournament.venue}</span>
               </p>
             </div>
-            <div className="flex shrink-0 items-center gap-2 rounded-lg border border-white/70 bg-white/70 px-3 py-2 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
-              <Trophy size={18} />
-              {pairs.length} team{pairs.length !== 1 ? 's' : ''}
+            <div className="flex shrink-0 items-center gap-2 self-start rounded-lg bg-primary-50 px-3 py-2 text-sm font-semibold text-primary-900">
+              <Trophy size={18} aria-hidden="true" />
+              {publicTeamCount} team{publicTeamCount !== 1 ? 's' : ''}
             </div>
           </div>
-        </section>
+        </header>
 
-        <RegistrationBanner tournament={targetTournament} variant="compact" />
+        <RegistrationBanner tournament={bannerTarget} variant="compact" />
 
-        {targetOptions.length > 1 && (
-          <Card>
-            <Select
-              label="Category"
-              aria-label="Category"
-              value={targetTournamentId}
-              onChange={(event) => {
-                setSelectedTournamentId(event.target.value);
-                setPairId('');
-                setCheckInSearch('');
-                setErrors({});
-                setMessage(null);
-                setLastSubmission(null);
-              }}
-              options={targetOptions}
-            />
-          </Card>
+        <div role="group" aria-label="Choose what to do" className="grid grid-cols-2 gap-1 rounded-lg bg-slate-200/70 p-1">
+          {([
+            ['register', 'Register', UserPlus],
+            ['check_in', 'Check in', ClipboardCheck],
+          ] as const).map(([value, label, Icon]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={mode === value}
+              onClick={() => switchMode(value)}
+              className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-md text-base font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 motion-reduce:transition-none ${
+                mode === value ? 'bg-white text-primary-800 shadow-sm' : 'text-slate-600 hover:bg-white/60'
+              }`}
+            >
+              <Icon size={18} aria-hidden="true" /> {label}
+            </button>
+          ))}
+        </div>
+
+        {message && message.type === 'error' && (
+          <div role="alert" className={`flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-800 ${FADE_IN}`}>
+            <AlertCircle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+            <span>{message.text}</span>
+          </div>
         )}
-
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div className="rounded-lg border border-white/70 bg-white/70 p-4 shadow-sm shadow-slate-950/5 backdrop-blur dark:border-slate-800 dark:bg-slate-900/70">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
-              <Trophy size={14} /> Teams
-            </div>
-            <p className="mt-2 text-2xl font-black text-slate-950 dark:text-slate-100">{pairs.length}</p>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{checkedInPairs} checked in</p>
-          </div>
-          <div className="rounded-lg border border-white/70 bg-white/70 p-4 shadow-sm shadow-slate-950/5 backdrop-blur dark:border-slate-800 dark:bg-slate-900/70">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
-              <Clock3 size={14} /> Requests
-            </div>
-            <p className="mt-2 text-2xl font-black text-slate-950 dark:text-slate-100">{localPendingRequests.length}</p>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">pending from this device</p>
-          </div>
-          <div className="rounded-lg border border-white/70 bg-white/70 p-4 shadow-sm shadow-slate-950/5 backdrop-blur dark:border-slate-800 dark:bg-slate-900/70">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
-              <ShieldCheck size={14} /> Status
-            </div>
-            <p className="mt-2 text-sm font-bold text-slate-950 dark:text-slate-100">{registrationOpen ? 'Open for registration' : registrationWindow?.phase === 'before_open' ? 'Opens later' : 'Registration closed'}</p>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{targetTournament.status.replace('_', ' ')}</p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2 rounded-lg border border-white/70 bg-white/65 p-1 shadow-sm shadow-slate-950/5 backdrop-blur dark:border-slate-800 dark:bg-slate-900/70">
-          <Button
-            type="button"
-            variant={mode === 'register' ? 'primary' : 'ghost'}
-            onClick={() => {
-              setMode('register');
-              setErrors({});
-              setMessage(null);
-              setLastSubmission(null);
-            }}
-            className="w-full"
-          >
-            <UserPlus size={16} /> Register
-          </Button>
-          <Button
-            type="button"
-            variant={mode === 'check_in' ? 'primary' : 'ghost'}
-            onClick={() => {
-              setMode('check_in');
-              setErrors({});
-              setMessage(null);
-              setLastSubmission(null);
-            }}
-            className="w-full"
-          >
-            <ClipboardCheck size={16} /> Check in
-          </Button>
-        </div>
-
-        {message && (
-          <div
-            role="status"
-            className={`flex items-start gap-3 rounded-lg border p-4 text-sm font-medium ${
-              message.type === 'success'
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200'
-                : 'border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950/60 dark:text-red-200'
-            }`}
-          >
-            {message.type === 'success' ? <CheckCircle2 size={18} /> : <AlertCircle size={18} />}
+        {message && message.type === 'success' && mode === 'check_in' && (
+          <div role="status" className={`flex items-start gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm font-medium text-emerald-800 ${FADE_IN}`}>
+            <CheckCircle2 size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
             <span>{message.text}</span>
           </div>
         )}
 
-        {lastSubmission && (
-          <div className="rounded-lg border border-primary-200 bg-primary-50/75 p-4 shadow-sm shadow-primary-900/5 backdrop-blur dark:border-primary-900/60 dark:bg-primary-950/30">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        {confirmation && confirmation.type === mode ? renderConfirmation(confirmation) : mode === 'register' && !registrationOpen ? (
+          <section className={`${SURFACE} p-5`}>
+            <div role="status" className="flex items-start gap-3 text-sm text-slate-700">
+              <Lock size={18} className="mt-0.5 shrink-0 text-slate-400" aria-hidden="true" />
               <div>
-                <div className="flex items-center gap-2 text-sm font-bold text-primary-800 dark:text-primary-200">
-                  <ShieldCheck size={17} />
-                  {lastSubmission.type === 'register' ? 'Registration received' : 'Check-in request received'}
-                </div>
-                <p className="mt-1 text-sm text-primary-800/80 dark:text-primary-200/80">
-                  {lastSubmission.teamName} · Reference {requestReference(lastSubmission.id)}
-                </p>
-                {lastSubmission.type === 'register' && lastSubmission.paymentStatus && (
-                  <p className="mt-1 text-sm text-primary-800/80 dark:text-primary-200/80">
-                    Payment: {lastSubmission.paymentStatus === 'paid'
-                      ? 'you reported that you have paid. The organizer will confirm.'
-                      : 'not paid yet. Please pay the registration fee as instructed by the organizer.'}
-                  </p>
-                )}
-              </div>
-              <Badge variant="info">{lastSubmission.type === 'register' ? 'Awaiting confirmation' : 'Awaiting organizer approval'}</Badge>
-            </div>
-          </div>
-        )}
-
-        {mode === 'register' && !registrationOpen ? (
-          <Card>
-            <div role="status" className="flex items-start gap-3 py-2 text-sm text-slate-700 dark:text-slate-200">
-              <Lock size={18} className="mt-0.5 shrink-0 text-slate-400" />
-              <div>
-                <p className="font-bold text-slate-950 dark:text-slate-100">Team registration is not available</p>
+                <p className="font-bold text-slate-950">Team registration is not available</p>
                 <p className="mt-1">{registrationClosedMessage || 'Registration is closed.'} You can still request a check-in for a registered team.</p>
               </div>
             </div>
-          </Card>
+          </section>
         ) : mode === 'register' ? (
-          <Card>
-            <CardHeader
-              title="Team Registration"
-              subtitle="Enter your details below. The organizer confirms your place in the tournament."
-            />
-            <form className="space-y-4" noValidate onSubmit={handleRegistrationSubmit}>
-              <div className={fieldClassName()}>
-                <Input
-                  label="Player 1"
-                  aria-label="Player 1"
-                  value={player1Name}
-                  onChange={(event) => setPlayer1Name(event.target.value)}
-                  error={errors.player1Name}
-                  autoComplete="name"
-                  required
-                />
-                <Input
-                  label="Player 2"
-                  aria-label="Player 2"
-                  value={player2Name}
-                  onChange={(event) => setPlayer2Name(event.target.value)}
-                  error={errors.player2Name}
-                  required
-                />
-              </div>
-              <div className={fieldClassName()}>
-                <Input
-                  label="WhatsApp number"
-                  aria-label="WhatsApp number"
-                  type="tel"
-                  inputMode="tel"
-                  autoComplete="tel"
-                  value={whatsapp}
-                  onChange={(event) => setWhatsapp(event.target.value)}
-                  error={errors.whatsapp}
-                  placeholder="070 123 45 67"
-                  required
-                />
-                <Input
-                  label="Email"
-                  aria-label="Email"
-                  type="email"
-                  autoComplete="email"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  error={errors.email}
-                  required
-                />
-              </div>
-              <fieldset className="space-y-2">
-                <legend className="text-sm font-semibold text-slate-700 dark:text-slate-300">
-                  Have you paid the registration fee? <span className="text-red-500">*</span>
-                </legend>
-                <div className="flex gap-6">
-                  {([['paid', 'Yes'], ['unpaid', 'No']] as const).map(([value, label]) => (
-                    <label key={value} className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-800 dark:text-slate-200">
-                      <input
-                        type="radio"
-                        name="paymentStatus"
-                        value={value}
-                        checked={paymentStatus === value}
-                        onChange={() => setPaymentStatus(value)}
-                        className="h-4 w-4 accent-primary-600"
-                      />
-                      {label}
-                    </label>
-                  ))}
-                </div>
-                {errors.paymentStatus && <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">{errors.paymentStatus}</p>}
-              </fieldset>
-              <Button type="submit" disabled={!registrationOpen} loading={isSubmitting}>
-                <Send size={16} /> Submit Registration
-              </Button>
-            </form>
-          </Card>
-        ) : (
-          <Card>
-            <CardHeader
-              title="Check-In Request"
-              subtitle="The organizer will confirm arrival before the team is marked checked in."
-            />
-            <form className="space-y-4" onSubmit={handleCheckInSubmit}>
-              <div className="relative">
-                <Input
-                  label="Find team"
-                  aria-label="Find team"
-                  value={checkInSearch}
-                  onChange={(event) => {
-                    setCheckInSearch(event.target.value);
-                    setPairId('');
-                    setErrors((prev) => {
-                      const { pairId: _, ...rest } = prev;
-                      return rest;
-                    });
-                  }}
-                  placeholder="Search by team name"
-                  className="pl-10"
-                  disabled={pairs.length === 0}
-                />
-                <Search size={16} className="pointer-events-none absolute left-3.5 top-10 text-slate-400 dark:text-slate-500" />
-              </div>
-              <Select
-                label="Team"
-                aria-label="Team"
-                value={pairId}
-                onChange={(event) => setPairId(event.target.value)}
-                error={errors.pairId}
-                options={[
-                  { value: '', label: pairs.length === 0 ? 'No registered teams yet' : filteredPairs.length === 0 ? 'No matching teams' : 'Choose team' },
-                  ...filteredPairs.map((pair) => ({
-                    value: pair.id,
-                    label: pair.checkedIn ? `${pair.teamName} (checked in)` : pair.teamName,
-                  })),
-                ]}
-                disabled={pairs.length === 0}
-              />
-              {selectedPair && (
-                <div className={`rounded-lg border p-3 text-sm ${
-                  selectedPair.checkedIn
-                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200'
-                    : selectedPairPendingCheckIn
-                      ? 'border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200'
-                      : 'border-white/70 bg-white/62 text-slate-700 dark:border-slate-800 dark:bg-slate-950/30 dark:text-slate-200'
-                }`}>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-bold">{selectedPair.teamName}</span>
-                    {selectedPair.checkedIn ? (
-                      <Badge variant="success">Already checked in</Badge>
-                    ) : selectedPairPendingCheckIn ? (
-                      <Badge variant="info">Request pending</Badge>
-                    ) : (
-                      <Badge variant="warning">Needs organizer approval</Badge>
-                    )}
+          <form noValidate onSubmit={handleRegistrationSubmit} className={`flex flex-col gap-4 ${FADE_IN}`} aria-label="Team registration">
+            <section className={`${SURFACE} p-4 sm:p-5`}>
+              <h2 className="text-lg font-bold text-slate-950">Team registration</h2>
+              <p className="mt-1 text-sm text-slate-600">
+                Enter both partners. We need a WhatsApp number and an email for each of you.
+              </p>
+              <div className="mt-4">
+                {openCategories.length === 1 ? (
+                  <div>
+                    <p className="text-sm font-semibold text-slate-800">Category</p>
+                    <p
+                      id="reg-category"
+                      tabIndex={-1}
+                      className="mt-1.5 flex min-h-12 items-center gap-2 rounded-lg border border-primary-200 bg-primary-50 px-3.5 text-base font-semibold text-primary-900"
+                    >
+                      <Users size={18} aria-hidden="true" /> {tournamentCategoryLabel(openCategories[0])}
+                    </p>
                   </div>
-                </div>
-              )}
-              <div className={fieldClassName()}>
-                <Input
-                  label="Captain name"
-                  aria-label="Captain name"
-                  value={checkInCaptainName}
-                  onChange={(event) => setCheckInCaptainName(event.target.value)}
-                  error={errors.checkInCaptainName}
-                  required
-                />
-                <Input
-                  label="Captain email"
-                  aria-label="Captain email"
-                  type="email"
-                  value={checkInCaptainEmail}
-                  onChange={(event) => setCheckInCaptainEmail(event.target.value)}
-                  error={errors.checkInCaptainEmail}
-                />
+                ) : (
+                  <SelectField
+                    id="reg-category"
+                    label="Category"
+                    required
+                    value={registerTarget?.id || ''}
+                    onChange={(value) => { setRegisterCategoryId(value); setMessage(null); }}
+                    options={categoryOptions}
+                    error={submitAttempted ? categoryError : undefined}
+                    hint="Only categories that are open for registration are listed."
+                  />
+                )}
               </div>
-              <Input aria-label="Captain phone" label="Captain phone" value={checkInCaptainPhone} onChange={(event) => setCheckInCaptainPhone(event.target.value)} />
-              <div className="space-y-1.5">
-                <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">Note</label>
-                <textarea
-                  value={checkInNote}
-                  onChange={(event) => setCheckInNote(event.target.value)}
-                  rows={3}
-                  className="w-full rounded-lg border border-white/70 bg-white/72 px-3.5 py-2.5 text-sm text-slate-950 shadow-sm shadow-slate-950/5 outline-none backdrop-blur transition-all duration-150 placeholder:text-slate-400 hover:border-primary-200 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:border-slate-700/70 dark:bg-slate-950/72 dark:text-slate-100 dark:placeholder:text-slate-500 dark:hover:border-primary-700 dark:focus:ring-primary-900/40"
-                />
-              </div>
-              <Button type="submit" disabled={pairs.length === 0 || !pairId || selectedPair?.checkedIn || selectedPairPendingCheckIn} loading={isSubmitting}>
-                <Send size={16} /> Submit Check-In
+            </section>
+
+            <div className="grid gap-4 md:grid-cols-2">
+              {renderPartner(1)}
+              {renderPartner(2)}
+            </div>
+
+            <p className="flex items-start gap-2 rounded-lg bg-primary-50 px-4 py-3 text-sm text-primary-900">
+              <ShieldCheck size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+              We'll send tournament updates on WhatsApp and email. Your details are only visible to the organizers.
+            </p>
+
+            <section className={`${SURFACE} p-4 sm:p-5`}>
+              <SegmentedChoice<PaymentStatus>
+                legend="Have you paid the registration fee?"
+                name="paymentStatus"
+                required
+                value={paymentStatus}
+                onChange={setPaymentStatus}
+                options={[{ value: 'paid', label: 'Yes' }, { value: 'unpaid', label: 'No' }]}
+                error={submitAttempted && !paymentStatus ? 'Please answer this question' : undefined}
+                hint="The organizer confirms payment. You can answer No and pay later."
+              />
+            </section>
+
+            <div className="sticky bottom-0 z-10 -mx-4 border-t border-slate-200 bg-white px-4 py-3 sm:static sm:mx-0 sm:rounded-lg sm:border sm:p-4">
+              <Button type="submit" size="lg" className="w-full" loading={isSubmitting} disabled={!registrationOpen}>
+                <Send size={18} /> Submit Registration
               </Button>
-            </form>
-          </Card>
+            </div>
+          </form>
+        ) : (
+          <form className={`${SURFACE} flex flex-col gap-4 p-4 sm:p-5 ${FADE_IN}`} noValidate onSubmit={handleCheckInSubmit} aria-label="Check-in request">
+            <div>
+              <h2 className="text-lg font-bold text-slate-950">Check-in request</h2>
+              <p className="mt-1 text-sm text-slate-600">The organizer will confirm arrival before the team is marked checked in.</p>
+            </div>
+            {allCategories.length > 1 && (
+              <SelectField
+                label="Category"
+                value={checkInTarget?.id || ''}
+                onChange={(value) => {
+                  setCheckInCategoryId(value);
+                  setPairId('');
+                  setCheckInSearch('');
+                  setCheckInErrors({});
+                  setMessage(null);
+                }}
+                options={allCategories.map((category) => ({
+                  value: category.id,
+                  label: tournamentCategoryLabel(category),
+                }))}
+              />
+            )}
+            <TextField
+              label="Find team"
+              value={checkInSearch}
+              onChange={(value) => {
+                setCheckInSearch(value);
+                setPairId('');
+                setCheckInErrors((prev) => {
+                  const { pairId: _, ...rest } = prev;
+                  return rest;
+                });
+              }}
+              placeholder="Search by team name"
+              icon={<Search size={18} />}
+              disabled={pairs.length === 0}
+            />
+            <SelectField
+              label="Team"
+              value={pairId}
+              onChange={setPairId}
+              error={checkInErrors.pairId}
+              disabled={pairs.length === 0}
+              options={[
+                { value: '', label: pairs.length === 0 ? 'No registered teams yet' : filteredPairs.length === 0 ? 'No matching teams' : 'Choose team' },
+                ...filteredPairs.map((pair) => ({
+                  value: pair.id,
+                  label: pair.checkedIn ? `${pair.teamName} (checked in)` : pair.teamName,
+                })),
+              ]}
+            />
+            {selectedPair && (
+              <div className={`rounded-lg border p-3 text-sm ${
+                selectedPair.checkedIn
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                  : selectedPairPendingCheckIn
+                    ? 'border-sky-200 bg-sky-50 text-sky-800'
+                    : 'border-slate-200 bg-slate-50 text-slate-700'
+              }`}>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-bold">{selectedPair.teamName}</span>
+                  {selectedPair.checkedIn ? (
+                    <Badge variant="success">Already checked in</Badge>
+                  ) : selectedPairPendingCheckIn ? (
+                    <Badge variant="info">Request pending</Badge>
+                  ) : (
+                    <Badge variant="warning">Needs organizer approval</Badge>
+                  )}
+                </div>
+              </div>
+            )}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <TextField
+                label="Captain name"
+                required
+                value={checkInCaptainName}
+                onChange={setCheckInCaptainName}
+                error={checkInErrors.checkInCaptainName}
+                icon={<User size={18} />}
+              />
+              <TextField
+                label="Captain email"
+                type="email"
+                inputMode="email"
+                value={checkInCaptainEmail}
+                onChange={setCheckInCaptainEmail}
+                error={checkInErrors.checkInCaptainEmail}
+                icon={<Mail size={18} />}
+              />
+            </div>
+            <TextField
+              label="Captain phone"
+              type="tel"
+              inputMode="tel"
+              value={checkInCaptainPhone}
+              onChange={setCheckInCaptainPhone}
+              icon={<MessageCircle size={18} />}
+            />
+            <div className="space-y-1.5">
+              <label htmlFor="check-in-note" className="block text-sm font-semibold text-slate-800">Note</label>
+              <textarea
+                id="check-in-note"
+                value={checkInNote}
+                onChange={(event) => setCheckInNote(event.target.value)}
+                rows={3}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-3 text-base text-slate-950 outline-none transition-colors duration-150 placeholder:text-slate-400 hover:border-primary-400 focus:border-primary-600 focus:ring-2 focus:ring-primary-200 motion-reduce:transition-none"
+              />
+            </div>
+            <Button
+              type="submit"
+              size="lg"
+              className="w-full sm:w-auto"
+              disabled={pairs.length === 0 || !pairId || selectedPair?.checkedIn || selectedPairPendingCheckIn}
+              loading={isSubmitting}
+            >
+              <Send size={18} /> Submit Check-In
+            </Button>
+          </form>
+        )}
+
+        {localPendingRequests.length > 0 && (
+          <p className="flex items-center gap-2 text-sm text-slate-600">
+            <Clock3 size={15} aria-hidden="true" />
+            {localPendingRequests.length} request{localPendingRequests.length === 1 ? '' : 's'} pending from this device
+          </p>
         )}
       </main>
     </div>

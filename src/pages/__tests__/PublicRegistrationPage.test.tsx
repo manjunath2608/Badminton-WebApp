@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PublicRegistrationPage } from '../PublicRegistrationPage';
@@ -99,70 +99,143 @@ describe('PublicRegistrationPage', () => {
     localStorage.clear();
   });
 
-  function fillRegistration(overrides: { whatsapp?: string; email?: string; paid?: 'Yes' | 'No' | null } = {}) {
-    fireEvent.change(screen.getByLabelText('Player 1'), { target: { value: 'Alice' } });
-    fireEvent.change(screen.getByLabelText('Player 2'), { target: { value: 'Bob' } });
-    fireEvent.change(screen.getByLabelText(/WhatsApp number/i), { target: { value: overrides.whatsapp ?? '070 123 45 67' } });
-    fireEvent.change(screen.getByLabelText(/^Email/i), { target: { value: overrides.email ?? 'Alice@Example.com' } });
-    if (overrides.paid !== null) fireEvent.click(screen.getByLabelText(overrides.paid ?? 'No'));
+  interface Fill {
+    p1Name?: string; p1Phone?: string; p1Email?: string;
+    p2Name?: string; p2Phone?: string; p2Email?: string;
+    paid?: 'Yes' | 'No' | null;
   }
 
-  it('only shows the simplified registration fields', () => {
+  function fillRegistration(o: Fill = {}) {
+    const set = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    set('Player 1 name', o.p1Name ?? 'Alice');
+    set('Player 1 WhatsApp number', o.p1Phone ?? '070 123 45 67');
+    set('Player 1 email', o.p1Email ?? 'Alice@Example.com');
+    set('Player 2 name', o.p2Name ?? 'Bob');
+    set('Player 2 WhatsApp number', o.p2Phone ?? '072 987 65 43');
+    set('Player 2 email', o.p2Email ?? 'bob@example.com');
+    if (o.paid !== null) fireEvent.click(screen.getByLabelText(o.paid ?? 'No'));
+  }
+
+  const submit = () => fireEvent.click(screen.getByRole('button', { name: /Submit Registration/i }));
+
+  it('asks for name, WhatsApp number and email for BOTH players, plus the payment answer', () => {
     renderPublicRegistrationPage();
 
-    ['Player 1', 'Player 2', /WhatsApp number/i, /^Email/i].forEach((label) => {
-      expect(screen.getByLabelText(label)).toBeTruthy();
+    [1, 2].forEach((n) => {
+      ['name', 'WhatsApp number', 'email'].forEach((field) => {
+        const input = screen.getByLabelText(`Player ${n} ${field}`);
+        expect(input).toBeTruthy();
+        expect(input.getAttribute('aria-required')).toBe('true');
+      });
     });
+    expect(screen.getByText(/We'll send tournament updates on WhatsApp and email/i)).toBeTruthy();
     expect(screen.getByText(/Have you paid the registration fee/i)).toBeTruthy();
     expect((screen.getByLabelText('Yes') as HTMLInputElement).checked).toBe(false);
     expect((screen.getByLabelText('No') as HTMLInputElement).checked).toBe(false);
-    ['Team name', 'Captain name', 'Captain email', 'Captain phone', 'Player 1 phone', 'Player 2 email', 'Skill level', 'Note'].forEach((label) => {
+    ['Team name', 'Captain name', 'Skill level', 'Note'].forEach((label) => {
       expect(screen.queryByLabelText(label)).toBeNull();
     });
   });
 
-  it('submits a team registration request without adding a pair', async () => {
+  it('formats the WhatsApp number while typing and shows what will be saved', () => {
+    renderPublicRegistrationPage();
+    const phone = screen.getByLabelText('Player 1 WhatsApp number') as HTMLInputElement;
+    fireEvent.change(phone, { target: { value: '0701234567' } });
+    expect(phone.value).toBe('070 123 45 67');
+    expect(screen.getByText('We will save this as +46 70 123 45 67')).toBeTruthy();
+    fireEvent.change(phone, { target: { value: '+46701234567' } });
+    expect(phone.value).toBe('+46 70 123 45 67');
+  });
+
+  it('submits a team registration request with both partners\' contacts, without adding a pair', async () => {
     renderPublicRegistrationPage();
 
     fillRegistration({ paid: 'Yes' });
-    fireEvent.click(screen.getByRole('button', { name: /Submit Registration/i }));
+    submit();
 
-    await waitFor(() => {
-      expect(screen.getByText(/Registration received\. You will appear in the tournament once confirmed/i)).toBeTruthy();
-    });
-    expect(screen.getAllByText(/Reference REQUEST-/i).length).toBeGreaterThan(0);
-    expect(screen.getByText(/you reported that you have paid/i)).toBeTruthy();
+    const confirmation = await screen.findByTestId('registration-confirmation');
+    expect(confirmation.textContent).toMatch(/Registration received/);
+    expect(confirmation.textContent).toMatch(/REQUEST-/);
+    expect(confirmation.textContent).toMatch(/Spring Cup/);
+    expect(confirmation.textContent).toMatch(/Alice \/ Bob/);
+    expect(confirmation.textContent).toMatch(/\+46 70 123 45 67/);
+    expect(confirmation.textContent).toMatch(/\+46 72 987 65 43/);
+    expect(confirmation.textContent).toMatch(/bob@example\.com/);
+    expect(confirmation.textContent).toMatch(/you reported that you have paid/i);
+    expect(confirmation.textContent).toMatch(/What happens next/);
 
     expect(mocks.set).toHaveBeenCalledWith({ path: 'registrationRequests/tournament-1/request-1' }, expect.objectContaining({
       type: 'team_registration',
       status: 'pending',
       teamName: 'Alice / Bob',
+      player1: { name: 'Alice', phone: '+46701234567', email: 'alice@example.com' },
+      player2: { name: 'Bob', phone: '+46729876543', email: 'bob@example.com' },
       requester: { name: 'Alice', email: 'alice@example.com', phone: '+46701234567' },
       paymentStatus: 'paid',
     }));
     expect(usePairStore.getState().pairs).toEqual({});
+
+    // The form comes back empty for another team.
+    fireEvent.click(screen.getByRole('button', { name: /Register another team/i }));
+    expect((screen.getByLabelText('Player 1 name') as HTMLInputElement).value).toBe('');
   });
 
-  it('shows inline errors for a landline, a bad email and a missing payment answer', async () => {
+  it('shows inline, accessible errors for a landline, a bad email and a missing payment answer', async () => {
     renderPublicRegistrationPage();
 
-    fillRegistration({ whatsapp: '08 123 456 78', email: 'nope', paid: null });
-    fireEvent.click(screen.getByRole('button', { name: /Submit Registration/i }));
+    fillRegistration({ p1Phone: '08 123 456 78', p2Email: 'nope', paid: null });
+    submit();
 
     expect(await screen.findByText(/looks like a landline/i)).toBeTruthy();
     expect(screen.getByText(/Enter a valid email address/i)).toBeTruthy();
     expect(screen.getByText('Please answer this question')).toBeTruthy();
+    const phone = screen.getByLabelText('Player 1 WhatsApp number');
+    expect(phone.getAttribute('aria-invalid')).toBe('true');
+    const describedBy = phone.getAttribute('aria-describedby') || '';
+    expect(describedBy.split(' ').some((id) => document.getElementById(id)?.textContent?.includes('landline'))).toBe(true);
     expect(mocks.set).not.toHaveBeenCalled();
   });
 
-  it('requires both mandatory contact fields', async () => {
+  it('requires every mandatory contact field of both players', async () => {
     renderPublicRegistrationPage();
 
-    fillRegistration({ whatsapp: '', email: '', paid: 'No' });
-    fireEvent.click(screen.getByRole('button', { name: /Submit Registration/i }));
+    submit();
 
-    expect(await screen.findByText('WhatsApp number is required')).toBeTruthy();
-    expect(screen.getByText('Email is required')).toBeTruthy();
+    expect(await screen.findAllByText('WhatsApp number is required')).toHaveLength(2);
+    expect(screen.getAllByText('Email is required')).toHaveLength(2);
+    expect(screen.getByText('Player 1 name is required')).toBeTruthy();
+    expect(screen.getByText('Player 2 name is required')).toBeTruthy();
+    expect(mocks.set).not.toHaveBeenCalled();
+  });
+
+  it('blocks identical partners: same name, same number and same email each get a friendly error', async () => {
+    renderPublicRegistrationPage();
+
+    fillRegistration({ p2Name: ' alice ', p2Phone: '+46701234567', p2Email: 'ALICE@example.com', paid: 'No' });
+    submit();
+
+    expect(await screen.findByText('Player 2 must be a different player')).toBeTruthy();
+    expect(screen.getByText('Use a different WhatsApp number than Player 1')).toBeTruthy();
+    expect(screen.getByText('Use a different email address than Player 1')).toBeTruthy();
+    expect(mocks.set).not.toHaveBeenCalled();
+  });
+
+  it('shows the store\'s duplicate-contact message when a contact is already registered in this category', async () => {
+    useRegistrationRequestStore.setState({
+      requests: {
+        old: {
+          id: 'old', tournamentId: 'tournament-1', type: 'team_registration', status: 'pending', teamName: 'Cy / Di',
+          player1: { name: 'Cy', phone: '+46701234567', email: 'cy@example.com' },
+          player2: { name: 'Di', phone: '+46730000000', email: 'di@example.com' },
+          requester: { name: 'Cy', phone: '+46701234567', email: 'cy@example.com' },
+          createdAt: '', updatedAt: '',
+        },
+      },
+    });
+    renderPublicRegistrationPage();
+    fillRegistration({ p1Name: 'Eve', p1Phone: '073 111 22 33', p1Email: 'eve@example.com', p2Phone: '070 123 45 67', paid: 'No' });
+    submit();
+    expect(await screen.findByText('This WhatsApp number is already registered in this category.')).toBeTruthy();
     expect(mocks.set).not.toHaveBeenCalled();
   });
 
@@ -178,7 +251,7 @@ describe('PublicRegistrationPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /Submit Check-In/i }));
 
     await waitFor(() => {
-      expect(screen.getByText(/Check-in request submitted/i)).toBeTruthy();
+      expect(screen.getAllByText(/Check-in request/i).length).toBeGreaterThan(0);
     });
 
     expect(mocks.set).toHaveBeenCalledWith({ path: 'registrationRequests/tournament-1/request-1' }, expect.objectContaining({
@@ -235,24 +308,67 @@ describe('PublicRegistrationPage', () => {
       );
     }
 
-    function fillAndSubmit() {
-      fillRegistration();
-      fireEvent.click(screen.getByRole('button', { name: /Submit Registration/i }));
-    }
-
-    it('files the request under the category the registrant chose', async () => {
+    it('lists exactly the open setup categories, requires a deliberate choice, and files the request under it', async () => {
       renderMultiCategory({ registrationDeadlineAt: '2099-01-01T10:00:00.000Z' });
       const select = screen.getByLabelText('Category') as HTMLSelectElement;
       const labels = Array.from(select.options).map((option) => option.text);
-      expect(labels).toEqual(["Men's Doubles Intermediate", 'Mixed Doubles Beginner']);
+      expect(labels).toEqual(['Choose a category', "Men's Doubles Intermediate", 'Mixed Doubles Beginner']);
+      expect(select.value).toBe('');
+
+      // No category chosen: blocked with an error.
+      fillRegistration();
+      submit();
+      expect(await screen.findByText('Please choose a category')).toBeTruthy();
+      expect(mocks.set).not.toHaveBeenCalled();
 
       fireEvent.change(select, { target: { value: 'child-xd' } });
-      fillAndSubmit();
+      submit();
 
-      await waitFor(() => expect(screen.getByText(/Registration received\./i)).toBeTruthy());
+      const confirmation = await screen.findByTestId('registration-confirmation');
+      expect(confirmation.textContent).toMatch(/Mixed Doubles Beginner/);
       expect(mocks.set).toHaveBeenCalledWith(
         { path: 'registrationRequests/child-xd/request-1' },
         expect.objectContaining({ tournamentId: 'child-xd', type: 'team_registration' })
+      );
+    });
+
+    it('leaves out categories that are closed (past registration)', () => {
+      renderMultiCategory({ registrationDeadlineAt: '2099-01-01T10:00:00.000Z' });
+      act(() => {
+        useTournamentStore.setState((state) => ({
+          tournaments: { ...state.tournaments, 'child-md': { ...state.tournaments['child-md'], status: 'group_stage' } },
+        }));
+      });
+      // Only one category is still open: it is pre-selected and shown as fixed text.
+      expect(screen.queryByLabelText('Category')).toBeNull();
+      expect(screen.getByText('Mixed Doubles Beginner')).toBeTruthy();
+      expect(screen.queryByText("Men's Doubles Intermediate")).toBeNull();
+    });
+
+    it('pre-selects the category when the public link is for a single category', async () => {
+      const root = makeTournament({ id: 'root-1', tournyStyleEnabled: true, childTournamentIds: ['child-xd'] });
+      useTournamentStore.setState({
+        tournaments: {
+          'root-1': root,
+          'child-xd': makeTournament({ id: 'child-xd', parentTournamentId: 'root-1', categoryId: 'c-xd', categoryLabel: 'Mixed Doubles Beginner', status: 'setup' }),
+        },
+        activeTournamentId: null,
+      });
+      render(
+        <MemoryRouter initialEntries={['/tournament/child-xd/join']}>
+          <Routes>
+            <Route path="/tournament/:id/join" element={<PublicRegistrationPage />} />
+          </Routes>
+        </MemoryRouter>
+      );
+      expect(screen.queryByLabelText('Category')).toBeNull();
+      expect(screen.getByText('Mixed Doubles Beginner')).toBeTruthy();
+      fillRegistration();
+      submit();
+      await screen.findByTestId('registration-confirmation');
+      expect(mocks.set).toHaveBeenCalledWith(
+        { path: 'registrationRequests/child-xd/request-1' },
+        expect.objectContaining({ tournamentId: 'child-xd' })
       );
     });
 

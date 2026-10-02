@@ -17,6 +17,11 @@ export interface Pair {
   /** True once an organizer has confirmed the payment (paid only). */
   paymentConfirmed?: boolean;
   tournamentId: string;
+  /**
+   * Category the registrant originally asked for, set only when an organizer approved or
+   * moved the team into a different category (audit trail). Organizer-only.
+   */
+  requestedCategoryId?: string;
   isActive: boolean;
   checkedIn?: boolean;
   checkedInAt?: string;

@@ -43,14 +43,12 @@ describe('registrationRequestStore', () => {
 
   const validInput = {
     tournamentId: 'tournament-1',
-    player1: { name: ' Alice  Andersson ' },
-    player2: { name: 'Bob' },
-    whatsapp: '070-123 45 67',
-    email: '  Alice@Example.COM ',
+    player1: { name: ' Alice  Andersson ', whatsapp: '070-123 45 67', email: '  Alice@Example.COM ' },
+    player2: { name: 'Bob', whatsapp: '+46 72 987 65 43', email: 'Bob@Example.com' },
     paymentStatus: 'unpaid' as const,
   };
 
-  it('submits team registration requests without writing to pairs', async () => {
+  it('submits team registration requests without writing to pairs and saves both partners\' contacts normalised', async () => {
     const result = await useRegistrationRequestStore.getState().submitTeamRegistrationRequest(validInput);
 
     expect(result).toEqual({ ok: true, id: 'request-1' });
@@ -61,8 +59,9 @@ describe('registrationRequestStore', () => {
       type: 'team_registration',
       status: 'pending',
       teamName: 'Alice Andersson / Bob',
-      player1: { name: 'Alice Andersson' },
-      player2: { name: 'Bob' },
+      player1: { name: 'Alice Andersson', phone: '+46701234567', email: 'alice@example.com' },
+      player2: { name: 'Bob', phone: '+46729876543', email: 'bob@example.com' },
+      // The registrant is Player 1.
       requester: { name: 'Alice Andersson', email: 'alice@example.com', phone: '+46701234567' },
       paymentStatus: 'unpaid',
     }));
@@ -72,35 +71,74 @@ describe('registrationRequestStore', () => {
   describe('team registration validation', () => {
     const submit = (overrides: Record<string, unknown>) =>
       useRegistrationRequestStore.getState().submitTeamRegistrationRequest({ ...validInput, ...overrides } as typeof validInput);
+    const p1 = (patch: Record<string, string>) => ({ player1: { ...validInput.player1, ...patch } });
+    const p2 = (patch: Record<string, string>) => ({ player2: { ...validInput.player2, ...patch } });
 
     it.each([
-      ['missing player 1', { player1: { name: ' ' } }, 'Player 1 name is required'],
-      ['missing player 2', { player2: { name: '' } }, 'Player 2 name is required'],
-      ['same player twice', { player2: { name: 'alice   andersson' } }, 'Player 2 must be a different player'],
-      ['missing WhatsApp', { whatsapp: '' }, 'WhatsApp number is required'],
-      ['landline number', { whatsapp: '08 123 456 78' }, 'That looks like a landline. WhatsApp needs a Swedish mobile number (07X…)'],
-      ['bad email', { email: 'not-an-email' }, 'Enter a valid email address, e.g. name@example.com'],
-      ['missing email', { email: '' }, 'Email is required'],
+      ['missing player 1 name', p1({ name: ' ' }), 'Player 1 name is required'],
+      ['missing player 2 name', p2({ name: '' }), 'Player 2 name is required'],
+      ['same player twice', p2({ name: 'alice   andersson' }), 'Player 2 must be a different player'],
+      ['missing player 1 WhatsApp', p1({ whatsapp: '' }), 'Player 1: WhatsApp number is required'],
+      ['missing player 2 WhatsApp', p2({ whatsapp: '' }), 'Player 2: WhatsApp number is required'],
+      ['player 1 landline', p1({ whatsapp: '08 123 456 78' }), 'Player 1: That looks like a landline. WhatsApp needs a Swedish mobile number (07X…)'],
+      ['player 2 bad email', p2({ email: 'not-an-email' }), 'Player 2: Enter a valid email address, e.g. name@example.com'],
+      ['missing player 1 email', p1({ email: '' }), 'Player 1: Email is required'],
+      ['missing player 2 email', p2({ email: '' }), 'Player 2: Email is required'],
+      ['partners sharing a number', p2({ whatsapp: '0701234567' }), 'Player 2: Use a different WhatsApp number than Player 1'],
+      ['partners sharing an email', p2({ email: 'ALICE@example.com' }), 'Player 2: Use a different email address than Player 1'],
       ['missing payment answer', { paymentStatus: undefined }, 'Please tell us whether you have paid the registration fee'],
+      ['missing category', { tournamentId: ' ' }, 'Please choose a category'],
     ])('rejects %s without writing', async (_name, overrides, error) => {
       expect(await submit(overrides)).toEqual({ ok: false, error });
       expect(mocks.set).not.toHaveBeenCalled();
     });
 
-    it('rejects a duplicate WhatsApp number or email already pending in the same category', async () => {
+    it('rejects the parent event of a category-style tournament (a category must be chosen)', async () => {
+      useTournamentStore.setState({
+        tournaments: {
+          root: { id: 'root', name: 'Cup', tournyStyleEnabled: true, childTournamentIds: ['c1'], status: 'registration' } as Tournament,
+        },
+      });
+      expect(await submit({ tournamentId: 'root' })).toEqual({ ok: false, error: 'Please choose a category' });
+      expect(mocks.set).not.toHaveBeenCalled();
+      useTournamentStore.setState({ tournaments: {} });
+    });
+
+    it('rejects any of the four contacts already pending in the same category, but allows another category', async () => {
       expect((await submit({})).ok).toBe(true);
       mocks.uuid.mockReturnValue('request-2');
+      const fresh = (n: number) => ({
+        player1: { name: `Carol${n}`, whatsapp: `073 000 00 0${n}`, email: `carol${n}@example.com` },
+        player2: { name: `Dave${n}`, whatsapp: `073 111 11 1${n}`, email: `dave${n}@example.com` },
+      });
 
-      const samePhone = await submit({ player1: { name: 'Carol' }, player2: { name: 'Dave' }, email: 'carol@example.com', whatsapp: '+46 70 123 45 67' });
-      expect(samePhone).toEqual({ ok: false, error: 'This WhatsApp number is already registered in this category.' });
-
-      const sameEmail = await submit({ player1: { name: 'Carol' }, player2: { name: 'Dave' }, whatsapp: '072 999 88 77' });
-      expect(sameEmail).toEqual({ ok: false, error: 'This email address is already registered in this category.' });
+      // Partner 2 of the new team reuses Alice's number / Bob's email: caught on any of the four.
+      expect(await submit({ ...fresh(1), player2: { ...fresh(1).player2, whatsapp: '+46 70 123 45 67' } }))
+        .toEqual({ ok: false, error: 'This WhatsApp number is already registered in this category.' });
+      expect(await submit({ ...fresh(2), player2: { ...fresh(2).player2, whatsapp: '072 987 65 43' } }))
+        .toEqual({ ok: false, error: 'This WhatsApp number is already registered in this category.' });
+      expect(await submit({ ...fresh(3), player1: { ...fresh(3).player1, email: 'bob@example.com' } }))
+        .toEqual({ ok: false, error: 'This email address is already registered in this category.' });
+      expect(await submit({ ...fresh(4), player2: { ...fresh(4).player2, email: 'ALICE@example.com' } }))
+        .toEqual({ ok: false, error: 'This email address is already registered in this category.' });
       expect(mocks.set).toHaveBeenCalledTimes(1);
 
-      // Another category is fine.
-      const otherCategory = await submit({ tournamentId: 'tournament-2', player1: { name: 'Carol' }, player2: { name: 'Dave' } });
+      // The same two people may enter a second category.
+      const otherCategory = await submit({ tournamentId: 'tournament-2' });
       expect(otherCategory.ok).toBe(true);
+    });
+
+    it('checks teams already in the category (organizer clients) for shared contacts', async () => {
+      usePairStore.setState({
+        pairs: {
+          existing: {
+            id: 'existing', teamName: 'Old Team', tournamentId: 'tournament-1', isActive: true, createdAt: '',
+            player1: { id: 'a', name: 'Zed', phone: '+46729876543' }, player2: { id: 'b', name: 'Yan' },
+          },
+        },
+      });
+      expect(await submit({ ...p1({ name: 'Carol', whatsapp: '073 000 00 01', email: 'c@example.com' }) }))
+        .toEqual({ ok: false, error: 'This WhatsApp number is already registered in this category.' });
     });
 
     it('ignores rejected requests when checking duplicates', async () => {
@@ -126,6 +164,8 @@ describe('registrationRequestStore', () => {
       const retried = mocks.set.mock.calls[1][1] as Record<string, unknown>;
       expect(retried.paymentStatus).toBeUndefined();
       expect(retried.note).toBe('Payment reported: paid');
+      // Per-player contacts survive the legacy retry.
+      expect((retried.player2 as { phone: string }).phone).toBe('+46729876543');
       expect(useRegistrationRequestStore.getState().requests['request-1'].type).toBe('team_registration');
     });
 
@@ -199,10 +239,8 @@ describe('registrationRequestStore', () => {
 describe('registrationRequestStore registration window enforcement', () => {
   const input = {
     tournamentId: 'cat-1',
-    player1: { name: 'Alice' },
-    player2: { name: 'Bob' },
-    whatsapp: '0701234567',
-    email: 'alice@example.com',
+    player1: { name: 'Alice', whatsapp: '0701234567', email: 'alice@example.com' },
+    player2: { name: 'Bob', whatsapp: '0729876543', email: 'bob@example.com' },
     paymentStatus: 'unpaid' as const,
   };
 

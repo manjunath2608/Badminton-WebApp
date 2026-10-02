@@ -78,8 +78,8 @@ export function evaluateAutoAccept(request: RegistrationRequest, ctx: AutoAccept
     .filter((pair) => pair.tournamentId === request.tournamentId && pair.isActive !== false);
 
   // Retry-safe: an earlier attempt may have created the team but failed to resolve the request.
-  const created = categoryPairs.find((pair) => pair.id === request.id);
-  if (created) return { action: 'already_added' };
+  // (the id check is global: an organizer may have moved the team to another category since.)
+  if (ctx.pairs[request.id]) return { action: 'already_added' };
   const sameTeam = categoryPairs.find((pair) => pair.teamName.toLowerCase() === request.teamName.toLowerCase());
   if (sameTeam
     && normalizePlayerName(sameTeam.player1.name) === normalizePlayerName(request.player1.name)
@@ -137,38 +137,69 @@ export type AcceptResult =
   | { ok: false; error: string; teamAdded: boolean; created: boolean };
 
 /**
- * Turn a team request into a pair in its own category, then mark the request approved.
+ * Can this request's team be added to the given category? Checks team name, players and
+ * contacts against the active teams there. Returns a friendly message, or null when it fits.
+ */
+export function checkTeamPlacement(
+  request: TeamRegistrationRequest,
+  targetId: string,
+  pairs: Record<string, Pair>
+): string | null {
+  const targetPairs = Object.values(pairs)
+    .filter((pair) => pair.tournamentId === targetId && pair.isActive !== false && pair.id !== request.id);
+  if (targetPairs.some((pair) => pair.teamName.toLowerCase() === request.teamName.toLowerCase())) {
+    return `"${request.teamName}" is already registered in this category`;
+  }
+  if (hasDuplicatePlayerInPairs(targetPairs, request.player1.name) || hasDuplicatePlayerInPairs(targetPairs, request.player2.name)) {
+    return 'One of these players is already registered in this category';
+  }
+  const contacts = teamRequestContacts(request);
+  for (const pair of targetPairs) {
+    const shared = sharedContact(contacts, pairContacts(pair));
+    if (shared) return `${DUPLICATE_CONTACT_MESSAGE[shared]} Matches team "${pair.teamName}".`;
+  }
+  return null;
+}
+
+/**
+ * Turn a team request into a pair, then mark the request approved. The pair goes into
+ * `targetTournamentId` (an organizer may approve into a different category than the one the
+ * registrant picked); the request itself stays under its original category path, and the
+ * original choice is kept on the pair as `requestedCategoryId`.
  * Idempotent: a retry after a failed resolve only finishes resolving.
  */
 export async function acceptTeamRequest(
   request: TeamRegistrationRequest,
   resolvedBy: string,
-  deps: AcceptDeps
+  deps: AcceptDeps,
+  targetTournamentId: string = request.tournamentId
 ): Promise<AcceptResult> {
-  const targetId = request.tournamentId;
-  const targetPairs = Object.values(deps.getPairs())
-    .filter((pair) => pair.tournamentId === targetId && pair.isActive !== false);
-
-  const sameTeam = targetPairs.find((pair) => pair.teamName.toLowerCase() === request.teamName.toLowerCase());
-  const alreadyCreated = targetPairs.some((pair) => pair.id === request.id)
-    || (!!sameTeam
-      && normalizePlayerName(sameTeam.player1.name) === normalizePlayerName(request.player1.name)
-      && normalizePlayerName(sameTeam.player2.name) === normalizePlayerName(request.player2.name));
+  const pairs = deps.getPairs();
+  // The pair id is the request id, so an existing pair means an earlier attempt (possibly since
+  // moved to another category) already created the team.
+  // An identical team (same name and players) entered by hand counts as already added.
+  const sameTeam = Object.values(pairs).find((pair) => (
+    pair.tournamentId === targetTournamentId
+    && pair.isActive !== false
+    && pair.teamName.toLowerCase() === request.teamName.toLowerCase()
+    && normalizePlayerName(pair.player1.name) === normalizePlayerName(request.player1.name)
+    && normalizePlayerName(pair.player2.name) === normalizePlayerName(request.player2.name)
+  ));
+  const alreadyCreated = !!pairs[request.id] || !!sameTeam;
 
   let created = false;
   if (!alreadyCreated) {
-    if (sameTeam) return { ok: false, error: `"${request.teamName}" is already registered`, teamAdded: false, created: false };
-    if (hasDuplicatePlayerInPairs(targetPairs, request.player1.name) || hasDuplicatePlayerInPairs(targetPairs, request.player2.name)) {
-      return { ok: false, error: 'One of these players is already registered', teamAdded: false, created: false };
-    }
+    const conflict = checkTeamPlacement(request, targetTournamentId, pairs);
+    if (conflict) return { ok: false, error: conflict, teamAdded: false, created: false };
     const paymentStatus = requestPaymentStatus(request);
     deps.addPair({
       id: request.id,
       createdAt: request.createdAt,
-      tournamentId: targetId,
+      tournamentId: targetTournamentId,
+      ...(targetTournamentId !== request.tournamentId ? { requestedCategoryId: request.tournamentId } : {}),
       teamName: request.teamName,
-      // Private pairs keep the registrant's contact (WhatsApp/email on player 1) for organizers;
-      // the public snapshot blanks players entirely.
+      // Private pairs keep both partners' contacts for organizers; the public snapshot
+      // blanks players entirely. Legacy requests only carry the registrant's contact (player 1).
       player1: {
         name: request.player1.name,
         phone: request.player1.phone || request.requester.phone,
@@ -185,7 +216,8 @@ export async function acceptTeamRequest(
     created = true;
   }
 
-  const result = await deps.approveRequest(targetId, request.id, resolvedBy);
+  // The request lives under its original category path regardless of where the team went.
+  const result = await deps.approveRequest(request.tournamentId, request.id, resolvedBy);
   if (!result.ok) return { ok: false, error: result.error, teamAdded: created || alreadyCreated, created };
   return { ok: true, created };
 }

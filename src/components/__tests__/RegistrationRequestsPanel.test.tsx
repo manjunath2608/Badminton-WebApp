@@ -125,6 +125,8 @@ describe('RegistrationRequestsPanel', () => {
         'request-1': {
           ...(pendingTeamRequest() as TeamRegistrationRequest),
           requester: { name: 'Alice', email: 'alice@example.com', phone: '+46701234567' },
+          // Legacy request: only the registrant's contact (player 1) was collected.
+          player1: { name: 'Alice' },
           paymentStatus: 'paid',
         },
       },
@@ -132,13 +134,40 @@ describe('RegistrationRequestsPanel', () => {
     renderPanel();
 
     expect(screen.getByText('Reported paid')).toBeTruthy();
-    expect(screen.getByText(/\+46 70 123 45 67 · alice@example.com/)).toBeTruthy();
+    expect(screen.getByText('+46 70 123 45 67')).toBeTruthy();
+    expect(screen.getByText('alice@example.com')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /Approve/i }));
     await waitFor(() => expect(Object.values(usePairStore.getState().pairs)).toHaveLength(1));
     const pair = Object.values(usePairStore.getState().pairs)[0];
     expect(pair).toMatchObject({ id: 'request-1', paymentStatus: 'paid' });
     expect(pair.paymentConfirmed).toBeUndefined();
+  });
+
+  it('shows both players\' WhatsApp and email with one-click links and copy buttons', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    useRegistrationRequestStore.setState({
+      requests: {
+        'request-1': {
+          ...(pendingTeamRequest() as TeamRegistrationRequest),
+          player1: { name: 'Alice', phone: '+46701234567', email: 'alice@example.com' },
+          player2: { name: 'Bob', phone: '+46729876543', email: 'bob@example.com' },
+        },
+      },
+    });
+    renderPanel();
+
+    expect(screen.getByRole('link', { name: 'WhatsApp Alice' }).getAttribute('href')).toBe('https://wa.me/46701234567');
+    expect(screen.getByRole('link', { name: 'WhatsApp Bob' }).getAttribute('href')).toBe('https://wa.me/46729876543');
+    expect(screen.getByRole('link', { name: 'Email Alice' }).getAttribute('href')).toBe('mailto:alice@example.com');
+    expect(screen.getByRole('link', { name: 'Email Bob' }).getAttribute('href')).toBe('mailto:bob@example.com');
+    expect(screen.getByRole('link', { name: 'WhatsApp Bob' }).getAttribute('rel')).toContain('noopener');
+
+    fireEvent.click(screen.getByRole('button', { name: "Copy Bob's WhatsApp number" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('+46729876543'));
+    fireEvent.click(screen.getByRole('button', { name: "Copy Alice's email" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('alice@example.com'));
   });
 
   it('explains why a pending request was not added automatically', () => {
@@ -227,6 +256,57 @@ describe('RegistrationRequestsPanel', () => {
       await waitFor(() => expect(Object.values(usePairStore.getState().pairs)).toHaveLength(1));
       expect(Object.values(usePairStore.getState().pairs)[0]).toMatchObject({ tournamentId: 'cat-xd', teamName: 'Mixed Nuts' });
       expect(mocks.update).toHaveBeenCalledWith({ path: 'registrationRequests/cat-xd/r2' }, expect.objectContaining({ status: 'approved' }));
+    });
+
+    it('lets the admin approve into a different category than the registrant picked and keeps the original choice', async () => {
+      renderCategoryPanel('cat-md');
+      const card = screen.getByText('Smash Bros').closest('div.rounded-lg') as HTMLElement;
+      const select = within(card).getByLabelText('Category for Smash Bros') as HTMLSelectElement;
+      expect(Array.from(select.options).map((option) => option.text)).toEqual([
+        "Men's Doubles Intermediate (requested)",
+        'Mixed Doubles Beginner',
+      ]);
+      fireEvent.change(select, { target: { value: 'cat-xd' } });
+      expect(within(card).getByText(/Registrant asked for Men's Doubles Intermediate/)).toBeTruthy();
+      fireEvent.click(within(card).getByRole('button', { name: /Approve/i }));
+
+      await waitFor(() => expect(Object.values(usePairStore.getState().pairs)).toHaveLength(1));
+      expect(Object.values(usePairStore.getState().pairs)[0]).toMatchObject({
+        tournamentId: 'cat-xd',
+        requestedCategoryId: 'cat-md',
+        teamName: 'Smash Bros',
+      });
+      // The request itself is still resolved at the category it was filed under.
+      expect(mocks.update).toHaveBeenCalledWith({ path: 'registrationRequests/cat-md/r1' }, expect.objectContaining({ status: 'approved' }));
+    });
+
+    it('re-checks duplicates against the chosen category and disables Approve with a reason', () => {
+      usePairStore.getState().addPair({
+        tournamentId: 'cat-xd', teamName: 'Other Team',
+        player1: { name: 'Smash Bros A' }, player2: { name: 'Somebody' },
+      });
+      renderCategoryPanel('cat-md');
+      const card = screen.getByText('Smash Bros').closest('div.rounded-lg') as HTMLElement;
+      fireEvent.change(within(card).getByLabelText('Category for Smash Bros'), { target: { value: 'cat-xd' } });
+
+      expect(within(card).getByText(/Cannot add to Mixed Doubles Beginner: One of these players is already registered/)).toBeTruthy();
+      expect((within(card).getByRole('button', { name: /Approve/i }) as HTMLButtonElement).disabled).toBe(true);
+
+      fireEvent.change(within(card).getByLabelText('Category for Smash Bros'), { target: { value: 'cat-md' } });
+      expect((within(card).getByRole('button', { name: /Approve/i }) as HTMLButtonElement).disabled).toBe(false);
+    });
+
+    it('only offers categories that are still open for registration', () => {
+      useTournamentStore.setState({
+        tournaments: {
+          'cat-md': { id: 'cat-md', status: 'registration' } as never,
+          'cat-xd': { id: 'cat-xd', status: 'group_stage' } as never,
+        },
+      });
+      renderCategoryPanel('cat-md');
+      // Only one open category left: no dropdown is needed.
+      expect(screen.queryByLabelText('Category for Smash Bros')).toBeNull();
+      useTournamentStore.setState({ tournaments: {} });
     });
 
     it('allows the same team name in a different category', async () => {

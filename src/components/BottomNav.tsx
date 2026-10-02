@@ -71,7 +71,7 @@ export function BottomNav() {
       {showMore && (
         <div className="fixed inset-0 z-40 bg-slate-950/10 backdrop-blur-[1px] lg:hidden" onClick={() => setShowMore(false)}>
           <div
-            className="absolute inset-x-3 rounded-lg border border-slate-200 bg-white p-1.5 shadow-2xl shadow-slate-950/15 animate-fadeIn dark:border-slate-700 dark:bg-slate-900 dark:shadow-black/40 sm:left-auto sm:w-72"
+            className="absolute inset-x-3 rounded-xl border border-slate-200 bg-white p-1.5 shadow-2xl shadow-slate-950/15 animate-fadeIn dark:border-slate-700 dark:bg-slate-900 dark:shadow-black/40 sm:left-auto sm:w-72"
             style={{ bottom: 'calc(4.75rem + env(safe-area-inset-bottom, 0px))' }}
             onClick={(event) => event.stopPropagation()}
           >
@@ -130,7 +130,7 @@ export function BottomNav() {
                 }`}>
                   <item.icon size={20} strokeWidth={isActive ? 2.5 : 2} />
                 </span>
-                <span className={`max-w-full truncate text-[10px] leading-tight ${isActive ? 'font-bold' : 'font-semibold'}`}>{item.label}</span>
+                <span className={`max-w-full truncate text-[11px] leading-tight ${isActive ? 'font-bold' : 'font-semibold'}`}>{item.label}</span>
               </button>
             );
           })}

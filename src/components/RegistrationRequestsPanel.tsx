@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CalendarClock, Check, ClipboardCheck, Copy, ExternalLink, Inbox, UserPlus, X } from 'lucide-react';
+import { AlertTriangle, CalendarClock, Check, ClipboardCheck, Copy, ExternalLink, FolderInput, Inbox, UserPlus, X } from 'lucide-react';
 import { useAuth } from './AuthContext';
 import { Badge } from './common/Badge';
 import { Button } from './common/Button';
@@ -16,7 +16,9 @@ import { useTournamentStore } from '../stores/tournamentStore';
 import { formatStockholmDateTime } from '../utils/registrationWindow';
 import type { Pair, RegistrationRequest } from '../types';
 import { formatSkillLevel } from '../utils/formatters';
-import { acceptTeamRequest, claimRequest, evaluateAutoAccept, releaseRequest } from '../utils/registrationAutoAccept';
+import { acceptTeamRequest, checkTeamPlacement, claimRequest, evaluateAutoAccept, releaseRequest } from '../utils/registrationAutoAccept';
+import { isRegistrationStatus } from '../utils/registrationWindow';
+import { PlayerContact } from './TeamContacts';
 import {
   PAYMENT_BADGE_VARIANT,
   PAYMENT_LABELS,
@@ -25,6 +27,7 @@ import {
   visibleRequestNote,
 } from '../utils/payment';
 import { formatSwedishMobile } from '../utils/swedishPhone';
+import { requestIsTeamRegistration } from '../utils/registrationContacts';
 
 export interface RegistrationRequestCategory {
   /** Category tournament id (requests are stored under it). */
@@ -82,6 +85,8 @@ export function RegistrationRequestsPanel({
   const categoryFilter = filterChoice?.forTournament === tournamentId ? filterChoice.value : tournamentId;
   const setCategoryFilter = (value: string) => setFilterChoice({ forTournament: tournamentId, value });
   const [showWindow, setShowWindow] = useState(false);
+  // Category the organizer wants a pending team request approved into (defaults to the registrant's pick).
+  const [targetByRequest, setTargetByRequest] = useState<Record<string, string>>({});
   const categoryKey = categories?.map((category) => category.id).join('|') || '';
   const publicTargetId = publicRegistrationTournamentId || tournamentId;
   const publicRegistrationUrl = useMemo(() => {
@@ -141,8 +146,10 @@ export function RegistrationRequestsPanel({
       setResolvingId(null);
     };
 
-    // Each request belongs to the category tournament it was submitted for.
-    const targetId = request.tournamentId;
+    // Team requests can be approved into another category than the one the registrant picked.
+    const targetId = request.type === 'team_registration'
+      ? (targetByRequest[request.id] || request.tournamentId)
+      : request.tournamentId;
     if (categories && !categoryLabels.has(targetId)) {
       addToast({ type: 'error', message: 'This category no longer exists' });
       finish();
@@ -155,7 +162,7 @@ export function RegistrationRequestsPanel({
         getPairs: () => usePairStore.getState().pairs,
         addPair,
         approveRequest: approveRegistrationRequest,
-      });
+      }, targetId);
       finish();
       if (!result.ok) {
         addToast({
@@ -164,7 +171,12 @@ export function RegistrationRequestsPanel({
         });
         return;
       }
-      addToast({ type: 'success', message: `"${request.teamName}" approved` });
+      addToast({
+        type: 'success',
+        message: targetId !== request.tournamentId
+          ? `"${request.teamName}" approved into ${categoryLabels.get(targetId) || 'the selected category'}`
+          : `"${request.teamName}" approved`,
+      });
       return;
     }
 
@@ -241,7 +253,7 @@ export function RegistrationRequestsPanel({
             type="button"
             aria-expanded={showWindow}
             onClick={() => setShowWindow((open) => !open)}
-            className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-primary-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+            className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-primary-300"
           >
             <CalendarClock size={13} />
             {rootTournament.registrationDeadlineAt
@@ -273,7 +285,7 @@ export function RegistrationRequestsPanel({
                 className={`inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
                   active
                     ? 'border-primary-600 bg-primary-600 text-white'
-                    : 'border-slate-200 bg-white text-slate-700 hover:border-primary-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
+                    : 'border-slate-200 bg-white text-slate-700 hover:border-primary-300'
                 }`}
               >
                 {option.label}
@@ -296,90 +308,129 @@ export function RegistrationRequestsPanel({
         />
       ) : (
         <div className="space-y-3">
-          {requests.map((request) => (
-            <div
-              key={request.id}
-              className="rounded-lg border border-slate-200/80 bg-white/62 p-4 shadow-sm shadow-slate-950/5 dark:border-slate-800 dark:bg-slate-950/30"
-            >
-              <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant={request.type === 'team_registration' ? 'info' : 'success'}>
-                      {request.type === 'team_registration' ? (
-                        <>
-                          <UserPlus size={12} /> Registration
-                        </>
-                      ) : (
-                        <>
-                          <ClipboardCheck size={12} /> Check-in
-                        </>
+          {requests.map((request) => {
+            const isTeam = requestIsTeamRegistration(request);
+            const targetId = isTeam ? (targetByRequest[request.id] || request.tournamentId) : request.tournamentId;
+            const categoryOptions = isTeam && categories
+              ? categories.filter((category) => category.id === request.tournamentId
+                || isRegistrationStatus(tournamentsRecord[category.id]?.status ?? 'setup'))
+              : [];
+            const placementProblem = isTeam && targetId !== request.tournamentId
+              ? checkTeamPlacement(request, targetId, pairsRecord)
+              : null;
+            const decision = isTeam && targetId === request.tournamentId
+              ? evaluateAutoAccept(request, { tournaments: tournamentsRecord, pairs: pairsRecord, requests: requestsRecord })
+              : null;
+            const skipReason = decision && decision.action === 'skip' && decision.code !== 'disabled' ? decision.reason : null;
+            return (
+              <div key={request.id} className="rounded-lg border border-slate-200 bg-white p-4">
+                <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant={isTeam ? 'info' : 'success'}>
+                        {isTeam ? (<><UserPlus size={12} /> Registration</>) : (<><ClipboardCheck size={12} /> Check-in</>)}
+                      </Badge>
+                      {categories && categoryLabels.get(request.tournamentId) && (
+                        <Badge variant="default">{categoryLabels.get(request.tournamentId)}</Badge>
                       )}
-                    </Badge>
-                    {categories && categoryLabels.get(request.tournamentId) && (
-                      <Badge variant="default">{categoryLabels.get(request.tournamentId)}</Badge>
+                      {isTeam && request.skillLevel && (
+                        <Badge variant="warning">{formatSkillLevel(request.skillLevel)}</Badge>
+                      )}
+                      {isTeam && (() => {
+                        const state = requestPaymentState(requestPaymentStatus(request));
+                        return <Badge variant={PAYMENT_BADGE_VARIANT[state]}>{PAYMENT_LABELS[state]}</Badge>;
+                      })()}
+                    </div>
+                    <h3 className="mt-2 text-sm font-bold text-slate-950">{request.teamName}</h3>
+                    {isTeam ? (
+                      <div className="mt-2">
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          <PlayerContact
+                            label="Player 1"
+                            name={request.player1.name}
+                            phone={request.player1.phone || request.requester.phone}
+                            email={request.player1.email || request.requester.email}
+                          />
+                          <PlayerContact
+                            label="Player 2"
+                            name={request.player2.name}
+                            phone={request.player2.phone}
+                            email={request.player2.email}
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <p className="mt-1 text-sm text-slate-600">Captain check-in requested</p>
+                        <p className="mt-1 text-xs text-slate-500">
+                          {request.requester.name} · {requesterLabel(request)}
+                        </p>
+                      </>
                     )}
-                    {request.type === 'team_registration' && request.skillLevel && (
-                      <Badge variant="warning">{formatSkillLevel(request.skillLevel)}</Badge>
-                    )}
-                    {request.type === 'team_registration' && (() => {
-                      const state = requestPaymentState(requestPaymentStatus(request));
-                      return <Badge variant={PAYMENT_BADGE_VARIANT[state]}>{PAYMENT_LABELS[state]}</Badge>;
-                    })()}
-                  </div>
-                  <h3 className="mt-2 text-sm font-bold text-slate-950 dark:text-slate-100">{request.teamName}</h3>
-                  {request.type === 'team_registration' ? (
-                    <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-                      {request.player1.name} & {request.player2.name}
-                    </p>
-                  ) : (
-                    <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-                      Captain check-in requested
-                    </p>
-                  )}
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    {request.requester.name} · {requesterLabel(request)}
-                  </p>
-                  {visibleRequestNote(request) && (
-                    <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600 dark:bg-slate-900 dark:text-slate-300">
-                      {visibleRequestNote(request)}
-                    </p>
-                  )}
-                  {(() => {
-                    if (request.type !== 'team_registration') return null;
-                    const decision = evaluateAutoAccept(request, {
-                      tournaments: tournamentsRecord,
-                      pairs: pairsRecord,
-                      requests: requestsRecord,
-                    });
-                    if (decision.action !== 'skip' || decision.code === 'disabled') return null;
-                    return (
-                      <p role="status" className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-                        Not added automatically: {decision.reason}
+                    {visibleRequestNote(request) && (
+                      <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600">
+                        {visibleRequestNote(request)}
                       </p>
-                    );
-                  })()}
-                </div>
-                <div className="flex shrink-0 flex-wrap gap-2">
-                  <Button
-                    size="sm"
-                    variant="success"
-                    loading={resolvingId === request.id}
-                    onClick={() => approveRequest(request)}
-                  >
-                    <Check size={13} /> Approve
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={resolvingId === request.id}
-                    onClick={() => rejectRequest(request)}
-                  >
-                    <X size={13} /> Reject
-                  </Button>
+                    )}
+                    {isTeam && categoryOptions.length > 1 && (
+                      <div className="mt-3 max-w-sm">
+                        <label htmlFor={`category-${request.id}`} className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                          <FolderInput size={13} /> Approve into category
+                        </label>
+                        <select
+                          id={`category-${request.id}`}
+                          aria-label={`Category for ${request.teamName}`}
+                          value={targetId}
+                          onChange={(event) => setTargetByRequest((prev) => ({ ...prev, [request.id]: event.target.value }))}
+                          className="min-h-10 w-full cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-950 outline-none transition-colors hover:border-primary-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-100"
+                        >
+                          {categoryOptions.map((category) => (
+                            <option key={category.id} value={category.id}>
+                              {category.label}{category.id === request.tournamentId ? ' (requested)' : ''}
+                            </option>
+                          ))}
+                        </select>
+                        {targetId !== request.tournamentId && (
+                          <p className="mt-1 text-xs text-slate-500">
+                            Registrant asked for {categoryLabels.get(request.tournamentId)}. The original choice is kept on the team.
+                          </p>
+                        )}
+                      </div>
+                    )}
+                    {(placementProblem || skipReason) && (
+                      <p role="status" className="mt-2 flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                        <AlertTriangle size={15} className="mt-0.5 shrink-0" />
+                        <span>
+                          {placementProblem
+                            ? `Cannot add to ${categoryLabels.get(targetId) || 'this category'}: ${placementProblem}`
+                            : `Not added automatically: ${skipReason}`}
+                        </span>
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex shrink-0 flex-wrap gap-2">
+                    <Button
+                      size="sm"
+                      variant="success"
+                      loading={resolvingId === request.id}
+                      disabled={!!placementProblem}
+                      onClick={() => approveRequest(request)}
+                    >
+                      <Check size={13} /> Approve
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={resolvingId === request.id}
+                      onClick={() => rejectRequest(request)}
+                    >
+                      <X size={13} /> Reject
+                    </Button>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </Card>

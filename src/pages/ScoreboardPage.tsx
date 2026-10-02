@@ -540,7 +540,7 @@ export function ScoreboardPage() {
     const winner = match.score.winnerId;
     const isDraw = mode === 'result' && !winner && match.status !== 'forfeit';
     const cardTone = mode === 'live'
-      ? 'surface-glass border-red-200 shadow-lg shadow-red-100/40 dark:border-red-800/60 dark:shadow-red-950/20'
+      ? 'surface-glass border-red-300/70 live-ring'
       : 'surface-glass shadow-sm';
     const statusTone = mode === 'live'
       ? 'border-red-200 bg-red-50 text-red-700 dark:border-red-800/60 dark:bg-red-900/25 dark:text-red-300'
@@ -561,7 +561,7 @@ export function ScoreboardPage() {
             <div className={`flex items-center gap-1.5 ${align === 'right' ? 'justify-end' : ''}`}>
               {isFollowing(tid, pairId) && <Star size={13} className="shrink-0 text-amber-500" fill="currentColor" />}
               {mode === 'result' && won && <Trophy size={14} className="shrink-0 text-emerald-600 dark:text-emerald-300" />}
-              <span className={`truncate text-sm font-black ${won ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-900 dark:text-slate-100'}`}>
+              <span className={`truncate text-sm font-black 2xl:text-lg ${won ? 'text-emerald-700 dark:text-emerald-300' : 'text-slate-900 dark:text-slate-100'}`}>
                 {teamName}
               </span>
             </div>
@@ -570,7 +570,7 @@ export function ScoreboardPage() {
             </div>
           </button>
           {score !== undefined && (
-            <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border text-xl font-black tabular-nums ${
+            <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border text-2xl font-black tabular-nums tracking-tight 2xl:h-16 2xl:w-16 2xl:text-4xl ${
               mode === 'live'
                 ? 'border-primary-200 bg-primary-50 text-primary-700 dark:border-primary-800/60 dark:bg-primary-900/25 dark:text-primary-300'
                 : won
@@ -585,11 +585,11 @@ export function ScoreboardPage() {
     };
 
     return (
-      <article className={`overflow-hidden rounded-lg border ${cardTone}`}>
+      <article className={`overflow-hidden rounded-xl border animate-fadeIn ${cardTone}`}>
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3 dark:border-slate-800">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[11px] font-bold ${statusTone}`}>
-              {mode === 'live' && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-500" />}
+              {mode === 'live' && <span className="h-1.5 w-1.5 animate-pulse-live rounded-full bg-red-600" />}
               {mode === 'live' ? 'Live' : mode === 'result' ? (isDraw ? 'Draw' : 'Result') : 'Scheduled'}
             </span>
             {categoryLabel && <span className="truncate text-xs font-bold text-primary-700 dark:text-primary-300">{categoryLabel}</span>}
@@ -654,14 +654,14 @@ export function ScoreboardPage() {
                   </span>
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/84 px-2.5 py-1 text-[10px] font-bold text-slate-600 shadow-sm sm:px-3 sm:py-1.5 sm:text-[11px] dark:border-slate-800 dark:bg-slate-900/84 dark:text-slate-300">
                     <Clock3 size={13} />
-                    {clock.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    <span className="tabular-nums">{clock.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                   </span>
                 </div>
 
                 <p className="mb-1.5 text-[10px] font-black uppercase tracking-[0.18em] text-primary-800 sm:mb-2 sm:text-[11px] dark:text-primary-200">
                   Public tournament board
                 </p>
-                <h1 className="max-w-4xl text-2xl font-black leading-tight tracking-tight text-slate-950 sm:text-4xl dark:text-white">
+                <h1 className="max-w-4xl text-2xl font-black leading-tight tracking-[-0.03em] text-slate-950 sm:text-4xl 2xl:text-5xl dark:text-white">
                   {tournament.name}
                 </h1>
                 <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold text-slate-600 sm:mt-4 dark:text-slate-300">

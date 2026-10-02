@@ -48,17 +48,24 @@ export interface CheckInRegistrationRequest extends BaseRegistrationRequest {
 
 export type RegistrationRequest = TeamRegistrationRequest | CheckInRegistrationRequest;
 
-/**
- * Public team registration. The team name is generated ("Player 1 / Player 2");
- * requester.name = player 1, requester.phone = normalised WhatsApp, requester.email = email.
- */
-export interface TeamRegistrationRequestInput {
-  tournamentId: string;
-  player1: { name: string };
-  player2: { name: string };
+/** One partner as typed on the public form. Every field is mandatory. */
+export interface TeamRegistrationPlayerInput {
+  name: string;
   /** Swedish mobile number as typed; validated and normalised to E.164 by the store. */
   whatsapp: string;
   email: string;
+}
+
+/**
+ * Public team registration. The team name is generated ("Player 1 / Player 2");
+ * requester = Player 1 (name, normalised WhatsApp, email). Both partners' contact
+ * details are mandatory and must differ from each other.
+ */
+export interface TeamRegistrationRequestInput {
+  /** The category tournament the team enters. */
+  tournamentId: string;
+  player1: TeamRegistrationPlayerInput;
+  player2: TeamRegistrationPlayerInput;
   paymentStatus?: PaymentStatus;
 }
 

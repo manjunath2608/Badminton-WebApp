@@ -281,7 +281,7 @@ export function HomePage() {
   const floatingFormCard = 'surface-glass surface-glass-strong relative overflow-hidden rounded-lg';
   const formPanel = 'surface-glass rounded-lg p-4';
   const sectionEyebrow = 'text-[11px] font-semibold uppercase tracking-[0.14em] text-primary-700 dark:text-primary-300';
-  const createInputClass = 'w-full min-w-0 rounded-lg border border-slate-200 bg-white px-4 py-3.5 text-[15px] text-slate-950 shadow-sm shadow-slate-900/5 outline-none transition-all hover:border-primary-200 focus:border-primary-500 focus:ring-2 focus:ring-primary-200 dark:border-slate-700/70 dark:bg-slate-900/72 dark:text-slate-100 dark:hover:border-primary-700 dark:focus:ring-primary-900/40';
+  const createInputClass = 'w-full min-w-0 rounded-lg border border-slate-200 bg-white px-4 py-3.5 text-[15px] text-slate-950 shadow-sm shadow-slate-900/5 outline-none transition-all hover:border-slate-300 focus:border-primary-500 focus:ring-[3px] focus:ring-primary-500/20 dark:border-slate-700/70 dark:bg-slate-900/72 dark:text-slate-100 dark:hover:border-primary-700 dark:focus:ring-primary-900/40';
   const compactInfoPanel = 'surface-glass rounded-lg p-4';
   const pageShellWidth = showCreate ? 'max-w-6xl xl:max-w-[88rem]' : 'max-w-5xl';
   const selectedModeMeta = eventModes.find((option) => option.value === eventMode) ?? eventModes[0];
@@ -952,7 +952,7 @@ export function HomePage() {
               {filtered.length === 0 ? (
                 <EmptyState icon={Search} title="No tournaments found" description="Try adjusting your search or filter criteria." />
               ) : filtered.map((t) => (
-                <Card key={t.id} className="group transition-all hover:-translate-y-0.5 hover:border-primary-300 hover:shadow-xl dark:hover:border-primary-700" padding={false}>
+                <Card key={t.id} className="group surface-interactive" padding={false}>
                   {/* Clickable content and row actions are siblings — nesting buttons
                       inside a role="button" region breaks assistive tech. */}
                   <div className="rounded-lg p-4">
@@ -992,7 +992,7 @@ export function HomePage() {
                             )}
                           </div>
 
-                          <h3 className="mt-2 font-semibold text-slate-900 dark:text-slate-100 break-words sm:truncate">{t.name}</h3>
+                          <h3 className="mt-2 font-semibold tracking-[-0.012em] text-slate-900 dark:text-slate-100 break-words sm:truncate">{t.name}</h3>
 
                           <div className="mt-3 flex flex-wrap gap-2">
                             {t.venue && (
@@ -1021,14 +1021,14 @@ export function HomePage() {
                         <div className="flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-700/70 pt-3 sm:border-0 sm:pt-0 sm:pl-3 shrink-0">
                           {canCreateTournament && (
                             <button onClick={(e) => handleDuplicate(e, t.id)}
-                              className="p-1.5 text-slate-400 hover:text-primary-500 hover:bg-primary-50 dark:text-slate-500 dark:hover:text-primary-400 dark:hover:bg-primary-900/20 rounded-lg transition-colors"
+                              className="flex h-10 w-10 items-center justify-center text-slate-400 hover:text-primary-500 hover:bg-primary-50 dark:text-slate-500 dark:hover:text-primary-400 dark:hover:bg-primary-900/20 rounded-lg transition-colors"
                               title="Duplicate tournament">
                               <Copy size={16} />
                             </button>
                           )}
                           {canDeleteTournament && (
                             <button onClick={(e) => { e.stopPropagation(); setDeleteId(t.id); }}
-                              className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 dark:text-slate-500 dark:hover:text-red-400 dark:hover:bg-red-900/20 rounded-lg transition-colors">
+                              className="flex h-10 w-10 items-center justify-center text-slate-400 hover:text-red-500 hover:bg-red-50 dark:text-slate-500 dark:hover:text-red-400 dark:hover:bg-red-900/20 rounded-lg transition-colors">
                               <Trash2 size={16} />
                             </button>
                           )}

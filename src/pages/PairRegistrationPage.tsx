@@ -24,6 +24,9 @@ import { WithdrawalForfeitWizard } from '../components/WithdrawalForfeitWizard';
 import { RegistrationRequestsPanel } from '../components/RegistrationRequestsPanel';
 import { PairPaymentBadge, PairPaymentToggle } from '../components/PairPayment';
 import { countUnpaid, pairPaymentState } from '../utils/payment';
+import { ContactAllActions, TeamContacts } from '../components/TeamContacts';
+import { validateEmail } from '../utils/email';
+import { normalizeSwedishMobile } from '../utils/swedishPhone';
 
 export function PairRegistrationPage() {
   const { id: tid } = useParams<{ id: string }>();
@@ -47,6 +50,7 @@ export function PairRegistrationPage() {
   const [teamName, setTeamName] = useState('');
   const [p1, setP1] = useState(''); const [p2, setP2] = useState('');
   const [ph1, setPh1] = useState(''); const [ph2, setPh2] = useState('');
+  const [em1, setEm1] = useState(''); const [em2, setEm2] = useState('');
   const [skillLevel, setSkillLevel] = useState<SkillLevel | ''>('');
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [withdrawPairId, setWithdrawPairId] = useState<string | null>(null);
@@ -57,6 +61,7 @@ export function PairRegistrationPage() {
   const [editTeamName, setEditTeamName] = useState('');
   const [editP1, setEditP1] = useState(''); const [editP2, setEditP2] = useState('');
   const [editPh1, setEditPh1] = useState(''); const [editPh2, setEditPh2] = useState('');
+  const [editEm1, setEditEm1] = useState(''); const [editEm2, setEditEm2] = useState('');
   const [editSkillLevel, setEditSkillLevel] = useState<SkillLevel | ''>('');
   const [editErrors, setEditErrors] = useState<Record<string, string>>({});
 
@@ -91,6 +96,19 @@ export function PairRegistrationPage() {
   const deleteCandidate = deleteConfirmId ? pairs.find((pair) => pair.id === deleteConfirmId) : undefined;
   const deleteCandidateLocked = deleteCandidate ? pairIsLocked(deleteCandidate.id) : false;
 
+  /** Phone as stored: E.164 when it is a valid Swedish mobile, otherwise what the organizer typed. */
+  const storedPhone = (value: string) => {
+    const typed = value.trim();
+    if (!typed) return undefined;
+    const normalized = normalizeSwedishMobile(typed);
+    return normalized.ok ? normalized.e164 : typed;
+  };
+  const storedEmail = (value: string) => {
+    const typed = value.trim();
+    return typed ? validateEmail(typed).ok ? typed.toLowerCase() : typed : undefined;
+  };
+  const emailError = (value: string) => (value.trim() && !validateEmail(value).ok ? 'Enter a valid email address' : undefined);
+
   const handleAdd = () => {
     if (!canManageTeams) return;
     const errors: Record<string, string> = {};
@@ -110,16 +128,18 @@ export function PairRegistrationPage() {
     if (teamName.trim() && pairs.some(p => p.teamName.toLowerCase() === teamName.trim().toLowerCase())) {
       errors.teamName = 'A team with this name already exists';
     }
+    if (emailError(em1)) errors.em1 = emailError(em1)!;
+    if (emailError(em2)) errors.em2 = emailError(em2)!;
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
       return;
     }
     setFormErrors({});
-    addPair({ teamName: teamName.trim(), player1: { name: p1.trim(), phone: ph1.trim() || undefined },
-      player2: { name: p2.trim(), phone: ph2.trim() || undefined }, tournamentId: tid,
+    addPair({ teamName: teamName.trim(), player1: { name: p1.trim(), phone: storedPhone(ph1), email: storedEmail(em1) },
+      player2: { name: p2.trim(), phone: storedPhone(ph2), email: storedEmail(em2) }, tournamentId: tid,
       ...(skillLevel ? { skillLevel } : {}) });
     addToast({ type: 'success', message: `"${teamName.trim()}" registered` });
-    setTeamName(''); setP1(''); setP2(''); setPh1(''); setPh2(''); setSkillLevel(''); setShowForm(false);
+    setTeamName(''); setP1(''); setP2(''); setPh1(''); setPh2(''); setEm1(''); setEm2(''); setSkillLevel(''); setShowForm(false);
   };
 
   const handleStartEdit = (pair: Pair) => {
@@ -130,6 +150,8 @@ export function PairRegistrationPage() {
     setEditP2(pair.player2.name);
     setEditPh1(pair.player1.phone || '');
     setEditPh2(pair.player2.phone || '');
+    setEditEm1(pair.player1.email || '');
+    setEditEm2(pair.player2.email || '');
     setEditSkillLevel(pair.skillLevel || '');
     setEditErrors({});
   };
@@ -162,6 +184,8 @@ export function PairRegistrationPage() {
     if (editTeamName.trim() && pairs.some(p => p.id !== editingPairId && p.teamName.toLowerCase() === editTeamName.trim().toLowerCase())) {
       errors.editTeamName = 'A team with this name already exists';
     }
+    if (emailError(editEm1)) errors.editEm1 = emailError(editEm1)!;
+    if (emailError(editEm2)) errors.editEm2 = emailError(editEm2)!;
     if (Object.keys(errors).length > 0) {
       setEditErrors(errors);
       return;
@@ -169,8 +193,8 @@ export function PairRegistrationPage() {
 
     updatePair(editingPairId, {
       teamName: editTeamName.trim(),
-      player1: { ...pair.player1, name: editP1.trim(), phone: editPh1.trim() || undefined },
-      player2: { ...pair.player2, name: editP2.trim(), phone: editPh2.trim() || undefined },
+      player1: { ...pair.player1, name: editP1.trim(), phone: storedPhone(editPh1), email: storedEmail(editEm1) },
+      player2: { ...pair.player2, name: editP2.trim(), phone: storedPhone(editPh2), email: storedEmail(editEm2) },
       ...(editSkillLevel ? { skillLevel: editSkillLevel } : { skillLevel: undefined }),
     });
     addToast({ type: 'success', message: `"${editTeamName.trim()}" updated` });
@@ -252,9 +276,11 @@ export function PairRegistrationPage() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="sm:col-span-2"><Input label="Team Name" value={teamName} onChange={(e) => { setTeamName(e.target.value); setFormErrors(prev => { const { teamName: _, ...rest } = prev; return rest; }); }} placeholder="e.g. Smash Bros" required autoFocus error={formErrors.teamName} /></div>
                 <Input label="Player 1 Name" value={p1} onChange={(e) => { setP1(e.target.value); setFormErrors(prev => { const { p1: _, ...rest } = prev; return rest; }); }} required error={formErrors.p1} />
-                <Input label="Player 1 Phone" value={ph1} onChange={(e) => setPh1(e.target.value)} placeholder="Optional" />
+                <Input label="Player 1 WhatsApp" value={ph1} onChange={(e) => setPh1(e.target.value)} placeholder="Optional, e.g. 070 123 45 67" />
+                <Input label="Player 1 Email" type="email" value={em1} onChange={(e) => { setEm1(e.target.value); setFormErrors(prev => { const { em1: _, ...rest } = prev; return rest; }); }} placeholder="Optional" error={formErrors.em1} />
                 <Input label="Player 2 Name" value={p2} onChange={(e) => { setP2(e.target.value); setFormErrors(prev => { const { p2: _, ...rest } = prev; return rest; }); }} required error={formErrors.p2} />
-                <Input label="Player 2 Phone" value={ph2} onChange={(e) => setPh2(e.target.value)} placeholder="Optional" />
+                <Input label="Player 2 WhatsApp" value={ph2} onChange={(e) => setPh2(e.target.value)} placeholder="Optional, e.g. 070 123 45 67" />
+                <Input label="Player 2 Email" type="email" value={em2} onChange={(e) => { setEm2(e.target.value); setFormErrors(prev => { const { em2: _, ...rest } = prev; return rest; }); }} placeholder="Optional" error={formErrors.em2} />
                 <Select label="Skill Level" value={skillLevel} onChange={(e) => setSkillLevel(e.target.value as SkillLevel | '')}
                   options={[
                     { value: '', label: 'Not set (optional)' },
@@ -279,6 +305,17 @@ export function PairRegistrationPage() {
             />
           ) : (
             <>
+              {canManageTeams && (
+                <Card>
+                  <CardHeader title="Contact everyone" subtitle={`All ${pairs.length} team${pairs.length === 1 ? '' : 's'} in ${tournament.name}`} />
+                  <ContactAllActions
+                    pairs={pairs}
+                    categoryLabelOf={() => tournament.name}
+                    scopeLabel="tournament"
+                    eventName={tournament.name}
+                  />
+                </Card>
+              )}
               <Card>
                 <div className="flex items-center justify-between mb-4">
                   <CardHeader title="Registered Pairs" subtitle="Seeding order determines group placement" />
@@ -302,9 +339,11 @@ export function PairRegistrationPage() {
                             <Input label="Team Name" value={editTeamName} onChange={(e) => { setEditTeamName(e.target.value); setEditErrors(prev => { const { editTeamName: _, ...rest } = prev; return rest; }); }} required autoFocus error={editErrors.editTeamName} />
                           </div>
                           <Input label="Player 1 Name" value={editP1} onChange={(e) => { setEditP1(e.target.value); setEditErrors(prev => { const { editP1: _, ...rest } = prev; return rest; }); }} required error={editErrors.editP1} />
-                          <Input label="Player 1 Phone" value={editPh1} onChange={(e) => setEditPh1(e.target.value)} placeholder="Optional" />
+                          <Input label="Player 1 WhatsApp" value={editPh1} onChange={(e) => setEditPh1(e.target.value)} placeholder="Optional" />
+                          <Input label="Player 1 Email" type="email" value={editEm1} onChange={(e) => { setEditEm1(e.target.value); setEditErrors(prev => { const { editEm1: _, ...rest } = prev; return rest; }); }} placeholder="Optional" error={editErrors.editEm1} />
                           <Input label="Player 2 Name" value={editP2} onChange={(e) => { setEditP2(e.target.value); setEditErrors(prev => { const { editP2: _, ...rest } = prev; return rest; }); }} required error={editErrors.editP2} />
-                          <Input label="Player 2 Phone" value={editPh2} onChange={(e) => setEditPh2(e.target.value)} placeholder="Optional" />
+                          <Input label="Player 2 WhatsApp" value={editPh2} onChange={(e) => setEditPh2(e.target.value)} placeholder="Optional" />
+                          <Input label="Player 2 Email" type="email" value={editEm2} onChange={(e) => { setEditEm2(e.target.value); setEditErrors(prev => { const { editEm2: _, ...rest } = prev; return rest; }); }} placeholder="Optional" error={editErrors.editEm2} />
                           <Select label="Skill Level" value={editSkillLevel} onChange={(e) => setEditSkillLevel(e.target.value as SkillLevel | '')}
                             options={[
                               { value: '', label: 'Not set (optional)' },
@@ -320,7 +359,7 @@ export function PairRegistrationPage() {
                       </div>
                     ) : (
                       /* ── Normal Display Row ── */
-                      <div key={pair.id} className="flex flex-col gap-3 p-3 rounded-lg border border-slate-100 dark:border-slate-700 hover:border-slate-200 dark:hover:border-slate-600 transition-colors sm:flex-row sm:items-center">
+                      <div key={pair.id} className="flex flex-col gap-3 p-3 rounded-lg border border-slate-100 dark:border-slate-700 hover:border-slate-200 dark:hover:border-slate-600 transition-colors sm:flex-row sm:flex-wrap sm:items-center">
                         <div className="w-8 h-8 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-400 flex items-center justify-center text-sm font-bold shrink-0">
                           {pair.seeding || i + 1}
                         </div>
@@ -367,6 +406,11 @@ export function PairRegistrationPage() {
                               <Trash2 size={15} />
                             </button>
                           </>
+                        )}
+                        {canManageTeams && (
+                          <div className="w-full sm:basis-full">
+                            <TeamContacts pair={pair} eventName={tournament.name} />
+                          </div>
                         )}
                       </div>
                     )

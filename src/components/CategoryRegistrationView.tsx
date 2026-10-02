@@ -6,12 +6,13 @@ import { useMatchStore } from '../stores/matchStore';
 import { Card, CardHeader } from './common/Card';
 import { Button } from './common/Button';
 import { Input } from './common/Input';
+import { Modal } from './common/Modal';
 import { Select } from './common/Select';
 import { Badge } from './common/Badge';
 import { EmptyState } from './common/EmptyState';
 import { ConfirmDialog } from './common/ConfirmDialog';
 import { HeaderChip, PageHeader } from './common/PageHeader';
-import { Users, Plus, Trash2, Pencil, Check, X, Phone, Trophy, Sparkles, ArrowRight, UserX } from 'lucide-react';
+import { Users, Plus, Trash2, Pencil, Check, X, Trophy, Sparkles, ArrowRight, UserX, FolderInput } from 'lucide-react';
 import { useToastStore } from '../stores/toastStore';
 import { Tournament, Pair, SkillLevel } from '../types';
 import { formatSkillLevel, skillLevelEmoji } from '../utils/formatters';
@@ -23,6 +24,10 @@ import { WithdrawalForfeitWizard } from './WithdrawalForfeitWizard';
 import { RegistrationRequestsPanel } from './RegistrationRequestsPanel';
 import { PairPaymentBadge, PairPaymentToggle } from './PairPayment';
 import { countUnpaid, pairPaymentState } from '../utils/payment';
+import { ContactAllActions, TeamContacts } from './TeamContacts';
+import { canMovePair, movePairPatch } from '../utils/pairMove';
+import { validateEmail } from '../utils/email';
+import { normalizeSwedishMobile } from '../utils/swedishPhone';
 
 interface Props {
   tournament: Tournament; // The PARENT tournament
@@ -64,6 +69,7 @@ export function CategoryRegistrationView({ tournament }: Props) {
   const [teamName, setTeamName] = useState('');
   const [p1, setP1] = useState(''); const [p2, setP2] = useState('');
   const [ph1, setPh1] = useState(''); const [ph2, setPh2] = useState('');
+  const [em1, setEm1] = useState(''); const [em2, setEm2] = useState('');
   const [skillLevel, setSkillLevel] = useState<SkillLevel | ''>('');
   const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
@@ -73,11 +79,14 @@ export function CategoryRegistrationView({ tournament }: Props) {
   const [editTeamName, setEditTeamName] = useState('');
   const [editP1, setEditP1] = useState(''); const [editP2, setEditP2] = useState('');
   const [editPh1, setEditPh1] = useState(''); const [editPh2, setEditPh2] = useState('');
+  const [editEm1, setEditEm1] = useState(''); const [editEm2, setEditEm2] = useState('');
   const [editSkillLevel, setEditSkillLevel] = useState<SkillLevel | ''>('');
   const [editErrors, setEditErrors] = useState<Record<string, string>>({});
 
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [withdrawPairId, setWithdrawPairId] = useState<string | null>(null);
+  const [movePairId, setMovePairId] = useState<string | null>(null);
+  const [moveTargetId, setMoveTargetId] = useState('');
 
   const childPairMap = useMemo(() => {
     const childIds = new Set(children.map((child) => child.id));
@@ -104,6 +113,25 @@ export function CategoryRegistrationView({ tournament }: Props) {
   const visiblePairs = unpaidOnly ? pairs.filter((pair) => pairPaymentState(pair) === 'unpaid') : pairs;
   const totalCheckedIn = children.reduce((sum, child) => sum + getChildPairs(child.id).filter(pair => pair.checkedIn).length, 0);
 
+  /** Phone as stored: E.164 when it is a valid Swedish mobile, otherwise what the organizer typed. */
+  const storedPhone = (value: string) => {
+    const typed = value.trim();
+    if (!typed) return undefined;
+    const normalized = normalizeSwedishMobile(typed);
+    return normalized.ok ? normalized.e164 : typed;
+  };
+  const storedEmail = (value: string) => {
+    const typed = value.trim();
+    return typed ? validateEmail(typed).ok ? typed.toLowerCase() : typed : undefined;
+  };
+  const emailError = (value: string) => (value.trim() && !validateEmail(value).ok ? 'Enter a valid email address' : undefined);
+
+  const categoryLabelOf = (tournamentId: string) => {
+    const child = children.find((candidate) => candidate.id === tournamentId);
+    return child?.categoryLabel || child?.name || '';
+  };
+  const allPairs = children.flatMap((child) => getChildPairs(child.id));
+
   const handleAdd = () => {
     const errors: Record<string, string> = {};
     if (!teamName.trim()) errors.teamName = 'Team name is required';
@@ -113,6 +141,8 @@ export function CategoryRegistrationView({ tournament }: Props) {
       errors.p2 = 'Player 2 must be a different player';
     }
     if (selectedCategoryIds.length === 0) errors.categories = 'Select at least one category';
+    if (emailError(em1)) errors.em1 = emailError(em1)!;
+    if (emailError(em2)) errors.em2 = emailError(em2)!;
 
     // Check for duplicate team name within each selected category's child tournament
     for (const childId of selectedCategoryIds) {
@@ -144,15 +174,15 @@ export function CategoryRegistrationView({ tournament }: Props) {
     for (const childId of selectedCategoryIds) {
       addPair({
         teamName: teamName.trim(),
-        player1: { name: p1.trim(), phone: ph1.trim() || undefined },
-        player2: { name: p2.trim(), phone: ph2.trim() || undefined },
+        player1: { name: p1.trim(), phone: storedPhone(ph1), email: storedEmail(em1) },
+        player2: { name: p2.trim(), phone: storedPhone(ph2), email: storedEmail(em2) },
         tournamentId: childId,
         ...(skillLevel ? { skillLevel } : {}),
       });
     }
 
     addToast({ type: 'success', message: `"${teamName.trim()}" registered in ${selectedCategoryIds.length} categor${selectedCategoryIds.length === 1 ? 'y' : 'ies'}` });
-    setTeamName(''); setP1(''); setP2(''); setPh1(''); setPh2(''); setSkillLevel('');
+    setTeamName(''); setP1(''); setP2(''); setPh1(''); setPh2(''); setEm1(''); setEm2(''); setSkillLevel('');
     setSelectedCategoryIds([]); setShowForm(false);
   };
 
@@ -161,6 +191,7 @@ export function CategoryRegistrationView({ tournament }: Props) {
     setEditTeamName(pair.teamName);
     setEditP1(pair.player1.name); setEditP2(pair.player2.name);
     setEditPh1(pair.player1.phone || ''); setEditPh2(pair.player2.phone || '');
+    setEditEm1(pair.player1.email || ''); setEditEm2(pair.player2.email || '');
     setEditSkillLevel(pair.skillLevel || '');
     setEditErrors({});
   };
@@ -186,16 +217,34 @@ export function CategoryRegistrationView({ tournament }: Props) {
     if (editP2.trim() && hasDuplicatePlayerInPairs(pairs, editP2, editingPairId)) {
       errors.editP2 = 'This player is already registered in another pair';
     }
+    if (emailError(editEm1)) errors.editEm1 = emailError(editEm1)!;
+    if (emailError(editEm2)) errors.editEm2 = emailError(editEm2)!;
     if (Object.keys(errors).length > 0) { setEditErrors(errors); return; }
 
     updatePair(editingPairId, {
       teamName: editTeamName.trim(),
-      player1: { ...pair.player1, name: editP1.trim(), phone: editPh1.trim() || undefined },
-      player2: { ...pair.player2, name: editP2.trim(), phone: editPh2.trim() || undefined },
+      player1: { ...pair.player1, name: editP1.trim(), phone: storedPhone(editPh1), email: storedEmail(editEm1) },
+      player2: { ...pair.player2, name: editP2.trim(), phone: storedPhone(editPh2), email: storedEmail(editEm2) },
       ...(editSkillLevel ? { skillLevel: editSkillLevel } : { skillLevel: undefined }),
     });
     addToast({ type: 'success', message: `"${editTeamName.trim()}" updated` });
     setEditingPairId(null); setEditErrors({});
+  };
+
+  const movingPair = movePairId ? pairsRecord[movePairId] : undefined;
+  const moveSource = movingPair ? tournamentRecord[movingPair.tournamentId] : undefined;
+  const moveDestinations = movingPair ? children.filter((child) => child.id !== movingPair.tournamentId) : [];
+  const moveTarget = moveTargetId ? tournamentRecord[moveTargetId] : undefined;
+  const moveCheck = movingPair && moveTarget
+    ? canMovePair({ pair: movingPair, source: moveSource, destination: moveTarget, groups: groupsRecord, matches: matchesRecord, pairs: pairsRecord })
+    : null;
+  const closeMove = () => { setMovePairId(null); setMoveTargetId(''); };
+  const confirmMove = () => {
+    if (!canManageTeams || !movingPair || !moveTarget || !moveCheck?.ok) return;
+    updatePair(movingPair.id, movePairPatch(movingPair, moveTarget));
+    addToast({ type: 'success', message: `"${movingPair.teamName}" moved to ${moveTarget.categoryLabel || moveTarget.name}` });
+    setActiveTab(moveTarget.id);
+    closeMove();
   };
 
   const handleProceed = (childId: string) => {
@@ -288,6 +337,18 @@ export function CategoryRegistrationView({ tournament }: Props) {
         ) : undefined}
       />
 
+      {canManageTeams && totalPairs > 0 && (
+        <Card>
+          <CardHeader title="Contact everyone" subtitle={`All ${allPairs.length} team${allPairs.length === 1 ? '' : 's'} in ${tournament.name}`} />
+          <ContactAllActions
+            pairs={allPairs}
+            categoryLabelOf={categoryLabelOf}
+            scopeLabel="tournament"
+            eventName={tournament.name}
+          />
+        </Card>
+      )}
+
       {activeChild && (
         <RegistrationRequestsPanel
           tournamentId={activeChild.id}
@@ -308,9 +369,11 @@ export function CategoryRegistrationView({ tournament }: Props) {
               <Input label="Team Name" value={teamName} onChange={(e) => { setTeamName(e.target.value); setFormErrors(prev => { const { teamName: _, ...rest } = prev; return rest; }); }} placeholder="e.g. Smash Bros" required autoFocus error={formErrors.teamName} />
             </div>
             <Input label="Player 1 Name" value={p1} onChange={(e) => { setP1(e.target.value); setFormErrors(prev => { const { p1: _, ...rest } = prev; return rest; }); }} required error={formErrors.p1} />
-            <Input label="Player 1 Phone" value={ph1} onChange={(e) => setPh1(e.target.value)} placeholder="Optional" />
+            <Input label="Player 1 WhatsApp" value={ph1} onChange={(e) => setPh1(e.target.value)} placeholder="Optional, e.g. 070 123 45 67" />
+            <Input label="Player 1 Email" type="email" value={em1} onChange={(e) => { setEm1(e.target.value); setFormErrors(prev => { const { em1: _, ...rest } = prev; return rest; }); }} placeholder="Optional" error={formErrors.em1} />
             <Input label="Player 2 Name" value={p2} onChange={(e) => { setP2(e.target.value); setFormErrors(prev => { const { p2: _, ...rest } = prev; return rest; }); }} required error={formErrors.p2} />
-            <Input label="Player 2 Phone" value={ph2} onChange={(e) => setPh2(e.target.value)} placeholder="Optional" />
+            <Input label="Player 2 WhatsApp" value={ph2} onChange={(e) => setPh2(e.target.value)} placeholder="Optional, e.g. 070 123 45 67" />
+            <Input label="Player 2 Email" type="email" value={em2} onChange={(e) => { setEm2(e.target.value); setFormErrors(prev => { const { em2: _, ...rest } = prev; return rest; }); }} placeholder="Optional" error={formErrors.em2} />
             <Select label="Skill Level" value={skillLevel} onChange={(e) => setSkillLevel(e.target.value as SkillLevel | '')}
               options={[
                 { value: '', label: 'Not set (optional)' },
@@ -425,6 +488,18 @@ export function CategoryRegistrationView({ tournament }: Props) {
             </div>
           </div>
 
+          {canManageTeams && pairs.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white p-3">
+              <span className="text-sm font-semibold text-slate-700">Contact {activeChild.categoryLabel}</span>
+              <ContactAllActions
+                pairs={pairs}
+                categoryLabelOf={categoryLabelOf}
+                scopeLabel="category"
+                eventName={`${tournament.name} ${activeChild.categoryLabel || ''}`}
+              />
+            </div>
+          )}
+
           {pairs.length === 0 ? (
             <EmptyState
               icon={Users}
@@ -449,9 +524,11 @@ export function CategoryRegistrationView({ tournament }: Props) {
                           <Input label="Team Name" value={editTeamName} onChange={(e) => { setEditTeamName(e.target.value); setEditErrors(prev => { const { editTeamName: _, ...rest } = prev; return rest; }); }} required autoFocus error={editErrors.editTeamName} />
                         </div>
                         <Input label="Player 1 Name" value={editP1} onChange={(e) => { setEditP1(e.target.value); setEditErrors(prev => { const { editP1: _, ...rest } = prev; return rest; }); }} required error={editErrors.editP1} />
-                        <Input label="Player 1 Phone" value={editPh1} onChange={(e) => setEditPh1(e.target.value)} placeholder="Optional" />
+                        <Input label="Player 1 WhatsApp" value={editPh1} onChange={(e) => setEditPh1(e.target.value)} placeholder="Optional" />
+                        <Input label="Player 1 Email" type="email" value={editEm1} onChange={(e) => { setEditEm1(e.target.value); setEditErrors(prev => { const { editEm1: _, ...rest } = prev; return rest; }); }} placeholder="Optional" error={editErrors.editEm1} />
                         <Input label="Player 2 Name" value={editP2} onChange={(e) => { setEditP2(e.target.value); setEditErrors(prev => { const { editP2: _, ...rest } = prev; return rest; }); }} required error={editErrors.editP2} />
-                        <Input label="Player 2 Phone" value={editPh2} onChange={(e) => setEditPh2(e.target.value)} placeholder="Optional" />
+                        <Input label="Player 2 WhatsApp" value={editPh2} onChange={(e) => setEditPh2(e.target.value)} placeholder="Optional" />
+                        <Input label="Player 2 Email" type="email" value={editEm2} onChange={(e) => { setEditEm2(e.target.value); setEditErrors(prev => { const { editEm2: _, ...rest } = prev; return rest; }); }} placeholder="Optional" error={editErrors.editEm2} />
                         <Select label="Skill Level" value={editSkillLevel} onChange={(e) => setEditSkillLevel(e.target.value as SkillLevel | '')}
                           options={[
                             { value: '', label: 'Not set (optional)' },
@@ -492,23 +569,20 @@ export function CategoryRegistrationView({ tournament }: Props) {
                           <div className="text-xs text-slate-500 dark:text-slate-400 mb-3">Pair #{pair.seeding || i + 1}</div>
 
                           {/* Players */}
-                          <div className="space-y-1.5">
-                            {[pair.player1, pair.player2].map((player, idx) => (
-                              <div key={idx} className="flex items-center gap-2.5">
-                                <div className={`flex items-center justify-center w-7 h-7 rounded-full bg-gradient-to-br ${activeTheme.grad} text-white text-[10px] font-bold shrink-0 shadow-sm`}>
-                                  {getInitials(player.name)}
-                                </div>
-                                <div className="flex-1 min-w-0 flex items-center gap-2 flex-wrap">
+                          {canManageTeams ? (
+                            <TeamContacts pair={pair} eventName={tournament.name} />
+                          ) : (
+                            <div className="space-y-1.5">
+                              {[pair.player1, pair.player2].map((player, idx) => (
+                                <div key={idx} className="flex items-center gap-2.5">
+                                  <div className={`flex items-center justify-center w-7 h-7 rounded-full bg-gradient-to-br ${activeTheme.grad} text-white text-[10px] font-bold shrink-0 shadow-sm`}>
+                                    {getInitials(player.name)}
+                                  </div>
                                   <span className="text-sm font-medium text-slate-800 dark:text-slate-200 truncate">{player.name}</span>
-                                  {player.phone && (
-                                    <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
-                                      <Phone size={10} /> {player.phone}
-                                    </span>
-                                  )}
                                 </div>
-                              </div>
-                            ))}
-                          </div>
+                              ))}
+                            </div>
+                          )}
                           {canManageTeams && (
                             <div className="mt-3">
                               <PairPaymentToggle pair={pair} />
@@ -528,6 +602,12 @@ export function CategoryRegistrationView({ tournament }: Props) {
                               className="p-2 text-slate-400 dark:text-slate-500 hover:text-primary-500 dark:hover:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg transition-colors" title="Edit pair">
                               <Pencil size={15} />
                             </button>
+                            {children.length > 1 && (
+                              <button onClick={() => { setMovePairId(pair.id); setMoveTargetId(''); }}
+                                className="p-2 text-slate-400 dark:text-slate-500 hover:text-primary-500 dark:hover:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg transition-colors" title="Move to category…" aria-label={`Move ${pair.teamName} to category…`}>
+                                <FolderInput size={15} />
+                              </button>
+                            )}
                             {!pair.withdrawnAt && (
                               <button onClick={() => setWithdrawPairId(pair.id)}
                                 className="p-2 text-slate-400 dark:text-slate-500 hover:text-amber-600 dark:hover:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded-lg transition-colors" title="Withdraw pair">
@@ -583,6 +663,33 @@ export function CategoryRegistrationView({ tournament }: Props) {
         }}
         onCancel={() => setDeleteConfirmId(null)}
       />
+      <Modal isOpen={!!movingPair} onClose={closeMove} title="Move to category" size="sm">
+        {movingPair && (
+          <div className="space-y-4">
+            <p className="text-sm text-slate-600">
+              Move <span className="font-semibold text-slate-900">{movingPair.teamName}</span> from{' '}
+              <span className="font-semibold text-slate-900">{moveSource?.categoryLabel || moveSource?.name}</span> to another category of this event.
+            </p>
+            <Select
+              label="New category"
+              aria-label="New category"
+              value={moveTargetId}
+              onChange={(event) => setMoveTargetId(event.target.value)}
+              options={[
+                { value: '', label: 'Choose a category' },
+                ...moveDestinations.map((child) => ({ value: child.id, label: child.categoryLabel || child.name })),
+              ]}
+            />
+            {moveCheck && !moveCheck.ok && (
+              <p role="alert" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{moveCheck.reason}</p>
+            )}
+            <div className="flex gap-2">
+              <Button onClick={confirmMove} disabled={!moveCheck?.ok}>Move team</Button>
+              <Button variant="ghost" onClick={closeMove}>Cancel</Button>
+            </div>
+          </div>
+        )}
+      </Modal>
       <WithdrawalForfeitWizard
         pair={withdrawPairId ? pairs.find((pair) => pair.id === withdrawPairId) || null : null}
         isOpen={!!withdrawPairId}

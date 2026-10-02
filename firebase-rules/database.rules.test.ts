@@ -537,6 +537,47 @@ describe('Realtime Database tournament data rules', () => {
     }));
   });
 
+  it('accepts per-player WhatsApp and email on public requests (no rules change needed) and rejects unknown fields', async () => {
+    const db = publicDb();
+    const base = {
+      tournamentId: 't1',
+      type: 'team_registration',
+      status: 'pending',
+      teamName: 'Alice / Bob',
+      player1: { name: 'Alice', phone: '+46701234567', email: 'alice@example.com' },
+      player2: { name: 'Bob', phone: '+46729876543', email: 'bob@example.com' },
+      requester: { name: 'Alice', email: 'alice@example.com', phone: '+46701234567' },
+      paymentStatus: 'unpaid',
+      createdAt: '2026-05-01T00:10:00.000Z',
+      updatedAt: '2026-05-01T00:10:00.000Z',
+    };
+    await assertSucceeds(set(ref(db, 'registrationRequests/t1/both-contacts'), { ...base, id: 'both-contacts' }));
+    // The audit field lives on the private pair, never on the request.
+    await assertFails(set(ref(db, 'registrationRequests/t1/audit-on-request'), { ...base, id: 'audit-on-request', requestedCategoryId: 't2' }));
+    await assertFails(set(ref(db, 'registrationRequests/t1/extra-player-field'), {
+      ...base, id: 'extra-player-field', player2: { ...base.player2, nickname: 'B' },
+    }));
+  });
+
+  it('lets staff save both players\' contacts and the original category on a private pair', async () => {
+    await assertSucceeds(set(ref(dbAs('tournamentEditor'), 'pairs/p-moved'), {
+      id: 'p-moved',
+      tournamentId: 't1',
+      requestedCategoryId: 't2',
+      teamName: 'Alice / Bob',
+      player1: { id: 'p-moved-p1', name: 'Alice', phone: '+46701234567', email: 'alice@example.com' },
+      player2: { id: 'p-moved-p2', name: 'Bob', phone: '+46729876543', email: 'bob@example.com' },
+      isActive: true,
+      createdAt: '2026-05-01T00:20:00.000Z',
+    }));
+    // Moving a team to another category is a plain update of its tournamentId.
+    await assertSucceeds(update(ref(dbAs('tournamentEditor'), 'pairs/p-moved'), { tournamentId: 't1', seeding: null }));
+    await assertFails(get(ref(publicDb(), 'pairs/p-moved')));
+    await assertFails(set(ref(dbAs('tournamentViewer'), 'pairs/p-moved/requestedCategoryId'), 't9'));
+    // Public snapshots only allow server-built sanitized pairs: contacts cannot be written there by staff pages either.
+    await assertFails(set(ref(publicDb(), 'publicTournaments/t1/pairs/p-moved/player1/email'), 'alice@example.com'));
+  });
+
   it('lets staff store payment fields on private pairs but never in public snapshots', async () => {
     await assertSucceeds(set(ref(dbAs('tournamentEditor'), 'pairs/p-pay'), {
       id: 'p-pay',
