@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { CalendarClock, Check, ClipboardCheck, Copy, ExternalLink, Inbox, UserPlus, X } from 'lucide-react';
 import { useAuth } from './AuthContext';
 import { Badge } from './common/Badge';
@@ -16,7 +16,15 @@ import { useTournamentStore } from '../stores/tournamentStore';
 import { formatStockholmDateTime } from '../utils/registrationWindow';
 import type { Pair, RegistrationRequest } from '../types';
 import { formatSkillLevel } from '../utils/formatters';
-import { hasDuplicatePlayerInPairs } from '../utils/pairs';
+import { acceptTeamRequest, claimRequest, evaluateAutoAccept, releaseRequest } from '../utils/registrationAutoAccept';
+import {
+  PAYMENT_BADGE_VARIANT,
+  PAYMENT_LABELS,
+  requestPaymentState,
+  requestPaymentStatus,
+  visibleRequestNote,
+} from '../utils/payment';
+import { formatSwedishMobile } from '../utils/swedishPhone';
 
 export interface RegistrationRequestCategory {
   /** Category tournament id (requests are stored under it). */
@@ -41,6 +49,13 @@ function requestSort(a: RegistrationRequest, b: RegistrationRequest) {
 }
 
 function requesterLabel(request: RegistrationRequest) {
+  if (request.type === 'team_registration') {
+    const parts = [
+      request.requester.phone ? formatSwedishMobile(request.requester.phone) : '',
+      request.requester.email || '',
+    ].filter(Boolean);
+    if (parts.length > 0) return parts.join(' · ');
+  }
   return request.requester.email || request.requester.phone || request.requester.name;
 }
 
@@ -53,6 +68,8 @@ export function RegistrationRequestsPanel({
 }: RegistrationRequestsPanelProps) {
   const { appUser, user } = useAuth();
   const addPair = usePairStore((s) => s.addPair);
+  const pairsRecord = usePairStore((s) => s.pairs);
+  const tournamentsRecord = useTournamentStore((s) => s.tournaments);
   const rootTournament = useTournamentStore((s) => s.tournaments[publicRegistrationTournamentId || tournamentId]);
   const setPairCheckIn = usePairStore((s) => s.setPairCheckIn);
   const requestsRecord = useRegistrationRequestStore((s) => s.requests);
@@ -60,7 +77,6 @@ export function RegistrationRequestsPanel({
   const rejectRegistrationRequest = useRegistrationRequestStore((s) => s.rejectRegistrationRequest);
   const addToast = useToastStore((s) => s.addToast);
   const [resolvingId, setResolvingId] = useState<string | null>(null);
-  const resolvingRef = useRef(new Set<string>());
   // The filter follows the parent's active category tab until the organizer picks one.
   const [filterChoice, setFilterChoice] = useState<{ forTournament: string; value: string } | null>(null);
   const categoryFilter = filterChoice?.forTournament === tournamentId ? filterChoice.value : tournamentId;
@@ -116,12 +132,12 @@ export function RegistrationRequestsPanel({
   const resolvedBy = appUser?.uid || user?.uid || 'local-organizer';
 
   const approveRequest = async (request: RegistrationRequest) => {
-    // Synchronous guard: a double click must not add the team twice.
-    if (resolvingRef.current.has(request.id)) return;
-    resolvingRef.current.add(request.id);
+    // Synchronous guard (shared with auto-accept): a double click or a concurrent
+    // auto-accept must not add the team twice.
+    if (!claimRequest(request.id)) return;
     setResolvingId(request.id);
     const finish = () => {
-      resolvingRef.current.delete(request.id);
+      releaseRequest(request.id);
       setResolvingId(null);
     };
 
@@ -132,73 +148,45 @@ export function RegistrationRequestsPanel({
       finish();
       return;
     }
-    // Read straight from the store so retries and other categories see current data.
-    const targetPairs = Object.values(usePairStore.getState().pairs)
-      .filter((pair) => pair.tournamentId === targetId && pair.isActive !== false);
 
-    let toastMessage = '';
     if (request.type === 'team_registration') {
-      const sameTeam = targetPairs.find((pair) => pair.teamName.toLowerCase() === request.teamName.toLowerCase());
-      const alreadyCreated = !!sameTeam
-        && sameTeam.player1.name.trim().toLowerCase() === request.player1.name.trim().toLowerCase()
-        && sameTeam.player2.name.trim().toLowerCase() === request.player2.name.trim().toLowerCase();
-
-      // Retry-safe: if an earlier attempt created the team but failed to resolve
-      // the request, finish resolving instead of reporting a duplicate.
-      if (!alreadyCreated) {
-        if (sameTeam) {
-          addToast({ type: 'error', message: `"${request.teamName}" is already registered` });
-          finish();
-          return;
-        }
-        if (hasDuplicatePlayerInPairs(targetPairs, request.player1.name) || hasDuplicatePlayerInPairs(targetPairs, request.player2.name)) {
-          addToast({ type: 'error', message: 'One of these players is already registered' });
-          finish();
-          return;
-        }
-
-        addPair({
-          tournamentId: targetId,
-          teamName: request.teamName,
-          player1: {
-            name: request.player1.name,
-            phone: request.player1.phone,
-            email: request.player1.email,
-          },
-          player2: {
-            name: request.player2.name,
-            phone: request.player2.phone,
-            email: request.player2.email,
-          },
-          ...(request.skillLevel ? { skillLevel: request.skillLevel } : {}),
+      const result = await acceptTeamRequest(request, resolvedBy, {
+        // Read straight from the store so retries and other categories see current data.
+        getPairs: () => usePairStore.getState().pairs,
+        addPair,
+        approveRequest: approveRegistrationRequest,
+      });
+      finish();
+      if (!result.ok) {
+        addToast({
+          type: 'error',
+          message: result.teamAdded ? `${result.error} The team was added; press Approve again to finish.` : result.error,
         });
-      }
-      toastMessage = `"${request.teamName}" approved`;
-    } else {
-      const pair = targetPairs.find((candidate) => candidate.id === request.pairId);
-      if (!pair) {
-        addToast({ type: 'error', message: 'Team no longer exists in this tournament' });
-        finish();
         return;
       }
-      setPairCheckIn(pair.id, true);
-      toastMessage = `"${request.teamName}" checked in`;
+      addToast({ type: 'success', message: `"${request.teamName}" approved` });
+      return;
     }
+
+    const targetPairs = Object.values(usePairStore.getState().pairs)
+      .filter((pair) => pair.tournamentId === targetId && pair.isActive !== false);
+    const pair = targetPairs.find((candidate) => candidate.id === request.pairId);
+    if (!pair) {
+      addToast({ type: 'error', message: 'Team no longer exists in this tournament' });
+      finish();
+      return;
+    }
+    setPairCheckIn(pair.id, true);
 
     const result = await approveRegistrationRequest(targetId, request.id, resolvedBy);
     finish();
 
     if (!result.ok) {
-      addToast({
-        type: 'error',
-        message: request.type === 'team_registration'
-          ? `${result.error} The team was added; press Approve again to finish.`
-          : result.error,
-      });
+      addToast({ type: 'error', message: result.error });
       return;
     }
 
-    addToast({ type: 'success', message: toastMessage });
+    addToast({ type: 'success', message: `"${request.teamName}" checked in` });
   };
 
   const rejectRequest = async (request: RegistrationRequest) => {
@@ -235,7 +223,7 @@ export function RegistrationRequestsPanel({
     <Card>
       <CardHeader
         title={title}
-        subtitle={`${requests.length} pending captain request${requests.length === 1 ? '' : 's'}`}
+        subtitle={`${requests.length} pending request${requests.length === 1 ? '' : 's'}`}
         action={
           <>
             <Button size="sm" variant="secondary" onClick={copyPublicRegistrationLink}>
@@ -333,6 +321,10 @@ export function RegistrationRequestsPanel({
                     {request.type === 'team_registration' && request.skillLevel && (
                       <Badge variant="warning">{formatSkillLevel(request.skillLevel)}</Badge>
                     )}
+                    {request.type === 'team_registration' && (() => {
+                      const state = requestPaymentState(requestPaymentStatus(request));
+                      return <Badge variant={PAYMENT_BADGE_VARIANT[state]}>{PAYMENT_LABELS[state]}</Badge>;
+                    })()}
                   </div>
                   <h3 className="mt-2 text-sm font-bold text-slate-950 dark:text-slate-100">{request.teamName}</h3>
                   {request.type === 'team_registration' ? (
@@ -347,11 +339,25 @@ export function RegistrationRequestsPanel({
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                     {request.requester.name} · {requesterLabel(request)}
                   </p>
-                  {request.note && (
+                  {visibleRequestNote(request) && (
                     <p className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-600 dark:bg-slate-900 dark:text-slate-300">
-                      {request.note}
+                      {visibleRequestNote(request)}
                     </p>
                   )}
+                  {(() => {
+                    if (request.type !== 'team_registration') return null;
+                    const decision = evaluateAutoAccept(request, {
+                      tournaments: tournamentsRecord,
+                      pairs: pairsRecord,
+                      requests: requestsRecord,
+                    });
+                    if (decision.action !== 'skip' || decision.code === 'disabled') return null;
+                    return (
+                      <p role="status" className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                        Not added automatically: {decision.reason}
+                      </p>
+                    );
+                  })()}
                 </div>
                 <div className="flex shrink-0 flex-wrap gap-2">
                   <Button

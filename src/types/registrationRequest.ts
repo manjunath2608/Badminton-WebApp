@@ -1,4 +1,4 @@
-import type { SkillLevel } from './pair';
+import type { PaymentStatus, SkillLevel } from './pair';
 
 export type RegistrationRequestType = 'team_registration' | 'check_in';
 export type RegistrationRequestStatus = 'pending' | 'approved' | 'rejected';
@@ -34,7 +34,10 @@ export interface TeamRegistrationRequest extends BaseRegistrationRequest {
   teamName: string;
   player1: RegistrationRequestPlayer;
   player2: RegistrationRequestPlayer;
+  /** Legacy field: no longer collected by the public form. */
   skillLevel?: SkillLevel;
+  /** Self-reported by the registrant. May be absent on older requests. */
+  paymentStatus?: PaymentStatus;
 }
 
 export interface CheckInRegistrationRequest extends BaseRegistrationRequest {
@@ -45,14 +48,18 @@ export interface CheckInRegistrationRequest extends BaseRegistrationRequest {
 
 export type RegistrationRequest = TeamRegistrationRequest | CheckInRegistrationRequest;
 
+/**
+ * Public team registration. The team name is generated ("Player 1 / Player 2");
+ * requester.name = player 1, requester.phone = normalised WhatsApp, requester.email = email.
+ */
 export interface TeamRegistrationRequestInput {
   tournamentId: string;
-  teamName: string;
-  player1: RegistrationRequestPlayer;
-  player2: RegistrationRequestPlayer;
-  requester: RegistrationRequestContact;
-  skillLevel?: SkillLevel;
-  note?: string;
+  player1: { name: string };
+  player2: { name: string };
+  /** Swedish mobile number as typed; validated and normalised to E.164 by the store. */
+  whatsapp: string;
+  email: string;
+  paymentStatus?: PaymentStatus;
 }
 
 export interface CheckInRegistrationRequestInput {

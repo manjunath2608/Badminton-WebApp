@@ -21,6 +21,8 @@ import { comparePairsForRegistration, hasDuplicatePlayerInPairs, normalizePlayer
 import { getMinimumTeamsForFormat } from '../utils/tournamentFormats';
 import { WithdrawalForfeitWizard } from './WithdrawalForfeitWizard';
 import { RegistrationRequestsPanel } from './RegistrationRequestsPanel';
+import { PairPaymentBadge, PairPaymentToggle } from './PairPayment';
+import { countUnpaid, pairPaymentState } from '../utils/payment';
 
 interface Props {
   tournament: Tournament; // The PARENT tournament
@@ -58,6 +60,7 @@ export function CategoryRegistrationView({ tournament }: Props) {
 
   // Add form state
   const [showForm, setShowForm] = useState(false);
+  const [unpaidOnly, setUnpaidOnly] = useState(false);
   const [teamName, setTeamName] = useState('');
   const [p1, setP1] = useState(''); const [p2, setP2] = useState('');
   const [ph1, setPh1] = useState(''); const [ph2, setPh2] = useState('');
@@ -97,6 +100,8 @@ export function CategoryRegistrationView({ tournament }: Props) {
 
   // Total pairs across all children
   const totalPairs = children.reduce((sum, child) => sum + getChildPairs(child.id).length, 0);
+  const totalUnpaid = children.reduce((sum, child) => sum + countUnpaid(getChildPairs(child.id)), 0);
+  const visiblePairs = unpaidOnly ? pairs.filter((pair) => pairPaymentState(pair) === 'unpaid') : pairs;
   const totalCheckedIn = children.reduce((sum, child) => sum + getChildPairs(child.id).filter(pair => pair.checkedIn).length, 0);
 
   const handleAdd = () => {
@@ -265,6 +270,7 @@ export function CategoryRegistrationView({ tournament }: Props) {
           <>
             <HeaderChip>{children.length} categor{children.length === 1 ? 'y' : 'ies'}</HeaderChip>
             {totalPairs > 0 && <HeaderChip>{totalCheckedIn}/{totalPairs} checked in</HeaderChip>}
+            {canManageTeams && totalPairs > 0 && <HeaderChip>{totalUnpaid} unpaid</HeaderChip>}
             {readyCategories > 0 && <HeaderChip><Trophy size={13} /> {readyCategories} ready for groups</HeaderChip>}
           </>
         }
@@ -427,8 +433,15 @@ export function CategoryRegistrationView({ tournament }: Props) {
             />
           ) : (
             <>
+              {canManageTeams && (
+                <div className="flex justify-end">
+                  <Button variant={unpaidOnly ? 'primary' : 'ghost'} size="sm" aria-pressed={unpaidOnly} onClick={() => setUnpaidOnly((value) => !value)}>
+                    Unpaid teams ({countUnpaid(pairs)})
+                  </Button>
+                </div>
+              )}
               <div className="grid gap-3 grid-cols-1 md:grid-cols-2">
-                {pairs.map((pair, i) => (
+                {visiblePairs.map((pair, i) => (
                   editingPairId === pair.id ? (
                     <div key={pair.id} className={`md:col-span-2 rounded-lg border-2 p-5 ${activeTheme.border} ${activeTheme.soft} animate-fadeIn`}>
                       <div className="grid gap-3 sm:grid-cols-2">
@@ -474,6 +487,7 @@ export function CategoryRegistrationView({ tournament }: Props) {
                               {pair.checkedIn ? 'Checked in' : 'Not checked in'}
                             </Badge>
                             {pair.withdrawnAt && <Badge variant="danger" size="sm">Withdrawn</Badge>}
+                            <PairPaymentBadge pair={pair} />
                           </div>
                           <div className="text-xs text-slate-500 dark:text-slate-400 mb-3">Pair #{pair.seeding || i + 1}</div>
 
@@ -495,6 +509,11 @@ export function CategoryRegistrationView({ tournament }: Props) {
                               </div>
                             ))}
                           </div>
+                          {canManageTeams && (
+                            <div className="mt-3">
+                              <PairPaymentToggle pair={pair} />
+                            </div>
+                          )}
                         </div>
 
                         {canManageTeams && (

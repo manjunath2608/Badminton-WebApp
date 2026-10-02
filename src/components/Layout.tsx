@@ -17,6 +17,7 @@ import { usePermissions } from '../hooks/usePermissions';
 import { APP_VERSION } from '../version';
 import { ROLE_PERMISSIONS } from '../types/auth';
 import { useMatchNotifications } from '../hooks/useMatchNotifications';
+import { useAutoAcceptRegistrations } from '../hooks/useAutoAcceptRegistrations';
 import { CategorySwitcher } from './CategorySwitcher';
 import { AppBackground } from './AppBackground';
 import { deriveTournamentStatus, shouldSyncDerivedTournamentStatus } from '../utils/tournamentProgress';
@@ -63,6 +64,7 @@ export function Layout() {
 
   // Auto-trigger match notifications for admin/editor users
   useMatchNotifications(id || '');
+  useAutoAcceptRegistrations(id);
 
   const groups = tournament
     ? Object.values(groupsRecord).filter((group) => group.tournamentId === tournament.id)

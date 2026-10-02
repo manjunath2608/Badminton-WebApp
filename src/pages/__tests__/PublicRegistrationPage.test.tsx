@@ -99,27 +99,71 @@ describe('PublicRegistrationPage', () => {
     localStorage.clear();
   });
 
+  function fillRegistration(overrides: { whatsapp?: string; email?: string; paid?: 'Yes' | 'No' | null } = {}) {
+    fireEvent.change(screen.getByLabelText('Player 1'), { target: { value: 'Alice' } });
+    fireEvent.change(screen.getByLabelText('Player 2'), { target: { value: 'Bob' } });
+    fireEvent.change(screen.getByLabelText(/WhatsApp number/i), { target: { value: overrides.whatsapp ?? '070 123 45 67' } });
+    fireEvent.change(screen.getByLabelText(/^Email/i), { target: { value: overrides.email ?? 'Alice@Example.com' } });
+    if (overrides.paid !== null) fireEvent.click(screen.getByLabelText(overrides.paid ?? 'No'));
+  }
+
+  it('only shows the simplified registration fields', () => {
+    renderPublicRegistrationPage();
+
+    ['Player 1', 'Player 2', /WhatsApp number/i, /^Email/i].forEach((label) => {
+      expect(screen.getByLabelText(label)).toBeTruthy();
+    });
+    expect(screen.getByText(/Have you paid the registration fee/i)).toBeTruthy();
+    expect((screen.getByLabelText('Yes') as HTMLInputElement).checked).toBe(false);
+    expect((screen.getByLabelText('No') as HTMLInputElement).checked).toBe(false);
+    ['Team name', 'Captain name', 'Captain email', 'Captain phone', 'Player 1 phone', 'Player 2 email', 'Skill level', 'Note'].forEach((label) => {
+      expect(screen.queryByLabelText(label)).toBeNull();
+    });
+  });
+
   it('submits a team registration request without adding a pair', async () => {
     renderPublicRegistrationPage();
 
-    fireEvent.change(screen.getByLabelText(/Team name/i), { target: { value: 'Net Ninjas' } });
-    fireEvent.change(screen.getByLabelText('Player 1'), { target: { value: 'Alice' } });
-    fireEvent.change(screen.getByLabelText('Player 2'), { target: { value: 'Bob' } });
-    fireEvent.change(screen.getByLabelText(/Captain name/i), { target: { value: 'Alice' } });
-    fireEvent.change(screen.getByLabelText(/Captain email/i), { target: { value: 'alice@example.com' } });
-
-    fireEvent.click(screen.getByRole('button', { name: /Submit Request/i }));
+    fillRegistration({ paid: 'Yes' });
+    fireEvent.click(screen.getByRole('button', { name: /Submit Registration/i }));
 
     await waitFor(() => {
-      expect(screen.getByText(/Registration request submitted/i)).toBeTruthy();
+      expect(screen.getByText(/Registration received\. You will appear in the tournament once confirmed/i)).toBeTruthy();
     });
+    expect(screen.getAllByText(/Reference REQUEST-/i).length).toBeGreaterThan(0);
+    expect(screen.getByText(/you reported that you have paid/i)).toBeTruthy();
 
     expect(mocks.set).toHaveBeenCalledWith({ path: 'registrationRequests/tournament-1/request-1' }, expect.objectContaining({
       type: 'team_registration',
       status: 'pending',
-      teamName: 'Net Ninjas',
+      teamName: 'Alice / Bob',
+      requester: { name: 'Alice', email: 'alice@example.com', phone: '+46701234567' },
+      paymentStatus: 'paid',
     }));
     expect(usePairStore.getState().pairs).toEqual({});
+  });
+
+  it('shows inline errors for a landline, a bad email and a missing payment answer', async () => {
+    renderPublicRegistrationPage();
+
+    fillRegistration({ whatsapp: '08 123 456 78', email: 'nope', paid: null });
+    fireEvent.click(screen.getByRole('button', { name: /Submit Registration/i }));
+
+    expect(await screen.findByText(/looks like a landline/i)).toBeTruthy();
+    expect(screen.getByText(/Enter a valid email address/i)).toBeTruthy();
+    expect(screen.getByText('Please answer this question')).toBeTruthy();
+    expect(mocks.set).not.toHaveBeenCalled();
+  });
+
+  it('requires both mandatory contact fields', async () => {
+    renderPublicRegistrationPage();
+
+    fillRegistration({ whatsapp: '', email: '', paid: 'No' });
+    fireEvent.click(screen.getByRole('button', { name: /Submit Registration/i }));
+
+    expect(await screen.findByText('WhatsApp number is required')).toBeTruthy();
+    expect(screen.getByText('Email is required')).toBeTruthy();
+    expect(mocks.set).not.toHaveBeenCalled();
   });
 
   it('submits a check-in request without checking in the public pair', async () => {
@@ -192,12 +236,8 @@ describe('PublicRegistrationPage', () => {
     }
 
     function fillAndSubmit() {
-      fireEvent.change(screen.getByLabelText(/Team name/i), { target: { value: 'Net Ninjas' } });
-      fireEvent.change(screen.getByLabelText('Player 1'), { target: { value: 'Alice' } });
-      fireEvent.change(screen.getByLabelText('Player 2'), { target: { value: 'Bob' } });
-      fireEvent.change(screen.getByLabelText(/Captain name/i), { target: { value: 'Alice' } });
-      fireEvent.change(screen.getByLabelText(/Captain email/i), { target: { value: 'alice@example.com' } });
-      fireEvent.click(screen.getByRole('button', { name: /Submit Request/i }));
+      fillRegistration();
+      fireEvent.click(screen.getByRole('button', { name: /Submit Registration/i }));
     }
 
     it('files the request under the category the registrant chose', async () => {
@@ -209,7 +249,7 @@ describe('PublicRegistrationPage', () => {
       fireEvent.change(select, { target: { value: 'child-xd' } });
       fillAndSubmit();
 
-      await waitFor(() => expect(screen.getByText(/Registration request submitted/i)).toBeTruthy());
+      await waitFor(() => expect(screen.getByText(/Registration received\./i)).toBeTruthy());
       expect(mocks.set).toHaveBeenCalledWith(
         { path: 'registrationRequests/child-xd/request-1' },
         expect.objectContaining({ tournamentId: 'child-xd', type: 'team_registration' })
@@ -219,7 +259,7 @@ describe('PublicRegistrationPage', () => {
     it('hides the form and rejects submission once the deadline has passed', () => {
       renderMultiCategory({ registrationDeadlineAt: '2020-01-01T10:00:00.000Z' });
       expect(screen.getByText('Team registration is not available')).toBeTruthy();
-      expect(screen.queryByRole('button', { name: /Submit Request/i })).toBeNull();
+      expect(screen.queryByRole('button', { name: /Submit Registration/i })).toBeNull();
       expect(screen.getAllByText(/Registration closed/i).length).toBeGreaterThan(0);
       expect(mocks.set).not.toHaveBeenCalled();
     });

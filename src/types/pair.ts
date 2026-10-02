@@ -2,6 +2,9 @@ import { Player } from './player';
 
 export type SkillLevel = 'beginner' | 'intermediate' | 'advanced';
 
+/** Self-reported by the registrant; an organizer confirms via `paymentConfirmed`. Never public. */
+export type PaymentStatus = 'paid' | 'unpaid';
+
 export interface Pair {
   id: string;
   teamName: string;
@@ -9,6 +12,10 @@ export interface Pair {
   player2: Player;
   seeding?: number;
   skillLevel?: SkillLevel;
+  /** Registration fee status (organizer-only; stripped from public snapshots). */
+  paymentStatus?: PaymentStatus;
+  /** True once an organizer has confirmed the payment (paid only). */
+  paymentConfirmed?: boolean;
   tournamentId: string;
   isActive: boolean;
   checkedIn?: boolean;

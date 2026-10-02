@@ -22,6 +22,8 @@ import { getMinimumTeamsForFormat } from '../utils/tournamentFormats';
 import { usePermissions } from '../hooks/usePermissions';
 import { WithdrawalForfeitWizard } from '../components/WithdrawalForfeitWizard';
 import { RegistrationRequestsPanel } from '../components/RegistrationRequestsPanel';
+import { PairPaymentBadge, PairPaymentToggle } from '../components/PairPayment';
+import { countUnpaid, pairPaymentState } from '../utils/payment';
 
 export function PairRegistrationPage() {
   const { id: tid } = useParams<{ id: string }>();
@@ -41,6 +43,7 @@ export function PairRegistrationPage() {
   const addToast = useToastStore((s) => s.addToast);
   const { canManageTeams, canManageGroups, canManageKnockout, canEditSettings } = usePermissions();
   const [showForm, setShowForm] = useState(false);
+  const [unpaidOnly, setUnpaidOnly] = useState(false);
   const [teamName, setTeamName] = useState('');
   const [p1, setP1] = useState(''); const [p2, setP2] = useState('');
   const [ph1, setPh1] = useState(''); const [ph2, setPh2] = useState('');
@@ -74,6 +77,8 @@ export function PairRegistrationPage() {
   }
 
   const checkedInCount = pairs.filter((pair) => pair.checkedIn).length;
+  const unpaidCount = countUnpaid(pairs);
+  const visiblePairs = unpaidOnly ? pairs.filter((pair) => pairPaymentState(pair) === 'unpaid') : pairs;
   const needsCategorySetup = tournament.eventMode === 'tourny_style' && !tournament.childTournamentIds?.length;
   const minimumTeams = getMinimumTeamsForFormat(tournament.format);
   const canProceed = tournament.format === 'single_elimination' ? canManageKnockout : canManageGroups;
@@ -279,13 +284,16 @@ export function PairRegistrationPage() {
                   <CardHeader title="Registered Pairs" subtitle="Seeding order determines group placement" />
                   {canManageTeams && (
                     <div className="flex gap-2">
+                      <Button variant={unpaidOnly ? 'primary' : 'ghost'} size="sm" aria-pressed={unpaidOnly} onClick={() => setUnpaidOnly((value) => !value)}>
+                        Unpaid teams ({unpaidCount})
+                      </Button>
                       <Button variant="ghost" size="sm" onClick={handleAutoSeed}><ArrowUpDown size={14} /> Auto Seed</Button>
                       <Button variant="ghost" size="sm" onClick={handleShuffle}>Shuffle</Button>
                     </div>
                   )}
                 </div>
                 <div className="space-y-2">
-                  {pairs.map((pair, i) => (
+                  {visiblePairs.map((pair, i) => (
                     canManageTeams && editingPairId === pair.id ? (
                       /* ── Inline Edit Form ── */
                       <div key={pair.id} className="p-4 rounded-lg border-2 border-primary-300 dark:border-primary-600 bg-primary-50/50 dark:bg-primary-900/20 animate-fadeIn">
@@ -326,6 +334,8 @@ export function PairRegistrationPage() {
                           </Badge>
                         )}
                         {pair.withdrawnAt && <Badge variant="danger">Withdrawn</Badge>}
+                        <PairPaymentBadge pair={pair} />
+                        {canManageTeams && <PairPaymentToggle pair={pair} />}
                         {canManageTeams && !pair.withdrawnAt && (
                           <Button
                             type="button"

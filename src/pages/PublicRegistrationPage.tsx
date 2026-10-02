@@ -13,8 +13,10 @@ import { isRegistrationStatus, registrationRejectionMessage } from '../utils/reg
 import { usePairStore } from '../stores/pairStore';
 import { useRegistrationRequestStore } from '../stores/registrationRequestStore';
 import { useTournamentStore } from '../stores/tournamentStore';
-import type { Pair, SkillLevel, Tournament } from '../types';
-import { formatSkillLevel } from '../utils/formatters';
+import type { Pair, PaymentStatus, Tournament } from '../types';
+import { normalizeSwedishMobile } from '../utils/swedishPhone';
+import { normalizeEmail, validateEmail } from '../utils/email';
+import { DUPLICATE_CONTACT_MESSAGE, requestIsTeamRegistration, sharedContact, teamRequestContacts } from '../utils/registrationContacts';
 import { getActivePairsForTournament, normalizePlayerName } from '../utils/pairs';
 
 type PortalMode = 'register' | 'check_in';
@@ -27,14 +29,8 @@ interface LastSubmission {
   id: string;
   type: PortalMode;
   teamName: string;
+  paymentStatus?: PaymentStatus;
 }
-
-const skillOptions = [
-  { value: '', label: 'Not sure' },
-  { value: 'beginner', label: formatSkillLevel('beginner') },
-  { value: 'intermediate', label: formatSkillLevel('intermediate') },
-  { value: 'advanced', label: formatSkillLevel('advanced') },
-];
 
 function fieldClassName() {
   return 'grid gap-3 sm:grid-cols-2';
@@ -77,10 +73,6 @@ function requestReference(id: string) {
   return id.slice(0, 8).toUpperCase();
 }
 
-function normalizeEmail(value?: string) {
-  return value?.trim().toLowerCase() || '';
-}
-
 export function PublicRegistrationPage() {
   const { id } = useParams<{ id: string }>();
   const tournaments = useTournamentStore((s) => s.tournaments);
@@ -103,18 +95,11 @@ export function PublicRegistrationPage() {
     [pairsRecord, targetTournamentId]
   );
   const [mode, setMode] = useState<PortalMode>('register');
-  const [teamName, setTeamName] = useState('');
   const [player1Name, setPlayer1Name] = useState('');
-  const [player1Phone, setPlayer1Phone] = useState('');
-  const [player1Email, setPlayer1Email] = useState('');
   const [player2Name, setPlayer2Name] = useState('');
-  const [player2Phone, setPlayer2Phone] = useState('');
-  const [player2Email, setPlayer2Email] = useState('');
-  const [skillLevel, setSkillLevel] = useState<SkillLevel | ''>('');
-  const [captainName, setCaptainName] = useState('');
-  const [captainEmail, setCaptainEmail] = useState('');
-  const [captainPhone, setCaptainPhone] = useState('');
-  const [registrationNote, setRegistrationNote] = useState('');
+  const [whatsapp, setWhatsapp] = useState('');
+  const [email, setEmail] = useState('');
+  const [paymentStatus, setPaymentStatus] = useState<PaymentStatus | ''>('');
   const [pairId, setPairId] = useState('');
   const [checkInCaptainName, setCheckInCaptainName] = useState('');
   const [checkInCaptainEmail, setCheckInCaptainEmail] = useState('');
@@ -165,22 +150,22 @@ export function PublicRegistrationPage() {
 
   const validateRegistration = () => {
     const nextErrors: FormErrors = {};
-    if (!teamName.trim()) nextErrors.teamName = 'Team name is required';
     if (!player1Name.trim()) nextErrors.player1Name = 'Player 1 name is required';
     if (!player2Name.trim()) nextErrors.player2Name = 'Player 2 name is required';
     if (player1Name.trim() && player2Name.trim() && normalizePlayerName(player1Name) === normalizePlayerName(player2Name)) {
       nextErrors.player2Name = 'Player 2 must be a different player';
     }
-    if (teamName.trim() && pairs.some((pair) => pair.teamName.toLowerCase() === teamName.trim().toLowerCase())) {
-      nextErrors.teamName = 'This team is already registered';
+    const generatedTeamName = `${player1Name.trim().replace(/\s+/g, ' ')} / ${player2Name.trim().replace(/\s+/g, ' ')}`.toLowerCase();
+    if (player1Name.trim() && player2Name.trim()) {
+      if (pairs.some((pair) => pair.teamName.toLowerCase() === generatedTeamName)) {
+        nextErrors.player2Name = 'This team is already registered';
+      }
     }
-    if (teamName.trim() && localPendingRequests.some((request) => (
-      request.type === 'team_registration' && request.teamName.toLowerCase() === teamName.trim().toLowerCase()
-    ))) {
-      nextErrors.teamName = 'A request for this team is already pending from this device';
-    }
-    if (!captainName.trim()) nextErrors.captainName = 'Captain name is required';
-    if (!hasCaptainContact(captainEmail, captainPhone)) nextErrors.captainEmail = 'Email or phone is required';
+    const phone = normalizeSwedishMobile(whatsapp);
+    if (!phone.ok) nextErrors.whatsapp = phone.error;
+    const emailResult = validateEmail(email);
+    if (!emailResult.ok) nextErrors.email = emailResult.error;
+    if (!paymentStatus) nextErrors.paymentStatus = 'Please answer this question';
     return nextErrors;
   };
 
@@ -196,28 +181,30 @@ export function PublicRegistrationPage() {
     return nextErrors;
   };
 
-  const hasExistingRegistrationForSamePlayers = () => {
+  /** Friendly pre-check for this device's own earlier requests (the store enforces contacts too). */
+  const existingRegistrationMessage = (): string | null => {
     const submittedNames = [player1Name, player2Name]
       .map((name) => normalizePlayerName(name))
       .filter(Boolean);
-    const submittedEmails = [captainEmail, player1Email, player2Email]
-      .map(normalizeEmail)
-      .filter(Boolean);
+    const phone = normalizeSwedishMobile(whatsapp);
+    const candidate = {
+      phones: phone.ok ? [phone.e164] : [],
+      emails: [normalizeEmail(email)].filter(Boolean),
+    };
 
-    return localRequests.some((request) => {
-      if (request.type !== 'team_registration') return false;
-      if (request.status !== 'pending' && request.status !== 'approved') return false;
-
+    for (const request of localRequests) {
+      if (!requestIsTeamRegistration(request)) continue;
+      if (request.status !== 'pending' && request.status !== 'approved') continue;
       const existingNames = [request.player1.name, request.player2.name]
         .map((name) => normalizePlayerName(name))
         .filter(Boolean);
-      const existingEmails = [request.requester.email, request.player1.email, request.player2.email]
-        .map(normalizeEmail)
-        .filter(Boolean);
-
-      return existingNames.some((name) => submittedNames.includes(name))
-        || existingEmails.some((email) => submittedEmails.includes(email));
-    });
+      if (existingNames.some((name) => submittedNames.includes(name))) {
+        return 'You have already registered. The organizer will confirm your request.';
+      }
+      const shared = sharedContact(candidate, teamRequestContacts(request));
+      if (shared) return DUPLICATE_CONTACT_MESSAGE[shared];
+    }
+    return null;
   };
 
   const handleRegistrationSubmit = async (event: FormEvent) => {
@@ -233,9 +220,10 @@ export function PublicRegistrationPage() {
       return;
     }
 
-    if (hasExistingRegistrationForSamePlayers()) {
+    const existingMessage = existingRegistrationMessage();
+    if (existingMessage) {
       setErrors({});
-      setMessage({ type: 'error', text: 'You have already registered — the organizer will review your request.' });
+      setMessage({ type: 'error', text: existingMessage });
       return;
     }
 
@@ -243,12 +231,11 @@ export function PublicRegistrationPage() {
     setIsSubmitting(true);
     const result = await submitTeamRegistrationRequest({
       tournamentId: targetTournamentId,
-      teamName,
-      player1: { name: player1Name, phone: player1Phone, email: player1Email },
-      player2: { name: player2Name, phone: player2Phone, email: player2Email },
-      requester: { name: captainName, email: captainEmail, phone: captainPhone },
-      ...(skillLevel ? { skillLevel } : {}),
-      note: registrationNote,
+      player1: { name: player1Name },
+      player2: { name: player2Name },
+      whatsapp,
+      email,
+      paymentStatus: paymentStatus || undefined,
     });
     setIsSubmitting(false);
 
@@ -257,20 +244,22 @@ export function PublicRegistrationPage() {
       return;
     }
 
-    setMessage({ type: 'success', text: `Registration request submitted for organizer approval. Reference ${requestReference(result.id)}.` });
-    setLastSubmission({ id: result.id, type: 'register', teamName: teamName.trim() });
-    setTeamName('');
+    const submittedTeamName = `${player1Name.trim().replace(/\s+/g, ' ')} / ${player2Name.trim().replace(/\s+/g, ' ')}`;
+    setMessage({
+      type: 'success',
+      text: `Registration received. You will appear in the tournament once confirmed. Reference ${requestReference(result.id)}.`,
+    });
+    setLastSubmission({
+      id: result.id,
+      type: 'register',
+      teamName: submittedTeamName,
+      ...(paymentStatus ? { paymentStatus } : {}),
+    });
     setPlayer1Name('');
-    setPlayer1Phone('');
-    setPlayer1Email('');
     setPlayer2Name('');
-    setPlayer2Phone('');
-    setPlayer2Email('');
-    setSkillLevel('');
-    setCaptainName('');
-    setCaptainEmail('');
-    setCaptainPhone('');
-    setRegistrationNote('');
+    setWhatsapp('');
+    setEmail('');
+    setPaymentStatus('');
   };
 
   const handleCheckInSubmit = async (event: FormEvent) => {
@@ -426,13 +415,20 @@ export function PublicRegistrationPage() {
               <div>
                 <div className="flex items-center gap-2 text-sm font-bold text-primary-800 dark:text-primary-200">
                   <ShieldCheck size={17} />
-                  {lastSubmission.type === 'register' ? 'Registration request received' : 'Check-in request received'}
+                  {lastSubmission.type === 'register' ? 'Registration received' : 'Check-in request received'}
                 </div>
                 <p className="mt-1 text-sm text-primary-800/80 dark:text-primary-200/80">
                   {lastSubmission.teamName} · Reference {requestReference(lastSubmission.id)}
                 </p>
+                {lastSubmission.type === 'register' && lastSubmission.paymentStatus && (
+                  <p className="mt-1 text-sm text-primary-800/80 dark:text-primary-200/80">
+                    Payment: {lastSubmission.paymentStatus === 'paid'
+                      ? 'you reported that you have paid. The organizer will confirm.'
+                      : 'not paid yet. Please pay the registration fee as instructed by the organizer.'}
+                  </p>
+                )}
               </div>
-              <Badge variant="info">Awaiting organizer approval</Badge>
+              <Badge variant="info">{lastSubmission.type === 'register' ? 'Awaiting confirmation' : 'Awaiting organizer approval'}</Badge>
             </div>
           </div>
         )}
@@ -450,18 +446,10 @@ export function PublicRegistrationPage() {
         ) : mode === 'register' ? (
           <Card>
             <CardHeader
-              title="Team Registration Request"
-              subtitle="Organizer approval is required before the team appears in the tournament."
+              title="Team Registration"
+              subtitle="Enter your details below. The organizer confirms your place in the tournament."
             />
-            <form className="space-y-4" onSubmit={handleRegistrationSubmit}>
-              <Input
-                label="Team name"
-                aria-label="Team name"
-                value={teamName}
-                onChange={(event) => setTeamName(event.target.value)}
-                error={errors.teamName}
-                required
-              />
+            <form className="space-y-4" noValidate onSubmit={handleRegistrationSubmit}>
               <div className={fieldClassName()}>
                 <Input
                   label="Player 1"
@@ -469,6 +457,7 @@ export function PublicRegistrationPage() {
                   value={player1Name}
                   onChange={(event) => setPlayer1Name(event.target.value)}
                   error={errors.player1Name}
+                  autoComplete="name"
                   required
                 />
                 <Input
@@ -481,50 +470,52 @@ export function PublicRegistrationPage() {
                 />
               </div>
               <div className={fieldClassName()}>
-                <Input aria-label="Player 1 phone" label="Player 1 phone" value={player1Phone} onChange={(event) => setPlayer1Phone(event.target.value)} />
-                <Input aria-label="Player 1 email" label="Player 1 email" type="email" value={player1Email} onChange={(event) => setPlayer1Email(event.target.value)} />
-              </div>
-              <div className={fieldClassName()}>
-                <Input aria-label="Player 2 phone" label="Player 2 phone" value={player2Phone} onChange={(event) => setPlayer2Phone(event.target.value)} />
-                <Input aria-label="Player 2 email" label="Player 2 email" type="email" value={player2Email} onChange={(event) => setPlayer2Email(event.target.value)} />
-              </div>
-              <Select
-                label="Skill level"
-                aria-label="Skill level"
-                value={skillLevel}
-                onChange={(event) => setSkillLevel(event.target.value as SkillLevel | '')}
-                options={skillOptions}
-              />
-              <div className={fieldClassName()}>
                 <Input
-                  label="Captain name"
-                  aria-label="Captain name"
-                  value={captainName}
-                  onChange={(event) => setCaptainName(event.target.value)}
-                  error={errors.captainName}
+                  label="WhatsApp number"
+                  aria-label="WhatsApp number"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  value={whatsapp}
+                  onChange={(event) => setWhatsapp(event.target.value)}
+                  error={errors.whatsapp}
+                  placeholder="070 123 45 67"
                   required
                 />
                 <Input
-                  label="Captain email"
-                  aria-label="Captain email"
+                  label="Email"
+                  aria-label="Email"
                   type="email"
-                  value={captainEmail}
-                  onChange={(event) => setCaptainEmail(event.target.value)}
-                  error={errors.captainEmail}
+                  autoComplete="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  error={errors.email}
+                  required
                 />
               </div>
-              <Input aria-label="Captain phone" label="Captain phone" value={captainPhone} onChange={(event) => setCaptainPhone(event.target.value)} />
-              <div className="space-y-1.5">
-                <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300">Note</label>
-                <textarea
-                  value={registrationNote}
-                  onChange={(event) => setRegistrationNote(event.target.value)}
-                  rows={3}
-                  className="w-full rounded-lg border border-white/70 bg-white/72 px-3.5 py-2.5 text-sm text-slate-950 shadow-sm shadow-slate-950/5 outline-none backdrop-blur transition-all duration-150 placeholder:text-slate-400 hover:border-primary-200 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:border-slate-700/70 dark:bg-slate-950/72 dark:text-slate-100 dark:placeholder:text-slate-500 dark:hover:border-primary-700 dark:focus:ring-primary-900/40"
-                />
-              </div>
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-semibold text-slate-700 dark:text-slate-300">
+                  Have you paid the registration fee? <span className="text-red-500">*</span>
+                </legend>
+                <div className="flex gap-6">
+                  {([['paid', 'Yes'], ['unpaid', 'No']] as const).map(([value, label]) => (
+                    <label key={value} className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-slate-800 dark:text-slate-200">
+                      <input
+                        type="radio"
+                        name="paymentStatus"
+                        value={value}
+                        checked={paymentStatus === value}
+                        onChange={() => setPaymentStatus(value)}
+                        className="h-4 w-4 accent-primary-600"
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+                {errors.paymentStatus && <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">{errors.paymentStatus}</p>}
+              </fieldset>
               <Button type="submit" disabled={!registrationOpen} loading={isSubmitting}>
-                <Send size={16} /> Submit Request
+                <Send size={16} /> Submit Registration
               </Button>
             </form>
           </Card>

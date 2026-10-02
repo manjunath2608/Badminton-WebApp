@@ -8,17 +8,27 @@ import {
   registrationRejectionMessage,
   resolveRegistrationWindow,
 } from '../utils/registrationWindow';
+import { normalizeSwedishMobile } from '../utils/swedishPhone';
+import { validateEmail } from '../utils/email';
+import { paymentNote } from '../utils/payment';
+import { normalizePlayerName } from '../utils/pairs';
+import {
+  DUPLICATE_CONTACT_MESSAGE,
+  requestIsTeamRegistration,
+  sharedContact,
+  teamRequestContacts,
+} from '../utils/registrationContacts';
 import type {
   CheckInRegistrationRequest,
   CheckInRegistrationRequestInput,
   RegistrationRequest,
   RegistrationRequestContact,
-  RegistrationRequestPlayer,
   TeamRegistrationRequest,
   TeamRegistrationRequestInput,
 } from '../types/registrationRequest';
 
 type RequestResult = { ok: true; id: string } | { ok: false; error: string };
+type WriteResult = RequestResult | { ok: false; error: string; permissionDenied: true };
 type ResolutionResult = { ok: true } | { ok: false; error: string };
 
 interface RegistrationRequestState {
@@ -63,14 +73,6 @@ function normalizeContact(contact: RegistrationRequestContact): RegistrationRequ
   };
 }
 
-function normalizePlayer(player: RegistrationRequestPlayer): RegistrationRequestPlayer {
-  return {
-    name: player.name.trim(),
-    ...(trimOptional(player.email) ? { email: trimOptional(player.email) } : {}),
-    ...(trimOptional(player.phone) ? { phone: trimOptional(player.phone) } : {}),
-  };
-}
-
 function validateRequester(requester: RegistrationRequestContact): string | null {
   if (!requester.name.trim()) return 'Captain name is required';
   if (!trimOptional(requester.email) && !trimOptional(requester.phone)) {
@@ -103,7 +105,13 @@ function registrationWindowError(tournamentId: string, now = Date.now()): string
   return registrationRejectionMessage(state);
 }
 
-async function writeRequest(request: RegistrationRequest): Promise<RequestResult> {
+function isPermissionDenied(err: unknown): boolean {
+  const code = String((err as { code?: unknown })?.code ?? '').toLowerCase();
+  const message = String((err as { message?: unknown })?.message ?? '').toLowerCase();
+  return code.includes('permission_denied') || message.includes('permission_denied') || message.includes('permission denied');
+}
+
+async function writeRequest(request: RegistrationRequest): Promise<WriteResult> {
   const db = getFirebaseDatabase();
   if (!db) {
     return { ok: false, error: 'Firebase is not configured for public requests' };
@@ -117,6 +125,9 @@ async function writeRequest(request: RegistrationRequest): Promise<RequestResult
     return { ok: true, id: request.id };
   } catch (err) {
     console.error('Failed to submit registration request:', err);
+    if (isPermissionDenied(err)) {
+      return { ok: false, error: 'Request could not be submitted. Please try again.', permissionDenied: true };
+    }
     return { ok: false, error: 'Request could not be submitted. Please try again.' };
   }
 }
@@ -155,42 +166,66 @@ export const useRegistrationRequestStore = create<RegistrationRequestState>()((s
   })),
 
   submitTeamRegistrationRequest: async (input) => {
-    if (!input.tournamentId.trim()) return { ok: false, error: 'Tournament is required' };
-    if (!input.teamName.trim()) return { ok: false, error: 'Team name is required' };
-    if (!input.player1.name.trim()) return { ok: false, error: 'Player 1 name is required' };
-    if (!input.player2.name.trim()) return { ok: false, error: 'Player 2 name is required' };
-    if (input.player1.name.trim().toLowerCase() === input.player2.name.trim().toLowerCase()) {
+    const tournamentId = input.tournamentId.trim();
+    if (!tournamentId) return { ok: false, error: 'Tournament is required' };
+    const player1Name = input.player1.name.trim().replace(/\s+/g, ' ');
+    const player2Name = input.player2.name.trim().replace(/\s+/g, ' ');
+    if (!player1Name) return { ok: false, error: 'Player 1 name is required' };
+    if (!player2Name) return { ok: false, error: 'Player 2 name is required' };
+    if (normalizePlayerName(player1Name) === normalizePlayerName(player2Name)) {
       return { ok: false, error: 'Player 2 must be a different player' };
     }
-    const requesterError = validateRequester(input.requester);
-    if (requesterError) return { ok: false, error: requesterError };
+    const phone = normalizeSwedishMobile(input.whatsapp);
+    if (!phone.ok) return { ok: false, error: phone.error };
+    const email = validateEmail(input.email);
+    if (!email.ok) return { ok: false, error: email.error };
+    if (input.paymentStatus !== 'paid' && input.paymentStatus !== 'unpaid') {
+      return { ok: false, error: 'Please tell us whether you have paid the registration fee' };
+    }
 
     // Best-effort window check. Firebase rules cannot compare against the server
     // clock for anonymous creates, so this client-side guard is the enforcement.
-    const windowError = registrationWindowError(input.tournamentId.trim());
+    const windowError = registrationWindowError(tournamentId);
     if (windowError) return { ok: false, error: windowError };
 
+    // Duplicate contact check against every request this client can see (public visitors only
+    // see their own device's requests; organizer clients see all and re-check on auto-accept).
+    const candidate = { phones: [phone.e164], emails: [email.email] };
+    for (const existing of Object.values(get().requests)) {
+      if (!requestIsTeamRegistration(existing) || existing.tournamentId !== tournamentId) continue;
+      if (existing.status !== 'pending' && existing.status !== 'approved') continue;
+      const shared = sharedContact(candidate, teamRequestContacts(existing));
+      if (shared) return { ok: false, error: DUPLICATE_CONTACT_MESSAGE[shared] };
+    }
+
     const now = new Date().toISOString();
-    const request: TeamRegistrationRequest = {
+    let request: TeamRegistrationRequest = {
       id: uuidv4(),
-      tournamentId: input.tournamentId.trim(),
+      tournamentId,
       type: 'team_registration',
       status: 'pending',
-      teamName: input.teamName.trim(),
-      player1: normalizePlayer(input.player1),
-      player2: normalizePlayer(input.player2),
-      requester: normalizeContact(input.requester),
-      ...(input.skillLevel ? { skillLevel: input.skillLevel } : {}),
-      ...(trimOptional(input.note) ? { note: trimOptional(input.note) } : {}),
+      teamName: `${player1Name} / ${player2Name}`,
+      player1: { name: player1Name },
+      player2: { name: player2Name },
+      requester: { name: player1Name, email: email.email, phone: phone.e164 },
+      paymentStatus: input.paymentStatus,
       createdAt: now,
       updatedAt: now,
     };
 
-    const result = await writeRequest(request);
+    let result = await writeRequest(request);
+    if (!result.ok && 'permissionDenied' in result) {
+      // Database rules that predate the paymentStatus field reject it. Retry once with the
+      // answer carried in the (always allowed) note so the app works with old and new rules.
+      const { paymentStatus, ...rest } = request;
+      request = { ...rest, note: paymentNote(paymentStatus ?? 'unpaid') } as TeamRegistrationRequest;
+      result = await writeRequest(request);
+    }
     if (result.ok) {
       set((state) => ({ requests: { ...state.requests, [request.id]: request } }));
+      return { ok: true, id: request.id };
     }
-    return result;
+    return { ok: false, error: result.error };
   },
 
   submitCheckInRequest: async (input) => {
@@ -217,8 +252,9 @@ export const useRegistrationRequestStore = create<RegistrationRequestState>()((s
     const result = await writeRequest(request);
     if (result.ok) {
       set((state) => ({ requests: { ...state.requests, [request.id]: request } }));
+      return { ok: true, id: request.id };
     }
-    return result;
+    return { ok: false, error: result.error };
   },
 
   approveRegistrationRequest: async (tournamentId, requestId, resolvedBy) => {

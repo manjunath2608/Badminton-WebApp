@@ -512,6 +512,51 @@ describe('Realtime Database tournament data rules', () => {
     }));
   });
 
+  it('accepts the simplified public registration request with a payment answer', async () => {
+    const db = publicDb();
+    const base = {
+      tournamentId: 't1',
+      type: 'team_registration',
+      status: 'pending',
+      teamName: 'Alice / Bob',
+      player1: { name: 'Alice' },
+      player2: { name: 'Bob' },
+      requester: { name: 'Alice', email: 'alice@example.com', phone: '+46701234567' },
+      createdAt: '2026-05-01T00:10:00.000Z',
+      updatedAt: '2026-05-01T00:10:00.000Z',
+    };
+
+    await assertSucceeds(set(ref(db, 'registrationRequests/t1/simple-paid'), { ...base, id: 'simple-paid', paymentStatus: 'paid' }));
+    await assertSucceeds(set(ref(db, 'registrationRequests/t1/simple-unpaid'), { ...base, id: 'simple-unpaid', paymentStatus: 'unpaid' }));
+    // Legacy fallback used by the app while old rules are deployed: payment carried in the note.
+    await assertSucceeds(set(ref(db, 'registrationRequests/t1/simple-note'), { ...base, id: 'simple-note', note: 'Payment reported: paid' }));
+    await assertFails(set(ref(db, 'registrationRequests/t1/simple-bad'), { ...base, id: 'simple-bad', paymentStatus: 'maybe' }));
+    await assertFails(set(ref(db, 'registrationRequests/t1/simple-extra'), { ...base, id: 'simple-extra', paymentConfirmed: true }));
+    await assertFails(set(ref(db, 'registrationRequests/t1/simple-nocontact'), {
+      ...base, id: 'simple-nocontact', requester: { name: 'Alice' }, paymentStatus: 'paid',
+    }));
+  });
+
+  it('lets staff store payment fields on private pairs but never in public snapshots', async () => {
+    await assertSucceeds(set(ref(dbAs('tournamentEditor'), 'pairs/p-pay'), {
+      id: 'p-pay',
+      tournamentId: 't1',
+      teamName: 'Alice / Bob',
+      player1: { id: 'p-pay-p1', name: 'Alice', phone: '+46701234567', email: 'alice@example.com' },
+      player2: { id: 'p-pay-p2', name: 'Bob' },
+      paymentStatus: 'paid',
+      paymentConfirmed: true,
+      isActive: true,
+      createdAt: '2026-05-01T00:20:00.000Z',
+    }));
+    await assertSucceeds(update(ref(dbAs('tournamentEditor'), 'pairs/p-pay'), { paymentStatus: 'unpaid', paymentConfirmed: false }));
+    await assertFails(set(ref(dbAs('tournamentViewer'), 'pairs/p-pay2'), {
+      id: 'p-pay2', tournamentId: 't1', teamName: 'X', paymentStatus: 'paid',
+    }));
+    await assertFails(set(ref(dbAs('owner'), 'publicTournaments/t1/pairs/p1/paymentStatus'), 'paid'));
+    await assertFails(set(ref(dbAs('owner'), 'publicTournaments/t1/pairs/p1/paymentConfirmed'), true));
+  });
+
   it('lets tournament editors moderate registration requests while viewers cannot read them', async () => {
     await assertSucceeds(set(ref(publicDb(), 'registrationRequests/t1/request-1'), {
       id: 'request-1',

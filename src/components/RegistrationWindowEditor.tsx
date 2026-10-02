@@ -4,6 +4,7 @@ import { Button } from './common/Button';
 import { Input } from './common/Input';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { useToastStore } from '../stores/toastStore';
+import { isAutoAcceptEnabled } from '../utils/registrationAutoAccept';
 import {
   REGISTRATION_TIME_ZONE,
   formatStockholmDateTime,
@@ -33,6 +34,7 @@ export function RegistrationWindowEditor({ tournamentId }: RegistrationWindowEdi
 
   if (!tournament) return null;
   const editable = isRegistrationStatus(tournament.status);
+  const autoAccept = isAutoAcceptEnabled(tournament, {});
   const dirty = opens !== savedOpens || deadline !== savedDeadline;
 
   const save = () => {
@@ -83,6 +85,28 @@ export function RegistrationWindowEditor({ tournamentId }: RegistrationWindowEdi
           disabled={!editable}
         />
       </div>
+      <label className="mt-4 flex cursor-pointer items-start gap-3">
+        <input
+          type="checkbox"
+          checked={autoAccept}
+          onChange={(event) => {
+            updateTournament(tournament.id, { autoAcceptRegistrations: event.target.checked });
+            addToast({
+              type: 'success',
+              message: event.target.checked ? 'New registrations will be added automatically' : 'New registrations now need manual approval',
+            });
+          }}
+          className="mt-0.5 h-4 w-4 accent-primary-600"
+        />
+        <span>
+          <span className="block text-sm font-semibold text-slate-900 dark:text-slate-100">
+            Automatically add new registrations to the tournament
+          </span>
+          <span className="block text-xs text-slate-500 dark:text-slate-400">
+            Works while an organizer has the app open. When off, approve each request manually.
+          </span>
+        </span>
+      </label>
       {error && <p role="alert" className="mt-2 text-xs font-medium text-red-600 dark:text-red-400">{error}</p>}
       {tournament.registrationDeadlineAt && !dirty && (
         <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">

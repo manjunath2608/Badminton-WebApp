@@ -41,15 +41,17 @@ describe('registrationRequestStore', () => {
     usePairStore.setState({ pairs: {} });
   });
 
+  const validInput = {
+    tournamentId: 'tournament-1',
+    player1: { name: ' Alice  Andersson ' },
+    player2: { name: 'Bob' },
+    whatsapp: '070-123 45 67',
+    email: '  Alice@Example.COM ',
+    paymentStatus: 'unpaid' as const,
+  };
+
   it('submits team registration requests without writing to pairs', async () => {
-    const result = await useRegistrationRequestStore.getState().submitTeamRegistrationRequest({
-      tournamentId: 'tournament-1',
-      teamName: 'Net Ninjas',
-      player1: { name: 'Alice', phone: '+46700000001', email: 'alice@example.com' },
-      player2: { name: 'Bob', phone: '+46700000002' },
-      requester: { name: 'Alice', email: 'alice@example.com' },
-      skillLevel: 'intermediate',
-    });
+    const result = await useRegistrationRequestStore.getState().submitTeamRegistrationRequest(validInput);
 
     expect(result).toEqual({ ok: true, id: 'request-1' });
     expect(mocks.ref).toHaveBeenCalledWith(mocks.db, 'registrationRequests/tournament-1/request-1');
@@ -58,13 +60,81 @@ describe('registrationRequestStore', () => {
       tournamentId: 'tournament-1',
       type: 'team_registration',
       status: 'pending',
-      teamName: 'Net Ninjas',
-      player1: { name: 'Alice', phone: '+46700000001', email: 'alice@example.com' },
-      player2: { name: 'Bob', phone: '+46700000002' },
-      requester: { name: 'Alice', email: 'alice@example.com' },
-      skillLevel: 'intermediate',
+      teamName: 'Alice Andersson / Bob',
+      player1: { name: 'Alice Andersson' },
+      player2: { name: 'Bob' },
+      requester: { name: 'Alice Andersson', email: 'alice@example.com', phone: '+46701234567' },
+      paymentStatus: 'unpaid',
     }));
     expect(usePairStore.getState().pairs).toEqual({});
+  });
+
+  describe('team registration validation', () => {
+    const submit = (overrides: Record<string, unknown>) =>
+      useRegistrationRequestStore.getState().submitTeamRegistrationRequest({ ...validInput, ...overrides } as typeof validInput);
+
+    it.each([
+      ['missing player 1', { player1: { name: ' ' } }, 'Player 1 name is required'],
+      ['missing player 2', { player2: { name: '' } }, 'Player 2 name is required'],
+      ['same player twice', { player2: { name: 'alice   andersson' } }, 'Player 2 must be a different player'],
+      ['missing WhatsApp', { whatsapp: '' }, 'WhatsApp number is required'],
+      ['landline number', { whatsapp: '08 123 456 78' }, 'That looks like a landline. WhatsApp needs a Swedish mobile number (07X…)'],
+      ['bad email', { email: 'not-an-email' }, 'Enter a valid email address, e.g. name@example.com'],
+      ['missing email', { email: '' }, 'Email is required'],
+      ['missing payment answer', { paymentStatus: undefined }, 'Please tell us whether you have paid the registration fee'],
+    ])('rejects %s without writing', async (_name, overrides, error) => {
+      expect(await submit(overrides)).toEqual({ ok: false, error });
+      expect(mocks.set).not.toHaveBeenCalled();
+    });
+
+    it('rejects a duplicate WhatsApp number or email already pending in the same category', async () => {
+      expect((await submit({})).ok).toBe(true);
+      mocks.uuid.mockReturnValue('request-2');
+
+      const samePhone = await submit({ player1: { name: 'Carol' }, player2: { name: 'Dave' }, email: 'carol@example.com', whatsapp: '+46 70 123 45 67' });
+      expect(samePhone).toEqual({ ok: false, error: 'This WhatsApp number is already registered in this category.' });
+
+      const sameEmail = await submit({ player1: { name: 'Carol' }, player2: { name: 'Dave' }, whatsapp: '072 999 88 77' });
+      expect(sameEmail).toEqual({ ok: false, error: 'This email address is already registered in this category.' });
+      expect(mocks.set).toHaveBeenCalledTimes(1);
+
+      // Another category is fine.
+      const otherCategory = await submit({ tournamentId: 'tournament-2', player1: { name: 'Carol' }, player2: { name: 'Dave' } });
+      expect(otherCategory.ok).toBe(true);
+    });
+
+    it('ignores rejected requests when checking duplicates', async () => {
+      useRegistrationRequestStore.setState({
+        requests: {
+          old: {
+            id: 'old', tournamentId: 'tournament-1', type: 'team_registration', status: 'rejected', teamName: 'A / B',
+            player1: { name: 'A' }, player2: { name: 'B' },
+            requester: { name: 'A', email: 'alice@example.com', phone: '+46701234567' },
+            createdAt: '', updatedAt: '',
+          },
+        },
+      });
+      expect((await submit({})).ok).toBe(true);
+    });
+
+    it('retries with the payment answer in the note when old rules reject paymentStatus', async () => {
+      mocks.set.mockRejectedValueOnce(Object.assign(new Error('PERMISSION_DENIED: Permission denied'), { code: 'PERMISSION_DENIED' }));
+      const result = await submit({ paymentStatus: 'paid' });
+
+      expect(result).toEqual({ ok: true, id: 'request-1' });
+      expect(mocks.set).toHaveBeenCalledTimes(2);
+      const retried = mocks.set.mock.calls[1][1] as Record<string, unknown>;
+      expect(retried.paymentStatus).toBeUndefined();
+      expect(retried.note).toBe('Payment reported: paid');
+      expect(useRegistrationRequestStore.getState().requests['request-1'].type).toBe('team_registration');
+    });
+
+    it('does not retry on non-permission failures', async () => {
+      mocks.set.mockRejectedValueOnce(new Error('network down'));
+      const result = await submit({});
+      expect(result.ok).toBe(false);
+      expect(mocks.set).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('submits check-in requests without marking the pair checked in', async () => {
@@ -109,6 +179,7 @@ describe('registrationRequestStore', () => {
       player1: { name: 'Alice Private', phone: '+46700000001', email: 'alice@example.com' },
       player2: { name: 'Bob Private', phone: '+46700000002', email: 'bob@example.com' },
       requester: { name: 'Alice', phone: '+46700000001', email: 'alice@example.com' },
+      paymentStatus: 'paid',
       createdAt: '2026-05-01T10:00:00.000Z',
       updatedAt: '2026-05-01T10:00:00.000Z',
     };
@@ -120,16 +191,19 @@ describe('registrationRequestStore', () => {
     expect(serialized).not.toContain('alice@example.com');
     expect(serialized).not.toContain('Alice Private');
     expect(serialized).not.toContain('Bob Private');
+    expect(serialized).not.toContain('paymentStatus');
+    expect(serialized).not.toContain('paid');
   });
 });
 
 describe('registrationRequestStore registration window enforcement', () => {
   const input = {
     tournamentId: 'cat-1',
-    teamName: 'Net Ninjas',
     player1: { name: 'Alice' },
     player2: { name: 'Bob' },
-    requester: { name: 'Alice', email: 'alice@example.com' },
+    whatsapp: '0701234567',
+    email: 'alice@example.com',
+    paymentStatus: 'unpaid' as const,
   };
 
   function tournament(overrides: Partial<Tournament>): Tournament {

@@ -5,6 +5,7 @@ import { RegistrationRequestsPanel } from '../RegistrationRequestsPanel';
 import { usePairStore } from '../../stores/pairStore';
 import { useRegistrationRequestStore } from '../../stores/registrationRequestStore';
 import { useToastStore } from '../../stores/toastStore';
+import { useTournamentStore } from '../../stores/tournamentStore';
 import type { RegistrationRequest } from '../../types';
 import type { TeamRegistrationRequest } from '../../types/registrationRequest';
 
@@ -116,6 +117,56 @@ describe('RegistrationRequestsPanel', () => {
       resolvedBy: 'editor-user',
     }));
     expect(useRegistrationRequestStore.getState().requests['request-1'].status).toBe('approved');
+  });
+
+  it('shows the reported payment status, contact and the pair keeps it when approved', async () => {
+    useRegistrationRequestStore.setState({
+      requests: {
+        'request-1': {
+          ...(pendingTeamRequest() as TeamRegistrationRequest),
+          requester: { name: 'Alice', email: 'alice@example.com', phone: '+46701234567' },
+          paymentStatus: 'paid',
+        },
+      },
+    });
+    renderPanel();
+
+    expect(screen.getByText('Reported paid')).toBeTruthy();
+    expect(screen.getByText(/\+46 70 123 45 67 · alice@example.com/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Approve/i }));
+    await waitFor(() => expect(Object.values(usePairStore.getState().pairs)).toHaveLength(1));
+    const pair = Object.values(usePairStore.getState().pairs)[0];
+    expect(pair).toMatchObject({ id: 'request-1', paymentStatus: 'paid' });
+    expect(pair.paymentConfirmed).toBeUndefined();
+  });
+
+  it('explains why a pending request was not added automatically', () => {
+    useRegistrationRequestStore.setState({
+      requests: { 'request-1': { ...(pendingTeamRequest() as TeamRegistrationRequest), paymentStatus: 'unpaid' } },
+    });
+    usePairStore.setState({
+      pairs: {
+        p: {
+          id: 'p', teamName: 'Public Team', tournamentId: 'tournament-1', isActive: true, createdAt: '',
+          player1: { id: 'a', name: 'Someone' }, player2: { id: 'b', name: 'Else' },
+        },
+      },
+    });
+    useTournamentStore.setState({
+      tournaments: {
+        'tournament-1': {
+          id: 'tournament-1', name: 'Cup', date: '2026-05-02', venue: 'Hall', numberOfCourts: 1, status: 'registration',
+          settings: { pointsPerSet: 21, numberOfSets: 3, deuceRule: 'standard', pairsAdvancingPerGroup: 1, thirdPlacePlayoff: true },
+          createdAt: '', updatedAt: '',
+        },
+      },
+    });
+    renderPanel();
+
+    expect(screen.getByText('Unpaid')).toBeTruthy();
+    expect(screen.getByText(/Not added automatically: A team called "Public Team" is already registered/)).toBeTruthy();
+    useTournamentStore.setState({ tournaments: {} });
   });
 
   describe('multi-category events', () => {

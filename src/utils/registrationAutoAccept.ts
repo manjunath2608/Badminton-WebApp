@@ -1,0 +1,284 @@
+import type { Pair, RegistrationRequest, Tournament, TeamRegistrationRequest } from '../types';
+import type { AddPairInput } from '../stores/pairStore';
+import {
+  getRegistrationWindowState,
+  isRegistrationStatus,
+  parseInstant,
+  resolveRegistrationWindow,
+} from './registrationWindow';
+import { hasDuplicatePlayerInPairs, normalizePlayerName } from './pairs';
+import {
+  DUPLICATE_CONTACT_MESSAGE,
+  pairContacts,
+  requestIsTeamRegistration,
+  sharedContact,
+  teamRequestContacts,
+} from './registrationContacts';
+import { PAYMENT_LABELS, requestPaymentState, requestPaymentStatus } from './payment';
+
+/**
+ * Auto-accept of public team registrations by organizer clients.
+ *
+ * Duplicate safety across tabs/devices: the pair created for a request uses the
+ * REQUEST ID as its pair id (and createdAt = request.createdAt), so two clients that
+ * both process the same request write the same record rather than two teams. Within a
+ * tab, a synchronous in-flight set stops the same request being processed twice.
+ * (A Firebase transaction on the request status is not used: the rules only allow
+ * pending/approved/rejected, so there is no intermediate "claimed" state, and the
+ * deterministic id already makes the race harmless.)
+ */
+
+export type AutoAcceptSkipCode =
+  | 'disabled'
+  | 'unknown_category'
+  | 'category_closed'
+  | 'outside_window'
+  | 'duplicate_team'
+  | 'duplicate_player'
+  | 'duplicate_contact';
+
+export type AutoAcceptDecision =
+  | { action: 'accept' }
+  | { action: 'already_added' }
+  | { action: 'skip'; code: AutoAcceptSkipCode; reason: string };
+
+export interface AutoAcceptContext {
+  tournaments: Record<string, Tournament>;
+  pairs: Record<string, Pair>;
+  requests: Record<string, RegistrationRequest>;
+}
+
+/** Category-level value wins, then the parent's; undefined means ON. */
+export function isAutoAcceptEnabled(category: Tournament | undefined, tournaments: Record<string, Tournament>): boolean {
+  if (!category) return false;
+  if (typeof category.autoAcceptRegistrations === 'boolean') return category.autoAcceptRegistrations;
+  const parent = category.parentTournamentId ? tournaments[category.parentTournamentId] : undefined;
+  return parent?.autoAcceptRegistrations !== false;
+}
+
+function skip(code: AutoAcceptSkipCode, reason: string): AutoAcceptDecision {
+  return { action: 'skip', code, reason };
+}
+
+function requestOrder(a: RegistrationRequest, b: RegistrationRequest) {
+  return a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id);
+}
+
+export function evaluateAutoAccept(request: RegistrationRequest, ctx: AutoAcceptContext): AutoAcceptDecision {
+  if (!requestIsTeamRegistration(request) || request.status !== 'pending') {
+    return skip('disabled', 'Only pending team registrations are added automatically');
+  }
+  const category = ctx.tournaments[request.tournamentId];
+  if (!category) return skip('unknown_category', 'This category no longer exists');
+  if (!isAutoAcceptEnabled(category, ctx.tournaments)) {
+    return skip('disabled', 'Automatic adding is turned off for this event. Approve manually.');
+  }
+
+  const categoryPairs = Object.values(ctx.pairs)
+    .filter((pair) => pair.tournamentId === request.tournamentId && pair.isActive !== false);
+
+  // Retry-safe: an earlier attempt may have created the team but failed to resolve the request.
+  const created = categoryPairs.find((pair) => pair.id === request.id);
+  if (created) return { action: 'already_added' };
+  const sameTeam = categoryPairs.find((pair) => pair.teamName.toLowerCase() === request.teamName.toLowerCase());
+  if (sameTeam
+    && normalizePlayerName(sameTeam.player1.name) === normalizePlayerName(request.player1.name)
+    && normalizePlayerName(sameTeam.player2.name) === normalizePlayerName(request.player2.name)) {
+    return { action: 'already_added' };
+  }
+
+  if (!isRegistrationStatus(category.status)) {
+    return skip('category_closed', 'This category is no longer open for registration. Approve manually if the team should still join.');
+  }
+  const submittedAt = parseInstant(request.createdAt);
+  if (submittedAt === null) return skip('outside_window', 'The submission time is unreadable. Check it manually.');
+  const windowState = getRegistrationWindowState(
+    { status: category.status, ...resolveRegistrationWindow(category, ctx.tournaments) },
+    submittedAt
+  );
+  if (windowState.phase !== 'open') {
+    return skip('outside_window', 'Submitted outside the registration window. Approve manually if the team should still join.');
+  }
+
+  if (sameTeam) return skip('duplicate_team', `A team called "${request.teamName}" is already registered with different players.`);
+  if (hasDuplicatePlayerInPairs(categoryPairs, request.player1.name) || hasDuplicatePlayerInPairs(categoryPairs, request.player2.name)) {
+    return skip('duplicate_player', 'One of these players is already registered in this category.');
+  }
+
+  const contacts = teamRequestContacts(request);
+  for (const pair of categoryPairs) {
+    const shared = sharedContact(contacts, pairContacts(pair));
+    if (shared) return skip('duplicate_contact', `${DUPLICATE_CONTACT_MESSAGE[shared]} Matches team "${pair.teamName}".`);
+  }
+  // Earlier still-pending requests with the same contact win; this one waits for the organizer.
+  for (const other of Object.values(ctx.requests)) {
+    if (other.id === request.id || !requestIsTeamRegistration(other)) continue;
+    if (other.tournamentId !== request.tournamentId || other.status !== 'pending') continue;
+    if (requestOrder(other, request) >= 0) continue;
+    const shared = sharedContact(contacts, teamRequestContacts(other));
+    if (shared) return skip('duplicate_contact', `${DUPLICATE_CONTACT_MESSAGE[shared]} An earlier request "${other.teamName}" is pending.`);
+  }
+
+  return { action: 'accept' };
+}
+
+// ── Shared approval (manual Approve button and auto-accept) ───────────────
+
+type ApproveResult = { ok: true } | { ok: false; error: string };
+
+export interface AcceptDeps {
+  getPairs: () => Record<string, Pair>;
+  addPair: (input: AddPairInput) => string;
+  approveRequest: (tournamentId: string, requestId: string, resolvedBy: string) => Promise<ApproveResult>;
+}
+
+export type AcceptResult =
+  | { ok: true; created: boolean }
+  | { ok: false; error: string; teamAdded: boolean; created: boolean };
+
+/**
+ * Turn a team request into a pair in its own category, then mark the request approved.
+ * Idempotent: a retry after a failed resolve only finishes resolving.
+ */
+export async function acceptTeamRequest(
+  request: TeamRegistrationRequest,
+  resolvedBy: string,
+  deps: AcceptDeps
+): Promise<AcceptResult> {
+  const targetId = request.tournamentId;
+  const targetPairs = Object.values(deps.getPairs())
+    .filter((pair) => pair.tournamentId === targetId && pair.isActive !== false);
+
+  const sameTeam = targetPairs.find((pair) => pair.teamName.toLowerCase() === request.teamName.toLowerCase());
+  const alreadyCreated = targetPairs.some((pair) => pair.id === request.id)
+    || (!!sameTeam
+      && normalizePlayerName(sameTeam.player1.name) === normalizePlayerName(request.player1.name)
+      && normalizePlayerName(sameTeam.player2.name) === normalizePlayerName(request.player2.name));
+
+  let created = false;
+  if (!alreadyCreated) {
+    if (sameTeam) return { ok: false, error: `"${request.teamName}" is already registered`, teamAdded: false, created: false };
+    if (hasDuplicatePlayerInPairs(targetPairs, request.player1.name) || hasDuplicatePlayerInPairs(targetPairs, request.player2.name)) {
+      return { ok: false, error: 'One of these players is already registered', teamAdded: false, created: false };
+    }
+    const paymentStatus = requestPaymentStatus(request);
+    deps.addPair({
+      id: request.id,
+      createdAt: request.createdAt,
+      tournamentId: targetId,
+      teamName: request.teamName,
+      // Private pairs keep the registrant's contact (WhatsApp/email on player 1) for organizers;
+      // the public snapshot blanks players entirely.
+      player1: {
+        name: request.player1.name,
+        phone: request.player1.phone || request.requester.phone,
+        email: request.player1.email || request.requester.email,
+      },
+      player2: {
+        name: request.player2.name,
+        phone: request.player2.phone,
+        email: request.player2.email,
+      },
+      ...(request.skillLevel ? { skillLevel: request.skillLevel } : {}),
+      ...(paymentStatus ? { paymentStatus } : {}),
+    });
+    created = true;
+  }
+
+  const result = await deps.approveRequest(targetId, request.id, resolvedBy);
+  if (!result.ok) return { ok: false, error: result.error, teamAdded: created || alreadyCreated, created };
+  return { ok: true, created };
+}
+
+// ── In-flight guard shared by the manual button and the auto-accept loop ──
+
+const inFlight = new Set<string>();
+
+/** Synchronous claim: returns false when this request is already being processed in this tab. */
+export function claimRequest(requestId: string): boolean {
+  if (inFlight.has(requestId)) return false;
+  inFlight.add(requestId);
+  return true;
+}
+
+export function releaseRequest(requestId: string): void {
+  inFlight.delete(requestId);
+}
+
+// ── Auto-accept loop ──────────────────────────────────────────────────────
+
+export interface AutoAcceptNotice {
+  type: 'success' | 'warning';
+  message: string;
+}
+
+export interface AutoAcceptRunDeps extends AcceptDeps {
+  getTournaments: () => Record<string, Tournament>;
+  getRequests: () => Record<string, RegistrationRequest>;
+  notify: (notice: AutoAcceptNotice) => void;
+}
+
+export function categoryLabelOf(tournament: Tournament | undefined): string {
+  return tournament?.categoryLabel || tournament?.name || 'Category';
+}
+
+/**
+ * Process pending team requests for the given category tournament ids, oldest first.
+ * `notified` remembers requests already reported as needing manual review.
+ */
+export async function runAutoAccept(
+  tournamentIds: ReadonlySet<string>,
+  resolvedBy: string,
+  deps: AutoAcceptRunDeps,
+  notified: Set<string>
+): Promise<{ accepted: string[]; skipped: string[] }> {
+  const accepted: string[] = [];
+  const skipped: string[] = [];
+  const pending = Object.values(deps.getRequests())
+    .filter((request): request is TeamRegistrationRequest => (
+      requestIsTeamRegistration(request) && request.status === 'pending' && tournamentIds.has(request.tournamentId)
+    ))
+    .sort(requestOrder);
+
+  for (const request of pending) {
+    if (!claimRequest(request.id)) continue;
+    try {
+      // Re-read fresh state each iteration: earlier iterations add pairs / resolve requests.
+      const current = deps.getRequests()[request.id];
+      if (!current || current.status !== 'pending' || !requestIsTeamRegistration(current)) continue;
+      const tournaments = deps.getTournaments();
+      const decision = evaluateAutoAccept(current, {
+        tournaments,
+        pairs: deps.getPairs(),
+        requests: deps.getRequests(),
+      });
+      if (decision.action === 'skip') {
+        if (decision.code !== 'disabled' && !notified.has(current.id)) {
+          notified.add(current.id);
+          deps.notify({
+            type: 'warning',
+            message: `Registration "${current.teamName}" needs manual review: ${decision.reason}`,
+          });
+        }
+        skipped.push(current.id);
+        continue;
+      }
+
+      const result = await acceptTeamRequest(current, resolvedBy, deps);
+      if (!result.ok && !result.teamAdded) skipped.push(current.id);
+      if (result.ok) accepted.push(current.id);
+      // Tell the organizer about every team this client actually added, even when the
+      // follow-up "mark approved" write failed (the retry will not announce it again).
+      if (result.created) {
+        const payment = PAYMENT_LABELS[requestPaymentState(requestPaymentStatus(current))];
+        deps.notify({
+          type: 'success',
+          message: `New team registered: ${current.teamName} (${categoryLabelOf(tournaments[current.tournamentId])}) — ${payment}`,
+        });
+      }
+    } finally {
+      releaseRequest(request.id);
+    }
+  }
+  return { accepted, skipped };
+}

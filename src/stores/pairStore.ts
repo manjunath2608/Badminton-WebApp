@@ -1,21 +1,40 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { v4 as uuidv4 } from 'uuid';
-import { Pair, Player, SkillLevel } from '../types';
+import { Pair, PaymentStatus, Player, SkillLevel } from '../types';
 import { getActivePairsForTournament } from '../utils/pairs';
 
 function pairHasChanges(pair: Pair, data: Partial<Pair>) {
   return Object.entries(data).some(([key, value]) => !Object.is(pair[key as keyof Pair], value));
 }
 
+export interface AddPairInput {
+  teamName: string;
+  player1: Omit<Player, 'id'>;
+  player2: Omit<Player, 'id'>;
+  tournamentId: string;
+  skillLevel?: SkillLevel;
+  /**
+   * Deterministic id (auto-accepted registrations use the request id). Two devices adding the
+   * same request therefore write the same record instead of creating duplicates. An existing
+   * pair with this id is left untouched.
+   */
+  id?: string;
+  createdAt?: string;
+  paymentStatus?: PaymentStatus;
+  paymentConfirmed?: boolean;
+}
+
 interface PairState {
   pairs: Record<string, Pair>;
-  addPair: (data: { teamName: string; player1: Omit<Player, 'id'>; player2: Omit<Player, 'id'>; tournamentId: string; skillLevel?: SkillLevel }) => string;
+  addPair: (data: AddPairInput) => string;
   updatePair: (id: string, data: Partial<Pair>) => void;
   deletePair: (id: string) => void;
   setSeeding: (id: string, seeding: number) => void;
   bulkSetSeeding: (seedingMap: Record<string, number>) => void;
   setPairCheckIn: (id: string, checkedIn: boolean) => void;
+  /** Organizer action: 'paid' marks the payment confirmed, 'unpaid' clears it. */
+  setPairPayment: (id: string, status: PaymentStatus) => void;
   bulkSetCheckIn: (tournamentId: string, checkedIn: boolean) => void;
   getPairsByTournament: (tournamentId: string) => Pair[];
   getPair: (id: string) => Pair | undefined;
@@ -29,17 +48,20 @@ export const usePairStore = create<PairState>()(
       pairs: {},
 
       addPair: (data) => {
-        const id = uuidv4();
+        const id = data.id || uuidv4();
+        if (data.id && get().pairs[id]) return id;
         const pair: Pair = {
           id,
           teamName: data.teamName,
-          player1: { id: uuidv4(), ...data.player1 },
-          player2: { id: uuidv4(), ...data.player2 },
+          player1: { id: data.id ? `${id}-p1` : uuidv4(), ...data.player1 },
+          player2: { id: data.id ? `${id}-p2` : uuidv4(), ...data.player2 },
           ...(data.skillLevel ? { skillLevel: data.skillLevel } : {}),
+          ...(data.paymentStatus ? { paymentStatus: data.paymentStatus } : {}),
+          ...(data.paymentStatus === 'paid' && data.paymentConfirmed ? { paymentConfirmed: true } : {}),
           tournamentId: data.tournamentId,
           isActive: true,
           checkedIn: false,
-          createdAt: new Date().toISOString(),
+          createdAt: data.createdAt || new Date().toISOString(),
         };
         set((state) => ({
           pairs: { ...state.pairs, [id]: pair },
@@ -105,6 +127,21 @@ export const usePairStore = create<PairState>()(
                 checkedIn,
                 checkedInAt: checkedIn ? new Date().toISOString() : undefined,
               },
+            },
+          };
+        });
+      },
+
+      setPairPayment: (id, status) => {
+        set((state) => {
+          const existing = state.pairs[id];
+          if (!existing) return state;
+          const confirmed = status === 'paid';
+          if (existing.paymentStatus === status && !!existing.paymentConfirmed === confirmed) return state;
+          return {
+            pairs: {
+              ...state.pairs,
+              [id]: { ...existing, paymentStatus: status, paymentConfirmed: confirmed },
             },
           };
         });

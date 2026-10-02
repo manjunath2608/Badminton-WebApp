@@ -109,6 +109,8 @@ export interface Tournament {
   endsAt?: string;              // ISO timestamp (date+time) — optional
   registrationOpensAt?: string;     // ISO instant — public registration opens (optional; entered in Europe/Stockholm)
   registrationDeadlineAt?: string;  // ISO instant — public registration closes (optional; '' = cleared)
+  /** Organizer clients add incoming public team registrations automatically. Default ON (undefined = on). */
+  autoAcceptRegistrations?: boolean;
   venue: string;
   venueLat?: number;            // optional geocoded latitude (from OSM Nominatim)
   venueLon?: number;            // optional geocoded longitude

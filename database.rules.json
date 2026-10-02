@@ -170,6 +170,9 @@
           "skillLevel": {
             ".validate": "newData.val() === 'beginner' || newData.val() === 'intermediate' || newData.val() === 'advanced'"
           },
+          "paymentStatus": {
+            ".validate": "newData.val() === 'paid' || newData.val() === 'unpaid'"
+          },
           "requester": {
             ".validate": "newData.hasChild('name') && newData.child('name').isString() && (newData.child('email').isString() || newData.child('phone').isString())",
             "name": {
