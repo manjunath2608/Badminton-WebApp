@@ -84,6 +84,47 @@ function renderPublicRegistrationPage(tournament = makeTournament()) {
   );
 }
 
+describe('PublicRegistrationPage arrival from the spectator page', () => {
+  afterEach(() => {
+    cleanup();
+    useTournamentStore.setState({ tournaments: {}, activeTournamentId: null });
+    usePairStore.setState({ pairs: {} });
+    localStorage.clear();
+  });
+
+  function renderWithState(state: unknown) {
+    const root = makeTournament({
+      id: 'evt', tournyStyleEnabled: true, childTournamentIds: ['c1', 'c2'],
+      tournyStyleCategories: [{ id: 'k1', name: "Men's Doubles", isActive: true }, { id: 'k2', name: 'Mixed Doubles', isActive: true }],
+    });
+    const child = (id: string, categoryId: string, label: string) => makeTournament({ id, name: label, parentTournamentId: 'evt', categoryId, categoryLabel: label });
+    useTournamentStore.setState({ tournaments: { evt: root, c1: child('c1', 'k1', "Men's Doubles"), c2: child('c2', 'k2', 'Mixed Doubles') }, activeTournamentId: null });
+    Element.prototype.scrollIntoView = vi.fn() as unknown as typeof Element.prototype.scrollIntoView;
+    return render(
+      <MemoryRouter initialEntries={[{ pathname: '/tournament/evt/join', state }]}>
+        <Routes>
+          <Route path="/tournament/:id/join" element={<PublicRegistrationPage />} />
+        </Routes>
+      </MemoryRouter>
+    );
+  }
+
+  it('preselects the category passed in router state', () => {
+    renderWithState({ registerCategoryId: 'c2' });
+    const radios = screen.getAllByRole('radio') as HTMLInputElement[];
+    const checked = radios.filter((radio) => radio.checked).map((radio) => radio.closest('label')?.textContent || '');
+    expect(checked.some((text) => text.includes('Mixed Doubles'))).toBe(true);
+    expect(checked.some((text) => text.includes("Men's Doubles"))).toBe(false);
+  });
+
+  it('leaves the category unselected without router state', () => {
+    renderWithState(undefined);
+    const radios = screen.getAllByRole('radio') as HTMLInputElement[];
+    const checked = radios.filter((radio) => radio.checked).map((radio) => radio.closest('label')?.textContent || '');
+    expect(checked.some((text) => text.includes('Doubles'))).toBe(false);
+  });
+});
+
 describe('PublicRegistrationPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();

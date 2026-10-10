@@ -54,6 +54,8 @@ import { getTournamentPlacementSummary } from '../utils/tournamentPlacements';
 import { getQualificationBadges, type QualificationBadge } from '../utils/groupQualification';
 import { getBracketMatches, getPlateLabel, getTournamentBrackets } from '../utils/plateBracket';
 import { getBracketPlacementStatus } from '../utils/algorithms/bracketGenerator';
+import { RegistrationLanding } from '../components/spectator/RegistrationLanding';
+import { getSpectatorPhase } from '../utils/spectatorPhase';
 import { APP_VERSION } from '../version';
 import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
 
@@ -231,6 +233,32 @@ export function ScoreboardPage() {
     );
   }
 
+  const handleRefresh = () => {
+    setRefreshing(true);
+    setClock(new Date());
+    setTimeout(() => setRefreshing(false), 600);
+  };
+
+  // Before any match exists the page is an event landing (facts, categories, teams, how to join).
+  if (getSpectatorPhase(tournament.status, allMatches.length) === 'registration') {
+    return (
+      <>
+        <RegistrationLanding
+          tournament={tournament}
+          syncStatus={syncStatus}
+          updatedAt={clock.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          onShare={() => void shareSpectatorLink()}
+          organizerHref={canShareTournament ? `#/tournament/${tid}/dashboard` : undefined}
+          onRefresh={handleRefresh}
+          refreshing={refreshing}
+          logoSrc={shuttleSmashersLogo}
+          clubName="Shuttle Smashers Club"
+        />
+        <ToastContainer />
+      </>
+    );
+  }
+
   const liveMatches = allMatches
     .filter((m) => m.status === 'in_progress')
     .sort((a, b) => (a.scheduledTime || '').localeCompare(b.scheduledTime || ''));
@@ -332,11 +360,6 @@ export function ScoreboardPage() {
     group.tournamentId === pair.tournamentId && group.pairIds.includes(pair.id)
   ));
 
-  const handleRefresh = () => {
-    setRefreshing(true);
-    setClock(new Date());
-    setTimeout(() => setRefreshing(false), 600);
-  };
   const countLabel = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
   const nowMs = clock.getTime();
 

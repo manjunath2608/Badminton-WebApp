@@ -10,6 +10,7 @@ import { EmptyState } from '../components/common/EmptyState';
 import { RegistrationBanner } from '../components/RegistrationBanner';
 import { EventBriefingPanel, EventWelcome } from '../components/EventBriefingPanel';
 import { BRIEFING_SECTION_IDS, scrollToSection } from '../utils/briefingNav';
+import { readRegistrationLinkState } from '../utils/registrationNav';
 import { CategoryCardChoice, SegmentedChoice, SelectField, TextField } from '../components/PublicRegistrationFields';
 import { useRegistrationWindow } from '../hooks/useRegistrationWindow';
 import { registrationRejectionMessage } from '../utils/registrationWindow';
@@ -82,9 +83,12 @@ export function PublicRegistrationPage() {
 
   const [mode, setMode] = useState<PortalMode>('register');
   // "I don't have a partner yet": the solo form replaces the two-player form.
-  const [hasPartner, setHasPartner] = useState<'yes' | 'no'>('yes');
+  const location = useLocation();
+  // Links from the spectator page can preselect a category and/or the "no partner yet" form.
+  const linkState = useMemo(() => readRegistrationLinkState(location.state), [location.state]);
+  const [hasPartner, setHasPartner] = useState<'yes' | 'no'>(linkState.registerSolo ? 'no' : 'yes');
   const seekingPartnersRecord = useSeekingPartnersStore((s) => s.partners);
-  const [registerCategoryId, setRegisterCategoryId] = useState('');
+  const [registerCategoryId, setRegisterCategoryId] = useState(linkState.registerCategoryId ?? '');
   const [checkInCategoryId, setCheckInCategoryId] = useState('');
   // A single open category (or a link to one category) is pre-selected.
   const registerTarget = openCategories.length === 1
@@ -168,8 +172,7 @@ export function PublicRegistrationPage() {
     return Object.values(seekingPartnersRecord).filter((partner) => openIds.has(partner.categoryId));
   }, [seekingPartnersRecord, openCategories]);
   // Arriving from the scoreboard's "Team up" link: scroll to the list once it has rendered.
-  const location = useLocation();
-  const wantsPartnersSection = (location.state as { scrollTo?: string } | null)?.scrollTo === SEEKING_PARTNERS_SECTION_ID;
+  const wantsPartnersSection = linkState.scrollTo === SEEKING_PARTNERS_SECTION_ID;
   const scrolledToPartners = useRef(false);
   const hasVisibleSeekingPartners = visibleSeekingPartners.length > 0;
   useEffect(() => {
@@ -177,6 +180,17 @@ export function PublicRegistrationPage() {
     scrolledToPartners.current = true;
     requestAnimationFrame(() => scrollToSection(SEEKING_PARTNERS_SECTION_ID));
   }, [wantsPartnersSection, hasVisibleSeekingPartners]);
+  // Arriving with a preselected category / "no partner" choice / rules link: bring that part into view once.
+  const arrivalHandled = useRef(false);
+  const arrivalTarget = linkState.registerCategoryId || linkState.registerSolo
+    ? BRIEFING_SECTION_IDS.form
+    : linkState.scrollTo === BRIEFING_SECTION_IDS.rules ? BRIEFING_SECTION_IDS.rules : null;
+  const pageReady = !!rootTournament && allCategories.length > 0;
+  useEffect(() => {
+    if (!arrivalTarget || arrivalHandled.current || !pageReady) return;
+    arrivalHandled.current = true;
+    requestAnimationFrame(() => scrollToSection(arrivalTarget));
+  }, [arrivalTarget, pageReady]);
   const categoryLabelsById = useMemo(
     () => Object.fromEntries(allCategories.map((category) => [category.id, tournamentCategoryLabel(category)])),
     [allCategories]

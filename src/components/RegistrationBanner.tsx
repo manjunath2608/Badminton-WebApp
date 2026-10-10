@@ -15,6 +15,8 @@ interface RegistrationBannerProps {
   tournament: Tournament;
   /** 'banner' shows the call-to-action button; 'compact' is a status strip for the form page. */
   variant?: 'banner' | 'compact';
+  /** Replaces the "Register your team" title while registration is open (the landing has its own button). */
+  openHeading?: string;
 }
 
 const stageStyles: Record<CountdownStage, string> = {
@@ -33,7 +35,7 @@ const countdownStyles: Record<CountdownStage, string> = {
   closed: 'text-slate-500',
 };
 
-export function RegistrationBanner({ tournament, variant = 'banner' }: RegistrationBannerProps) {
+export function RegistrationBanner({ tournament, variant = 'banner', openHeading }: RegistrationBannerProps) {
   const state = useRegistrationWindow(tournament);
   const [collapsed, setCollapsed] = useState(false);
   const hasWindow = !!(state?.deadlineAt || state?.opensAt);
@@ -49,7 +51,7 @@ export function RegistrationBanner({ tournament, variant = 'banner' }: Registrat
   const stage: CountdownStage = state.phase === 'open' ? getCountdownStage(remaining) : state.phase === 'closed' ? 'closed' : 'calm';
   const isOpen = state.phase === 'open';
 
-  let title = 'Register your team';
+  let title = openHeading ?? 'Register your team';
   let detail = 'Registration is open. Sign up below and your team will be added to the event.';
   if (state.phase === 'before_open') {
     title = 'Registration opens soon';

@@ -20,6 +20,8 @@ interface SpectatorHeaderProps {
   onToggleAlerts: () => void;
   onRefresh: () => void;
   refreshing: boolean;
+  /** 'registration' drops the alerts toggle and the meta chips (the landing shows its own key facts). */
+  variant?: 'hub' | 'registration';
   /** Stat tiles / progress under the title block. */
   children?: ReactNode;
 }
@@ -30,10 +32,11 @@ const metaChip = 'inline-flex max-w-full items-center gap-1.5 rounded-lg border 
 /** Teal-tinted hero band: utility bar (club, live pill, actions), a modest title and meta chips. */
 export function SpectatorHeader({
   title, venue, dateLabel, statusLabel, logoSrc, clubName, syncStatus, updatedAt,
-  onShare, organizerHref, alertsOpen, onToggleAlerts, onRefresh, refreshing, children,
+  onShare, organizerHref, alertsOpen, onToggleAlerts, onRefresh, refreshing, variant = 'hub', children,
 }: SpectatorHeaderProps) {
   const sync = syncPresentation(syncStatus);
   const SyncIcon = sync.Icon;
+  const isHub = variant === 'hub';
   return (
     <header className="border-b border-primary-100 bg-primary-50 dark:border-slate-800 dark:bg-slate-950" data-testid="spectator-header">
       <div className="h-1 bg-primary-600" aria-hidden="true" />
@@ -58,15 +61,17 @@ export function SpectatorHeader({
             <Share2 size={15} aria-hidden="true" />
             Share
           </button>
-          <button
-            type="button"
-            onClick={onToggleAlerts}
-            aria-label="Alerts"
-            aria-pressed={alertsOpen}
-            className={`${iconButton} ${alertsOpen ? '!border-primary-700 !bg-primary-700 !text-white' : ''}`}
-          >
-            <Bell size={16} aria-hidden="true" />
-          </button>
+          {isHub && (
+            <button
+              type="button"
+              onClick={onToggleAlerts}
+              aria-label="Alerts"
+              aria-pressed={alertsOpen}
+              className={`${iconButton} ${alertsOpen ? '!border-primary-700 !bg-primary-700 !text-white' : ''}`}
+            >
+              <Bell size={16} aria-hidden="true" />
+            </button>
+          )}
           <button type="button" onClick={onRefresh} aria-label="Refresh" className={iconButton}>
             <RefreshCw size={16} aria-hidden="true" className={refreshing ? 'animate-spin' : ''} />
           </button>
@@ -86,6 +91,7 @@ export function SpectatorHeader({
         <div className="pb-4 pt-1 sm:pb-5">
           <p className="mb-1 truncate text-xs font-semibold uppercase tracking-wider text-primary-800 sm:hidden dark:text-primary-300">{clubName}</p>
           <h1 className="line-clamp-2 text-2xl font-bold leading-tight text-slate-950 sm:text-3xl dark:text-white">{title}</h1>
+          {isHub && (
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             {venue && (
               <span className={metaChip}>
@@ -104,6 +110,7 @@ export function SpectatorHeader({
               {statusLabel}
             </span>
           </div>
+          )}
           {children}
         </div>
       </div>

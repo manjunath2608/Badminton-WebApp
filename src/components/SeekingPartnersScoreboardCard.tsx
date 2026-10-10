@@ -19,6 +19,11 @@ interface SeekingPartnersScoreboardCardProps {
   tournament: Tournament;
   /** Start with the list folded to a single header row (spectator page). */
   defaultCollapsed?: boolean;
+  /**
+   * Full-width card for the registration landing: always visible (no 2xl hiding), a roomier layout,
+   * and a one-line prompt instead of nothing while the list is empty and registration is open.
+   */
+  panel?: boolean;
 }
 
 /**
@@ -27,7 +32,7 @@ interface SeekingPartnersScoreboardCardProps {
  * page, where the existing team-up form lives. Renders nothing when the list is empty or
  * registration is closed for every listed category.
  */
-export function SeekingPartnersScoreboardCard({ tournament, defaultCollapsed = false }: SeekingPartnersScoreboardCardProps) {
+export function SeekingPartnersScoreboardCard({ tournament, defaultCollapsed = false, panel = false }: SeekingPartnersScoreboardCardProps) {
   const tournaments = useTournamentStore((s) => s.tournaments);
   const partnersRecord = useSeekingPartnersStore((s) => s.partners);
   const [expanded, setExpanded] = useState(false);
@@ -63,21 +68,51 @@ export function SeekingPartnersScoreboardCard({ tournament, defaultCollapsed = f
   }, [tournament, tournaments, partnersRecord, now]);
 
   const total = groups.reduce((sum, group) => sum + group.list.length, 0);
-  if (total === 0) return null;
-
+  const anyOpen = useMemo(
+    () => panel && getOpenRegistrationCategories(tournament, tournaments, now).length > 0,
+    [panel, tournament, tournaments, now]
+  );
   const joinPath = `/tournament/${tournament.parentTournamentId || tournament.id}/join`;
+  if (total === 0) {
+    if (!panel || !anyOpen) return null;
+    return (
+      <section
+        id="sp-partners"
+        aria-labelledby="scoreboard-seeking-partners-title"
+        data-testid="scoreboard-seeking-partners-empty"
+        className="scroll-mt-20 rounded-xl border border-slate-200 bg-white p-4"
+      >
+        <div className="flex items-center gap-2">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-700" aria-hidden="true"><UserPlus size={15} /></span>
+          <h2 id="scoreboard-seeking-partners-title" className="text-base font-semibold text-slate-900 sm:text-lg">Looking for a partner</h2>
+        </div>
+        <p className="mt-2 text-sm text-slate-700">No one is looking for a partner right now. Registering solo? We will list your first name so others can team up with you.</p>
+        <Link
+          to={joinPath}
+          state={{ registerSolo: true }}
+          className="mt-3 inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-primary-200 bg-primary-50 px-3 text-sm font-semibold text-primary-800 transition-colors hover:bg-primary-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
+        >
+          Register without a partner
+        </Link>
+      </section>
+    );
+  }
+
   const linkState: SeekingPartnersLinkState = { scrollTo: SEEKING_PARTNERS_SECTION_ID };
   const collapsible = total > SCOREBOARD_COLLAPSED_COUNT;
   const hiddenOnMobile = (index: number) => collapsible && !expanded && index >= SCOREBOARD_COLLAPSED_COUNT;
 
   return (
     <section
+      id={panel ? 'sp-partners' : undefined}
       aria-labelledby="scoreboard-seeking-partners-title"
       data-testid="scoreboard-seeking-partners"
-      className="rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900 2xl:hidden"
+      className={panel
+        ? 'scroll-mt-20 rounded-xl border border-slate-200 bg-white px-4 py-3'
+        : 'rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-900 2xl:hidden'}
     >
       <div className="flex items-center gap-2">
-        <h2 id="scoreboard-seeking-partners-title" className="min-w-0 flex-1 text-sm font-semibold text-slate-900 dark:text-slate-100">
+        <h2 id="scoreboard-seeking-partners-title" className={`min-w-0 flex-1 font-semibold text-slate-900 dark:text-slate-100 ${panel ? 'text-base sm:text-lg' : 'text-sm'}`}>
           <button
             type="button"
             aria-expanded={open}
@@ -97,7 +132,7 @@ export function SeekingPartnersScoreboardCard({ tournament, defaultCollapsed = f
         {groups.map((group) => (
           <div key={group.categoryId} className={hiddenOnMobile(group.start) ? 'hidden sm:block' : undefined}>
             <h3 className="mb-1 text-xs font-semibold text-slate-600 dark:text-slate-400">{group.label}</h3>
-            <ul className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className={panel ? 'grid gap-1.5' : 'grid gap-1.5 sm:grid-cols-2 lg:grid-cols-3'}>
               {group.list.map((partner, i) => (
                 <li
                   key={partner.id}
