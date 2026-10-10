@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useParams } from 'react-router-dom';
 import {
   AlertCircle, Banknote, CheckCircle2, ClipboardCheck, Clock3, Lock, Mail, MessageCircle,
-  RotateCcw, Search, Send, ShieldCheck, Trophy, User, UserPlus, Users,
+  RotateCcw, Search, Send, ShieldCheck, Trophy, User, UserPlus,
 } from 'lucide-react';
 import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
@@ -10,7 +10,7 @@ import { EmptyState } from '../components/common/EmptyState';
 import { RegistrationBanner } from '../components/RegistrationBanner';
 import { EventBriefingPanel, EventWelcome } from '../components/EventBriefingPanel';
 import { BRIEFING_SECTION_IDS, scrollToSection } from '../utils/briefingNav';
-import { SegmentedChoice, SelectField, TextField } from '../components/PublicRegistrationFields';
+import { CategoryCardChoice, SegmentedChoice, SelectField, TextField } from '../components/PublicRegistrationFields';
 import { useRegistrationWindow } from '../hooks/useRegistrationWindow';
 import { registrationRejectionMessage } from '../utils/registrationWindow';
 import { getOpenRegistrationCategories, getRegistrationCategories, tournamentCategoryLabel } from '../utils/registrationCategories';
@@ -182,6 +182,7 @@ export function PublicRegistrationPage() {
     [allCategories]
   );
   const categoryError = !registerTarget ? 'Please choose a category' : undefined;
+  const [categoryAttempted, setCategoryAttempted] = useState(false);
 
   if (!rootTournament || !briefing || allCategories.length === 0 || !bannerTarget) {
     return (
@@ -244,13 +245,14 @@ export function PublicRegistrationPage() {
     const order: Array<TeamFieldKey | 'category' | 'payment'> = ['category', 'p1Name', 'p1Phone', 'p1Email', 'p2Name', 'p2Phone', 'p2Email', 'payment'];
     const first = order.find((key) => errors[key]);
     if (!first) return;
-    requestAnimationFrame(() => document.getElementById(`reg-${first}`)?.focus());
+    requestAnimationFrame(() => document.getElementById(first === 'category' ? BRIEFING_SECTION_IDS.categories : `reg-${first}`)?.focus());
   };
 
   const handleRegistrationSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setMessage(null);
     setSubmitAttempted(true);
+    setCategoryAttempted(true);
     if (!registrationOpen) {
       setMessage({ type: 'error', text: registrationClosedMessage || 'Registration is closed.' });
       return;
@@ -301,6 +303,7 @@ export function PublicRegistrationPage() {
     setTouched({});
     setSubmitAttempted(false);
     setRegisterCategoryId('');
+    setCategoryAttempted(false);
   };
 
   const handleCheckInSubmit = async (event: FormEvent) => {
@@ -346,11 +349,6 @@ export function PublicRegistrationPage() {
     setCheckInNote('');
   };
 
-  const categoryOptions = [
-    { value: '', label: 'Choose a category' },
-    ...openCategories.map((category) => ({ value: category.id, label: tournamentCategoryLabel(category) })),
-  ];
-
   const partnerChoice = (
     <SegmentedChoice<'yes' | 'no'>
       legend="Do you have a partner?"
@@ -361,27 +359,13 @@ export function PublicRegistrationPage() {
     />
   );
 
-  const categoryField = openCategories.length === 1 ? (
-    <div>
-      <p className="text-sm font-semibold text-slate-800">Category</p>
-      <p
-        id="reg-category"
-        tabIndex={-1}
-        className="mt-1.5 flex min-h-12 items-center gap-2 rounded-lg border border-primary-200 bg-primary-50 px-3.5 text-base font-semibold text-primary-900"
-      >
-        <Users size={18} aria-hidden="true" /> {tournamentCategoryLabel(openCategories[0])}
-      </p>
-    </div>
-  ) : (
-    <SelectField
-      id="reg-category"
-      label="Category"
-      required
+  const categoryField = (
+    <CategoryCardChoice
+      id={BRIEFING_SECTION_IDS.categories}
+      options={briefing.categories.filter((category) => openCategories.some((open) => open.id === category.id))}
       value={registerTarget?.id || ''}
       onChange={(value) => { setRegisterCategoryId(value); setMessage(null); }}
-      options={categoryOptions}
-      error={submitAttempted ? categoryError : undefined}
-      hint="Only categories that are open for registration are listed."
+      error={categoryAttempted ? categoryError : undefined}
     />
   );
 
@@ -391,10 +375,20 @@ export function PublicRegistrationPage() {
         <h2 className="text-lg font-bold text-slate-950">{title}</h2>
         <p className="mt-1 text-sm text-slate-600">{text}</p>
       </div>
-      <div>{categoryField}</div>
+      {categoryField}
       {partnerChoice}
     </section>
   );
+
+  /** The category chooser only exists in the register form; fall back to the form anchor if it is not shown. */
+  const jumpTo = (target: string) => {
+    if (target !== BRIEFING_SECTION_IDS.categories) {
+      scrollToSection(target);
+      return;
+    }
+    if (mode !== 'register') switchMode('register');
+    requestAnimationFrame(() => scrollToSection(document.getElementById(target) ? target : BRIEFING_SECTION_IDS.form));
+  };
 
   const scrollToSoloForm = () => {
     setMode('register');
@@ -581,14 +575,14 @@ export function PublicRegistrationPage() {
         <nav aria-label="Page sections" className="sticky top-0 z-20 -mx-4 flex items-center gap-2 border-b border-slate-200 bg-slate-50/95 px-4 py-2 backdrop-blur sm:mx-0 sm:rounded-lg sm:border">
           <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
             {([
-              ['Categories', BRIEFING_SECTION_IDS.categories],
+              ['Choose category', BRIEFING_SECTION_IDS.categories],
               ['Price', BRIEFING_SECTION_IDS.price],
               ['Rules', BRIEFING_SECTION_IDS.rules],
             ] as const).map(([label, target]) => (
               <button
                 key={target}
                 type="button"
-                onClick={() => scrollToSection(target)}
+                onClick={() => jumpTo(target)}
                 className="min-h-10 shrink-0 rounded-md px-3 text-sm font-semibold text-slate-700 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
               >
                 {label}
@@ -661,6 +655,10 @@ export function PublicRegistrationPage() {
             howToPay={briefing.price.howToPay || briefing.price.paymentFallback || ''}
             registrationOpen={registrationOpen}
             closedMessage={registrationClosedMessage}
+            onCategoryMissing={() => {
+              setCategoryAttempted(true);
+              requestAnimationFrame(() => document.getElementById(BRIEFING_SECTION_IDS.categories)?.focus());
+            }}
           >
             {registrationIntro('Registration without a partner', "No partner yet? Register on your own and the organizer will help you find one.")}
           </SoloRegistrationForm>

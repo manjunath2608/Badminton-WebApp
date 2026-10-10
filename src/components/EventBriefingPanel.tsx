@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { Banknote, CalendarDays, ChevronDown, ListChecks, MapPin, Users } from 'lucide-react';
-import { Badge } from './common/Badge';
+import { Banknote, CalendarDays, ChevronDown, ListChecks, MapPin } from 'lucide-react';
 import type { EventBriefing } from '../utils/eventBriefing';
 import type { RulesSection } from '../types';
 import { BRIEFING_SECTION_IDS } from '../utils/briefingNav';
@@ -30,37 +29,12 @@ interface EventBriefingPanelProps {
   briefing: EventBriefing;
 }
 
-/** Categories, price and rules. Rules are collapsed by default; categories and price are always visible. */
+/** Price and rules. Rules are collapsed by default on phones; the category cards live in the registration form. */
 export function EventBriefingPanel({ briefing }: EventBriefingPanelProps) {
-  const anyOpen = briefing.categories.some((c) => c.open);
-  const shown = anyOpen ? briefing.categories.filter((c) => c.open) : briefing.categories;
   const { price } = briefing;
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5" data-testid="event-briefing">
-      <section id={BRIEFING_SECTION_IDS.categories} tabIndex={-1} aria-labelledby="briefing-categories-title" className={`${SURFACE} scroll-mt-16 p-4 sm:p-5`}>
-        <h2 id="briefing-categories-title" className="flex items-center gap-2 text-lg font-bold text-slate-950">
-          <Users size={18} aria-hidden="true" /> {anyOpen ? 'Categories open for registration' : 'Categories'}
-        </h2>
-        <ul className="mt-3 grid gap-2.5 sm:grid-cols-2">
-          {shown.map((category) => (
-            <li key={category.id} className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5">
-              <div className="flex items-start justify-between gap-2">
-                <h3 className="text-base font-semibold text-slate-950">{category.label}</h3>
-                {!category.open && <Badge variant="warning">Closed</Badge>}
-              </div>
-              <p className="mt-1.5 text-sm font-semibold text-primary-800">
-                {category.feePerTeamLabel}
-                {category.feePerTeam > 0 && <span className="font-normal text-slate-600"> per team ({category.feePerPersonLabel} per person)</span>}
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                {category.teamCount} team{category.teamCount === 1 ? '' : 's'} registered
-              </p>
-            </li>
-          ))}
-        </ul>
-      </section>
-
       <section id={BRIEFING_SECTION_IDS.price} tabIndex={-1} aria-labelledby="briefing-price-title" className={`${SURFACE} scroll-mt-16 p-4 sm:p-5`}>
         <h2 id="briefing-price-title" className="flex items-center gap-2 text-lg font-bold text-slate-950">
           <Banknote size={18} aria-hidden="true" /> Entry fee and payment
@@ -72,7 +46,7 @@ export function EventBriefingPanel({ briefing }: EventBriefingPanelProps) {
           )}
         </p>
         {briefing.categories.some((c) => c.feeIsOverride) && (
-          <p className="mt-1 text-xs text-slate-500">Some categories have a different fee, shown on their card above.</p>
+          <p className="mt-1 text-xs text-slate-500">Some categories have a different fee, shown on its category card in the form.</p>
         )}
         <h3 className="mt-4 text-sm font-bold text-slate-950">How to pay</h3>
         {price.howToPay ? (

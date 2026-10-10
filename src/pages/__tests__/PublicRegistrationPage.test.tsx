@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PublicRegistrationPage } from '../PublicRegistrationPage';
@@ -308,20 +308,38 @@ describe('PublicRegistrationPage', () => {
       );
     }
 
-    it('lists exactly the open setup categories, requires a deliberate choice, and files the request under it', async () => {
-      renderMultiCategory({ registrationDeadlineAt: '2099-01-01T10:00:00.000Z' });
-      const select = screen.getByLabelText('Category') as HTMLSelectElement;
-      const labels = Array.from(select.options).map((option) => option.text);
-      expect(labels).toEqual(['Choose a category', "Men's Doubles Intermediate", 'Mixed Doubles Beginner']);
-      expect(select.value).toBe('');
+    it('shows open categories as radio cards, requires a deliberate choice, and files the request under it', async () => {
+      renderMultiCategory({
+        registrationDeadlineAt: '2099-01-01T10:00:00.000Z',
+        registrationInfo: { entryFeePerTeam: 300, categoryFees: { 'child-xd': 500 } },
+      });
+      expect(screen.queryByLabelText('Category')).toBeNull();
+      const group = screen.getByRole('radiogroup');
+      const radios = within(group).getAllByRole('radio') as HTMLInputElement[];
+      expect(radios.map((r) => r.closest('label')?.textContent)).toEqual([
+        expect.stringContaining("Men's Doubles Intermediate"),
+        expect.stringContaining('Mixed Doubles Beginner'),
+      ]);
+      expect(radios.every((r) => r.type === 'radio' && !r.checked)).toBe(true);
+      expect(within(group).getByText(/300 SEK/)).toBeTruthy();
+      expect(within(group).getAllByText(/0 teams registered/)).toHaveLength(2);
+      // Payment fee line shows the default until a card is chosen.
+      expect(screen.getByTestId('payment-fee').textContent).toContain('300 SEK');
 
-      // No category chosen: blocked with an error.
+      // No category chosen: blocked with an inline error.
       fillRegistration();
       submit();
-      expect(await screen.findByText('Please choose a category')).toBeTruthy();
+      expect(await within(group).findByText('Please choose a category')).toBeTruthy();
       expect(mocks.set).not.toHaveBeenCalled();
 
-      fireEvent.change(select, { target: { value: 'child-xd' } });
+      fireEvent.click(radios[1]);
+      expect(radios[1].checked).toBe(true);
+      expect(radios[0].checked).toBe(false);
+      expect(screen.queryByText('Please choose a category')).toBeNull();
+      expect(screen.getByTestId('payment-fee').textContent).toContain('500 SEK');
+      fireEvent.click(radios[0]);
+      expect(screen.getByTestId('payment-fee').textContent).toContain('300 SEK');
+      fireEvent.click(radios[1]);
       submit();
 
       const confirmation = await screen.findByTestId('registration-confirmation');
@@ -332,6 +350,13 @@ describe('PublicRegistrationPage', () => {
       );
     });
 
+    it('uses native radios in one named group so arrow keys move the choice', () => {
+      renderMultiCategory({ registrationDeadlineAt: '2099-01-01T10:00:00.000Z' });
+      const radios = within(screen.getByRole('radiogroup')).getAllByRole('radio') as HTMLInputElement[];
+      expect(new Set(radios.map((r) => r.name)).size).toBe(1);
+      expect(radios[0].name).not.toBe('');
+    });
+
     it('leaves out categories that are closed (past registration)', () => {
       renderMultiCategory({ registrationDeadlineAt: '2099-01-01T10:00:00.000Z' });
       act(() => {
@@ -339,9 +364,11 @@ describe('PublicRegistrationPage', () => {
           tournaments: { ...state.tournaments, 'child-md': { ...state.tournaments['child-md'], status: 'group_stage' } },
         }));
       });
-      // Only one category is still open: it is pre-selected and shown as fixed text.
-      expect(screen.queryByLabelText('Category')).toBeNull();
-      expect(document.getElementById('reg-category')?.textContent).toContain('Mixed Doubles Beginner');
+      // Only one category is still open: it is the only card and is pre-selected.
+      const radios = within(screen.getByRole('radiogroup')).getAllByRole('radio') as HTMLInputElement[];
+      expect(radios).toHaveLength(1);
+      expect(radios[0].checked).toBe(true);
+      expect(radios[0].closest('label')?.textContent).toContain('Mixed Doubles Beginner');
       expect(screen.queryByText("Men's Doubles Intermediate")).toBeNull();
     });
 
@@ -361,8 +388,9 @@ describe('PublicRegistrationPage', () => {
           </Routes>
         </MemoryRouter>
       );
-      expect(screen.queryByLabelText('Category')).toBeNull();
-      expect(document.getElementById('reg-category')?.textContent).toContain('Mixed Doubles Beginner');
+      const only = within(screen.getByRole('radiogroup')).getAllByRole('radio') as HTMLInputElement[];
+      expect(only).toHaveLength(1);
+      expect(only[0].checked).toBe(true);
       fillRegistration();
       submit();
       await screen.findByTestId('registration-confirmation');

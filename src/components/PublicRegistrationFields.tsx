@@ -1,5 +1,5 @@
 import { ReactNode, useId } from 'react';
-import { AlertCircle, CheckCircle2 } from 'lucide-react';
+import { AlertCircle, Check, CheckCircle2 } from 'lucide-react';
 
 /**
  * Form building blocks for the public registration page. Flat solid surfaces, the teal primary
@@ -197,6 +197,92 @@ export function SegmentedChoice<T extends string>({
       </div>
       {error && <p id={errorId} role="alert" className="text-sm font-medium text-red-700">{error}</p>}
       {hint && <p id={hintId} className="text-xs leading-5 text-slate-500">{hint}</p>}
+    </fieldset>
+  );
+}
+
+export interface CategoryChoiceOption {
+  id: string;
+  label: string;
+  feePerTeam: number;
+  feePerTeamLabel: string;
+  feePerPersonLabel: string;
+  teamCount: number;
+}
+
+interface CategoryCardChoiceProps {
+  /** Id of the fieldset (jump target and focus target for validation). */
+  id: string;
+  options: CategoryChoiceOption[];
+  value: string;
+  onChange: (id: string) => void;
+  error?: string;
+}
+
+/**
+ * Category picker: native radios (arrow keys, grouping and announcements for free) shown as cards.
+ * Exactly one category can be chosen. 1 column on phones, 2 from md.
+ */
+export function CategoryCardChoice({ id, options, value, onChange, error }: CategoryCardChoiceProps) {
+  const errorId = `${id}-error`;
+  const name = `${id}-radio`;
+  return (
+    <fieldset
+      id={id}
+      tabIndex={-1}
+      role="radiogroup"
+      aria-required="true"
+      aria-invalid={error ? true : undefined}
+      aria-describedby={error ? errorId : undefined}
+      className="scroll-mt-16 space-y-2 focus:outline-none"
+    >
+      <legend className="text-sm font-semibold text-slate-800">
+        Choose your category<span aria-hidden="true" className="ml-0.5 text-red-600">*</span>
+      </legend>
+      <div className="grid gap-2.5 md:grid-cols-2">
+        {options.map((option) => {
+          const checked = value === option.id;
+          return (
+            <label
+              key={option.id}
+              data-testid="category-card"
+              className={`relative flex min-h-[72px] cursor-pointer items-start justify-between gap-3 rounded-lg border-2 p-3.5 transition-colors duration-150 motion-reduce:transition-none focus-within:ring-2 focus-within:ring-primary-500 focus-within:ring-offset-2 active:bg-primary-100 ${
+                checked
+                  ? 'border-primary-600 bg-primary-50'
+                  : error ? 'border-red-300 bg-white hover:border-primary-400 hover:bg-slate-50' : 'border-slate-200 bg-white hover:border-primary-400 hover:bg-slate-50'
+              }`}
+            >
+              <input
+                type="radio"
+                name={name}
+                value={option.id}
+                checked={checked}
+                onChange={() => onChange(option.id)}
+                className="sr-only"
+              />
+              <span className="min-w-0">
+                <span className="block text-base font-semibold text-slate-950">{option.label}</span>
+                <span className="mt-1.5 block text-sm font-semibold text-primary-800">
+                  {option.feePerTeamLabel}
+                  {option.feePerTeam > 0 && <span className="font-normal text-slate-600"> per team ({option.feePerPersonLabel} per person)</span>}
+                </span>
+                <span className="mt-1 block text-xs text-slate-500">
+                  {option.teamCount} team{option.teamCount === 1 ? '' : 's'} registered
+                </span>
+              </span>
+              <span
+                aria-hidden="true"
+                className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 ${
+                  checked ? 'border-primary-600 bg-primary-600 text-white' : 'border-slate-300 bg-white text-transparent'
+                }`}
+              >
+                <Check size={14} strokeWidth={3} />
+              </span>
+            </label>
+          );
+        })}
+      </div>
+      {error && <p id={errorId} role="alert" className="text-sm font-medium text-red-700">{error}</p>}
     </fieldset>
   );
 }

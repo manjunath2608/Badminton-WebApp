@@ -21,12 +21,14 @@ describe('EventBriefingPanel', () => {
   const now = Date.parse('2026-04-01T00:00:00Z');
   const rulesEl = () => screen.getByTestId('briefing-rules') as HTMLDetailsElement;
 
-  it('renders welcome, categories, price and the default Format & rules', () => {
+  it('renders welcome, price and the default Format & rules', () => {
     const b = buildEventBriefing(t({ registrationInfo: { welcomeText: 'See you there' } }), cats, now, { c1: 3 });
     render(<><EventWelcome briefing={b} /><EventBriefingPanel briefing={b} /></>);
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Welcome to Shuttle Smashers Tournament 2026');
     expect(screen.getByText('See you there')).toBeTruthy();
-    expect(screen.getByText(/3 teams registered/)).toBeTruthy();
+    expect(screen.queryByText(/teams registered/)).toBeNull();
+    expect(screen.queryByText('Categories open for registration')).toBeNull();
+    expect(screen.getByText(/Entry fee and payment/)).toBeTruthy();
     expect(screen.getByText(/Swish to Nadia: \+46 70 771 46 92/)).toBeTruthy();
     const rules = rulesEl();
     expect(within(rules).getByRole('heading', { level: 2 }).textContent).toContain('Format & rules');

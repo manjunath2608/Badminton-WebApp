@@ -99,12 +99,14 @@ interface SoloRegistrationFormProps {
   howToPay: string;
   registrationOpen: boolean;
   closedMessage?: string | null;
+  /** Called when submitted without a category (the page highlights the chooser). */
+  onCategoryMissing?: () => void;
   /** Category + "do you have a partner" sections rendered by the page above the fields. */
   children?: ReactNode;
 }
 
 export function SoloRegistrationForm({
-  categoryId, categoryLabel, feePerPerson, howToPay, registrationOpen, closedMessage, children,
+  categoryId, categoryLabel, feePerPerson, howToPay, registrationOpen, closedMessage, onCategoryMissing, children,
 }: SoloRegistrationFormProps) {
   const submit = useRegistrationRequestStore((s) => s.submitSoloRegistrationRequest);
   const [draft, setDraft] = useState<PersonDraft>(EMPTY_PERSON);
@@ -130,7 +132,7 @@ export function SoloRegistrationForm({
       return;
     }
     if (!categoryId) {
-      setError('Please choose a category');
+      onCategoryMissing?.();
       return;
     }
     if (!fields.valid || !paymentStatus || noteError) return;
