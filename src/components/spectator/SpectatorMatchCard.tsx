@@ -1,8 +1,9 @@
-import { Check, Clock3, MapPin, Star } from 'lucide-react';
-import type { Match, Tournament } from '../../types';
+import { Check, Clock3, MapPin, Star, Timer } from 'lucide-react';
+import type { Match, SkillLevel, Tournament } from '../../types';
 import { formatMatchSchedule } from '../../utils/formatters';
 import { getMatchStageLabel } from '../../utils/matchStageLabel';
-import { LivePill, captionChip } from './SpectatorUi';
+import { formatElapsed } from './formatElapsed';
+import { LivePill, SkillBadge, captionChip } from './SpectatorUi';
 
 export type SpectatorMatchMode = 'live' | 'scheduled' | 'result';
 
@@ -11,21 +12,29 @@ interface SpectatorMatchCardProps {
   mode: SpectatorMatchMode;
   tournament: Pick<Tournament, 'settings'>;
   pairNames: Map<string, string>;
+  pairSkills?: Map<string, SkillLevel | undefined>;
   courtName?: string;
   categoryLabel?: string;
   isFollowing: (pairId: string) => boolean;
   onToggleFollow: (pairId: string) => void;
+  /** Epoch ms used for the "time on court" counter of live matches. */
+  now: number;
+  /** Hide the clock chip (used under a time heading in the schedule timeline). */
+  hideTime?: boolean;
 }
 
-/** Dense, scannable match card: stacked teams, right-aligned tabular score columns. */
+/** Match card: LIVE courts get a large score board; scheduled and finished matches stay compact. */
 export function SpectatorMatchCard({
-  match, mode, tournament, pairNames, courtName, categoryLabel, isFollowing, onToggleFollow,
+  match, mode, tournament, pairNames, pairSkills, courtName, categoryLabel, isFollowing, onToggleFollow, now, hideTime = false,
 }: SpectatorMatchCardProps) {
   const winner = match.score.winnerId;
   const isDraw = mode === 'result' && !winner && match.status !== 'forfeit';
   const showScore = mode !== 'scheduled';
-  const sets = (match.score.sets || []).filter((set) => set.isComplete || mode === 'live' || set.pair1Points > 0 || set.pair2Points > 0);
-  const time = formatMatchSchedule(match.scheduledTime);
+  const live = mode === 'live';
+  const sets = (match.score.sets || []).filter((set) => set.isComplete || live || set.pair1Points > 0 || set.pair2Points > 0);
+  const currentSetIndex = live ? sets.findIndex((set) => !set.isComplete) : -1;
+  const time = hideTime ? '' : formatMatchSchedule(match.scheduledTime);
+  const elapsed = live ? formatElapsed(match.startedAt, now) : '';
 
   const row = (pairId: string, side: 1 | 2) => {
     const name = pairNames.get(pairId) || 'TBD';
@@ -33,41 +42,49 @@ export function SpectatorMatchCard({
     const following = isFollowing(pairId);
     const setsWon = side === 1 ? match.score.setsWonByPair1 : match.score.setsWonByPair2;
     return (
-      <div className="flex items-center gap-1.5">
+      <div className={`flex items-center gap-1.5 ${live ? 'py-1.5' : ''}`}>
         <button
           type="button"
           onClick={() => onToggleFollow(pairId)}
           aria-label={following ? `Unfollow ${name}` : `Follow ${name}`}
           aria-pressed={following}
-          className="-ml-1.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+          className="-ml-1.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
         >
           <Star size={15} aria-hidden="true" fill={following ? 'currentColor' : 'none'} className={following ? 'text-amber-600 dark:text-amber-400' : ''} />
         </button>
-        <span className={`min-w-0 flex-1 truncate text-sm 2xl:text-base ${
-          won ? 'font-bold text-slate-950 dark:text-white' : mode === 'result' && winner ? 'font-medium text-slate-600 dark:text-slate-400' : 'font-semibold text-slate-900 dark:text-slate-100'
-        }`}>
-          {name}
-          {won && <><Check size={13} aria-hidden="true" className="ml-1 inline text-emerald-700 dark:text-emerald-400" /><span className="sr-only"> (winner)</span></>}
-        </span>
+        <div className="min-w-0 flex-1">
+          <span className={`block truncate ${live ? 'text-base 2xl:text-lg' : 'text-sm 2xl:text-base'} ${
+            won ? 'font-bold text-slate-950 dark:text-white' : mode === 'result' && winner ? 'font-medium text-slate-600 dark:text-slate-400' : 'font-semibold text-slate-900 dark:text-slate-100'
+          }`}>
+            {name}
+            {won && <><Check size={13} aria-hidden="true" className="ml-1 inline text-emerald-700 dark:text-emerald-400" /><span className="sr-only"> (winner)</span></>}
+          </span>
+          {pairSkills?.get(pairId) && (live || mode === 'scheduled') && (
+            <span className="mt-0.5 inline-flex"><SkillBadge level={pairSkills.get(pairId)} /></span>
+          )}
+        </div>
         {showScore && (
           <div className="flex shrink-0 items-center gap-1 tabular-nums">
             {sets.map((set, i) => {
               const mine = side === 1 ? set.pair1Points : set.pair2Points;
               const theirs = side === 1 ? set.pair2Points : set.pair1Points;
               const setWon = set.isComplete && mine > theirs;
+              const current = i === currentSetIndex;
               return (
                 <span
                   key={i}
-                  className={`w-7 rounded text-center text-sm ${
-                    setWon ? 'font-bold text-slate-950 dark:text-white' : 'text-slate-600 dark:text-slate-400'
-                  } ${!set.isComplete ? 'bg-red-50 font-semibold text-red-800 dark:bg-red-900/25 dark:text-red-200' : ''}`}
+                  className={
+                    current
+                      ? 'w-11 rounded-lg bg-red-50 py-0.5 text-center text-2xl font-bold text-red-900 2xl:text-3xl dark:bg-red-900/25 dark:text-red-200'
+                      : `w-7 rounded text-center text-sm ${setWon ? 'font-bold text-slate-950 dark:text-white' : 'text-slate-600 dark:text-slate-400'}`
+                  }
                 >
                   {mine}
                 </span>
               );
             })}
-            <span className={`ml-1 w-8 rounded-md py-0.5 text-center text-base font-bold ${
-              mode === 'live'
+            <span className={`ml-1 flex items-center justify-center rounded-lg text-center font-bold ${live ? 'h-10 w-10 text-xl' : 'h-7 w-8 text-base'} ${
+              live
                 ? 'bg-primary-700 text-white'
                 : won
                 ? 'bg-emerald-700 text-white'
@@ -83,14 +100,29 @@ export function SpectatorMatchCard({
 
   return (
     <article
-      className={`overflow-hidden rounded-lg border bg-white px-3 py-2 dark:bg-slate-900 ${
-        mode === 'live'
-          ? 'border-red-300 border-l-4 border-l-red-600 dark:border-red-800 dark:border-l-red-500'
-          : 'border-slate-200 dark:border-slate-800'
+      className={`overflow-hidden rounded-xl border bg-white dark:bg-slate-900 ${
+        live
+          ? 'border-red-200 border-t-4 border-t-red-600 px-3 pb-2 pt-2.5 dark:border-red-900 dark:border-t-red-500'
+          : 'border-slate-200 px-3 py-2 dark:border-slate-800'
       }`}
     >
-      <div className="mb-1 flex flex-wrap items-center gap-1.5">
-        {mode === 'live' && <LivePill />}
+      {live ? (
+        <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="inline-flex items-center gap-1 text-sm font-bold text-slate-950 2xl:text-base dark:text-white">
+            <MapPin size={14} aria-hidden="true" className="text-primary-700 dark:text-primary-300" />
+            {courtName || 'Court TBA'}
+          </span>
+          <LivePill />
+          {currentSetIndex >= 0 && <span className={`${captionChip} tabular-nums`}>Set {currentSetIndex + 1}</span>}
+          {elapsed && (
+            <span className="ml-auto inline-flex items-center gap-1 text-xs font-medium tabular-nums text-slate-700 dark:text-slate-300" title="Time since the match started">
+              <Timer size={13} aria-hidden="true" />
+              {elapsed}
+            </span>
+          )}
+        </div>
+      ) : null}
+      <div className={`${live ? 'mb-0.5' : 'mb-1'} flex flex-wrap items-center gap-1.5`}>
         {mode === 'result' && (
           <span className="rounded-md bg-emerald-50 px-1.5 py-0.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-900/25 dark:text-emerald-300">
             {isDraw ? 'Draw' : match.status === 'forfeit' ? 'Forfeit' : 'Completed'}
@@ -98,14 +130,14 @@ export function SpectatorMatchCard({
         )}
         {categoryLabel && <span className="truncate text-xs font-semibold text-primary-800 dark:text-primary-300">{categoryLabel}</span>}
         <span className={captionChip}>{getMatchStageLabel(match, tournament)}</span>
-        {courtName && (
-          <span className={captionChip}>
+        {!live && courtName && (
+          <span className={`${captionChip} ${mode === 'scheduled' ? '!bg-primary-50 !font-semibold !text-primary-900 dark:!bg-primary-900/30 dark:!text-primary-200' : ''}`}>
             <MapPin size={11} aria-hidden="true" />
             {courtName}
           </span>
         )}
         {time && (
-          <span className={`${captionChip} tabular-nums ${mode === 'scheduled' ? '!bg-sky-50 !text-sky-900 dark:!bg-sky-900/25 dark:!text-sky-200' : ''}`}>
+          <span className={`${captionChip} tabular-nums`}>
             <Clock3 size={11} aria-hidden="true" />
             {time}
           </span>

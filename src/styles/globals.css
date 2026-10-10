@@ -516,10 +516,33 @@ input[type="time"] {
   .sp-live-dot::after { animation: none; opacity: 0; }
 }
 
-/* TV mode: scale the whole spectator layout proportionally on very large screens */
+/* TV mode: on very large screens the page's rem grows, so every size, gap and column scales
+   proportionally while the layout stays genuinely responsive (no CSS zoom). */
 @media (min-width: 96rem) {
-  .sp-tv { zoom: 1.25; }
+  html:has(.sp-tv) { font-size: 112.5%; }
 }
 @media (min-width: 120rem) {
-  .sp-tv { zoom: 1.5; }
+  html:has(.sp-tv) { font-size: 125%; }
+}
+@media (min-width: 160rem) {
+  html:has(.sp-tv) { font-size: 150%; }
+}
+
+/* Loading skeleton shimmer */
+.sp-skeleton {
+  background: linear-gradient(90deg, #e2e8f0 0%, #f1f5f9 50%, #e2e8f0 100%);
+  background-size: 200% 100%;
+  animation: sp-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes sp-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sp-skeleton { animation: none; background: #e2e8f0; }
+}
+
+/* Smooth anchor scrolling only when the viewer has not asked for reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  html:has(.sp-tv) { scroll-behavior: auto; }
 }

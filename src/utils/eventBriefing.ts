@@ -38,7 +38,7 @@ export const DEFAULT_RULES_SECTIONS: readonly RulesSection[] = [
   {
     heading: 'Scoring',
     blocks: [
-      p('Group Stage: Best of 3 games to 15 points, rally point, no deuce. If games are level at 1\u20131, a deciding game is played to 3 points. There are no draws.'),
+      p('Group Stage: Best of 3 games to 15 points, rally point, no deuce.'),
       p('Knockouts (both tiers): Best of 3 games to 21 points, Deuce at 20\u201320, win by 2, max 25.'),
     ],
   },

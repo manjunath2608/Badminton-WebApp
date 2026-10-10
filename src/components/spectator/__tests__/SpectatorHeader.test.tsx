@@ -30,7 +30,7 @@ describe('SpectatorHeader', () => {
     renderHeader({ title: 'A very long tournament title '.repeat(8) });
     const h1 = screen.getByRole('heading', { level: 1 });
     expect(h1.className).toContain('line-clamp-2');
-    expect(h1.className).toContain('text-lg');
+    expect(h1.className).toContain("text-2xl");
     expect(h1.className).not.toMatch(/text-(4xl|5xl)/);
     expect(screen.getByText('Main Hall')).toBeTruthy();
     expect(screen.getByText('May 2, 2026')).toBeTruthy();

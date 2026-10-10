@@ -4,11 +4,12 @@ import {
   Bell,
   CalendarDays,
   CheckCircle2,
-  Clock3,
   GitBranch,
+  Megaphone,
   Radio,
   Star,
   Table2,
+  Trophy,
   UsersRound,
   Vibrate,
   Volume2,
@@ -22,7 +23,6 @@ import { useCourtStore } from '../stores/courtStore';
 import {
   formatDateRange,
   formatMatchSchedule,
-  formatSkillLevel,
   formatTournamentStatus,
 } from '../utils/formatters';
 import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
@@ -37,21 +37,25 @@ import { useShareLinks } from '../hooks/useShareLinks';
 import { RegistrationBanner } from '../components/RegistrationBanner';
 import { SeekingPartnersScoreboardCard } from '../components/SeekingPartnersScoreboardCard';
 import { SpectatorHeader } from '../components/spectator/SpectatorHeader';
-import { SpectatorTabs, type SpectatorTabItem } from '../components/spectator/SpectatorTabs';
-import { useStoredTab } from '../hooks/useStoredTab';
+import { SpectatorSectionNav, type SpectatorNavItem } from '../components/spectator/SpectatorSectionNav';
+import { sectionId } from '../components/spectator/sectionId';
+import { SpectatorStatTiles, SpectatorProgressCard, SpectatorCategorySummary } from '../components/spectator/SpectatorStats';
+import { SpectatorSchedule } from '../components/spectator/SpectatorSchedule';
+import { SpectatorAnnouncements } from '../components/spectator/SpectatorAnnouncements';
+import { SpectatorTeams } from '../components/spectator/SpectatorTeams';
+import { SpectatorSkeleton } from '../components/spectator/SpectatorSkeleton';
+import { useAnnouncementStore } from '../stores/announcementStore';
 import { SpectatorMatchCard, type SpectatorMatchMode } from '../components/spectator/SpectatorMatchCard';
 import { SpectatorStandings } from '../components/spectator/SpectatorStandings';
 import { SpectatorBracket } from '../components/spectator/SpectatorBracket';
 import { SpectatorPodium } from '../components/spectator/SpectatorPodium';
-import { EmptyNote, SectionHeading } from '../components/spectator/SpectatorUi';
+import { EmptyNote, ExpandableList, SectionHeading } from '../components/spectator/SpectatorUi';
 import { getTournamentPlacementSummary } from '../utils/tournamentPlacements';
 import { getQualificationBadges, type QualificationBadge } from '../utils/groupQualification';
 import { getBracketMatches, getPlateLabel, getTournamentBrackets } from '../utils/plateBracket';
 import { getBracketPlacementStatus } from '../utils/algorithms/bracketGenerator';
 import { APP_VERSION } from '../version';
 import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
-
-type Tab = 'live' | 'schedule' | 'groups' | 'bracket' | 'plate' | 'results' | 'teams';
 
 function tournamentDisplayLabel(tournament?: Tournament) {
   return tournament?.categoryLabel || tournament?.name || 'Tournament';
@@ -105,7 +109,7 @@ export function ScoreboardPage() {
   const [activeScheduleCategoryId, setActiveScheduleCategoryId] = useState<string | null>(null);
   const [activeStandingsCategoryId, setActiveStandingsCategoryId] = useState<string | null>(null);
   const syncStatus = useSyncStatus();
-  const [storedTab, selectTab] = useStoredTab(`spectator-tab:${tid ?? ''}`);
+  const announcementsById = useAnnouncementStore((s) => s.announcements);
   const { canShareTournament } = usePermissions();
   const { share: shareSpectatorLink } = useShareLinks(tid);
   const {
@@ -211,14 +215,7 @@ export function ScoreboardPage() {
 
   if (!tid || !tournament) {
     if (tid && (syncStatus === 'syncing' || syncStatus === 'disconnected')) {
-      return (
-        <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6 dark:bg-slate-950">
-          <div className="text-center">
-            <div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-4 border-primary-200 border-t-primary-600 dark:border-primary-800 dark:border-t-primary-400" />
-            <p className="font-semibold text-slate-700 dark:text-slate-200">Loading live tournament...</p>
-          </div>
-        </div>
-      );
+      return <SpectatorSkeleton />;
     }
 
     return (
@@ -243,11 +240,8 @@ export function ScoreboardPage() {
   const scheduledMatches = allMatches
     .filter((m) => m.status === 'scheduled')
     .sort((a, b) => (a.scheduledTime || '').localeCompare(b.scheduledTime || '') || (a.round || 0) - (b.round || 0));
-  const upNextMatches = scheduledMatches.slice(0, 3);
-  const recentResults = completedMatches.slice(0, 3);
   const completedMatchCount = completedMatches.length;
   const totalMatches = allMatches.length;
-  const progressPct = totalMatches > 0 ? Math.round((completedMatchCount / totalMatches) * 100) : 0;
   const followedTeams = getFollowedTeams(tid);
   const showDrawColumn = scopedTournaments.some((scopedTournament) => scopedTournament.settings.allowMatchDraws);
   const eventDateLabel = formatDateRange(tournament.startsAt, tournament.endsAt, tournament.date);
@@ -344,6 +338,7 @@ export function ScoreboardPage() {
     setTimeout(() => setRefreshing(false), 600);
   };
   const countLabel = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+  const nowMs = clock.getTime();
 
   const bracketBoards = scopedTournaments.flatMap((scopedTournament) => (
     getTournamentBrackets(scopedTournament).map(({ kind, bracket }) => {
@@ -362,7 +357,7 @@ export function ScoreboardPage() {
   ));
   const mainBoards = bracketBoards.filter((board) => board.kind === 'main');
   const plateBoards = bracketBoards.filter((board) => board.kind === 'plate');
-  const plateTabLabel = plateBoards[0] ? getPlateLabel(plateBoards[0].tournament) : 'Plate';
+  const plateNavLabel = plateBoards[0] ? getPlateLabel(plateBoards[0].tournament) : 'Plate';
   const courtNameMap = new Map<string, string>();
   allMatches.forEach((match) => {
     const name = match.courtId ? getCourt(match.courtId)?.name : undefined;
@@ -371,76 +366,100 @@ export function ScoreboardPage() {
   const plateLabelByPairId = new Map<string, string>();
   plateBadgeByPairId.forEach((badge, pairId) => plateLabelByPairId.set(pairId, badge.label));
 
-  // Only sections that have something to show get a tab.
-  const tabs: (SpectatorTabItem & { key: Tab })[] = [
-    { key: 'live', label: 'Live', count: liveMatches.length, live: true, icon: Radio },
-    ...(scheduledMatches.length > 0 ? [{ key: 'schedule' as const, label: 'Schedule', count: scheduledMatches.length, icon: CalendarDays }] : []),
-    ...(groups.length > 0 ? [{ key: 'groups' as const, label: 'Groups', count: groups.length, icon: Table2 }] : []),
-    ...(mainBoards.length > 0 ? [{ key: 'bracket' as const, label: 'Bracket', icon: GitBranch }] : []),
-    ...(plateBoards.length > 0 ? [{ key: 'plate' as const, label: plateTabLabel, icon: GitBranch }] : []),
-    ...(completedMatches.length > 0 ? [{ key: 'results' as const, label: 'Results', count: completedMatches.length, icon: CheckCircle2 }] : []),
-    ...(allPairs.length > 0 ? [{ key: 'teams' as const, label: 'Teams', count: allPairs.length, icon: UsersRound }] : []),
+  const announcements = Object.values(announcementsById).filter((a) => scopedTournamentIds.has(a.tournamentId));
+  const courtsInUse = new Set(liveMatches.map((m) => m.courtId).filter(Boolean)).size;
+  const nextMatch = scheduledMatches[0];
+  const nextUp = nextMatch
+    ? {
+        when: formatMatchSchedule(nextMatch.scheduledTime, nextMatch.courtId ? getCourt(nextMatch.courtId)?.name : undefined),
+        label: `${pairNames.get(nextMatch.pair1Id) || 'TBD'} vs ${pairNames.get(nextMatch.pair2Id) || 'TBD'}`,
+      }
+    : undefined;
+  const categorySummaryItems = isMultiCategoryView
+    ? categorySummaries.map((summary) => ({
+        id: summary.tournament.id,
+        label: tournamentDisplayLabel(summary.tournament),
+        teams: summary.pairs,
+        completed: summary.completed,
+        matches: summary.matches,
+        progress: summary.progress,
+      }))
+    : [];
+
+  const hasPodium = completedPodiums.length > 0;
+  // Only sections that have something to show get a pill; the order follows the page.
+  const navItems: SpectatorNavItem[] = [
+    ...(hasPodium ? [{ key: 'winners', label: 'Winners', icon: Trophy }] : []),
+    ...(announcements.length > 0 ? [{ key: 'announcements', label: 'News', count: announcements.length, icon: Megaphone }] : []),
+    { key: 'live', label: 'Live', count: liveMatches.length, live: liveMatches.length > 0, icon: Radio },
+    ...(scheduledMatches.length > 0 ? [{ key: 'schedule', label: 'Schedule', count: scheduledMatches.length, icon: CalendarDays }] : []),
+    ...(groups.length > 0 ? [{ key: 'groups', label: 'Groups', count: groups.length, icon: Table2 }] : []),
+    ...(mainBoards.length > 0 ? [{ key: 'bracket', label: 'Bracket', icon: GitBranch }] : []),
+    ...(plateBoards.length > 0 ? [{ key: 'plate', label: plateNavLabel, icon: GitBranch }] : []),
+    ...(completedMatches.length > 0 ? [{ key: 'results', label: 'Results', count: completedMatches.length, icon: CheckCircle2 }] : []),
+    ...(allPairs.length > 0 ? [{ key: 'teams', label: 'Teams', count: allPairs.length, icon: UsersRound }] : []),
   ];
-  const activeTab: Tab = tabs.some((tab) => tab.key === storedTab) ? (storedTab as Tab) : 'live';
 
   const toggleFollow = (pairId: string) => {
     if (isFollowing(tid, pairId)) unfollowTeam(tid, pairId);
     else followTeam(tid, pairId);
   };
 
-  const renderMatch = (match: Match, mode: SpectatorMatchMode) => (
+  const renderMatch = (match: Match, mode: SpectatorMatchMode, hideTime = false) => (
     <SpectatorMatchCard
       key={match.id}
       match={match}
       mode={mode}
       tournament={tournamentsById[match.tournamentId] ?? tournament}
       pairNames={pairNames}
+      pairSkills={pairSkills}
       courtName={match.courtId ? getCourt(match.courtId)?.name : undefined}
       categoryLabel={isMultiCategoryView ? getTournamentLabel(match.tournamentId) : undefined}
       isFollowing={(pairId) => isFollowing(tid, pairId)}
       onToggleFollow={toggleFollow}
+      now={nowMs}
+      hideTime={hideTime}
     />
   );
 
+  /** "All categories" plus one pill per category. `selectedId === null` means every category is shown. */
   const renderCategoryPicker = ({
     selectedId,
     onSelect,
     mode,
   }: {
     selectedId: string | null;
-    onSelect: (id: string) => void;
+    onSelect: (id: string | null) => void;
     mode: 'schedule' | 'standings';
   }) => {
     if (!isMultiCategoryView || categorySummaries.length === 0) return null;
+    const pill = (selected: boolean) => `shrink-0 rounded-lg border px-3 py-1.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
+      selected
+        ? 'border-primary-700 bg-primary-700 text-white'
+        : 'border-slate-300 bg-white text-slate-900 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800'
+    }`;
     return (
       <div className="mb-3">
-        <p className="mb-1 text-xs font-medium text-slate-600 dark:text-slate-400">
-          {mode === 'schedule' ? 'Choose a category schedule' : 'Choose a category table'}
-        </p>
         <div className="sp-scroll-x flex gap-1.5 pb-0.5" role="group" aria-label="Categories">
+          <button type="button" onClick={() => onSelect(null)} aria-pressed={selectedId === null} className={pill(selectedId === null)}>
+            <span className="block text-sm font-semibold">All categories</span>
+            <span className={`block text-xs ${selectedId === null ? 'text-white/90' : 'text-slate-600 dark:text-slate-400'}`}>
+              {mode === 'schedule' ? `${scheduledMatches.length} upcoming` : countLabel(groups.length, 'group')}
+            </span>
+          </button>
           {categorySummaries.map((summary) => {
             const selected = selectedId === summary.tournament.id;
             const categorySchedule = scheduledMatchesByTournament.get(summary.tournament.id) || [];
             const categoryGroups = groupsByTournament.get(summary.tournament.id) || [];
-            const nextMatch = categorySchedule[0];
-            const nextSchedule = nextMatch
-              ? formatMatchSchedule(nextMatch.scheduledTime, nextMatch.courtId ? getCourt(nextMatch.courtId)?.name : undefined)
+            const nextInCategory = categorySchedule[0];
+            const nextSchedule = nextInCategory
+              ? formatMatchSchedule(nextInCategory.scheduledTime, nextInCategory.courtId ? getCourt(nextInCategory.courtId)?.name : undefined)
               : '';
             const meta = mode === 'schedule'
               ? `${categorySchedule.length} upcoming${nextSchedule ? ` · next ${nextSchedule}` : ''}`
               : `${countLabel(categoryGroups.length, 'group')} · ${summary.completed}/${summary.matches} played`;
             return (
-              <button
-                key={summary.tournament.id}
-                type="button"
-                onClick={() => onSelect(summary.tournament.id)}
-                aria-pressed={selected}
-                className={`shrink-0 rounded-lg border px-3 py-1.5 text-left transition-colors ${
-                  selected
-                    ? 'border-primary-700 bg-primary-700 text-white'
-                    : 'border-slate-300 bg-white text-slate-900 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800'
-                }`}
-              >
+              <button key={summary.tournament.id} type="button" onClick={() => onSelect(summary.tournament.id)} aria-pressed={selected} className={pill(selected)}>
                 <span className="block text-sm font-semibold">{tournamentDisplayLabel(summary.tournament)}</span>
                 <span className={`block text-xs ${selected ? 'text-white/90' : 'text-slate-600 dark:text-slate-400'}`}>{meta}</span>
               </button>
@@ -448,42 +467,6 @@ export function ScoreboardPage() {
           })}
         </div>
       </div>
-    );
-  };
-
-  const renderSkillBadge = (pairId: string) => {
-    const level = pairSkills.get(pairId);
-    if (!level) return null;
-    const colors: Record<SkillLevel, string> = {
-      beginner: 'bg-green-600',
-      intermediate: 'bg-amber-500',
-      advanced: 'bg-red-600',
-    };
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-px text-[11px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-        <span className={`h-1.5 w-1.5 rounded-full ${colors[level]}`} />
-        {formatSkillLevel(level)}
-      </span>
-    );
-  };
-
-  const renderFollowButton = (pairId: string) => {
-    const following = isFollowing(tid, pairId);
-    return (
-      <button
-        type="button"
-        onClick={() => toggleFollow(pairId)}
-        aria-pressed={following}
-        className={`inline-flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-colors ${
-          following
-            ? 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 dark:border-amber-800/60 dark:bg-amber-900/25 dark:text-amber-200'
-            : 'border-slate-300 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'
-        }`}
-        aria-label={following ? `Unfollow ${pairNames.get(pairId) || 'team'}` : `Follow ${pairNames.get(pairId) || 'team'}`}
-      >
-        <Star size={13} aria-hidden="true" fill={following ? 'currentColor' : 'none'} />
-        {following ? 'Following' : 'Follow'}
-      </button>
     );
   };
 
@@ -502,28 +485,32 @@ export function ScoreboardPage() {
     );
   };
 
-  const renderBoards = (boards: typeof bracketBoards) => (
-    <div className="space-y-4">
-      {boards.map((board) => (
-        <section key={board.key}>
-          <SectionHeading
-            title={isMultiCategoryView ? tournamentDisplayLabel(board.tournament) : board.kind === 'plate' ? `${getPlateLabel(board.tournament)} bracket` : 'Main bracket'}
-            count={`${board.done}/${board.total}`}
-          />
-          <SpectatorBracket
-            bracket={board.bracket}
-            getMatch={(id) => matchesById[id]}
-            pairNames={pairNames}
-            courtNames={courtNameMap}
-            showThirdPlace={board.showThirdPlace}
-            title={board.kind === 'plate' ? getPlateLabel(board.tournament) : 'Main'}
-          />
-        </section>
-      ))}
-    </div>
+  const renderBoards = (boards: typeof bracketBoards, key: 'bracket' | 'plate') => (
+    <section id={sectionId(key)} className="scroll-mt-20">
+      <div className="space-y-4">
+        {boards.map((board) => (
+          <div key={board.key}>
+            <SectionHeading
+              icon={GitBranch}
+              title={isMultiCategoryView ? `${tournamentDisplayLabel(board.tournament)} · ${board.kind === 'plate' ? getPlateLabel(board.tournament) : 'Main'}` : board.kind === 'plate' ? `${getPlateLabel(board.tournament)} bracket` : 'Main bracket'}
+              count={`${board.done}/${board.total}`}
+            />
+            <SpectatorBracket
+              bracket={board.bracket}
+              getMatch={(id) => matchesById[id]}
+              pairNames={pairNames}
+              courtNames={courtNameMap}
+              showThirdPlace={board.showThirdPlace}
+              title={board.kind === 'plate' ? getPlateLabel(board.tournament) : 'Main'}
+            />
+          </div>
+        ))}
+      </div>
+    </section>
   );
 
-  const hasAnyContent = liveMatches.length + upNextMatches.length + recentResults.length > 0;
+  const section = 'scroll-mt-20';
+  const showSchedule = scheduledMatches.length > 0;
 
   return (
     <div className="sp-tv min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
@@ -543,63 +530,36 @@ export function ScoreboardPage() {
         onRefresh={handleRefresh}
         refreshing={refreshing}
       >
-        <div className="mt-2.5 flex items-center gap-3" data-testid="spectator-summary">
-          <p className="shrink-0 text-xs tabular-nums text-slate-700 dark:text-slate-300">
-            {countLabel(allPairs.length, 'team')}
-            {groups.length > 0 && <> · {countLabel(groups.length, 'group')}</>}
-            {' · '}{completedMatchCount}/{totalMatches} played
-          </p>
-          <div
-            className="h-1.5 min-w-8 flex-1 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800"
-            role="progressbar"
-            aria-label="Tournament progress"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={progressPct}
-          >
-            <div className="h-full rounded-full bg-primary-600 transition-all duration-700" style={{ width: `${progressPct}%` }} />
+        <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-start" data-testid="spectator-summary">
+          <SpectatorStatTiles
+            teams={allPairs.length}
+            groups={groups.length}
+            live={liveMatches.length}
+            courtsInUse={courtsInUse}
+            played={completedMatchCount}
+            total={totalMatches}
+          />
+          <div className="space-y-3">
+            <SpectatorProgressCard played={completedMatchCount} total={totalMatches} live={liveMatches.length} next={nextUp} />
+            <SpectatorCategorySummary title="Categories" items={categorySummaryItems} />
           </div>
-          <span className="shrink-0 text-xs font-semibold tabular-nums text-slate-800 dark:text-slate-200">{progressPct}%</span>
         </div>
       </SpectatorHeader>
 
-      <div className="mx-auto max-w-7xl px-3 sm:px-4">
+      <div className="mx-auto max-w-7xl space-y-2 px-3 sm:px-4 2xl:max-w-[96rem] empty:hidden">
         <div className="mt-3 empty:hidden">
           <RegistrationBanner tournament={tournament} />
         </div>
-        <div className="mt-2 empty:hidden">
-          <SeekingPartnersScoreboardCard tournament={tournament} defaultCollapsed />
+        <div className="empty:hidden">
+          <SeekingPartnersScoreboardCard tournament={tournament} />
         </div>
       </div>
 
-      {completedPodiums.length > 0 && (
-        <section className="mx-auto max-w-7xl space-y-2 px-3 pt-3 sm:px-4" aria-label="Final results">
-          {completedPodiums.map((summary) => (
-            <div key={summary.tournament.id} className="space-y-2">
-              <SpectatorPodium
-                placements={podiumPlacements(summary)}
-                title={summary.placementSummary.plate ? 'Main bracket podium' : completedPodiums.length === 1 ? 'Final podium' : 'Podium'}
-                subtitle={completedPodiums.length === 1 && !isMultiCategoryView ? undefined : tournamentDisplayLabel(summary.tournament)}
-              />
-              {platePodium(summary) && (
-                <SpectatorPodium
-                  placements={platePodium(summary)!.placements}
-                  title={`${platePodium(summary)!.label} podium`}
-                  subtitle={isMultiCategoryView ? tournamentDisplayLabel(summary.tournament) : undefined}
-                />
-              )}
-            </div>
-          ))}
-        </section>
-      )}
-
-      <div className="mt-3">
-        <SpectatorTabs tabs={tabs} active={activeTab} onChange={(key) => selectTab(key)} />
-      </div>
+      <SpectatorSectionNav items={navItems} />
 
       {showNotifSettings && (
-        <div className="mx-auto max-w-7xl px-3 pt-3 sm:px-4">
-          <div className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+        <div className="mx-auto max-w-7xl px-3 pt-3 sm:px-4 2xl:max-w-[96rem]">
+          <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
             <SectionHeading title="Alerts" count={followedTeams.length > 0 ? `${followedTeams.length} followed` : undefined} />
             <div className="grid gap-2 sm:grid-cols-3">
               <ToggleRow icon={Bell} label="Push" checked={notifEnabled} onClick={toggleNotif} />
@@ -624,162 +584,109 @@ export function ScoreboardPage() {
         </div>
       )}
 
-      <main
-        id="sp-panel"
-        role="tabpanel"
-        aria-labelledby={`sp-tab-${activeTab}`}
-        className="mx-auto max-w-7xl px-3 py-3 pb-10 sm:px-4 sm:py-4"
-      >
-        {activeTab === 'live' && (
-          !hasAnyContent ? (
-            <EmptyNote icon={Radio} title="No matches in progress" detail="Live courts and upcoming matches appear here." />
-          ) : (
-            <div className="grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(20rem,1fr)]">
-              <section>
-                <SectionHeading title="Live now" count={liveMatches.length} />
-                {liveMatches.length === 0 ? (
-                  <EmptyNote icon={Radio} title="No matches in progress" detail={upNextMatches.length > 0 ? 'Up next is listed beside the live board.' : undefined} />
+      <main className="mx-auto max-w-7xl px-3 py-4 pb-10 sm:px-4 sm:py-5 2xl:max-w-[96rem]">
+        {(hasPodium || announcements.length > 0) && (
+          <div className="mb-6 space-y-6">
+            {hasPodium && (
+              <section id={sectionId('winners')} className={`${section} space-y-3`} aria-label="Final results">
+                {completedPodiums.map((summary) => (
+                  <div key={summary.tournament.id} className="grid gap-3 lg:grid-cols-2">
+                    <SpectatorPodium
+                      placements={podiumPlacements(summary)}
+                      title={summary.placementSummary.plate ? 'Main bracket podium' : completedPodiums.length === 1 ? 'Final podium' : 'Podium'}
+                      subtitle={completedPodiums.length === 1 && !isMultiCategoryView ? undefined : tournamentDisplayLabel(summary.tournament)}
+                    />
+                    {platePodium(summary) && (
+                      <SpectatorPodium
+                        placements={platePodium(summary)!.placements}
+                        title={`${platePodium(summary)!.label} podium`}
+                        subtitle={isMultiCategoryView ? tournamentDisplayLabel(summary.tournament) : undefined}
+                      />
+                    )}
+                  </div>
+                ))}
+              </section>
+            )}
+            {announcements.length > 0 && (
+              <section id={sectionId('announcements')} className={section}>
+                <SpectatorAnnouncements announcements={announcements} />
+              </section>
+            )}
+          </div>
+        )}
+
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:grid-rows-[auto_1fr] 2xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
+          <section id={sectionId('live')} className={`${section} lg:col-start-1 lg:row-start-1`}>
+            <SectionHeading title="Live now" icon={Radio} count={liveMatches.length} />
+            {liveMatches.length === 0 ? (
+              <EmptyNote icon={Radio} title="No matches in progress" detail={showSchedule ? 'The schedule below shows what is coming up.' : 'Live courts appear here as soon as a match starts.'} />
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                {liveMatches.map((match) => renderMatch(match, 'live'))}
+              </div>
+            )}
+          </section>
+
+          <div className="contents lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:block lg:space-y-6 2xl:contents 2xl:space-y-0">
+            {showSchedule && (
+              <section id={sectionId('schedule')} className={`${section} 2xl:col-start-2 2xl:row-span-2 2xl:row-start-1`}>
+                <SectionHeading title={isMultiCategoryView ? 'Schedule by category' : 'Schedule'} icon={CalendarDays} count={visibleScheduledMatches.length} />
+                {renderCategoryPicker({ selectedId: activeScheduleCategoryId, onSelect: setActiveScheduleCategoryId, mode: 'schedule' })}
+                {visibleScheduledMatches.length === 0 ? (
+                  <EmptyNote icon={CalendarDays} title="No upcoming matches in this category" />
                 ) : (
-                  <div className="grid gap-2 xl:grid-cols-2">
-                    {liveMatches.map((match) => renderMatch(match, 'live'))}
+                  <SpectatorSchedule matches={visibleScheduledMatches} renderMatch={(match) => renderMatch(match, 'scheduled', true)} />
+                )}
+              </section>
+            )}
+            {groups.length > 0 && (
+              <section id={sectionId('groups')} className={`${section} 2xl:col-start-3 2xl:row-span-2 2xl:row-start-1`}>
+                <SectionHeading title={isMultiCategoryView ? 'Standings by category' : 'Group standings'} icon={Table2} count={visibleStandingGroups.length} />
+                {renderCategoryPicker({ selectedId: activeStandingsCategoryId, onSelect: setActiveStandingsCategoryId, mode: 'standings' })}
+                {visibleStandingGroups.length === 0 ? (
+                  <EmptyNote icon={Table2} title="No group standings in this category yet" />
+                ) : (
+                  <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-1">
+                    {visibleStandingGroups.map(renderStandingsCard)}
                   </div>
                 )}
               </section>
-
-              <aside className="space-y-4">
-                {upNextMatches.length > 0 && (
-                  <section>
-                    <SectionHeading title="Up next" count={upNextMatches.length} />
-                    <div className="space-y-2">
-                      {upNextMatches.map((match) => renderMatch(match, 'scheduled'))}
-                    </div>
-                  </section>
-                )}
-                {recentResults.length > 0 && (
-                  <section>
-                    <SectionHeading title="Latest results" />
-                    <div className="space-y-2">
-                      {recentResults.map((match) => renderMatch(match, 'result'))}
-                    </div>
-                  </section>
-                )}
-                {groups.length > 0 && (
-                  <section className="hidden 2xl:block">
-                    <SectionHeading title="Standings" count={groups.length} />
-                    <div className="space-y-2">
-                      {groups.slice(0, 4).map(renderStandingsCard)}
-                    </div>
-                  </section>
-                )}
-              </aside>
-            </div>
-          )
-        )}
-
-        {activeTab === 'teams' && (
-          <section>
-            <SectionHeading title="Teams" count={allPairs.length} />
-            <div className="grid gap-3 lg:grid-cols-2">
-              {teamsByTournament.map(({ tournament: sectionTournament, pairs }) => (
-                <div key={sectionTournament.id} className="overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-                  <div className="flex items-center justify-between gap-3 border-b border-slate-200 px-3 py-2 dark:border-slate-800">
-                    <h3 className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
-                      {isMultiCategoryView ? tournamentDisplayLabel(sectionTournament) : 'All teams'}
-                    </h3>
-                    <span className="rounded-full bg-slate-200 px-2 py-px text-xs font-semibold tabular-nums text-slate-700 dark:bg-slate-800 dark:text-slate-300">{pairs.length}</span>
-                  </div>
-                  <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {pairs.length === 0 ? (
-                      <div className="px-3 py-4 text-center text-sm text-slate-600 dark:text-slate-400">No teams in this category yet</div>
-                    ) : pairs.map((pair) => {
-                      const group = getGroupForPair(pair);
-                      return (
-                        <div key={pair.id} className="flex items-center gap-3 px-3 py-2">
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-2">
-                              <span className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">{pair.teamName}</span>
-                              {pair.seeding !== undefined && <span className="shrink-0 rounded bg-slate-100 px-1.5 py-px text-[11px] font-semibold tabular-nums text-slate-700 dark:bg-slate-800 dark:text-slate-300">Seed {pair.seeding}</span>}
-                            </div>
-                            <div className="mt-1 flex flex-wrap items-center gap-1">
-                              {renderSkillBadge(pair.id)}
-                              {group && <span className="rounded-full bg-slate-100 px-2 py-px text-[11px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">Group {group.name}</span>}
-                              {pair.checkedIn && <span className="rounded-full bg-emerald-50 px-2 py-px text-[11px] font-medium text-emerald-800 dark:bg-emerald-900/25 dark:text-emerald-300">Checked in</span>}
-                            </div>
-                          </div>
-                          {renderFollowButton(pair.id)}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {activeTab === 'groups' && (
-          <section>
-            <SectionHeading
-              title={isMultiCategoryView ? 'Standings by category' : 'Group standings'}
-              count={isMultiCategoryView && activeStandingsSummary ? visibleStandingGroups.length : groups.length}
-            />
-            {isMultiCategoryView && renderCategoryPicker({
-              selectedId: activeStandingsCategoryId,
-              onSelect: setActiveStandingsCategoryId,
-              mode: 'standings',
-            })}
-            {isMultiCategoryView && !activeStandingsSummary ? (
-              <EmptyNote icon={Table2} title="Choose a category" detail="Select a category above to open its standings table." />
-            ) : visibleStandingGroups.length === 0 ? (
-              <EmptyNote icon={Table2} title="No group standings yet" />
-            ) : (
-              <div className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-3">
-                {visibleStandingGroups.map(renderStandingsCard)}
-              </div>
             )}
-          </section>
-        )}
+          </div>
 
-        {activeTab === 'bracket' && renderBoards(mainBoards)}
-        {activeTab === 'plate' && renderBoards(plateBoards)}
-
-        {activeTab === 'schedule' && (
-          <section>
-            <SectionHeading
-              title={isMultiCategoryView ? 'Schedule by category' : 'Schedule'}
-              count={isMultiCategoryView && activeScheduleSummary ? visibleScheduledMatches.length : scheduledMatches.length}
-            />
-            {isMultiCategoryView && renderCategoryPicker({
-              selectedId: activeScheduleCategoryId,
-              onSelect: setActiveScheduleCategoryId,
-              mode: 'schedule',
-            })}
-            {isMultiCategoryView && !activeScheduleSummary ? (
-              <EmptyNote icon={CalendarDays} title="Choose a category" detail="Select a category above to open its match schedule." />
-            ) : visibleScheduledMatches.length === 0 ? (
-              <EmptyNote icon={CalendarDays} title="No upcoming matches" />
-            ) : (
-              <div className="grid gap-2 lg:grid-cols-2 2xl:grid-cols-3">
-                {visibleScheduledMatches.map((match) => renderMatch(match, 'scheduled'))}
-              </div>
+          <div className="space-y-6 lg:col-start-1 lg:row-start-2 2xl:col-start-1">
+            {mainBoards.length > 0 && renderBoards(mainBoards, 'bracket')}
+            {plateBoards.length > 0 && renderBoards(plateBoards, 'plate')}
+            {completedMatches.length > 0 && (
+              <section id={sectionId('results')} className={section}>
+                <SectionHeading title="Results" icon={CheckCircle2} count={completedMatches.length} />
+                <ExpandableList
+                  items={completedMatches}
+                  preview={8}
+                  className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 2xl:grid-cols-1"
+                  render={(match) => renderMatch(match, 'result')}
+                />
+              </section>
             )}
-          </section>
-        )}
-
-        {activeTab === 'results' && (
-          <section>
-            <SectionHeading title="Results" count={completedMatches.length} />
-            {completedMatches.length === 0 ? (
-              <EmptyNote icon={Clock3} title="No completed matches yet" />
-            ) : (
-              <div className="grid gap-2 lg:grid-cols-2 2xl:grid-cols-3">
-                {completedMatches.map((match) => renderMatch(match, 'result'))}
-              </div>
+            {allPairs.length > 0 && (
+              <section id={sectionId('teams')} className={section}>
+                <SectionHeading title="Teams" icon={UsersRound} count={allPairs.length} />
+                <SpectatorTeams
+                  sections={teamsByTournament}
+                  multiCategory={isMultiCategoryView}
+                  categoryLabel={tournamentDisplayLabel}
+                  pairSkills={pairSkills}
+                  groupFor={getGroupForPair}
+                  isFollowing={(pairId) => isFollowing(tid, pairId)}
+                  onToggleFollow={toggleFollow}
+                  pairName={(pairId) => pairNames.get(pairId) || 'team'}
+                />
+              </section>
             )}
-          </section>
-        )}
+          </div>
+        </div>
 
-        <footer className="mt-8 border-t border-slate-200 pt-4 text-center text-xs text-slate-600 dark:border-slate-800 dark:text-slate-400">
+        <footer className="mt-10 border-t border-slate-200 pt-4 text-center text-xs text-slate-600 dark:border-slate-800 dark:text-slate-400">
           <p>Designed &amp; developed by <span className="font-semibold text-slate-800 dark:text-slate-200">Manjunath K</span></p>
           <p className="mt-1">Shuttle Smashers Tournament v{APP_VERSION}</p>
         </footer>

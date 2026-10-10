@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ScoreboardPage } from '../ScoreboardPage';
@@ -15,12 +15,15 @@ function renderPage() {
   );
 }
 
-const tabNames = () => screen.getAllByRole('tab').map((t) => (t.textContent || '').replace(/\d+$/, ''));
+const navNames = () => within(screen.getByRole('navigation', { name: 'Sections' }))
+  .getAllByRole('button')
+  .map((b) => (b.textContent || '').replace(/\d+$/, ''));
 
-describe('ScoreboardPage spectator tabs', () => {
+describe('ScoreboardPage spectator hub', () => {
+  let scrollIntoView: ReturnType<typeof vi.fn>;
   beforeEach(() => {
-    Element.prototype.scrollIntoView = vi.fn();
-    window.sessionStorage.clear();
+    scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView as unknown as typeof Element.prototype.scrollIntoView;
     seedPlateWorld();
   });
   afterEach(() => {
@@ -28,15 +31,18 @@ describe('ScoreboardPage spectator tabs', () => {
     resetPlateWorld();
   });
 
-  it('shows a compact header and only tabs for sections that have content', () => {
+  it('shows a modest title, stat tiles, progress, and nav entries only for sections with content', () => {
     renderPage();
-    expect(screen.getByRole('heading', { level: 1, name: 'Plate Cup' }).className).toContain('line-clamp-2');
+    const h1 = screen.getByRole('heading', { level: 1, name: 'Plate Cup' });
+    expect(h1.className).not.toMatch(/text-(4xl|5xl)/);
+    expect(screen.getByTestId('spectator-stats').textContent).toContain('Matches played');
+    expect(screen.getByRole('progressbar', { name: 'Tournament progress' })).toBeTruthy();
     // Every group match is complete: no schedule, no bracket generated yet.
-    expect(tabNames()).toEqual(['Live', 'Groups', 'Results', 'Teams']);
+    expect(navNames()).toEqual(['Live', 'Groups', 'Results', 'Teams']);
     expect(screen.getByRole('button', { name: 'Share' })).toBeTruthy();
   });
 
-  it('adds Bracket and the Plate tab once those brackets exist, and remembers the selection', () => {
+  it('renders every section at once (no hidden tabs) and adds Bracket and Plate pills when those exist', () => {
     const tournament = useTournamentStore.getState().tournaments[TID];
     const slot = (id: string, stage: 'final') => ({ id, stage, position: 0 });
     useTournamentStore.setState({
@@ -48,16 +54,20 @@ describe('ScoreboardPage spectator tabs', () => {
         },
       },
     });
-    const view = renderPage();
-    expect(tabNames()).toEqual(['Live', 'Groups', 'Bracket', 'Silver', 'Results', 'Teams']);
-
-    fireEvent.click(screen.getByRole('tab', { name: /^Groups/ }));
+    renderPage();
+    expect(navNames()).toEqual(['Live', 'Groups', 'Bracket', 'Silver', 'Results', 'Teams']);
     expect(screen.getByRole('heading', { name: 'Group standings' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Group A' })).toBeTruthy();
-    expect(window.sessionStorage.getItem(`spectator-tab:${TID}`)).toBe('groups');
+    expect(screen.getByRole('heading', { name: 'Results' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Teams' })).toBeTruthy();
+  });
 
-    view.unmount();
+  it('scrolls to the section when a pill is pressed and marks it current', () => {
     renderPage();
-    expect(screen.getByRole('tab', { name: /^Groups/ }).getAttribute('aria-selected')).toBe('true');
+    const pill = within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('button', { name: /^Groups/ });
+    fireEvent.click(pill);
+    expect(scrollIntoView).toHaveBeenCalled();
+    expect(pill.getAttribute('aria-current')).toBe('true');
+    expect(document.getElementById('sp-groups')).toBeTruthy();
   });
 });

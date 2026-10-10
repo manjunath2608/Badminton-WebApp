@@ -14,19 +14,20 @@ export interface SpectatorStandingsProps {
 }
 
 const th = 'px-1.5 py-1.5 text-center text-xs font-semibold text-slate-600 dark:text-slate-400';
+const signed = (n: number | undefined) => `${(n ?? 0) > 0 ? '+' : ''}${n ?? 0}`;
 const td = 'px-1.5 py-2 text-center text-sm tabular-nums';
 
 /** Compact group table: rank + team (sticky on narrow screens), P W L +/- Pts, qualified-zone rail. */
 export function SpectatorStandings({ groupName, categoryLabel, progress, rows, showDraws, plateLabelByPairId }: SpectatorStandingsProps) {
   const hasZones = rows.some((r) => r.qualified || plateLabelByPairId.has(r.pairId));
   return (
-    <section className="overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" aria-label={`Group ${groupName} standings`}>
-      <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-3 py-2 dark:border-slate-800">
+    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" aria-label={`Group ${groupName} standings`}>
+      <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-950">
         <div className="min-w-0">
           {categoryLabel && <p className="truncate text-xs font-semibold text-primary-800 dark:text-primary-300">{categoryLabel}</p>}
-          <h3 className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">Group {groupName}</h3>
+          <h3 className="truncate text-base font-semibold text-slate-900 dark:text-slate-100">Group {groupName}</h3>
         </div>
-        <span className="rounded-full bg-slate-200 px-2 py-px text-xs font-semibold tabular-nums text-slate-700 dark:bg-slate-800 dark:text-slate-300" title="Matches played">{progress}</span>
+        <span className="rounded-full bg-slate-200 px-2 py-px text-xs font-semibold tabular-nums text-slate-700 dark:bg-slate-800 dark:text-slate-300" title="Matches played in this group">{progress} played</span>
       </div>
       <div className="sp-scroll-x">
         <table className="w-full border-separate border-spacing-0">
@@ -37,8 +38,9 @@ export function SpectatorStandings({ groupName, categoryLabel, progress, rows, s
               <th scope="col" className={th} title="Won">W</th>
               {showDraws && <th scope="col" className={th} title="Drawn">D</th>}
               <th scope="col" className={th} title="Lost">L</th>
-              <th scope="col" className={th} title="Point difference">+/-</th>
-              <th scope="col" className={`${th} pr-3`} title="Total points scored">Pts</th>
+              <th scope="col" className={th} title="Set difference">Sets</th>
+              <th scope="col" className={th} title="Point difference">PD</th>
+              <th scope="col" className={`${th} pr-3`} title="Total points scored">PF</th>
             </tr>
           </thead>
           <tbody>
@@ -74,7 +76,8 @@ export function SpectatorStandings({ groupName, categoryLabel, progress, rows, s
                   <td className={`${td} border-b border-slate-100 font-semibold text-emerald-800 dark:border-slate-800 dark:text-emerald-300`}>{s.wins}</td>
                   {showDraws && <td className={`${td} border-b border-slate-100 text-amber-800 dark:border-slate-800 dark:text-amber-300`}>{s.draws || 0}</td>}
                   <td className={`${td} border-b border-slate-100 text-red-700 dark:border-slate-800 dark:text-red-300`}>{s.losses}</td>
-                  <td className={`${td} border-b border-slate-100 text-slate-700 dark:border-slate-800 dark:text-slate-300`}>{s.pointDifference > 0 ? '+' : ''}{s.pointDifference}</td>
+                  <td className={`${td} border-b border-slate-100 text-slate-700 dark:border-slate-800 dark:text-slate-300`}>{signed(s.setDifference)}</td>
+                  <td className={`${td} border-b border-slate-100 text-slate-700 dark:border-slate-800 dark:text-slate-300`}>{signed(s.pointDifference)}</td>
                   <td className={`${td} border-b border-slate-100 pr-3 font-bold text-slate-900 dark:border-slate-800 dark:text-slate-100`}>{s.pointsFor}</td>
                 </tr>
               );
@@ -82,12 +85,15 @@ export function SpectatorStandings({ groupName, categoryLabel, progress, rows, s
           </tbody>
         </table>
       </div>
-      {hasZones && (
-        <div className="flex flex-wrap gap-x-3 gap-y-1 border-t border-slate-200 px-3 py-1.5 text-[11px] text-slate-600 dark:border-slate-800 dark:text-slate-400">
-          <span className="inline-flex items-center gap-1"><span className="h-3 w-1 rounded-sm bg-emerald-600" aria-hidden="true" />Main bracket</span>
-          {plateLabelByPairId.size > 0 && <span className="inline-flex items-center gap-1"><span className="h-3 w-1 rounded-sm bg-primary-500" aria-hidden="true" />Plate bracket</span>}
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-200 px-3 py-2 text-[11px] text-slate-600 dark:border-slate-800 dark:text-slate-400">
+        {hasZones && (
+          <>
+            <span className="inline-flex items-center gap-1"><span className="h-3 w-1 rounded-sm bg-emerald-600" aria-hidden="true" />Main bracket</span>
+            {plateLabelByPairId.size > 0 && <span className="inline-flex items-center gap-1"><span className="h-3 w-1 rounded-sm bg-primary-500" aria-hidden="true" />Plate bracket</span>}
+          </>
+        )}
+        <span className="tabular-nums">Sets = set diff. · PD = point diff. · PF = points scored</span>
+      </div>
     </section>
   );
 }
