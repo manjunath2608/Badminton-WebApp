@@ -481,3 +481,45 @@ input[type="time"] {
   .reg-pulse::after { animation: none; opacity: 0; }
   .reg-banner { animation: none !important; }
 }
+
+/* ─── Spectator view (compact, flat) ─── */
+.sp-scroll-x {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.sp-scroll-x::-webkit-scrollbar { display: none; }
+
+/* LIVE pill dot: a soft expanding ring, static under reduced motion */
+.sp-live-dot {
+  position: relative;
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background: #dc2626;
+}
+.sp-live-dot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #dc2626;
+  opacity: 0.5;
+  animation: sp-live-ring 1.8s ease-out infinite;
+}
+@keyframes sp-live-ring {
+  0% { transform: scale(1); opacity: 0.5; }
+  100% { transform: scale(2.6); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sp-live-dot::after { animation: none; opacity: 0; }
+}
+
+/* TV mode: scale the whole spectator layout proportionally on very large screens */
+@media (min-width: 96rem) {
+  .sp-tv { zoom: 1.25; }
+}
+@media (min-width: 120rem) {
+  .sp-tv { zoom: 1.5; }
+}

@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { RegistrationContentEditor } from '../RegistrationContentEditor';
 import { useTournamentStore } from '../../stores/tournamentStore';
+import { DEFAULT_RULES_SECTIONS, rulesToText } from '../../utils/eventBriefing';
 import { buildPublicTournamentSnapshot } from '../../utils/publicTournamentSnapshot';
 import type { Tournament } from '../../types';
 
@@ -20,8 +21,7 @@ describe('RegistrationContentEditor', () => {
     fireEvent.change(screen.getByLabelText('Welcome title'), { target: { value: 'My Cup' } });
     fireEvent.change(screen.getByLabelText(/Entry fee per team/), { target: { value: '400' } });
     fireEvent.change(screen.getByLabelText('How to pay'), { target: { value: 'Swish 123' } });
-    fireEvent.click(screen.getByLabelText(/Use the default additional notes/));
-    fireEvent.change(screen.getByLabelText(/Additional rules and notes/), { target: { value: '- Be kind\n\nHave fun' } });
+    fireEvent.change(screen.getByLabelText(/Additional notes/), { target: { value: '- Be kind\n\nHave fun' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save content' }));
     const saved = useTournamentStore.getState().tournaments.t1.registrationInfo;
     expect(saved).toEqual({ title: 'My Cup', entryFeePerTeam: 400, howToPay: 'Swish 123', extraRules: ['Be kind', 'Have fun'] });
@@ -38,5 +38,31 @@ describe('RegistrationContentEditor', () => {
     fireEvent.change(screen.getByLabelText(/Entry fee per team/), { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save content' }));
     expect(useTournamentStore.getState().tournaments.t1.registrationInfo).toEqual({});
+  });
+
+  it('shows the default rules, previews edits, saves them as structured sections and resets to default', () => {
+    render(<RegistrationContentEditor tournamentId="t1" />);
+    const box = screen.getByLabelText('Format and rules') as HTMLTextAreaElement;
+    expect(box.value).toBe(rulesToText(DEFAULT_RULES_SECTIONS));
+    expect(screen.getByTestId('rules-preview').textContent).toContain('Top Tier Knockout:');
+    fireEvent.change(box, { target: { value: '# Mine\nHello: world\n* one\n* two' } });
+    const preview = screen.getByTestId('rules-preview');
+    expect(preview.textContent).toContain('Mine');
+    expect(preview.querySelectorAll('li')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Save content' }));
+    expect(useTournamentStore.getState().tournaments.t1.registrationInfo).toEqual({
+      rulesSections: [{ heading: 'Mine', blocks: [{ type: 'p', text: 'Hello: world' }, { type: 'ul', items: ['one', 'two'] }] }],
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Reset to default/ }));
+    expect(box.value).toBe(rulesToText(DEFAULT_RULES_SECTIONS));
+    fireEvent.click(screen.getByRole('button', { name: 'Save content' }));
+    expect(useTournamentStore.getState().tournaments.t1.registrationInfo).toEqual({});
+  });
+
+  it('does not store the default text when left untouched', () => {
+    render(<RegistrationContentEditor tournamentId="t1" />);
+    fireEvent.change(screen.getByLabelText('How to pay'), { target: { value: 'Swish' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save content' }));
+    expect(useTournamentStore.getState().tournaments.t1.registrationInfo).toEqual({ howToPay: 'Swish' });
   });
 });

@@ -15,7 +15,13 @@ export function getForfeitScoring(
   settings: TournamentSettings
 ): { setsToWin: number; pointsPerSet: number } {
   const finalsBase = settings.knockoutSettings
-    ? { ...settings, ...settings.knockoutSettings }
+    ? {
+        ...settings,
+        ...settings.knockoutSettings,
+        // Don't let the group stage's cap / kill-game point leak into the knockout.
+        deuceCap: settings.knockoutSettings.deuceCap,
+        killGamePoints: settings.knockoutSettings.killGamePoints,
+      }
     : settings;
 
   // Knockout round-robin (3-court finals) is always scored as a single set.

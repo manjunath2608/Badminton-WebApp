@@ -257,6 +257,10 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
       ? {
           ...baseSettings,
           ...baseSettings.knockoutSettings,
+          // Optional fields must come from the knockout settings only, otherwise the
+          // group stage's cap / kill-game point leaks into the knockout rules.
+          deuceCap: baseSettings.knockoutSettings.deuceCap,
+          killGamePoints: baseSettings.knockoutSettings.killGamePoints,
           allowMatchDraws: false,
         }
       : {

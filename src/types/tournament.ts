@@ -109,6 +109,15 @@ export interface TournamentSettings {
   };
 }
 
+/** One block of organizer-written rules: a paragraph or a bullet list. */
+export type RulesBlock = { type: 'p'; text: string } | { type: 'ul'; items: string[] };
+
+/** A headed group of rules blocks, shown in reading order. */
+export interface RulesSection {
+  heading: string;
+  blocks: RulesBlock[];
+}
+
 /** Public registration page content, stored on the root (event) tournament. */
 export interface RegistrationInfo {
   title?: string;             // defaults to the tournament name
@@ -120,6 +129,8 @@ export interface RegistrationInfo {
   howToPay?: string;          // free text (e.g. Swish instructions); empty = not shared yet
   /** undefined = show default bullets. Present array = organizer's own list (blank entries ignored; [''] = none). */
   extraRules?: string[];
+  /** undefined = show the default Format & rules text. A present array (even empty) is the organizer's own text. */
+  rulesSections?: RulesSection[];
 }
 
 export interface Tournament {

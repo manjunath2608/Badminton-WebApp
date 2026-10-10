@@ -1,18 +1,24 @@
 import { useId, useState } from 'react';
-import { ExternalLink, FileText } from 'lucide-react';
+import { ExternalLink, FileText, RotateCcw } from 'lucide-react';
 import { Button } from './common/Button';
+import { RulesSections } from './EventBriefingPanel';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { useToastStore } from '../stores/toastStore';
 import { getRegistrationCategories, tournamentCategoryLabel } from '../utils/registrationCategories';
 import {
   DEFAULT_ENTRY_FEE_PER_TEAM,
-  DEFAULT_EXTRA_RULES,
+  DEFAULT_RULES_SECTIONS,
   PAYMENT_FALLBACK_TEXT,
   formatEventDates,
   formatSek,
   feePerPerson,
+  parseRulesText,
+  rulesToText,
+  sanitizeRulesSections,
 } from '../utils/eventBriefing';
 import type { RegistrationInfo } from '../types';
+
+const defaultRulesText = rulesToText(DEFAULT_RULES_SECTIONS);
 
 const FIELD = 'min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-950 outline-none placeholder:text-slate-400 hover:border-slate-300 focus:border-primary-500 focus:ring-[3px] focus:ring-primary-500/20';
 
@@ -56,8 +62,8 @@ export function RegistrationContentEditor({ tournamentId }: Props) {
     Object.fromEntries(Object.entries(info?.categoryFees ?? {}).map(([id, v]) => [id, String(v)]))
   );
   const [howToPay, setHowToPay] = useState(info?.howToPay ?? '');
-  const [useDefaultRules, setUseDefaultRules] = useState(info?.extraRules === undefined);
-  const [rulesText, setRulesText] = useState((info?.extraRules ?? DEFAULT_EXTRA_RULES).join('\n'));
+  const [rulesText, setRulesText] = useState(() => rulesToText(sanitizeRulesSections(info?.rulesSections) ?? DEFAULT_RULES_SECTIONS));
+  const [notesText, setNotesText] = useState((info?.extraRules ?? []).filter(Boolean).join('\n'));
   const [error, setError] = useState<string | null>(null);
 
   if (!tournament) return null;
@@ -84,11 +90,11 @@ export function RegistrationContentEditor({ tournamentId }: Props) {
     if (baseFee !== undefined) next.entryFeePerTeam = baseFee;
     if (Object.keys(categoryFees).length > 0) next.categoryFees = categoryFees;
     if (howToPay.trim()) next.howToPay = howToPay.trim();
-    if (!useDefaultRules) {
-      const bullets = rulesText.split('\n').map((line) => line.replace(/^\s*[-*•]\s*/, '').trim()).filter(Boolean);
-      // A non-empty array marks "organizer's own list"; [''] keeps "no notes" distinct from "defaults".
-      next.extraRules = bullets.length > 0 ? bullets : [''];
-    }
+    const parsedRules = parseRulesText(rulesText);
+    // Unchanged default text is not stored, so those tournaments keep following the default.
+    if (rulesToText(parsedRules) !== defaultRulesText) next.rulesSections = parsedRules;
+    const notes = notesText.split('\n').map((line) => line.replace(/^\s*[-*\u2022]\s*/, '').trim()).filter(Boolean);
+    if (notes.length > 0) next.extraRules = notes;
     updateTournament(tournament.id, { registrationInfo: next });
     addToast({ type: 'success', message: 'Registration page content saved' });
   };
@@ -159,19 +165,32 @@ export function RegistrationContentEditor({ tournamentId }: Props) {
         </Field>
 
         <div className="space-y-2">
-          <label className="flex cursor-pointer items-start gap-3">
-            <input
-              type="checkbox"
-              checked={useDefaultRules}
-              onChange={(e) => setUseDefaultRules(e.target.checked)}
-              className="mt-0.5 h-4 w-4 accent-primary-600"
-            />
-            <span className="text-sm font-semibold text-slate-900">Use the default additional notes</span>
-          </label>
-          <Field label="Additional rules and notes (one per line)" htmlFor={id('rules')} hint="Shown as a bullet list. The default notes are generic and non-binding.">
-            <textarea id={id('rules')} rows={5} className={FIELD} value={rulesText} disabled={useDefaultRules} onChange={(e) => setRulesText(e.target.value)} />
+          <Field
+            label="Format and rules"
+            htmlFor={id('rules')}
+            hint="Simple format: a line starting with '# ' is a heading, '* ' is a bullet, anything else is a paragraph. A 'Lead-in:' at the start of a line is shown in bold."
+          >
+            <textarea id={id('rules')} rows={16} className={`${FIELD} font-mono text-xs leading-relaxed`} value={rulesText} onChange={(e) => setRulesText(e.target.value)} />
           </Field>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant="secondary" onClick={() => setRulesText(defaultRulesText)}>
+              <RotateCcw size={14} aria-hidden="true" /> Reset to default
+            </Button>
+            <span className="text-xs text-slate-500">
+              {rulesText.trim() === defaultRulesText.trim() ? 'Using the default text.' : 'Customised text.'}
+            </span>
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-white p-3.5" data-testid="rules-preview">
+            <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Preview</p>
+            <div className="space-y-5">
+              <RulesSections sections={parseRulesText(rulesText)} />
+            </div>
+          </div>
         </div>
+
+        <Field label="Additional notes (optional, one per line)" htmlFor={id('notes')} hint="Shown as a bullet list under the rules. Leave empty for none.">
+          <textarea id={id('notes')} rows={3} className={FIELD} value={notesText} onChange={(e) => setNotesText(e.target.value)} />
+        </Field>
       </div>
 
       {error && <p role="alert" className="mt-2 text-xs font-medium text-red-600">{error}</p>}

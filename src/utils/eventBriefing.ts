@@ -1,8 +1,6 @@
-import type { Tournament, TournamentFormat, TournamentSettings } from '../types';
+import type { RulesSection, Tournament } from '../types';
 import { isCategoryOpenForRegistration, tournamentCategoryLabel } from './registrationCategories';
-import { getPlateLabel, isPlateEnabled } from './plateBracket';
 import { REGISTRATION_TIME_ZONE, parseInstant } from './registrationWindow';
-import { isKillGameSet, isSetComplete, normalizeScoringSettings } from './scoring/badmintonRules';
 
 /**
  * Pure builder for the public "event briefing" (welcome, categories, price, rules).
@@ -16,15 +14,114 @@ export const PAYMENT_FALLBACK_TEXT = 'Payment details will be shared after regis
 
 /** Used when the organizer has not written their own payment instructions. */
 export const DEFAULT_HOW_TO_PAY = 'Pay by Swish to Nadia: +46 70 771 46 92. Please write your names in the Swish message.';
-export const PLATE_DEFAULT_LABEL = 'Plate';
 
-/** Generic, non-binding defaults. Shown clearly marked as defaults until the organizer edits them. */
-export const DEFAULT_EXTRA_RULES: readonly string[] = [
-  'Be at the venue and ready to play when your match is called. Teams that are late may forfeit the match (walkover) at the organizer\'s discretion.',
-  'Bring your own racket. Shuttles are provided by the organizer.',
-  'Matches are called by court announcements, so stay close to the courts.',
-  'Results are confirmed at the scoring table after each match.',
+const p = (text: string) => ({ type: 'p' as const, text });
+const ul = (...items: string[]) => ({ type: 'ul' as const, items });
+
+/** Organizer-written rules shown on every registration page until the organizer customises them. */
+export const DEFAULT_RULES_SECTIONS: readonly RulesSection[] = [
+  {
+    heading: 'Format',
+    blocks: [
+      p('Events: Men\u2019s Doubles and Mixed Doubles, same rules for both.'),
+      p('Group Stage'),
+      ul(
+        'Teams are drawn into groups once registration closes. Group size depends on entries.',
+        'Round robin: every team plays every other team in its group once.',
+        'Top 2 advance to the Top Tier Knockout.',
+        'Bottom 2 advance to the Bottom Tier Knockout.',
+      ),
+      p('Top Tier Knockout: Single elimination. Lose once and you\u2019re out.'),
+      p('Bottom Tier Knockout: Single elimination. The winner takes 3rd place. \u{1F949}'),
+    ],
+  },
+  {
+    heading: 'Scoring',
+    blocks: [
+      p('Group Stage: Best of 3 games to 15 points, rally point, no deuce. If games are level at 1\u20131, a deciding game is played to 3 points. There are no draws.'),
+      p('Knockouts (both tiers): Best of 3 games to 21 points, Deuce at 20\u201320, win by 2, max 25.'),
+    ],
+  },
+  {
+    heading: 'Equipment and Court Rules',
+    blocks: [
+      ul(
+        '\u{1F3F8} Shuttles: Games are played with Yonex Mavis 350, provided by the organizer.',
+        'Ready to play: Be at the courts when your match is called. Late teams may forfeit (walkover) at the organizer\u2019s discretion.',
+        'Court calls: Matches are called over the court announcements.',
+        'Results: Scores are confirmed to one of the admins after each match.',
+      ),
+    ],
+  },
 ];
+
+export const DEFAULT_RULES_SUMMARY = 'Format, scoring and court rules';
+
+/** Validates stored rules (public data of unknown shape). Returns null when absent or malformed. */
+export function sanitizeRulesSections(value: unknown): RulesSection[] | null {
+  if (!Array.isArray(value)) return null;
+  const out: RulesSection[] = [];
+  for (const raw of value) {
+    if (!raw || typeof raw !== 'object') continue;
+    const { heading, blocks } = raw as { heading?: unknown; blocks?: unknown };
+    const clean: RulesSection['blocks'] = [];
+    if (Array.isArray(blocks)) {
+      for (const b of blocks) {
+        if (!b || typeof b !== 'object') continue;
+        const block = b as { type?: unknown; text?: unknown; items?: unknown };
+        if (block.type === 'p' && typeof block.text === 'string' && block.text.trim()) clean.push({ type: 'p', text: block.text.trim() });
+        else if (block.type === 'ul') {
+          const items = cleanBullets(block.items);
+          if (items.length > 0) clean.push({ type: 'ul', items });
+        }
+      }
+    }
+    const h = typeof heading === 'string' ? heading.trim() : '';
+    if (h || clean.length > 0) out.push({ heading: h, blocks: clean });
+  }
+  return out;
+}
+
+/**
+ * Markdown-lite for the organizer editor: "# " starts a section heading, "* " (or "- ") a bullet,
+ * any other non-empty line is a paragraph. Blank lines are ignored.
+ */
+export function parseRulesText(text: string): RulesSection[] {
+  const sections: RulesSection[] = [];
+  let current: RulesSection | null = null;
+  const ensure = () => (current ??= (sections.push({ heading: '', blocks: [] }), sections[sections.length - 1]));
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    if (/^#\s+/.test(line)) {
+      current = { heading: line.replace(/^#\s+/, '').trim(), blocks: [] };
+      sections.push(current);
+    } else if (/^[*\-\u2022]\s+/.test(line)) {
+      const sec = ensure();
+      const item = line.replace(/^[*\-\u2022]\s+/, '').trim();
+      const last = sec.blocks[sec.blocks.length - 1];
+      if (last?.type === 'ul') last.items.push(item);
+      else sec.blocks.push({ type: 'ul', items: [item] });
+    } else {
+      ensure().blocks.push({ type: 'p', text: line });
+    }
+  }
+  return sections;
+}
+
+export function rulesToText(sections: readonly RulesSection[]): string {
+  return sections
+    .map((s) => [
+      ...(s.heading ? [`# ${s.heading}`] : []),
+      ...s.blocks.flatMap((b) => (b.type === 'p' ? [b.text] : b.items.map((i) => `* ${i}`))),
+    ].join('\n'))
+    .join('\n\n');
+}
+
+function rulesSummary(sections: readonly RulesSection[]): string {
+  const heads = sections.map((s) => s.heading).filter(Boolean);
+  return heads.length > 0 ? heads.join(', ') : 'Rules';
+}
 
 export interface BriefingCategory {
   id: string;
@@ -38,18 +135,6 @@ export interface BriefingCategory {
   feeIsOverride: boolean;
   /** Registered team count only (safe to expose publicly). */
   teamCount: number;
-}
-
-export interface BriefingRuleSet {
-  /** Category labels this rule set covers, or null when it applies to every category. */
-  appliesTo: string[] | null;
-  formatLabel: string;
-  /** Short sentences, in reading order. */
-  format: string[];
-  scoring: string[];
-  standings: string[];
-  /** Present only when the plate bracket is enabled for a pool-to-knockout format. */
-  plate: { label: string; text: string } | null;
 }
 
 export interface EventBriefing {
@@ -68,8 +153,10 @@ export interface EventBriefing {
     /** Shown only when howToPay is null. */
     paymentFallback: string | null;
   };
-  ruleSets: BriefingRuleSet[];
-  extraRules: { bullets: string[]; isDefault: boolean };
+  /** Organizer-written Format & rules text (the default text unless customised). */
+  rules: { sections: RulesSection[]; summary: string; isDefault: boolean };
+  /** Organizer's own extra notes only; empty unless customised. */
+  extraRules: string[];
 }
 
 // ── Price formatting ────────────────────────────────────────────────
@@ -129,144 +216,6 @@ export function formatEventDates(tournament: Pick<Tournament, 'date' | 'startsAt
   return tournament.date || '';
 }
 
-// ── Rules ───────────────────────────────────────────────────────────
-
-export interface PlateConfig {
-  enabled: boolean;
-  label: string;
-  /** Highest in-group rank that plays the plate (undefined = every non-qualifier). */
-  maxRank?: number;
-  /** True when this tournament sets plateEnabled itself (true or false), so it overrides the event default. */
-  explicit: boolean;
-}
-
-/** Reads the real engine settings (`settings.knockoutSettings`); enabled follows isPlateEnabled (format-aware). */
-export function getPlateConfig(tournament: Tournament): PlateConfig {
-  const ks = tournament.settings?.knockoutSettings;
-  return {
-    enabled: isPlateEnabled(tournament),
-    label: getPlateLabel(tournament),
-    ...(ks?.plateMaxRank && ks.plateMaxRank > 0 ? { maxRank: Math.floor(ks.plateMaxRank) } : {}),
-    explicit: typeof ks?.plateEnabled === 'boolean',
-  };
-}
-
-function ordinal(n: number): string {
-  const v = n % 100;
-  if (v >= 11 && v <= 13) return `${n}th`;
-  return `${n}${({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] || 'th'}`;
-}
-
-function plateParagraph(cfg: PlateConfig, advancing: number, wildcards: number): string {
-  const { label, maxRank } = cfg;
-  const miss = wildcards > 0 ? ' (and miss a wildcard place)' : '';
-  if (maxRank && maxRank > advancing) {
-    const range = maxRank === advancing + 1
-      ? ordinal(maxRank)
-      : `${ordinal(advancing + 1)}\u2013${ordinal(maxRank)}`;
-    return `${label} bracket: teams finishing ${range} in their group${miss} play the ${label}, a separate knockout bracket. Its winner is crowned ${label} champion, with recognition at third-place level. Teams finishing lower are eliminated after the groups.`;
-  }
-  const outside = advancing === 1 ? 'Teams that do not win their group' : `Teams that finish outside the top ${advancing} of their group`;
-  return `${label} bracket: ${outside}${miss} are not eliminated. They continue in a separate ${label} knockout bracket, and its winner is crowned ${label} champion, with recognition at third-place level.`;
-}
-
-function describeScoring(raw: TournamentSettings, prefix: string): string[] {
-  const s = normalizeScoringSettings(raw);
-  const target = s.pointsPerSet;
-  const sets = Math.max(1, s.numberOfSets || 1);
-  const out: string[] = [];
-
-  if (sets === 1) out.push(`${prefix}A match is a single game to ${target} points.`);
-  else if (sets === 2 && s.allowMatchDraws) out.push(`${prefix}A match is two games to ${target} points. One game each ends the match as a draw.`);
-  else out.push(`${prefix}Matches are best of ${sets} games to ${target} points. Rally scoring: a point is scored on every rally.`);
-
-  if (s.deuceRule === 'standard') {
-    let cap = target;
-    for (let p = target; p <= target + 40; p++) {
-      if (isSetComplete({ pair1Points: p, pair2Points: p - 1, isComplete: false }, s, 0)) { cap = p; break; }
-    }
-    out.push(`Deuce: at ${target - 1}-${target - 1} a game continues until one side leads by 2 points, up to a maximum of ${cap} points.`);
-  } else {
-    out.push(`No deuce: the first side to ${target} points wins the game.`);
-  }
-
-  if (sets >= 3 && isKillGameSet(2, s)) {
-    out.push(`If games are level at one each, a deciding kill game is played to ${s.killGamePoints} points (no deuce).`);
-  }
-  return out;
-}
-
-function groupsSentence(settings: TournamentSettings): string {
-  const n = settings.numberOfGroups;
-  return n && n > 0
-    ? `Teams are split into ${n} group${n === 1 ? '' : 's'}.`
-    : 'Teams are drawn into groups once registration closes. The number of groups depends on how many teams register.';
-}
-
-const GROUP_STANDINGS = [
-  'Group standings are decided by: 1) most wins, 2) head-to-head result among the tied teams, 3) set difference, 4) point difference.',
-];
-
-function buildRuleSet(t: Tournament, root: Tournament): Omit<BriefingRuleSet, 'appliesTo'> {
-  const settings = t.settings;
-  const format: TournamentFormat = t.format || 'pool_to_bracket';
-  const usesRoundRobinKnockout = settings.knockoutFormat === 'round_robin_points';
-  const advancing = Math.max(1, settings.pairsAdvancingPerGroup || 1);
-  const wild = settings.wildcardAdvancers || 0;
-  // Plate settings live on the category when it sets them (explicitly on OR off), otherwise on the event.
-  const own = getPlateConfig(t);
-  const plateCfg = own.explicit ? own : getPlateConfig(root);
-
-  const formatLines: string[] = [];
-  let standings: string[] = [];
-  let formatLabel: string;
-  let plate: BriefingRuleSet['plate'] = null;
-
-  if (format === 'single_elimination') {
-    formatLabel = 'Single elimination';
-    formatLines.push('Straight knockout bracket: lose once and you are out.');
-    if (settings.thirdPlacePlayoff) formatLines.push('A third-place playoff is played between the two semi-final losers.');
-  } else if (format === 'round_robin') {
-    formatLabel = 'Round robin';
-    formatLines.push(groupsSentence(settings));
-    formatLines.push('Every team plays every other team in its group once. There is no knockout stage; final placing is decided by the group standings.');
-    standings = GROUP_STANDINGS;
-  } else if (format === 'pool_to_bracket' || format === 'pool_to_round_robin_playoff') {
-    formatLabel = 'Groups, then knockout';
-    formatLines.push(groupsSentence(settings));
-    formatLines.push('Every team plays every other team in its group once.');
-    const who = advancing === 1 ? 'The winner' : `The top ${advancing} teams`;
-    formatLines.push(
-      `${who} of each group advance${advancing === 1 ? 's' : ''} to the knockout stage${wild > 0 ? `, plus the ${wild} best of the remaining teams (wildcards)` : ''}.`
-    );
-    if (usesRoundRobinKnockout || format === 'pool_to_round_robin_playoff') {
-      formatLines.push('The knockout stage is a round robin among the qualified teams. Final placing is decided by total points scored, then point difference, then wins.');
-    } else {
-      formatLines.push('The knockout stage is a single-elimination bracket: lose once and you are out.');
-      if (settings.thirdPlacePlayoff) formatLines.push('A third-place playoff is played between the two semi-final losers.');
-    }
-    standings = GROUP_STANDINGS;
-    if (plateCfg.enabled) {
-      plate = { label: plateCfg.label, text: plateParagraph(plateCfg, advancing, wild) };
-    }
-  } else {
-    const spaced = String(format).replace(/_/g, ' ');
-    formatLabel = spaced.charAt(0).toUpperCase() + spaced.slice(1);
-    formatLines.push('The organizer will explain the format at the venue.');
-  }
-
-  const scoring = describeScoring(settings, '');
-  const ko = settings.knockoutSettings;
-  if (ko && (format === 'pool_to_bracket' || format === 'pool_to_round_robin_playoff')) {
-    const koSettings: TournamentSettings = { ...settings, ...ko };
-    const group = JSON.stringify(describeScoring(settings, ''));
-    const knock = describeScoring(koSettings, 'Knockout stage: ');
-    if (JSON.stringify(describeScoring(koSettings, '')) !== group) scoring.push(...knock);
-  }
-
-  return { formatLabel, format: formatLines, scoring, standings, plate };
-}
-
 // ── Builder ─────────────────────────────────────────────────────────
 
 function cleanBullets(list: unknown): string[] {
@@ -309,24 +258,12 @@ export function buildEventBriefing(
     };
   });
 
-  // Group identical rule sets so a single-format event shows one block.
-  const groups = new Map<string, { labels: string[]; ruleSet: Omit<BriefingRuleSet, 'appliesTo'> }>();
-  sources.forEach((category) => {
-    const ruleSet = buildRuleSet(category, tournament);
-    const key = JSON.stringify(ruleSet);
-    const entry = groups.get(key);
-    if (entry) entry.labels.push(tournamentCategoryLabel(category));
-    else groups.set(key, { labels: [tournamentCategoryLabel(category)], ruleSet });
-  });
-  const ruleSets: BriefingRuleSet[] = Array.from(groups.values()).map(({ labels, ruleSet }) => ({
-    ...ruleSet,
-    appliesTo: groups.size === 1 ? null : labels,
-  }));
-
-  const custom = info?.extraRules;
-  const extraRules = Array.isArray(custom)
-    ? { bullets: cleanBullets(custom), isDefault: false }
-    : { bullets: [...DEFAULT_EXTRA_RULES], isDefault: true };
+  const customRules = sanitizeRulesSections(info?.rulesSections);
+  const rules = customRules
+    ? { sections: customRules, summary: rulesSummary(customRules), isDefault: false }
+    : { sections: DEFAULT_RULES_SECTIONS.map((sec) => ({ ...sec })), summary: DEFAULT_RULES_SUMMARY, isDefault: true };
+  // Only the organizer's own extra notes are shown; the old generic defaults duplicated the rules text.
+  const extraRules = cleanBullets(info?.extraRules);
 
   const howToPay = info?.howToPay?.trim() || DEFAULT_HOW_TO_PAY;
 
@@ -344,7 +281,7 @@ export function buildEventBriefing(
       howToPay,
       paymentFallback: howToPay ? null : PAYMENT_FALLBACK_TEXT,
     },
-    ruleSets,
+    rules,
     extraRules,
   };
 }

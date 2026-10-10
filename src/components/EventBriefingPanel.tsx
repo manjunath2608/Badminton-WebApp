@@ -1,6 +1,8 @@
-import { Banknote, CalendarDays, ChevronDown, ListChecks, MapPin, Medal, Users } from 'lucide-react';
+import { useState } from 'react';
+import { Banknote, CalendarDays, ChevronDown, ListChecks, MapPin, Users } from 'lucide-react';
 import { Badge } from './common/Badge';
 import type { EventBriefing } from '../utils/eventBriefing';
+import type { RulesSection } from '../types';
 import { BRIEFING_SECTION_IDS } from '../utils/briefingNav';
 
 const SURFACE = 'rounded-lg border border-slate-200 bg-white';
@@ -80,58 +82,85 @@ export function EventBriefingPanel({ briefing }: EventBriefingPanelProps) {
         )}
       </section>
 
-      <details id={BRIEFING_SECTION_IDS.rules} tabIndex={-1} className={`${SURFACE} group scroll-mt-16`}>
-        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-lg p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 sm:px-5 [&::-webkit-details-marker]:hidden">
-          <h2 className="flex items-center gap-2 text-lg font-bold text-slate-950">
-            <ListChecks size={18} aria-hidden="true" /> How the tournament works and rules
-          </h2>
-          <ChevronDown size={18} aria-hidden="true" className="shrink-0 text-slate-500 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
-        </summary>
-        <div className="space-y-5 border-t border-slate-200 p-4 sm:p-5">
-          {briefing.ruleSets.map((ruleSet, index) => (
-            <div key={index} data-testid="briefing-ruleset">
-              <h3 className="text-base font-bold text-slate-950">
-                {ruleSet.formatLabel}
-                {ruleSet.appliesTo && <span className="block text-xs font-normal text-slate-500">{ruleSet.appliesTo.join(', ')}</span>}
-              </h3>
-              <BulletList items={ruleSet.format} />
-              <h4 className="mt-3 text-sm font-bold text-slate-900">Scoring</h4>
-              <BulletList items={ruleSet.scoring} />
-              {ruleSet.standings.length > 0 && (
-                <>
-                  <h4 className="mt-3 text-sm font-bold text-slate-900">Group standings</h4>
-                  <BulletList items={ruleSet.standings} />
-                </>
-              )}
-              {ruleSet.plate && (
-                <div className="mt-3 rounded-lg border border-primary-200 bg-primary-50 p-3" data-testid="briefing-plate">
-                  <h4 className="flex items-center gap-1.5 text-sm font-bold text-primary-950">
-                    <Medal size={15} aria-hidden="true" /> {ruleSet.plate.label} bracket
-                  </h4>
-                  <p className="mt-1 text-sm text-primary-900">{ruleSet.plate.text}</p>
-                </div>
-              )}
-            </div>
-          ))}
-          {briefing.extraRules.bullets.length > 0 && (
-            <div>
-              <h3 className="flex flex-wrap items-center gap-2 text-base font-bold text-slate-950">
-                Additional rules and notes
-                {briefing.extraRules.isDefault && <Badge variant="info">Default notes, may be updated by the organizer</Badge>}
-              </h3>
-              <BulletList items={briefing.extraRules.bullets} />
-            </div>
-          )}
-        </div>
-      </details>
+      <RulesCard briefing={briefing} />
     </div>
+  );
+}
+
+const LEAD_IN = /^((?:\p{Extended_Pictographic}\uFE0F?\s*)?[^:.]{1,40}):\s+(.*)$/su;
+
+/** Bolds a short "Lead-in:" prefix (an optional leading emoji is kept inside the bold part). */
+function LeadIn({ text }: { text: string }) {
+  const m = LEAD_IN.exec(text);
+  if (!m) return <>{text}</>;
+  return <><strong className="font-semibold text-slate-950">{m[1]}:</strong> {m[2]}</>;
+}
+
+function RulesCard({ briefing }: { briefing: EventBriefing }) {
+  const { rules, extraRules } = briefing;
+  // Open by default on wide screens, collapsed on phones.
+  const [open, setOpen] = useState(
+    () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 768px)').matches
+  );
+  if (rules.sections.length === 0 && extraRules.length === 0) return null;
+  return (
+    <details
+      id={BRIEFING_SECTION_IDS.rules}
+      tabIndex={-1}
+      open={open}
+      onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}
+      className={`${SURFACE} group scroll-mt-16`}
+      data-testid="briefing-rules"
+    >
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-lg p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 sm:px-5 [&::-webkit-details-marker]:hidden">
+        <div className="min-w-0">
+          <h2 className="flex items-center gap-2 text-lg font-bold text-slate-950">
+            <ListChecks size={18} aria-hidden="true" /> Format &amp; rules
+          </h2>
+          <p className="mt-0.5 pl-[26px] text-sm text-slate-600">{rules.summary}</p>
+        </div>
+        <ChevronDown size={18} aria-hidden="true" className="shrink-0 text-slate-500 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+      </summary>
+      <div className="space-y-6 border-t border-slate-200 p-4 sm:p-5">
+        <RulesSections sections={rules.sections} />
+        {extraRules.length > 0 && (
+          <section className="max-w-[65ch]">
+            <h3 className="text-base font-bold text-slate-950">Additional notes</h3>
+            <BulletList items={extraRules} />
+          </section>
+        )}
+      </div>
+    </details>
+  );
+}
+
+/** Renders organizer-written rules sections. Shared with the editor's live preview. */
+export function RulesSections({ sections }: { sections: readonly RulesSection[] }) {
+  return (
+    <>
+      {sections.map((section, i) => (
+        <section key={i} className="max-w-[65ch]" data-testid="rules-section">
+          {section.heading && <h3 className="text-base font-bold text-slate-950">{section.heading}</h3>}
+          <div className={`space-y-2.5 ${section.heading ? 'mt-2' : ''}`}>
+            {section.blocks.map((block, j) => {
+              if (block.type === 'ul') return <BulletList key={j} items={block.items} />;
+              const next = section.blocks[j + 1];
+              const isLabel = next?.type === 'ul' && !/[:.]/.test(block.text);
+              return isLabel
+                ? <p key={j} className="pt-1 text-sm font-semibold text-slate-950">{block.text}</p>
+                : <p key={j} className="text-sm leading-relaxed text-slate-800"><LeadIn text={block.text} /></p>;
+            })}
+          </div>
+        </section>
+      ))}
+    </>
   );
 }
 
 function BulletList({ items }: { items: string[] }) {
   return (
-    <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm text-slate-700">
-      {items.map((item) => <li key={item}>{item}</li>)}
+    <ul className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-slate-800 marker:text-slate-400">
+      {items.map((item) => <li key={item}><LeadIn text={item} /></li>)}
     </ul>
   );
 }

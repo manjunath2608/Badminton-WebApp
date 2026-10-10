@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildEventBriefing, DEFAULT_EXTRA_RULES, DEFAULT_HOW_TO_PAY, formatEventDates, formatSek } from '../eventBriefing';
+import { buildEventBriefing, DEFAULT_HOW_TO_PAY, DEFAULT_RULES_SECTIONS, DEFAULT_RULES_SUMMARY, formatEventDates, formatSek, parseRulesText, rulesToText } from '../eventBriefing';
 import type { Tournament } from '../../types';
 
 function t(overrides: Record<string, unknown> = {}): Tournament {
@@ -11,7 +11,7 @@ function t(overrides: Record<string, unknown> = {}): Tournament {
   } as unknown as Tournament;
 }
 const NOW = Date.parse('2026-04-01T10:00:00Z');
-const text = (b: ReturnType<typeof buildEventBriefing>) => b.ruleSets.flatMap((r) => [...r.format, ...r.scoring, ...r.standings, r.plate?.text ?? '']).join('\n');
+const rulesText = (b: ReturnType<typeof buildEventBriefing>) => rulesToText(b.rules.sections);
 
 describe('buildEventBriefing', () => {
   it('uses the tournament name as the default title and Stockholm 24h dates', () => {
@@ -31,79 +31,53 @@ describe('buildEventBriefing', () => {
     expect(formatEventDates({ date: '2026-05-02' })).toContain('2 May 2026');
   });
 
-  it('describes pool_to_bracket with standings, scoring and third-place playoff, no plate by default', () => {
+  it('shows the organizer-written default rules, not generated text', () => {
     const b = buildEventBriefing(t(), [], NOW);
-    const out = text(b);
-    expect(out).toContain('top 2 teams of each group');
-    expect(out).toContain('best of 3 games to 21 points');
-    expect(out).toContain('maximum of 30 points');
-    expect(out).toContain('most wins, 2) head-to-head');
-    expect(out).toContain('third-place playoff');
-    expect(b.ruleSets[0].plate).toBeNull();
-    expect(out).not.toContain('Plate');
+    expect(b.rules.isDefault).toBe(true);
+    expect(b.rules.summary).toBe(DEFAULT_RULES_SUMMARY);
+    expect(b.rules.sections.map((sec) => sec.heading)).toEqual(['Format', 'Scoring', 'Equipment and Court Rules']);
+    const out = rulesText(b);
+    expect(out).toContain('Top Tier Knockout: Single elimination. Lose once and you\u2019re out.');
+    expect(out).toContain('Bottom Tier Knockout: Single elimination. The winner takes 3rd place. \u{1F949}');
+    expect(out).toContain('Group Stage: Best of 3 games to 15 points, rally point, no deuce.');
+    expect(out).toContain('Knockouts (both tiers): Best of 3 games to 21 points, Deuce at 20\u201320, win by 2, max 25.');
+    expect(out).toContain('* \u{1F3F8} Shuttles: Games are played with Yonex Mavis 350, provided by the organizer.');
   });
 
-  it('derives deuce cap, no deuce and kill game from settings', () => {
-    const capped = buildEventBriefing(t({ settings: { pointsPerSet: 15, numberOfSets: 1, deuceRule: 'standard', deuceCap: 20, pairsAdvancingPerGroup: 1, thirdPlacePlayoff: false } }), [], NOW);
-    expect(text(capped)).toContain('single game to 15 points');
-    expect(text(capped)).toContain('maximum of 20 points');
-    const noDeuce = buildEventBriefing(t({ settings: { pointsPerSet: 21, numberOfSets: 3, deuceRule: 'no_deuce', pairsAdvancingPerGroup: 1, thirdPlacePlayoff: false } }), [], NOW);
-    expect(text(noDeuce)).toContain('No deuce');
-    const kill = buildEventBriefing(t({ settings: { pointsPerSet: 21, numberOfSets: 2, deuceRule: 'standard', killGamePoints: 5, pairsAdvancingPerGroup: 1, thirdPlacePlayoff: false } }), [], NOW);
-    expect(text(kill)).toContain('kill game is played to 5 points');
+  it('is identical whatever the tournament settings or plate configuration are (no generated paragraphs)', () => {
+    const plated = t({ settings: { pointsPerSet: 11, numberOfSets: 1, deuceRule: 'no_deuce', pairsAdvancingPerGroup: 1, thirdPlacePlayoff: false, knockoutSettings: { pointsPerSet: 21, numberOfSets: 3, deuceRule: 'standard', plateEnabled: true, plateLabel: 'Consolation' } } });
+    const b = buildEventBriefing(plated, [], NOW);
+    expect(b.rules.sections).toEqual(DEFAULT_RULES_SECTIONS);
+    const out = rulesText(b);
+    expect(out).not.toMatch(/Consolation|Plate|Group standings|head-to-head|maximum of|11 points/);
+    expect('ruleSets' in b).toBe(false);
   });
 
-  it('describes round robin and single elimination', () => {
-    const rr = text(buildEventBriefing(t({ format: 'round_robin' }), [], NOW));
-    expect(rr).toContain('no knockout stage');
-    expect(rr).toContain('head-to-head');
-    const se = text(buildEventBriefing(t({ format: 'single_elimination' }), [], NOW));
-    expect(se).toContain('lose once and you are out');
-    expect(se).not.toContain('head-to-head');
-    expect(se).toContain('third-place playoff');
+  it('does not repeat the old default notes', () => {
+    const b = buildEventBriefing(t(), [], NOW);
+    expect(b.extraRules).toEqual([]);
+    expect(rulesText(b).match(/walkover/g)).toHaveLength(1);
+    expect(rulesText(b).match(/Shuttles/g)).toHaveLength(1);
   });
 
-  const withKo = (ko: Record<string, unknown>, extra: Record<string, unknown> = {}, adv = 2) => t({
-    settings: { pointsPerSet: 21, numberOfSets: 3, deuceRule: 'standard', pairsAdvancingPerGroup: adv, thirdPlacePlayoff: true, knockoutSettings: { pointsPerSet: 21, numberOfSets: 3, deuceRule: 'standard', ...ko } },
-    ...extra,
+  it('uses the organizer\u2019s own rules when customised, ignoring malformed data', () => {
+    const custom = [{ heading: 'House rules', blocks: [{ type: 'p', text: 'Be kind' }, { type: 'ul', items: ['A', ' ', 'B'] }] }, { nope: 1 }];
+    const b = buildEventBriefing(t({ registrationInfo: { rulesSections: custom } }), [], NOW);
+    expect(b.rules.isDefault).toBe(false);
+    expect(b.rules.summary).toBe('House rules');
+    expect(b.rules.sections).toEqual([{ heading: 'House rules', blocks: [{ type: 'p', text: 'Be kind' }, { type: 'ul', items: ['A', 'B'] }] }]);
+    expect(buildEventBriefing(t({ registrationInfo: { rulesSections: [] } }), [], NOW).rules).toMatchObject({ sections: [], isDefault: false });
+    expect(buildEventBriefing(t({ registrationInfo: { rulesSections: 'oops' as never } }), [], NOW).rules.isDefault).toBe(true);
   });
 
-  it('generates the plate paragraph from settings.knockoutSettings with the default and a custom label', () => {
-    const on = buildEventBriefing(withKo({ plateEnabled: true }), [], NOW);
-    expect(on.ruleSets[0].plate?.label).toBe('Plate');
-    expect(on.ruleSets[0].plate?.text).toMatch(/not eliminated.*separate Plate knockout bracket.*Plate champion/);
-    const custom = buildEventBriefing(withKo({ plateEnabled: true, plateLabel: 'Consolation' }), [], NOW);
-    expect(custom.ruleSets[0].plate?.text).toContain('Consolation champion');
-    const winners = buildEventBriefing(withKo({ plateEnabled: true }, {}, 1), [], NOW);
-    expect(winners.ruleSets[0].plate?.text).toContain('do not win their group');
-  });
-
-  it('describes a plate limited by plateMaxRank with the real label (3rd-4th when 2 advance)', () => {
-    const b = buildEventBriefing(withKo({ plateEnabled: true, plateLabel: 'Silver', plateMaxRank: 4 }), [], NOW);
-    const p = b.ruleSets[0].plate;
-    expect(p?.label).toBe('Silver');
-    expect(p?.text).toContain('teams finishing 3rd\u20134th in their group play the Silver');
-    expect(p?.text).toContain('Teams finishing lower are eliminated');
-    expect(p?.text).not.toContain('not eliminated');
-  });
-
-  it('ignores plate fields that are not under settings.knockoutSettings, and a disabled or round-robin knockout', () => {
-    expect(buildEventBriefing(t({ knockoutSettings: { plateEnabled: true } }), [], NOW).ruleSets[0].plate).toBeNull();
-    expect(buildEventBriefing(withKo({ plateEnabled: false }), [], NOW).ruleSets[0].plate).toBeNull();
-    const rr = t({ settings: { pointsPerSet: 21, numberOfSets: 3, deuceRule: 'standard', pairsAdvancingPerGroup: 1, thirdPlacePlayoff: true, knockoutFormat: 'round_robin_points', knockoutSettings: { pointsPerSet: 21, numberOfSets: 3, deuceRule: 'standard', plateEnabled: true } } });
-    expect(buildEventBriefing(rr, [], NOW).ruleSets[0].plate).toBeNull();
-  });
-
-  it('lets a category override the event plate default (explicit off wins, otherwise the event applies)', () => {
-    const root = withKo({ plateEnabled: true, plateLabel: 'Silver' });
-    const catOff = withKo({ plateEnabled: false }, { id: 'c1', parentTournamentId: 'root' });
-    expect(buildEventBriefing(root, [catOff], NOW).ruleSets[0].plate).toBeNull();
-    const catInherit = t({ id: 'c2', parentTournamentId: 'root' });
-    expect(buildEventBriefing(root, [catInherit], NOW).ruleSets[0].plate?.label).toBe('Silver');
-  });
-
-  it('does not add a plate to formats without a pool-to-knockout stage', () => {
-    expect(buildEventBriefing(withKo({ plateEnabled: true }, { format: 'single_elimination' }), [], NOW).ruleSets[0].plate).toBeNull();
+  it('markdown-lite round-trips: default text and custom text', () => {
+    const md = rulesToText(DEFAULT_RULES_SECTIONS);
+    expect(parseRulesText(md)).toEqual(DEFAULT_RULES_SECTIONS);
+    expect(parseRulesText('# H\nIntro\n* one\n- two\n\nTail\n# Next\n* x')).toEqual([
+      { heading: 'H', blocks: [{ type: 'p', text: 'Intro' }, { type: 'ul', items: ['one', 'two'] }, { type: 'p', text: 'Tail' }] },
+      { heading: 'Next', blocks: [{ type: 'ul', items: ['x'] }] },
+    ]);
+    expect(parseRulesText('loose line')).toEqual([{ heading: '', blocks: [{ type: 'p', text: 'loose line' }] }]);
   });
 
   it('prices: 300 per team = 150 per person, overrides, formatting, free', () => {
@@ -125,19 +99,9 @@ describe('buildEventBriefing', () => {
     expect(buildEventBriefing(t({ registrationInfo: { howToPay: 'Swish to X' } }), [], NOW).price).toMatchObject({ howToPay: 'Swish to X', paymentFallback: null });
   });
 
-  it('extra rules: defaults flagged, custom list, and cleared list', () => {
-    const d = buildEventBriefing(t(), [], NOW).extraRules;
-    expect(d).toEqual({ bullets: [...DEFAULT_EXTRA_RULES], isDefault: true });
-    expect(buildEventBriefing(t({ registrationInfo: { extraRules: ['A', ' ', 'B'] } }), [], NOW).extraRules).toEqual({ bullets: ['A', 'B'], isDefault: false });
-    expect(buildEventBriefing(t({ registrationInfo: { extraRules: [''] } }), [], NOW).extraRules).toEqual({ bullets: [], isDefault: false });
-  });
-
-  it('splits rule sets only when categories differ', () => {
-    const a = t({ id: 'a', categoryLabel: 'A' });
-    const b = t({ id: 'b', categoryLabel: 'B', format: 'round_robin' });
-    expect(buildEventBriefing(t(), [a, t({ id: 'a2', categoryLabel: 'A2' })], NOW).ruleSets).toHaveLength(1);
-    const split = buildEventBriefing(t(), [a, b], NOW).ruleSets;
-    expect(split).toHaveLength(2);
-    expect(split[1].appliesTo).toEqual(['B']);
+  it('extra rules: only the organizer\u2019s own notes are kept', () => {
+    expect(buildEventBriefing(t(), [], NOW).extraRules).toEqual([]);
+    expect(buildEventBriefing(t({ registrationInfo: { extraRules: ['A', ' ', 'B'] } }), [], NOW).extraRules).toEqual(['A', 'B']);
+    expect(buildEventBriefing(t({ registrationInfo: { extraRules: [''] } }), [], NOW).extraRules).toEqual([]);
   });
 });

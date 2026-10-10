@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, CalendarClock, Lock } from 'lucide-react';
+import { ArrowRight, CalendarClock, ChevronDown, ChevronUp, Lock } from 'lucide-react';
 import type { Tournament } from '../types';
 import { useRegistrationWindow } from '../hooks/useRegistrationWindow';
 import {
@@ -34,6 +35,7 @@ const countdownStyles: Record<CountdownStage, string> = {
 
 export function RegistrationBanner({ tournament, variant = 'banner' }: RegistrationBannerProps) {
   const state = useRegistrationWindow(tournament);
+  const [collapsed, setCollapsed] = useState(false);
   const hasWindow = !!(state?.deadlineAt || state?.opensAt);
   const remaining = state?.phase === 'open' ? state.msUntilClose : null;
   // The string only changes at coarse buckets, so the live region stays quiet.
@@ -61,42 +63,55 @@ export function RegistrationBanner({ tournament, variant = 'banner' }: Registrat
     detail = `Closes ${formatStockholmDateTime(state.deadlineAt)}`;
   }
 
+  const closed = state.phase === 'closed';
+  const collapsible = variant === 'banner' && !closed;
+  const showMore = !collapsible || !collapsed;
+
   return (
     <section
       aria-label="Team registration"
       data-stage={stage}
       data-phase={state.phase}
-      className={`reg-banner flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4 ${stageStyles[stage]}`}
+      className={`reg-banner rounded-lg border px-3 py-2 ${stageStyles[stage]}`}
     >
-      <div className="flex min-w-0 items-start gap-3">
-        <span className="mt-1.5 flex h-3 w-3 items-center justify-center" aria-hidden="true">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <span className="flex h-3 w-3 shrink-0 items-center justify-center" aria-hidden="true">
           {state.phase === 'before_open' ? (
             <CalendarClock size={14} />
-          ) : state.phase === 'closed' ? (
+          ) : closed ? (
             <Lock size={13} />
           ) : (
             <span className="reg-pulse" data-stage={stage} />
           )}
         </span>
-        <div className="min-w-0">
-          <h2 className="text-sm font-black sm:text-base">{title}</h2>
-          <p className="mt-0.5 text-xs font-semibold opacity-80 sm:text-sm">{detail}</p>
+        <div className={`min-w-0 flex-1 ${closed ? 'flex flex-wrap items-baseline gap-x-2' : ''}`}>
+          <h2 className="text-sm font-semibold">{title}</h2>
+          {showMore && <p className={`text-xs opacity-90 ${closed ? '' : 'mt-0.5'}`}>{detail}</p>}
         </div>
-      </div>
 
-      <div className="flex shrink-0 items-center gap-3">
         {isOpen && remaining !== null && (
           <span
             data-testid="registration-countdown"
-            className={`text-sm font-black tabular-nums sm:text-base ${countdownStyles[stage]}`}
+            className={`shrink-0 text-sm font-bold tabular-nums ${countdownStyles[stage]}`}
           >
             Closes in {formatCountdown(remaining)}
           </span>
         )}
-        {isOpen && variant === 'banner' && (
+        {collapsible && (
+          <button
+            type="button"
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? 'Show registration details' : 'Hide registration details'}
+            onClick={() => setCollapsed((value) => !value)}
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+          >
+            {collapsed ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronUp size={16} aria-hidden="true" />}
+          </button>
+        )}
+        {isOpen && variant === 'banner' && showMore && (
           <Link
             to={joinPath}
-            className="inline-flex min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-primary-900/20 transition-colors hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
+            className="inline-flex h-9 w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-primary-700 px-4 text-sm font-semibold text-white transition-colors hover:bg-primary-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 sm:w-auto"
           >
             Register your team <ArrowRight size={15} />
           </Link>
@@ -105,7 +120,7 @@ export function RegistrationBanner({ tournament, variant = 'banner' }: Registrat
 
       {/* Coarse, polite announcements only; the visible countdown is not live. */}
       <p className="sr-only" role="status" aria-live="polite">
-        {isOpen ? announcement : state.phase === 'closed' ? coarseAnnouncement(0) : ''}
+        {isOpen ? announcement : closed ? coarseAnnouncement(0) : ''}
       </p>
     </section>
   );

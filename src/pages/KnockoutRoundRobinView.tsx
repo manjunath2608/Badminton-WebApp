@@ -362,7 +362,12 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
 
     // For knockout RR, use single-set scoring (no kill game)
     const finalsBaseSettings = effectiveSettings.knockoutSettings
-      ? { ...effectiveSettings, ...effectiveSettings.knockoutSettings }
+      ? {
+          ...effectiveSettings,
+          ...effectiveSettings.knockoutSettings,
+          deuceCap: effectiveSettings.knockoutSettings.deuceCap,
+          killGamePoints: effectiveSettings.knockoutSettings.killGamePoints,
+        }
       : effectiveSettings;
     // numberOfSets is forced to 1 here, so normalization is a no-op today; it guards
     // this call site if the single-set override is ever relaxed.
