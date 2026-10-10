@@ -1,5 +1,5 @@
-import { FormEvent, useEffect, useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useParams } from 'react-router-dom';
 import {
   AlertCircle, Banknote, CheckCircle2, ClipboardCheck, Clock3, Lock, Mail, MessageCircle,
   RotateCcw, Search, Send, ShieldCheck, Trophy, User, UserPlus, Users,
@@ -17,7 +17,7 @@ import { getOpenRegistrationCategories, getRegistrationCategories, tournamentCat
 import { usePairStore } from '../stores/pairStore';
 import { useRegistrationRequestStore } from '../stores/registrationRequestStore';
 import { useSeekingPartnersStore } from '../stores/seekingPartnersStore';
-import { SeekingPartnersSection, SoloRegistrationForm } from '../components/SeekingPartnersPublic';
+import { SEEKING_PARTNERS_SECTION_ID, SeekingPartnersSection, SoloRegistrationForm } from '../components/SeekingPartnersPublic';
 import { useTournamentStore } from '../stores/tournamentStore';
 import type { Pair, PaymentStatus } from '../types';
 import { formatSwedishMobile, formatSwedishPhoneInput, normalizeSwedishMobile } from '../utils/swedishPhone';
@@ -167,6 +167,16 @@ export function PublicRegistrationPage() {
     const openIds = new Set(openCategories.map((category) => category.id));
     return Object.values(seekingPartnersRecord).filter((partner) => openIds.has(partner.categoryId));
   }, [seekingPartnersRecord, openCategories]);
+  // Arriving from the scoreboard's "Team up" link: scroll to the list once it has rendered.
+  const location = useLocation();
+  const wantsPartnersSection = (location.state as { scrollTo?: string } | null)?.scrollTo === SEEKING_PARTNERS_SECTION_ID;
+  const scrolledToPartners = useRef(false);
+  const hasVisibleSeekingPartners = visibleSeekingPartners.length > 0;
+  useEffect(() => {
+    if (!wantsPartnersSection || scrolledToPartners.current || !hasVisibleSeekingPartners) return;
+    scrolledToPartners.current = true;
+    requestAnimationFrame(() => scrollToSection(SEEKING_PARTNERS_SECTION_ID));
+  }, [wantsPartnersSection, hasVisibleSeekingPartners]);
   const categoryLabelsById = useMemo(
     () => Object.fromEntries(allCategories.map((category) => [category.id, tournamentCategoryLabel(category)])),
     [allCategories]

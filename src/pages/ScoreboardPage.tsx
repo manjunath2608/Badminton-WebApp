@@ -44,6 +44,7 @@ import { useSyncStatus } from '../components/FirebaseSyncProvider';
 import { AppBackground } from '../components/AppBackground';
 import { WinnerPodium } from '../components/WinnerPodium';
 import { RegistrationBanner } from '../components/RegistrationBanner';
+import { SeekingPartnersScoreboardCard } from '../components/SeekingPartnersScoreboardCard';
 import { getTournamentPlacementSummary } from '../utils/tournamentPlacements';
 import { getMatchStageLabel } from '../utils/matchStageLabel';
 import { getQualificationBadges, type QualificationBadge } from '../utils/groupQualification';
@@ -720,6 +721,8 @@ export function ScoreboardPage() {
             <div className="mt-4 sm:mt-6 empty:hidden">
               <RegistrationBanner tournament={tournament} />
             </div>
+
+            <SeekingPartnersScoreboardCard tournament={tournament} />
 
             <div className="mt-4 grid gap-3 sm:mt-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.58fr)]">
               <div className={`rounded-lg border border-white/72 bg-white/70 p-3 shadow-sm sm:p-4 dark:border-slate-800 dark:bg-slate-900/68 ${progressPct === 100 && completedPodiums.length > 0 ? 'hidden sm:block' : ''}`}>
