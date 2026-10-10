@@ -7,6 +7,7 @@ import type { PaymentStatus } from '../types';
 import type { PublicSeekingPartner } from '../types/registrationRequest';
 import { formatSwedishMobile, formatSwedishPhoneInput, normalizeSwedishMobile } from '../utils/swedishPhone';
 import { PUBLIC_NOTE_MAX_LENGTH, validatePublicNote, validateSoloFields } from '../utils/registrationForm';
+import { requestReference } from '../utils/registrationContacts';
 import { formatSek } from '../utils/eventBriefing';
 
 /**
@@ -113,7 +114,7 @@ export function SoloRegistrationForm({
   const [attempted, setAttempted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<{ listed: boolean; categoryLabel: string } | null>(null);
+  const [done, setDone] = useState<{ listed: boolean; categoryLabel: string; reference: string } | null>(null);
 
   const fields = useMemo(() => validateSoloFields(draft), [draft]);
   const noteResult = useMemo(() => validatePublicNote(note), [note]);
@@ -146,7 +147,7 @@ export function SoloRegistrationForm({
       setError(result.error);
       return;
     }
-    setDone({ listed: consent, categoryLabel: categoryLabel || '' });
+    setDone({ listed: consent, categoryLabel: categoryLabel || '', reference: requestReference(result.id) });
     setDraft(EMPTY_PERSON);
     setPaymentStatus('');
     setConsent(false);
@@ -170,7 +171,18 @@ export function SoloRegistrationForm({
             </p>
           </div>
         </div>
-        <div className="p-5">
+        <div className="space-y-3 p-5">
+          <p className="text-sm text-slate-700" data-testid="solo-reference">
+            Your reference: <span className="font-mono font-bold text-slate-950">{done.reference}</span>. Keep it if you contact the organizer.
+          </p>
+          <div>
+            <p className="text-sm font-semibold text-slate-950">What happens next</p>
+            <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm text-slate-700">
+              <li>The organizer sees you on the list of players looking for a partner.</li>
+              <li>They pair you with another player in the same category, or you can team up with someone on the public list.</li>
+              <li>You are contacted on WhatsApp or email once your team is confirmed.</li>
+            </ol>
+          </div>
           <Button type="button" variant="secondary" onClick={() => setDone(null)}>Register another person</Button>
         </div>
       </section>
@@ -275,7 +287,7 @@ function TeamUpForm({ partner, categoryLabel, feePerPerson, onClose }: TeamUpFor
   const [attempted, setAttempted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<{ reference: string } | null>(null);
   const fields = useMemo(() => validateSoloFields(draft), [draft]);
 
   const handleSubmit = async (event: FormEvent) => {
@@ -295,7 +307,7 @@ function TeamUpForm({ partner, categoryLabel, feePerPerson, onClose }: TeamUpFor
       setError(result.error);
       return;
     }
-    setSent(true);
+    setSent({ reference: requestReference(result.id) });
   };
 
   if (sent) {
@@ -304,6 +316,9 @@ function TeamUpForm({ partner, categoryLabel, feePerPerson, onClose }: TeamUpFor
         <CheckCircle2 size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
         <div>
           <p>{TEAM_UP_CONFIRMATION}</p>
+          <p className="mt-1 font-normal" data-testid="team-up-reference">
+            Your reference: <span className="font-mono font-bold">{sent.reference}</span>. The organizer will contact you once the team is confirmed.
+          </p>
           <button type="button" onClick={onClose} className="mt-2 text-sm font-semibold text-emerald-900 underline">Close</button>
         </div>
       </div>

@@ -28,7 +28,7 @@ import {
   visibleRequestNote,
 } from '../utils/payment';
 import { formatSwedishMobile } from '../utils/swedishPhone';
-import { requestIsTeamRegistration } from '../utils/registrationContacts';
+import { requestIsTeamRegistration, soloCategoryId } from '../utils/registrationContacts';
 import { PartnerMatchingPanel } from './PartnerMatchingPanel';
 import { unpairedCountsByCategory } from '../utils/partnerPairing';
 
@@ -48,10 +48,17 @@ interface RegistrationRequestsPanelProps {
   canManageTeams: boolean;
   title?: string;
   publicRegistrationTournamentId?: string;
+  /** Open on this view (deep link from a notification). */
+  initialView?: 'requests' | 'partners';
 }
 
 function requestSort(a: RegistrationRequest, b: RegistrationRequest) {
   return a.createdAt.localeCompare(b.createdAt);
+}
+
+/** Category a request belongs to right now (a solo player an organizer moved follows the move). */
+function requestCategoryId(request: RegistrationRequest) {
+  return request.type === 'solo_registration' ? soloCategoryId(request) : request.tournamentId;
 }
 
 function requesterLabel(request: RegistrationRequest) {
@@ -71,6 +78,7 @@ export function RegistrationRequestsPanel({
   canManageTeams,
   title = 'Pending Requests',
   publicRegistrationTournamentId,
+  initialView,
 }: RegistrationRequestsPanelProps) {
   const { appUser, user } = useAuth();
   const addPair = usePairStore((s) => s.addPair);
@@ -85,11 +93,16 @@ export function RegistrationRequestsPanel({
   const [resolvingId, setResolvingId] = useState<string | null>(null);
   // The filter follows the parent's active category tab until the organizer picks one.
   const [filterChoice, setFilterChoice] = useState<{ forTournament: string; value: string } | null>(null);
-  const categoryFilter = filterChoice?.forTournament === tournamentId ? filterChoice.value : tournamentId;
+  const chosenFilter = filterChoice?.forTournament === tournamentId ? filterChoice.value : null;
   const setCategoryFilter = (value: string) => setFilterChoice({ forTournament: tournamentId, value });
   const [showWindow, setShowWindow] = useState(false);
   // "Requests" (teams, check-ins) or "Looking for a partner" (solo players and team-up requests).
-  const [view, setView] = useState<'requests' | 'partners'>('requests');
+  const [view, setView] = useState<'requests' | 'partners'>(initialView ?? 'requests');
+  const [appliedInitialView, setAppliedInitialView] = useState(initialView);
+  if (initialView !== appliedInitialView) {
+    setAppliedInitialView(initialView);
+    if (initialView) setView(initialView);
+  }
   // Category the organizer wants a pending team request approved into (defaults to the registrant's pick).
   const [targetByRequest, setTargetByRequest] = useState<Record<string, string>>({});
   const categoryKey = categories?.map((category) => category.id).join('|') || '';
@@ -115,22 +128,26 @@ export function RegistrationRequestsPanel({
     () => new Map((categories || []).map((category) => [category.id, category.label])),
     [categories]
   );
+  // Every pending request is listed here, including solo players and team-up requests (shown as
+  // "Looking for a partner"), so nothing an organizer has to act on is hidden behind a second view.
   const allPending = useMemo(
     () => Object.values(requestsRecord)
       .filter((request) => request.status === 'pending')
-      // Solo players and team-up requests live in the "Looking for a partner" view.
-      .filter((request) => request.type === 'team_registration' || request.type === 'check_in')
       .filter((request) => (categories
-        ? categoryLabels.has(request.tournamentId)
-        : request.tournamentId === tournamentId))
+        ? categoryLabels.has(requestCategoryId(request))
+        : requestCategoryId(request) === tournamentId))
       .sort(requestSort),
     [requestsRecord, tournamentId, categories, categoryLabels]
   );
   const countsByCategory = useMemo(() => {
     const counts = new Map<string, number>();
-    allPending.forEach((request) => counts.set(request.tournamentId, (counts.get(request.tournamentId) || 0) + 1));
+    allPending.forEach((request) => {
+      const id = requestCategoryId(request);
+      counts.set(id, (counts.get(id) || 0) + 1);
+    });
     return counts;
   }, [allPending]);
+  const categoryFilter = chosenFilter ?? tournamentId;
   const showAll = categoryFilter === '__all';
   const partnerCounts = useMemo(() => {
     return unpairedCountsByCategory(requestsRecord);
@@ -138,11 +155,15 @@ export function RegistrationRequestsPanel({
   const partnerCategoryIds = categories ? categories.map((category) => category.id) : [tournamentId];
   const partnerTotal = partnerCategoryIds.reduce((sum, id) => sum + (partnerCounts.get(id) || 0), 0);
   const chipCounts = view === 'partners' ? partnerCounts : countsByCategory;
+  // The list follows the active category tab until the organizer picks a chip. Players looking for
+  // a partner are the exception: until a chip is picked they are listed whatever the tab, so a new
+  // solo registration in another category can never hide behind the current tab.
   const requests = useMemo(
     () => (categories && !showAll
-      ? allPending.filter((request) => request.tournamentId === categoryFilter)
+      ? allPending.filter((request) => requestCategoryId(request) === categoryFilter
+        || (!chosenFilter && (request.type === 'solo_registration' || request.type === 'partner_interest')))
       : allPending),
-    [allPending, categories, categoryFilter, showAll]
+    [allPending, categories, categoryFilter, showAll, chosenFilter]
   );
 
   if (!canManageTeams) return null;
@@ -355,11 +376,46 @@ export function RegistrationRequestsPanel({
         <EmptyState
           icon={Inbox}
           title="No pending requests"
-          description="Share the public form above. New registrations and check-ins will appear here for approval."
+          description="Share the public form above. New registrations, players looking for a partner and check-ins appear here."
         />
       ) : (
         <div className="space-y-3">
           {requests.map((request) => {
+            if (request.type === 'solo_registration' || request.type === 'partner_interest') {
+              const categoryId = requestCategoryId(request);
+              const personName = request.type === 'solo_registration' ? request.player1.name : request.requester.name;
+              const target = request.type === 'partner_interest' ? requestsRecord[request.targetSoloId] : undefined;
+              const state = requestPaymentState(requestPaymentStatus(request));
+              return (
+                <div key={request.id} className="rounded-lg border border-amber-200 bg-amber-50/40 p-4" data-testid="pending-partner-request">
+                  <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant="warning"><Handshake size={12} /> Looking for a partner — waiting</Badge>
+                        {categoryLabels.get(categoryId) && <Badge variant="default">{categoryLabels.get(categoryId)}</Badge>}
+                        <Badge variant={PAYMENT_BADGE_VARIANT[state]}>{PAYMENT_LABELS[state]}</Badge>
+                      </div>
+                      <h3 className="mt-2 text-sm font-bold text-slate-950">
+                        {request.type === 'solo_registration'
+                          ? personName
+                          : `${personName} wants to team up with ${target && target.type === 'solo_registration' ? target.player1.name : 'a listed player'}`}
+                      </h3>
+                      <p className="mt-1 text-xs text-slate-600">
+                        {request.type === 'solo_registration'
+                          ? 'Registered without a partner. Accept, pair or remove them under Looking for a partner.'
+                          : 'Team-up request. Approve and pair, or reject it under Looking for a partner.'}
+                      </p>
+                      <p className="mt-1 text-xs text-slate-500">{requesterLabel(request)}</p>
+                    </div>
+                    <div className="flex shrink-0 flex-wrap gap-2">
+                      <Button size="sm" variant="secondary" onClick={() => { setCategoryFilter(categories ? categoryId : tournamentId); setView('partners'); }}>
+                        <Handshake size={13} /> Open
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              );
+            }
             const isTeam = requestIsTeamRegistration(request);
             const targetId = isTeam ? (targetByRequest[request.id] || request.tournamentId) : request.tournamentId;
             const categoryOptions = isTeam && categories

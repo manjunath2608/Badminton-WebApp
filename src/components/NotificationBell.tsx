@@ -1,15 +1,42 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { useNotificationStore } from '../stores/notificationStore';
 import { useAuth } from './AuthContext';
 import { AdminRequest } from '../types/auth';
 import { subscribeToPendingRequests, approveAdminRequest, denyAdminRequest } from '../stores/adminRequestStore';
-import { Bell, BellOff, Volume2, VolumeX, Check, ShieldCheck, X as XIcon } from 'lucide-react';
+import { Bell, BellOff, Volume2, VolumeX, Check, ShieldCheck, X as XIcon, UserPlus, Users, Handshake, AlertTriangle } from 'lucide-react';
+import { useRegistrationNotificationStore } from '../stores/registrationNotificationStore';
+import {
+  browserNotificationSupport,
+  requestBrowserNotificationPermission,
+  type BrowserNotificationSupport,
+} from '../utils/browserNotify';
+import {
+  canReceiveRegistrationNotifications,
+  notificationTarget,
+  unreadCount as countUnread,
+  type RegistrationNotification,
+} from '../utils/registrationNotifications';
+
+const REGISTRATION_ICONS = { team: Users, solo: UserPlus, interest: Handshake, problem: AlertTriangle } as const;
+
+function formatArrival(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
 
 export function NotificationBell() {
   const { id: tid } = useParams<{ id: string }>();
   const { notifications, enabled, soundEnabled, markRead, markAllRead, toggleEnabled, toggleSound, getUnreadCount } = useNotificationStore();
-  const { appUser } = useAuth();
+  const { appUser, isConfigured } = useAuth();
+  const navigate = useNavigate();
+  const registrationItems = useRegistrationNotificationStore((state) => state.items);
+  const browserEnabled = useRegistrationNotificationStore((state) => state.browserEnabled);
+  const markRegistrationRead = useRegistrationNotificationStore((state) => state.markRead);
+  const markAllRegistrationsRead = useRegistrationNotificationStore((state) => state.markAllRead);
+  const setBrowserEnabled = useRegistrationNotificationStore((state) => state.setBrowserEnabled);
+  const [browserSupport, setBrowserSupport] = useState<BrowserNotificationSupport>(() => browserNotificationSupport());
   const [open, setOpen] = useState(false);
   const bellRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
@@ -17,6 +44,32 @@ export function NotificationBell() {
   const [processingUid, setProcessingUid] = useState<string | null>(null);
 
   const isOwner = appUser?.role === 'owner';
+  const showRegistrations = !isConfigured || canReceiveRegistrationNotifications(appUser?.role);
+  const visibleRegistrations = showRegistrations ? registrationItems : [];
+  const registrationUnread = countUnread(visibleRegistrations);
+
+  const bellUid = appUser?.uid || (isConfigured ? null : 'local-organizer');
+  const loadRegistrations = useRegistrationNotificationStore((state) => state.load);
+  useEffect(() => {
+    if (showRegistrations && bellUid) loadRegistrations(bellUid);
+  }, [showRegistrations, bellUid, loadRegistrations]);
+
+  const openRegistration = (item: RegistrationNotification) => {
+    markRegistrationRead(item.key);
+    setOpen(false);
+    navigate(notificationTarget(item));
+  };
+
+  // Permission is requested only from this click, never on load.
+  const toggleBrowserNotifications = async () => {
+    if (browserEnabled) {
+      setBrowserEnabled(false);
+      return;
+    }
+    const result = await requestBrowserNotificationPermission();
+    setBrowserSupport(result);
+    setBrowserEnabled(result === 'granted');
+  };
 
   // Subscribe to pending admin requests (owners only)
   useEffect(() => {
@@ -41,7 +94,7 @@ export function NotificationBell() {
 
   const unreadCount = tid ? getUnreadCount(tid) : 0;
   const visiblePendingRequests = isOwner ? pendingRequests : [];
-  const totalBadge = unreadCount + visiblePendingRequests.length;
+  const totalBadge = unreadCount + visiblePendingRequests.length + registrationUnread;
   const tournamentNotifs = tid ? notifications.filter((n) => n.tournamentId === tid).slice(0, 20) : [];
 
   // Calculate fixed position for dropdown based on bell button location
@@ -106,7 +159,7 @@ export function NotificationBell() {
       {open && (
         <div
           id="notification-dropdown"
-          className="fixed w-80 max-h-96 bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 overflow-hidden animate-fadeIn"
+          className="fixed w-80 max-h-96 bg-white dark:bg-slate-800 rounded-xl shadow-xl border border-slate-200 dark:border-slate-700 overflow-y-auto animate-fadeIn"
           style={{ zIndex: 9999, top: pos.top, left: pos.left }}
         >
           {/* Header */}
@@ -127,9 +180,9 @@ export function NotificationBell() {
               >
                 {enabled ? <Bell size={14} /> : <BellOff size={14} />}
               </button>
-              {unreadCount > 0 && tid && (
+              {(unreadCount > 0 || registrationUnread > 0) && (
                 <button
-                  onClick={() => markAllRead(tid)}
+                  onClick={() => { if (tid) markAllRead(tid); markAllRegistrationsRead(); }}
                   className="p-1.5 rounded-lg text-slate-400 hover:text-primary-600 dark:hover:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 transition-colors"
                   title="Mark all read"
                 >
@@ -139,12 +192,66 @@ export function NotificationBell() {
             </div>
           </div>
 
+          {showRegistrations && (
+            <div className="border-b border-slate-100 dark:border-slate-700" data-testid="registration-notifications">
+              <div className="flex items-center justify-between gap-2 bg-primary-50 px-4 py-2 dark:bg-primary-900/20">
+                <span className="text-xs font-semibold uppercase tracking-wider text-primary-800 dark:text-primary-300">
+                  Registrations{registrationUnread > 0 ? ` (${registrationUnread} new)` : ''}
+                </span>
+              </div>
+              <div className="px-4 py-2 text-xs text-slate-600 dark:text-slate-300">
+                {browserSupport === 'unsupported' ? (
+                  <span>Browser alerts are not supported here. You still get these entries and an in-app alert while the app is open.</span>
+                ) : browserSupport === 'denied' && !browserEnabled ? (
+                  <span>Browser alerts are blocked in this browser&apos;s site settings.</span>
+                ) : (
+                  <label className="flex cursor-pointer items-center justify-between gap-3">
+                    <span>Browser alerts while this app is open</span>
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      aria-label="Browser alerts for new registrations"
+                      checked={browserEnabled}
+                      onChange={() => { void toggleBrowserNotifications(); }}
+                      className="h-4 w-4 cursor-pointer accent-primary-600"
+                    />
+                  </label>
+                )}
+              </div>
+              {visibleRegistrations.length === 0 ? (
+                <div className="px-4 pb-3 text-xs text-slate-400 dark:text-slate-500">No registration activity yet</div>
+              ) : (
+                visibleRegistrations.slice(0, 20).map((item) => {
+                  const Icon = REGISTRATION_ICONS[item.kind];
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => openRegistration(item)}
+                      data-testid="registration-notification"
+                      className={`w-full border-t border-slate-50 px-4 py-3 text-left transition-colors hover:bg-slate-50 dark:border-slate-700/50 dark:hover:bg-slate-700/50 ${!item.read ? 'bg-primary-50/50 dark:bg-primary-900/10' : ''}`}
+                    >
+                      <div className="flex items-start gap-2">
+                        <Icon size={14} className={`mt-0.5 shrink-0 ${item.kind === 'problem' ? 'text-amber-600' : 'text-primary-600'}`} aria-hidden="true" />
+                        <div className="min-w-0 flex-1">
+                          <div className={`text-sm text-slate-900 dark:text-slate-100 ${item.read ? '' : 'font-medium'}`}>{item.message}</div>
+                          <div className="mt-1 text-[10px] text-slate-400 dark:text-slate-500">{formatArrival(item.createdAt)}</div>
+                        </div>
+                        {!item.read && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary-500" aria-label="Unread" />}
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          )}
+
           {/* Admin request alerts (owners only) */}
           {visiblePendingRequests.length > 0 && (
             <div className="border-b border-slate-100 dark:border-slate-700">
               <div className="px-4 py-2 bg-amber-50 dark:bg-amber-900/20">
                 <span className="text-xs font-semibold text-amber-700 dark:text-amber-400 uppercase tracking-wider">
-                  🛡️ Admin Requests ({visiblePendingRequests.length})
+                  Admin Requests ({visiblePendingRequests.length})
                 </span>
               </div>
               {visiblePendingRequests.map((r) => (
@@ -184,11 +291,11 @@ export function NotificationBell() {
 
           {/* Notification list */}
           <div className="overflow-y-auto max-h-72">
-            {tournamentNotifs.length === 0 && visiblePendingRequests.length === 0 ? (
+            {tournamentNotifs.length === 0 && visiblePendingRequests.length === 0 && !showRegistrations ? (
               <div className="text-center py-8 text-slate-400 dark:text-slate-500 text-sm">
                 {tid ? 'No notifications yet' : 'No notifications — open a tournament to see match updates'}
               </div>
-            ) : tournamentNotifs.length === 0 && !tid ? null : (
+            ) : tournamentNotifs.length === 0 ? null : (
               tournamentNotifs.map((n) => (
                 <button
                   key={n.id}

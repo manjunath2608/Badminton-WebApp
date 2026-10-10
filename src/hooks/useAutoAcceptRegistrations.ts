@@ -8,6 +8,8 @@ import { useToastStore } from '../stores/toastStore';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { runAutoAccept } from '../utils/registrationAutoAccept';
 import { useSeekingPartnersPublisher } from './useSeekingPartnersPublisher';
+import { useRegistrationNotifications } from './useRegistrationNotifications';
+import { canReceiveRegistrationNotifications } from '../utils/registrationNotifications';
 
 /**
  * While a signed-in editor/admin/owner has a tournament open, watch the registration
@@ -16,7 +18,7 @@ import { useSeekingPartnersPublisher } from './useSeekingPartnersPublisher';
  */
 export function useAutoAcceptRegistrations(tournamentId: string | undefined) {
   const { user, appUser, isConfigured } = useAuth();
-  const { canManageTeams } = usePermissions();
+  const { canManageTeams, role } = usePermissions();
   const syncStatus = useSyncStatus();
   const tournaments = useTournamentStore((s) => s.tournaments);
   const requests = useRegistrationRequestStore((s) => s.requests);
@@ -36,6 +38,14 @@ export function useAutoAcceptRegistrations(tournamentId: string | undefined) {
     });
     return Array.from(ids).sort().join('|');
   }, [tournamentId, tournaments]);
+
+  // Persistent bell entries (editor/admin/owner only), including arrivals while the app was closed.
+  const notificationUid = appUser?.uid || user?.uid || (isConfigured ? null : 'local-organizer');
+  const reportProblem = useRegistrationNotifications(
+    notificationUid,
+    ready && canReceiveRegistrationNotifications(role),
+    idsKey ? idsKey.split('|') : []
+  );
 
   useEffect(() => {
     if (!ready || !idsKey) return undefined;
@@ -57,9 +67,18 @@ export function useAutoAcceptRegistrations(tournamentId: string | undefined) {
         approveRequest: (tid, rid, by) => useRegistrationRequestStore.getState().approveRegistrationRequest(tid, rid, by),
         getTournaments: () => useTournamentStore.getState().tournaments,
         getRequests: () => useRegistrationRequestStore.getState().requests,
-        notify: ({ type, message }) => useToastStore.getState().addToast({ type, message, duration: 8000 }),
+        notify: ({ type, message, requestId, categoryId }) => {
+          // New arrivals and "needs review" notices go through the bell (which also toasts);
+          // keep the plain toast for everyone who is not a bell recipient.
+          if (type === 'warning' && requestId && categoryId && canReceiveRegistrationNotifications(role)) {
+            reportProblem({ requestId, categoryId, message });
+            return;
+          }
+          if (type === 'success' && canReceiveRegistrationNotifications(role)) return;
+          useToastStore.getState().addToast({ type, message, duration: 8000 });
+        },
       },
       notifiedRef.current
     );
-  }, [ready, idsKey, requests, tournaments, resolvedBy]);
+  }, [ready, idsKey, requests, tournaments, resolvedBy, role, reportProblem]);
 }

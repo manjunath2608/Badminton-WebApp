@@ -83,3 +83,8 @@ export function isUnpairedSolo(request: RegistrationRequest): request is SoloReg
     && (request.status === 'pending' || request.status === 'approved')
     && !request.pairedPairId;
 }
+
+/** Short, human-readable reference for a submitted request (first part of its id). */
+export function requestReference(id: string): string {
+  return id.replace(/-/g, '').slice(0, 8).toUpperCase();
+}

@@ -6,6 +6,7 @@ import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
 import { generateQRCodeDataURL } from '../utils/qrCode';
+import { buildPublicLinks, copyTextToClipboard, getPublicRootTournamentId, getAppBaseUrl, shareOrCopyLink } from '../utils/shareLinks';
 import { useMemo, useState } from 'react';
 import { formatTournamentStatus, formatDate } from '../utils/formatters';
 import { useToastStore } from '../stores/toastStore';
@@ -21,9 +22,12 @@ export function SharePage() {
   const { canShareTournament } = usePermissions();
   const [copied, setCopied] = useState<string | null>(null);
 
-  const baseUrl = typeof window !== 'undefined'
-    ? window.location.origin + window.location.pathname
-    : '';
+  const tournaments = useTournamentStore((s) => s.tournaments);
+  const baseUrl = getAppBaseUrl();
+  // Public links address the parent event for category child tournaments (the public snapshot is published per parent event).
+  const publicRootId = tid ? getPublicRootTournamentId(tournaments, tid) : '';
+  const publicLinks = buildPublicLinks(publicRootId, baseUrl);
+  const isCategoryChild = !!tid && publicRootId !== tid;
 
   const links = useMemo(() => {
     if (!tid) return [];
@@ -31,19 +35,19 @@ export function SharePage() {
       {
         label: 'Participant Live View',
         desc: 'Public no-login view with teams, groups, schedule, standings, and scores',
-        url: `${baseUrl}#/tournament/${tid}/follow`,
+        url: publicLinks.follow,
         icon: '📱',
       },
       {
         label: 'Registration & Check-In',
         desc: 'Public no-login portal for captains to request entry or arrival confirmation',
-        url: `${baseUrl}#/tournament/${tid}/join`,
+        url: publicLinks.join,
         icon: '✅',
       },
       {
         label: 'Print Bracket',
         desc: 'Public print-ready bracket, schedule, and standings',
-        url: `${baseUrl}#/tournament/${tid}/print`,
+        url: publicLinks.print,
         icon: '🖨️',
       },
       {
@@ -59,7 +63,8 @@ export function SharePage() {
         icon: '📈',
       },
     ];
-  }, [tid, baseUrl]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tid, baseUrl, publicRootId]);
 
   if (!tid || !tournament) return null;
 
@@ -86,27 +91,23 @@ export function SharePage() {
   const completedMatches = allMatches.filter((m) => m.status === 'completed' || m.status === 'forfeit');
 
   const handleCopy = async (url: string, label: string) => {
-    try {
-      await navigator.clipboard.writeText(url);
+    if ((await copyTextToClipboard(url)) === 'copied') {
       setCopied(label);
-      addToast({ type: 'success', message: `Link copied!` });
+      addToast({ type: 'success', message: 'Link copied!' });
       setTimeout(() => setCopied(null), 2000);
-    } catch {
+    } else {
       addToast({ type: 'error', message: 'Failed to copy' });
     }
   };
 
   const handleNativeShare = async () => {
-    if (!('share' in navigator)) return;
-    try {
-      await navigator.share({
-        title: tournament.name,
-        text: `Follow ${tournament.name} live!`,
-        url: `${baseUrl}#/tournament/${tid}/follow`,
-      });
-    } catch {
-      // User cancelled
-    }
+    const result = await shareOrCopyLink({
+      title: tournament.name,
+      text: `Follow ${tournament.name} live!`,
+      url: publicLinks.follow,
+    });
+    if (result === 'copied') addToast({ type: 'success', message: 'Link copied!' });
+    else if (result === 'failed') addToast({ type: 'error', message: 'Failed to share' });
   };
 
   return (
@@ -122,7 +123,7 @@ export function SharePage() {
             <HeaderChip>{completedMatches.length}/{allMatches.length} matches played</HeaderChip>
           </>
         }
-        actions={'share' in navigator ? <Button onClick={handleNativeShare}><Share2 size={16} /> Share Tournament</Button> : undefined}
+        actions={<Button className="w-full sm:w-auto" onClick={handleNativeShare}><Share2 size={16} /> Share Tournament</Button>}
       />
 
       {/* Tournament Info */}
@@ -136,8 +137,12 @@ export function SharePage() {
           <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
             {pairs.length} teams &middot; {completedMatches.length}/{allMatches.length} matches played
           </p>
+          {isCategoryChild && (
+            <p className="mt-2 text-xs text-primary-700 dark:text-primary-300">
+              Public links open the whole event ({tournaments[publicRootId]?.name || 'parent event'}) with all categories.
+            </p>
+          )}
         </div>
-
       </Card>
 
       {/* Shareable Links */}
@@ -153,9 +158,9 @@ export function SharePage() {
                     {link.icon} {link.label}
                   </h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{link.desc}</p>
-                  <div className="mt-2 flex gap-2">
+                  <div className="mt-2 flex flex-wrap gap-2">
                     <Button
-                      size="sm"
+                      size="md"
                       variant={copied === link.label ? 'success' : 'secondary'}
                       onClick={() => handleCopy(link.url, link.label)}
                     >
@@ -165,7 +170,7 @@ export function SharePage() {
                       href={link.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600 transition-colors inline-flex items-center"
+                      className="min-h-11 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600 transition-colors inline-flex items-center"
                     >
                       Open
                     </a>
@@ -187,12 +192,12 @@ export function SharePage() {
             Print and pin this at the venue so spectators can follow along on their phones
           </p>
           <img
-            src={generateQRCodeDataURL(`${baseUrl}#/tournament/${tid}/follow`, 8)}
+            src={generateQRCodeDataURL(publicLinks.follow, 8)}
             alt="Large QR code"
             className="w-56 h-56 mx-auto rounded-lg border-2 border-slate-200 dark:border-slate-700"
           />
           <p className="text-xs text-slate-400 dark:text-slate-500 mt-3 max-w-xs mx-auto break-all">
-            {baseUrl}#/tournament/{tid}/follow
+            {publicLinks.follow}
           </p>
         </div>
       </Card>

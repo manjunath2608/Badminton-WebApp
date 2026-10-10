@@ -8,7 +8,8 @@ import { Card, CardHeader } from '../components/common/Card';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
-import { Users, Trophy, Grid3X3, Timer, ArrowRight, Monitor, Printer, Share2, History, Download, Link as LinkIcon, Megaphone, LayoutDashboard, CalendarClock, CheckCircle2, AlertTriangle, Wrench } from 'lucide-react';
+import { Users, Trophy, Grid3X3, Timer, ArrowRight, Monitor, Printer, Share2, History, Download, Link as LinkIcon, Megaphone, LayoutDashboard, CalendarClock, CheckCircle2, AlertTriangle, Wrench, ClipboardCheck } from 'lucide-react';
+import { useShareLinks } from '../hooks/useShareLinks';
 import { formatMatchSchedule, formatMatchScoreLine, formatTournamentStatus, formatCourtStatus, formatMatchStatus } from '../utils/formatters';
 import { useConflictDetection } from '../hooks/useConflictDetection';
 import { ConflictBanner } from '../components/ConflictBanner';
@@ -38,6 +39,7 @@ export function DashboardPage() {
 
   const { conflicts, resolveConflict, dismissConflict } = useConflictDetection(tid || '');
   const addToast = useToastStore((s) => s.addToast);
+  const { links: publicLinks, copySpectatorLink, copyRegistrationLink, share: shareSpectatorLink } = useShareLinks(tid);
   const { canManageTeams, canManageGroups, canManageKnockout, canManageCourts, canEditScores, canShareTournament, canCreateTournament } = usePermissions();
 
   if (!tid || !tournament) return null;
@@ -236,15 +238,7 @@ export function DashboardPage() {
     else addToast({ type: 'error', message: 'Failed to share' });
   };
 
-  const handleCopyLink = async () => {
-    const url = `${window.location.origin}${window.location.pathname}#/tournament/${tid}/follow`;
-    try {
-      await navigator.clipboard.writeText(url);
-      addToast({ type: 'success', message: 'Participant link copied — share it!' });
-    } catch {
-      addToast({ type: 'error', message: 'Could not copy link' });
-    }
-  };
+  const handleCopyLink = () => { void copySpectatorLink(); };
 
   const handleExportCSV = () => {
     const completed = allM.filter(m => m.status === 'completed' || m.status === 'forfeit');
@@ -293,6 +287,31 @@ export function DashboardPage() {
             {tournament.venue && <HeaderChip>{tournament.venue}</HeaderChip>}
             <HeaderChip>{formatTournamentStatus(displayStatus)}</HeaderChip>
           </>
+        }
+        actions={
+          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap" data-testid="dashboard-share-actions">
+            <a
+              href={publicLinks?.follow ?? `#/tournament/${tid}/follow`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-primary-600 bg-primary-600 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 sm:min-h-10"
+            >
+              <Monitor size={16} className="shrink-0" /> <span className="min-w-0 text-center leading-tight">Open spectator view</span>
+            </a>
+            {canShareTournament && (
+              <>
+                <Button variant="secondary" className="!whitespace-normal" onClick={() => void copySpectatorLink()}>
+                  <LinkIcon size={16} className="shrink-0" /> <span className="min-w-0 text-center leading-tight">Copy spectator link</span>
+                </Button>
+                <Button variant="secondary" className="!whitespace-normal" onClick={() => void copyRegistrationLink()}>
+                  <ClipboardCheck size={16} className="shrink-0" /> <span className="min-w-0 text-center leading-tight">Copy registration link</span>
+                </Button>
+                <Button variant="secondary" onClick={() => void shareSpectatorLink()}>
+                  <Share2 size={16} className="shrink-0" /> Share
+                </Button>
+              </>
+            )}
+          </div>
         }
       />
 
@@ -680,7 +699,7 @@ export function DashboardPage() {
             <Trophy size={14} /> Stats
           </Button>
           <a
-            href={`#/tournament/${tid}/follow`}
+            href={publicLinks?.follow ?? `#/tournament/${tid}/follow`}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-sm font-medium border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
   Activity,
+  ArrowLeft,
   Bell,
   CalendarDays,
   CheckCircle2,
@@ -12,6 +13,7 @@ import {
   Medal,
   RefreshCw,
   Radio,
+  Share2,
   ShieldCheck,
   Star,
   Table2,
@@ -42,6 +44,9 @@ import { useMatchNotifications } from '../hooks/useMatchNotifications';
 import { Group, Match, Pair, SkillLevel, Tournament } from '../types';
 import { useSyncStatus } from '../components/FirebaseSyncProvider';
 import { AppBackground } from '../components/AppBackground';
+import { ToastContainer } from '../components/common/Toast';
+import { usePermissions } from '../hooks/usePermissions';
+import { useShareLinks } from '../hooks/useShareLinks';
 import { WinnerPodium } from '../components/WinnerPodium';
 import { RegistrationBanner } from '../components/RegistrationBanner';
 import { SeekingPartnersScoreboardCard } from '../components/SeekingPartnersScoreboardCard';
@@ -187,6 +192,8 @@ export function ScoreboardPage() {
   const [activeScheduleCategoryId, setActiveScheduleCategoryId] = useState<string | null>(null);
   const [activeStandingsCategoryId, setActiveStandingsCategoryId] = useState<string | null>(null);
   const syncStatus = useSyncStatus();
+  const { canShareTournament } = usePermissions();
+  const { share: shareSpectatorLink } = useShareLinks(tid);
   const {
     enabled: notifEnabled,
     soundEnabled,
@@ -671,6 +678,23 @@ export function ScoreboardPage() {
                     <SyncIcon size={13} className={syncStatus === 'syncing' ? 'animate-spin' : ''} />
                     {syncInfo.label}
                   </span>
+                  <button
+                    type="button"
+                    onClick={() => void shareSpectatorLink()}
+                    className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-primary-200 bg-white/90 px-3 py-1 text-[11px] font-bold text-primary-800 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 sm:min-h-0 sm:py-1.5"
+                  >
+                    <Share2 size={13} />
+                    Share
+                  </button>
+                  {canShareTournament && (
+                    <a
+                      href={`#/tournament/${tid}/dashboard`}
+                      className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-slate-200 bg-white/90 px-3 py-1 text-[11px] font-bold text-slate-700 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 sm:min-h-0 sm:py-1.5"
+                    >
+                      <ArrowLeft size={13} />
+                      Organizer view
+                    </a>
+                  )}
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/84 px-2.5 py-1 text-[10px] font-bold text-slate-600 shadow-sm sm:px-3 sm:py-1.5 sm:text-[11px] dark:border-slate-800 dark:bg-slate-900/84 dark:text-slate-300">
                     <Clock3 size={13} />
                     <span className="tabular-nums">{clock.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
@@ -1139,6 +1163,7 @@ export function ScoreboardPage() {
           </p>
         </footer>
       </main>
+      <ToastContainer />
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-white/70 bg-white/90 shadow-[0_-14px_35px_rgba(15,23,42,0.12)] backdrop-blur-xl safe-area-pb sm:hidden dark:border-slate-800/80 dark:bg-slate-950/92">
         <div className="grid grid-cols-5 gap-1 px-2 py-2">
           {tabs.map((tab) => {

@@ -302,6 +302,9 @@ export function releaseRequest(requestId: string): void {
 export interface AutoAcceptNotice {
   type: 'success' | 'warning';
   message: string;
+  /** Request the notice is about, and the category it belongs to (for persistent notifications). */
+  requestId?: string;
+  categoryId?: string;
 }
 
 export interface AutoAcceptRunDeps extends AcceptDeps {
@@ -350,6 +353,8 @@ export async function runAutoAccept(
           deps.notify({
             type: 'warning',
             message: `Registration "${current.teamName}" needs manual review: ${decision.reason}`,
+            requestId: current.id,
+            categoryId: current.tournamentId,
           });
         }
         skipped.push(current.id);
@@ -395,6 +400,8 @@ export async function runAutoAccept(
           deps.notify({
             type: 'warning',
             message: `Solo registration "${current.player1.name}" needs manual review: ${decision.reason}`,
+            requestId: current.id,
+            categoryId: soloCategoryId(current),
           });
         }
         skipped.push(current.id);

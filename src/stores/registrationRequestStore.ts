@@ -190,6 +190,7 @@ async function updateRequestStatus(
   }
 }
 
+const WRITE_CONFIRMATION_TIMEOUT_MS = 20_000;
 const FRIENDLY_SUBMIT_ERROR = 'Could not submit right now. Please try again later.';
 const CONTACT_ORGANIZER_TEAM = 'You are already registered in a team in this category. Contact the organizer if you want to change it.';
 const CONTACT_ORGANIZER_SOLO = 'You are already on the list of players looking for a partner in this category. Contact the organizer if you want to change it.';
@@ -244,8 +245,19 @@ function personDuplicateError(
 async function writeNewPersonRequest(request: SoloRegistrationRequest | PartnerInterestRequest): Promise<RequestResult> {
   // Offline: Firebase would queue the write silently; say so instead.
   if (isOffline()) return { ok: false, error: 'You seem to be offline. Please reconnect and try again.' };
-  const result = await writeRequest(request);
+  // Firebase only resolves `set` once the server has accepted the write. If it never answers
+  // (flaky connection) say so instead of leaving the form spinning or showing a false success.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const unconfirmed = new Promise<WriteResult>((resolve) => {
+    timer = setTimeout(
+      () => resolve({ ok: false, error: 'We could not confirm that your request was received. Please check your connection and try again.' }),
+      WRITE_CONFIRMATION_TIMEOUT_MS
+    );
+  });
+  const result = await Promise.race([writeRequest(request), unconfirmed]);
+  if (timer) clearTimeout(timer);
   if (result.ok) return { ok: true, id: request.id };
+  if (result.error.startsWith('We could not confirm')) return { ok: false, error: result.error };
   // Includes PERMISSION_DENIED while the new database rules are not deployed yet.
   return { ok: false, error: FRIENDLY_SUBMIT_ERROR };
 }

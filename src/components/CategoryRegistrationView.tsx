@@ -67,6 +67,14 @@ export function CategoryRegistrationView({ tournament }: Props) {
   const presetChild = presetCategoryId ? children.find(c => c.categoryId === presetCategoryId) : undefined;
   const [activeTab, setActiveTab] = useState<string>(presetChild?.id || children[0]?.id || '');
   const activeChild = children.find(c => c.id === activeTab) || children[0];
+  // Deep link from a registration notification: ?cat=<category tournament id>&view=partners
+  const linkedCategory = searchParams.get('cat') || '';
+  const linkedView = searchParams.get('view') === 'partners' ? 'partners' : searchParams.get('view') === 'requests' ? 'requests' : undefined;
+  const [appliedLink, setAppliedLink] = useState('');
+  if (linkedCategory && linkedCategory !== appliedLink && children.some((child) => child.id === linkedCategory)) {
+    setAppliedLink(linkedCategory);
+    setActiveTab(linkedCategory);
+  }
 
   // Add form state
   const [showForm, setShowForm] = useState(false);
@@ -362,6 +370,7 @@ export function CategoryRegistrationView({ tournament }: Props) {
           canManageTeams={canManageTeams}
           title="Registration Requests"
           publicRegistrationTournamentId={tournament.id}
+          initialView={linkedView}
         />
       )}
 

@@ -19,6 +19,7 @@ import { ROLE_PERMISSIONS } from '../types/auth';
 import { useMatchNotifications } from '../hooks/useMatchNotifications';
 import { useAutoAcceptRegistrations } from '../hooks/useAutoAcceptRegistrations';
 import { CategorySwitcher } from './CategorySwitcher';
+import { useShareLinks } from '../hooks/useShareLinks';
 import { AppBackground } from './AppBackground';
 import { deriveTournamentStatus, shouldSyncDerivedTournamentStatus } from '../utils/tournamentProgress';
 import { getKnockoutStageGate } from '../utils/tournamentStageGates';
@@ -61,6 +62,8 @@ export function Layout() {
   const syncStatusLabel = getSyncStatusLabel(syncStatus);
   const { user, appUser, signOut, isConfigured } = useAuth();
   const { canEditSettings, canShareTournament } = usePermissions();
+
+  const { links: publicLinks } = useShareLinks(id);
 
   // Auto-trigger match notifications for admin/editor users
   useMatchNotifications(id || '');
@@ -254,7 +257,7 @@ export function Layout() {
               {toolsNavItems.map(item => renderNavItem(item))}
               {/* Scoreboard link (opens in new context) */}
               <a
-                href={`#/tournament/${id}/follow`}
+                href={publicLinks?.follow ?? `#/tournament/${id}/follow`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className={`${NAV_ITEM_BASE} ${NAV_ITEM_INACTIVE}`}

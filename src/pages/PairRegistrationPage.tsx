@@ -1,4 +1,4 @@
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useEffect, useMemo, useState } from 'react';
 import { usePairStore } from '../stores/pairStore';
 import { useTournamentStore } from '../stores/tournamentStore';
@@ -30,6 +30,8 @@ import { normalizeSwedishMobile } from '../utils/swedishPhone';
 
 export function PairRegistrationPage() {
   const { id: tid } = useParams<{ id: string }>();
+  const [searchParams] = useSearchParams();
+  const linkedView = searchParams.get('view') === 'partners' ? 'partners' : searchParams.get('view') === 'requests' ? 'requests' : undefined;
   const navigate = useNavigate();
   const pairsRecord = usePairStore((s) => s.pairs);
   const addPair = usePairStore((s) => s.addPair);
@@ -268,6 +270,7 @@ export function PairRegistrationPage() {
             tournamentId={tid}
             pairs={pairs}
             canManageTeams={canManageTeams}
+            initialView={linkedView}
           />
 
           {canManageTeams && showForm && (
