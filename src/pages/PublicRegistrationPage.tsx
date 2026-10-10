@@ -233,7 +233,7 @@ export function PublicRegistrationPage() {
         .map((name) => normalizePlayerName(name))
         .filter(Boolean);
       if (existingNames.some((name) => submittedNames.includes(name))) {
-        return 'You have already registered in this category. The organizer will confirm your request.';
+        return 'You have already registered in this category. Your team will appear in the tournament once it has been processed.';
       }
       const shared = sharedContact(candidate, teamRequestContacts(request));
       if (shared) return DUPLICATE_CONTACT_MESSAGE[shared];
@@ -486,7 +486,7 @@ export function PublicRegistrationPage() {
           </h2>
           <p className="mt-0.5 text-sm text-primary-900">
             {details.type === 'register'
-              ? 'You will appear in the tournament once the organizer confirms your place.'
+              ? 'Your team will be added to the tournament. We will contact you on WhatsApp or email if anything is needed.'
               : 'The organizer will confirm your arrival.'}
           </p>
         </div>
@@ -531,7 +531,7 @@ export function PublicRegistrationPage() {
           <h3 className="text-sm font-bold text-slate-950">What happens next</h3>
           <ol className="mt-3 space-y-2.5 text-sm text-slate-700">
             {[
-              'The organizer checks your registration and adds your team to the category.',
+              'Your team is added to the category you chose.',
               'Tournament updates are sent to both players on WhatsApp and email.',
               'Keep your reference. It helps the organizer find you on the day.',
             ].map((step, index) => (

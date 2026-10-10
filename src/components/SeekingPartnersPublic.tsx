@@ -169,7 +169,7 @@ export function SoloRegistrationForm({
             <p className="mt-0.5 text-sm text-primary-900">
               {done.categoryLabel ? `${done.categoryLabel}. ` : ''}
               The organizer will contact you on WhatsApp or email when a partner is found.
-              {done.listed ? ' Your first name will appear on the list of players looking for a partner once the organizer has accepted you.' : ''}
+              {done.listed ? ' Your first name will appear on the list of players looking for a partner once your registration has been processed.' : ''}
             </p>
           </div>
         </div>

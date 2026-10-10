@@ -50,7 +50,7 @@ export function RegistrationBanner({ tournament, variant = 'banner' }: Registrat
   const isOpen = state.phase === 'open';
 
   let title = 'Register your team';
-  let detail = 'Registration is open. Organizers approve each team before it appears in the event.';
+  let detail = 'Registration is open. Sign up below and your team will be added to the event.';
   if (state.phase === 'before_open') {
     title = 'Registration opens soon';
     detail = `Opens ${formatStockholmDateTime(state.opensAt)}`;
