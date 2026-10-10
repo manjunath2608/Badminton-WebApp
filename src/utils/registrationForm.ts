@@ -82,3 +82,60 @@ export function firstTeamFieldError(errors: TeamFieldErrors): string | null {
   }
   return null;
 }
+
+// ── Solo registration / partner interest (one person) ─────────────────────
+
+export type SoloFieldKey = 'name' | 'phone' | 'email';
+export type SoloFieldErrors = Partial<Record<SoloFieldKey, string>>;
+
+export interface SoloFieldsResult {
+  errors: SoloFieldErrors;
+  /** Present only when there are no errors. */
+  valid?: ValidTeamPlayer;
+}
+
+/** One person: name, Swedish mobile (E.164) and email. Shared by the form and the store. */
+export function validateSoloFields(input: TeamPlayerFields | undefined | null): SoloFieldsResult {
+  const errors: SoloFieldErrors = {};
+  const name = cleanPlayerName(input?.name);
+  if (!name) errors.name = 'Name is required';
+  const phone = normalizeSwedishMobile(input?.whatsapp);
+  if (!phone.ok) errors.phone = phone.error;
+  const email = validateEmail(input?.email);
+  if (!email.ok) errors.email = email.error;
+  if (Object.keys(errors).length > 0 || !phone.ok || !email.ok) return { errors };
+  return { errors, valid: { name, phone: phone.e164, email: email.email } };
+}
+
+export const PUBLIC_NOTE_MAX_LENGTH = 80;
+export const FIRST_NAME_MAX_LENGTH = 30;
+
+const NOTE_EMAIL_PATTERN = /\S+@\S+/;
+const NOTE_PHONE_PATTERN = /(?:\d[\s().-]*){7,}/;
+const NOTE_LINK_PATTERN = /https?:|www\.|wa\.me/i;
+
+/** True when a public note would leak a way to contact the person (email, number, link). */
+export function noteLooksLikeContact(note: string): boolean {
+  return NOTE_EMAIL_PATTERN.test(note) || NOTE_PHONE_PATTERN.test(note) || NOTE_LINK_PATTERN.test(note);
+}
+
+export type PublicNoteResult = { ok: true; note: string | undefined } | { ok: false; error: string };
+
+/** Optional public note: trimmed, max 80 characters, no contact details. */
+export function validatePublicNote(value: string | undefined | null): PublicNoteResult {
+  const note = (value ?? '').trim().replace(/\s+/g, ' ');
+  if (!note) return { ok: true, note: undefined };
+  if (note.length > PUBLIC_NOTE_MAX_LENGTH) {
+    return { ok: false, error: `Keep the note under ${PUBLIC_NOTE_MAX_LENGTH} characters` };
+  }
+  if (noteLooksLikeContact(note)) {
+    return { ok: false, error: 'Do not put phone numbers, emails or links in the public note' };
+  }
+  return { ok: true, note };
+}
+
+/** First given name only, as shown on the public list. */
+export function publicFirstName(name: string | undefined | null): string {
+  const first = cleanPlayerName(name).split(' ')[0] ?? '';
+  return first.slice(0, FIRST_NAME_MAX_LENGTH);
+}

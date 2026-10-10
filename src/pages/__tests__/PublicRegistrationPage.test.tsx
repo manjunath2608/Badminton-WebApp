@@ -341,7 +341,7 @@ describe('PublicRegistrationPage', () => {
       });
       // Only one category is still open: it is pre-selected and shown as fixed text.
       expect(screen.queryByLabelText('Category')).toBeNull();
-      expect(screen.getByText('Mixed Doubles Beginner')).toBeTruthy();
+      expect(document.getElementById('reg-category')?.textContent).toContain('Mixed Doubles Beginner');
       expect(screen.queryByText("Men's Doubles Intermediate")).toBeNull();
     });
 
@@ -362,7 +362,7 @@ describe('PublicRegistrationPage', () => {
         </MemoryRouter>
       );
       expect(screen.queryByLabelText('Category')).toBeNull();
-      expect(screen.getByText('Mixed Doubles Beginner')).toBeTruthy();
+      expect(document.getElementById('reg-category')?.textContent).toContain('Mixed Doubles Beginner');
       fillRegistration();
       submit();
       await screen.findByTestId('registration-confirmation');

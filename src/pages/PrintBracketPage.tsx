@@ -10,7 +10,9 @@ import { markWildcardQualification } from '../utils/qualification';
 import { generateQRCodeDataURL } from '../utils/qrCode';
 import { useMemo } from 'react';
 import { useSyncStatus } from '../components/FirebaseSyncProvider';
-import type { BracketSlot, Match, MatchStage } from '../types';
+import type { BracketSlot, Match, MatchBracket, MatchStage } from '../types';
+import { getMatchStageLabel } from '../utils/matchStageLabel';
+import { getPlateLabel } from '../utils/plateBracket';
 
 const PRINT_STAGE_ORDER: MatchStage[] = ['round_of_64', 'round_of_32', 'round_of_16', 'quarterfinal', 'semifinal', 'final'];
 const PRINT_MATCH_STAGE_ORDER: MatchStage[] = [...PRINT_STAGE_ORDER, 'third_place'];
@@ -64,9 +66,11 @@ export function PrintBracketPage() {
     (m) => m.stage !== 'group' && m.stage !== 'knockout_round_robin'
   );
   const bracketSlots = tournament?.knockoutBracket?.slots || [];
+  const plateSlots = tournament?.plateBracket?.slots || [];
+  const allBracketSlots = [...bracketSlots, ...plateSlots];
   const printableKnockoutMatches = knockoutMatches.filter((match) => {
     if (match.stage !== 'third_place') return true;
-    const slot = bracketSlots.find((s) => s.matchId === match.id);
+    const slot = allBracketSlots.find((s) => s.matchId === match.id);
     const pair1Id = slot?.pair1Id || match.pair1Id;
     const pair2Id = slot?.pair2Id || match.pair2Id;
     return !!match.score.winnerId || !!(pair1Id && pair2Id);
@@ -74,11 +78,8 @@ export function PrintBracketPage() {
   const rrKnockoutMatches = getMatchesByStage(tid || '', 'knockout_round_robin');
   const bracketMatchesById = new Map(knockoutMatches.map((match) => [match.id, match]));
   const bracketStages = PRINT_STAGE_ORDER.filter((stage) => bracketSlots.some((slot) => slot.stage === stage));
-  const thirdPlaceSlots = bracketSlots
-    .filter((slot) => slot.stage === 'third_place')
-    .sort((a, b) => a.position - b.position);
   const rrPrintColumns = buildPrintWaveColumns(rrKnockoutMatches);
-  const fallbackKnockoutMatches = bracketStages.length === 0 ? printableKnockoutMatches : [];
+  const fallbackKnockoutMatches = bracketStages.length === 0 && plateSlots.length === 0 ? printableKnockoutMatches : [];
 
   const pairNames = new Map<string, string>();
   allMatches.forEach((match) => {
@@ -124,7 +125,7 @@ export function PrintBracketPage() {
   const standingsByGroupId = new Map(
     groups.map((group) => [group.id, markedStandingsByName.get(group.name) || rawStandingsByName.get(group.name) || []])
   );
-  const renderBracketSlotCard = (slot: BracketSlot) => {
+  const renderBracketSlotCard = (slot: BracketSlot, kind: MatchBracket = 'main') => {
     const match = slot.matchId ? bracketMatchesById.get(slot.matchId) : undefined;
     const { pair1Id, pair2Id } = getSlotPairIds(slot, match);
     const winnerId = slot.winnerId || match?.score.winnerId;
@@ -143,7 +144,7 @@ export function PrintBracketPage() {
         ))}
         <div className="border-t border-slate-100 bg-slate-50 px-3 py-1.5 text-xs text-slate-500">
           <div className="flex items-center justify-between gap-2">
-            <span>{schedule || formatStageName(slot.stage)}</span>
+            <span>{schedule || getMatchStageLabel({ stage: slot.stage, bracket: kind }, tournament)}</span>
             <span className="font-mono">{scoreLine}</span>
           </div>
         </div>
@@ -166,7 +167,7 @@ export function PrintBracketPage() {
         ))}
         <div className="border-t border-slate-100 bg-slate-50 px-3 py-1.5 text-xs text-slate-500">
           <div className="flex items-center justify-between gap-2">
-            <span>{schedule || formatStageName(match.stage)}</span>
+            <span>{schedule || getMatchStageLabel(match, tournament)}</span>
             <span className="font-mono">{done ? formatMatchScoreLine(match.score.sets) : '–'}</span>
           </div>
         </div>
@@ -296,47 +297,57 @@ export function PrintBracketPage() {
           </div>
         )}
 
-        {/* Knockout Bracket */}
-        {bracketStages.length > 0 && (
-          <div className="mb-8 page-break-before">
-            <h2 className="text-xl font-bold mb-4">Knockout Bracket</h2>
-            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-slate-50 p-4">
-              <div className="inline-flex min-w-max gap-6">
-                {bracketStages.map((stage) => {
-                  const stageSlots = bracketSlots
-                    .filter((slot) => slot.stage === stage)
-                    .sort((a, b) => a.position - b.position);
+        {/* Knockout brackets: main first, then the Plate, each on its own page with its own title */}
+        {([
+          { kind: 'main' as const, title: 'Knockout Bracket', slots: bracketSlots },
+          { kind: 'plate' as const, title: `${getPlateLabel(tournament)} Bracket`, slots: plateSlots },
+        ]).map(({ kind, title, slots }) => {
+          const stages = PRINT_STAGE_ORDER.filter((stage) => slots.some((slot) => slot.stage === stage));
+          if (stages.length === 0) return null;
+          const thirdSlots = slots
+            .filter((slot) => slot.stage === 'third_place')
+            .sort((x, y) => x.position - y.position);
+          return (
+            <div key={kind} className="mb-8 page-break-before" data-testid={`print-bracket-${kind}`}>
+              <h2 className="text-xl font-bold mb-4">{title}</h2>
+              <div className="overflow-x-auto rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <div className="inline-flex min-w-max gap-6">
+                  {stages.map((stage) => {
+                    const stageSlots = slots
+                      .filter((slot) => slot.stage === stage)
+                      .sort((x, y) => x.position - y.position);
 
-                  return (
-                    <div key={stage} className="w-[210px]">
-                      <div className="mb-3 rounded-lg border border-slate-200 bg-white px-3 py-2 text-center text-xs font-black uppercase tracking-[0.16em] text-slate-500">
-                        {formatStageName(stage)}
+                    return (
+                      <div key={stage} className="w-[210px]">
+                        <div className="mb-3 rounded-lg border border-slate-200 bg-white px-3 py-2 text-center text-xs font-black uppercase tracking-[0.16em] text-slate-500">
+                          {formatStageName(stage)}
+                        </div>
+                        <div className="space-y-3">
+                          {stageSlots.map((slot) => (
+                            <div key={slot.id} className="relative">
+                              {stage !== stages[stages.length - 1] && (
+                                <div className="pointer-events-none absolute left-full top-1/2 h-px w-6 -translate-y-1/2 bg-slate-300" />
+                              )}
+                              {renderBracketSlotCard(slot, kind)}
+                            </div>
+                          ))}
+                        </div>
                       </div>
-                      <div className="space-y-3">
-                        {stageSlots.map((slot) => (
-                          <div key={slot.id} className="relative">
-                            {stage !== bracketStages[bracketStages.length - 1] && (
-                              <div className="pointer-events-none absolute left-full top-1/2 h-px w-6 -translate-y-1/2 bg-slate-300" />
-                            )}
-                            {renderBracketSlotCard(slot)}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-              {thirdPlaceSlots.length > 0 && (
-                <div className="mt-5 border-t border-slate-200 pt-4">
-                  <div className="mb-3 text-xs font-black uppercase tracking-[0.16em] text-slate-500">3rd Place Playoff</div>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {thirdPlaceSlots.map(renderBracketSlotCard)}
-                  </div>
+                    );
+                  })}
                 </div>
-              )}
+                {thirdSlots.length > 0 && (
+                  <div className="mt-5 border-t border-slate-200 pt-4">
+                    <div className="mb-3 text-xs font-black uppercase tracking-[0.16em] text-slate-500">3rd Place Playoff</div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {thirdSlots.map((slot) => renderBracketSlotCard(slot, kind))}
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })}
 
         {fallbackKnockoutMatches.length > 0 && (
           <div className="mb-8 page-break-before">

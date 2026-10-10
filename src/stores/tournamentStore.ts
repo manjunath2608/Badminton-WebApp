@@ -70,6 +70,19 @@ function categorySettings(parent: Tournament, category?: CategoryConfig): Tourna
         deuceRule: categoryKnockout?.deuceRule || parentKnockout?.deuceRule || 'standard',
         ...((categoryKnockout?.deuceCap || parentKnockout?.deuceCap) ? { deuceCap: categoryKnockout?.deuceCap || parentKnockout?.deuceCap } : {}),
         ...((categoryKnockout?.killGamePoints || parentKnockout?.killGamePoints) ? { killGamePoints: categoryKnockout?.killGamePoints || parentKnockout?.killGamePoints } : {}),
+        // Plate (consolation bracket) settings: category value wins, parent is the fallback.
+        ...((categoryKnockout?.plateEnabled ?? parentKnockout?.plateEnabled) !== undefined
+          ? { plateEnabled: categoryKnockout?.plateEnabled ?? parentKnockout?.plateEnabled }
+          : {}),
+        ...((categoryKnockout?.plateLabel || parentKnockout?.plateLabel)
+          ? { plateLabel: categoryKnockout?.plateLabel || parentKnockout?.plateLabel }
+          : {}),
+        ...((categoryKnockout?.plateMaxRank ?? parentKnockout?.plateMaxRank) !== undefined
+          ? { plateMaxRank: categoryKnockout?.plateMaxRank ?? parentKnockout?.plateMaxRank }
+          : {}),
+        ...((categoryKnockout?.plateThirdPlacePlayoff ?? parentKnockout?.plateThirdPlacePlayoff) !== undefined
+          ? { plateThirdPlacePlayoff: categoryKnockout?.plateThirdPlacePlayoff ?? parentKnockout?.plateThirdPlacePlayoff }
+          : {}),
       },
     } : {}),
   };
@@ -135,10 +148,18 @@ export const useTournamentStore = create<TournamentState>()(
         set((state) => {
           const existing = state.tournaments[id];
           if (!existing) return state;
+          // The plate bracket cannot outlive the main bracket: clearing the knockout (reset /
+          // regenerate) clears the plate too unless the caller sets plateBracket explicitly.
+          const clearsMainOnly = 'knockoutBracket' in data && data.knockoutBracket === undefined && !('plateBracket' in data);
           return {
             tournaments: {
               ...state.tournaments,
-              [id]: { ...existing, ...data, updatedAt: new Date().toISOString() },
+              [id]: {
+                ...existing,
+                ...data,
+                ...(clearsMainOnly ? { plateBracket: undefined } : {}),
+                updatedAt: new Date().toISOString(),
+              },
             },
           };
         });

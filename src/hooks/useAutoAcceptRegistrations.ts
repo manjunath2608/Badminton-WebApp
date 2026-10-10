@@ -7,6 +7,7 @@ import { subscribeToRegistrationRequests, useRegistrationRequestStore } from '..
 import { useToastStore } from '../stores/toastStore';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { runAutoAccept } from '../utils/registrationAutoAccept';
+import { useSeekingPartnersPublisher } from './useSeekingPartnersPublisher';
 
 /**
  * While a signed-in editor/admin/owner has a tournament open, watch the registration
@@ -41,6 +42,9 @@ export function useAutoAcceptRegistrations(tournamentId: string | undefined) {
     const unsubscribers = idsKey.split('|').map((id) => subscribeToRegistrationRequests(id, () => {}));
     return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
   }, [ready, idsKey]);
+
+  // Keep the public "looking for a partner" list in step with the requests.
+  useSeekingPartnersPublisher(tournamentId, ready);
 
   useEffect(() => {
     if (!ready || !idsKey) return;

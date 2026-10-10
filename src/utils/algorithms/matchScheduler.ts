@@ -37,6 +37,8 @@ function sortMatchesForSchedule(a: Match, b: Match): number {
   return (
     (STAGE_ORDER[a.stage] || 99) - (STAGE_ORDER[b.stage] || 99)
     || (a.round || 0) - (b.round || 0)
+    // Main and plate bracket share stage names; within a stage the main bracket goes first.
+    || (a.bracket === 'plate' ? 1 : 0) - (b.bracket === 'plate' ? 1 : 0)
     || (a.groupId || '').localeCompare(b.groupId || '')
     || a.createdAt.localeCompare(b.createdAt)
     || a.id.localeCompare(b.id)
@@ -59,8 +61,9 @@ export function autoScheduleMatches(
   const start = new Date(options.startTime);
   if (Number.isNaN(start.getTime())) return [];
 
+  // Only matches whose teams are both known (TBD knockout slots wait for their feeder results).
   const pending = matches
-    .filter((match) => match.status === 'scheduled')
+    .filter((match) => match.status === 'scheduled' && !!match.pair1Id && !!match.pair2Id)
     .sort(sortMatchesForSchedule);
   const plan: MatchSchedulePlan[] = [];
 

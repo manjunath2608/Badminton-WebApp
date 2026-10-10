@@ -25,6 +25,8 @@ export interface AddPairInput {
   paymentConfirmed?: boolean;
   /** Original category when an organizer approved the team into a different one. */
   requestedCategoryId?: string;
+  /** Set when the team was formed by pairing two solo registrations. */
+  pairedFromSolo?: boolean;
 }
 
 interface PairState {
@@ -62,6 +64,7 @@ export const usePairStore = create<PairState>()(
           ...(data.paymentStatus === 'paid' && data.paymentConfirmed ? { paymentConfirmed: true } : {}),
           tournamentId: data.tournamentId,
           ...(data.requestedCategoryId ? { requestedCategoryId: data.requestedCategoryId } : {}),
+          ...(data.pairedFromSolo ? { pairedFromSolo: true } : {}),
           isActive: true,
           checkedIn: false,
           createdAt: data.createdAt || new Date().toISOString(),

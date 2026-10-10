@@ -1,4 +1,6 @@
 import type { Announcement, Court, Group, Match, Pair, Tournament } from '../types';
+import type { PublicSeekingPartner } from '../types/registrationRequest';
+import { sanitizePublicSeekingPartner } from './seekingPartners';
 
 export interface PublicTournamentSnapshot {
   tournaments: Record<string, Tournament>;
@@ -7,6 +9,8 @@ export interface PublicTournamentSnapshot {
   groups: Record<string, Group>;
   courts: Record<string, Court>;
   announcements: Record<string, Announcement>;
+  /** Players looking for a partner (consenting, first name only). Absent when unknown to the publisher. */
+  seekingPartners?: Record<string, PublicSeekingPartner>;
   updatedAt: string;
 }
 
@@ -19,10 +23,12 @@ export interface PublicTournamentSnapshotUpdateInput {
   groups: Record<string, Group>;
   courts: Record<string, Court>;
   announcements: Record<string, Announcement>;
+  /** Sanitised seeking-partner lists keyed by snapshot id; a missing key means "unknown, leave as published". */
+  seekingPartners?: Record<string, PublicSeekingPartner[]>;
   updatedAt?: string;
 }
 
-type PublicSnapshotStores = Omit<PublicTournamentSnapshot, 'updatedAt'>;
+type PublicSnapshotStores = Omit<PublicTournamentSnapshot, 'updatedAt' | 'seekingPartners'>;
 
 function pickDefined<T extends Record<string, unknown>>(value: T): T {
   const result = { ...value };
@@ -92,7 +98,8 @@ export function buildPublicTournamentSnapshot(
   groups: Record<string, Group>,
   courts: Record<string, Court>,
   announcements: Record<string, Announcement>,
-  updatedAt = new Date().toISOString()
+  updatedAt = new Date().toISOString(),
+  seekingPartners?: PublicSeekingPartner[]
 ): PublicTournamentSnapshot | null {
   const tournamentIds = new Set(collectTournamentIds(tournamentId, tournaments));
   if (tournamentIds.size === 0) return null;
@@ -116,7 +123,14 @@ export function buildPublicTournamentSnapshot(
     ),
   };
 
-  return { ...snapshot, updatedAt };
+  if (!seekingPartners) return { ...snapshot, updatedAt };
+  // Rebuilt field by field: nothing but id, category, first name and note can be published.
+  const partners: Record<string, PublicSeekingPartner> = {};
+  seekingPartners.forEach((candidate) => {
+    const partner = sanitizePublicSeekingPartner(candidate);
+    if (partner && tournamentIds.has(partner.categoryId)) partners[partner.id] = partner;
+  });
+  return { ...snapshot, seekingPartners: partners, updatedAt };
 }
 
 export function buildPublicTournamentSnapshots(
@@ -158,6 +172,7 @@ export function buildPublicTournamentSnapshotUpdates({
   groups,
   courts,
   announcements,
+  seekingPartners,
   updatedAt = new Date().toISOString(),
 }: PublicTournamentSnapshotUpdateInput): Record<string, PublicTournamentSnapshot | null> {
   const deletedIds = new Set(Array.from(deletedTournamentIds).filter(Boolean));
@@ -178,7 +193,8 @@ export function buildPublicTournamentSnapshotUpdates({
       groups,
       courts,
       announcements,
-      updatedAt
+      updatedAt,
+      seekingPartners?.[tournamentId]
     );
   });
 

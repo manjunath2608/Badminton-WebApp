@@ -13,6 +13,7 @@ import { Users, Grid3X3, Trophy, ArrowRight, LayoutDashboard } from 'lucide-reac
 import { WinnerPodium } from './WinnerPodium';
 import { getDisplayableTournamentMatches, getTournamentPlacementSummary } from '../utils/tournamentPlacements';
 import { deriveTournamentStatus } from '../utils/tournamentProgress';
+import { getKnockoutProgress } from '../utils/knockoutProgress';
 
 interface Props {
   tournament: Tournament; // Parent tournament
@@ -36,6 +37,7 @@ export function ParentDashboardView({ tournament }: Props) {
     const completedMatches = displayableMatches.filter(m => m.status === 'completed' || m.status === 'forfeit').length;
     const totalMatches = displayableMatches.length;
     const displayStatus = deriveTournamentStatus(child, childGroups, childMatches, childPairs);
+    const knockoutProgress = getKnockoutProgress(child, childMatches);
 
     return {
       child,
@@ -45,6 +47,7 @@ export function ParentDashboardView({ tournament }: Props) {
       groups: childGroups,
       placementSummary,
       displayStatus,
+      knockoutProgress,
       progress: totalMatches > 0 ? Math.round((completedMatches / totalMatches) * 100) : 0,
     };
   });
@@ -175,8 +178,9 @@ export function ParentDashboardView({ tournament }: Props) {
       <div>
         <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100 mb-3">Category Overview</h3>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {categorySummaries.map(({ child, pairs, totalMatches: childTotal, completedMatches: childCompleted, groups, progress, placementSummary, displayStatus }) => {
-            const champion = placementSummary.placements.find((entry) => entry.place === 1);
+          {categorySummaries.map(({ child, pairs, totalMatches: childTotal, completedMatches: childCompleted, groups, progress, placementSummary, displayStatus, knockoutProgress }) => {
+            const champion = (placementSummary.mainPlacements ?? placementSummary.placements).find((entry) => entry.place === 1);
+            const plateInfo = placementSummary.plate;
 
             return (
               <div key={child.id} className="cursor-pointer group" onClick={() => navigate(`/tournament/${child.id}/dashboard`)}>
@@ -211,6 +215,20 @@ export function ParentDashboardView({ tournament }: Props) {
                 {childTotal > 0 && (
                   <div className="h-1.5 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
                     <div className="h-full bg-gradient-to-r from-primary-500 to-primary-400 rounded-full transition-all duration-700" style={{ width: `${progress}%` }} />
+                  </div>
+                )}
+
+                {knockoutProgress.plate && (
+                  <div className="mt-3 flex justify-between gap-2 text-xs text-slate-600 dark:text-slate-300" data-testid="child-knockout-progress">
+                    <span>Main bracket {knockoutProgress.main.done}/{knockoutProgress.main.total}</span>
+                    <span>{knockoutProgress.plate.label} {knockoutProgress.plate.done}/{knockoutProgress.plate.total}</span>
+                  </div>
+                )}
+
+                {plateInfo?.winner && (
+                  <div className="mt-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-700 dark:bg-slate-900/30">
+                    <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-600 dark:text-slate-300">{plateInfo.label} winner</div>
+                    <div className="truncate text-sm font-extrabold text-slate-900 dark:text-slate-100">{plateInfo.winner.teamName}</div>
                   </div>
                 )}
 

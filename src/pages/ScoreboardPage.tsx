@@ -33,7 +33,6 @@ import {
   formatMatchSchedule,
   formatMatchScoreLine,
   formatSkillLevel,
-  formatStageName,
   formatTournamentStatus,
 } from '../utils/formatters';
 import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
@@ -46,6 +45,8 @@ import { AppBackground } from '../components/AppBackground';
 import { WinnerPodium } from '../components/WinnerPodium';
 import { RegistrationBanner } from '../components/RegistrationBanner';
 import { getTournamentPlacementSummary } from '../utils/tournamentPlacements';
+import { getMatchStageLabel } from '../utils/matchStageLabel';
+import { getQualificationBadges, type QualificationBadge } from '../utils/groupQualification';
 import { APP_VERSION } from '../version';
 import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
 
@@ -362,6 +363,7 @@ export function ScoreboardPage() {
     return acc;
   }, new Map());
   const standingsByGroupId = new Map<string, ReturnType<typeof calculateGroupStandings>>();
+  const plateBadgeByPairId = new Map<string, QualificationBadge>();
   groupsByTournament.forEach((tournamentGroups, tournamentId) => {
     const groupTournament = tournamentsById[tournamentId] || tournament;
     const advancersPerGroup = groupTournament.settings.pairsAdvancingPerGroup || 1;
@@ -378,6 +380,14 @@ export function ScoreboardPage() {
     tournamentGroups.forEach((group) => {
       standingsByGroupId.set(group.id, markedByName.get(group.name) || rawByName.get(group.name) || []);
     });
+    if (groupTournament.settings.knockoutSettings?.plateEnabled) {
+      getQualificationBadges(groupTournament, rawByName, groupNames, advancersPerGroup, {
+        wildcardAdvancers: groupTournament.settings.wildcardAdvancers,
+        qualifiedTeamsCount: groupTournament.settings.qualifiedTeamsCount,
+      }).forEach((badge, pairId) => {
+        if (badge.status === 'plate') plateBadgeByPairId.set(pairId, badge);
+      });
+    }
   });
   const activeScheduleSummary = activeScheduleCategoryId
     ? categorySummaries.find((summary) => summary.tournament.id === activeScheduleCategoryId) || null
@@ -391,9 +401,17 @@ export function ScoreboardPage() {
   const visibleStandingGroups = isMultiCategoryView && activeStandingsSummary
     ? groupsByTournament.get(activeStandingsSummary.tournament.id) || []
     : groups;
-  const completedPodiums = categorySummaries.filter(
-    (summary) => summary.placementSummary.complete && summary.placementSummary.placements.length > 0
+  // With a Plate the main podium is shown as soon as the main bracket is decided; the Plate podium follows when it finishes.
+  const podiumPlacements = (summary: (typeof categorySummaries)[number]) => (
+    summary.placementSummary.plate
+      ? summary.placementSummary.mainPlacements ?? []
+      : summary.placementSummary.complete ? summary.placementSummary.placements : []
   );
+  const completedPodiums = categorySummaries.filter((summary) => podiumPlacements(summary).length > 0);
+  const platePodium = (summary: (typeof categorySummaries)[number]) => {
+    const plate = summary.placementSummary.plate;
+    return plate?.complete && plate.placements.length > 0 ? plate : undefined;
+  };
 
   const getTournamentLabel = (tournamentId: string) => tournamentDisplayLabel(tournamentsById[tournamentId]);
   const getGroupForPair = (pair: Pair) => groups.find((group) => (
@@ -593,7 +611,7 @@ export function ScoreboardPage() {
               {mode === 'live' ? 'Live' : mode === 'result' ? (isDraw ? 'Draw' : 'Result') : 'Scheduled'}
             </span>
             {categoryLabel && <span className="truncate text-xs font-bold text-primary-700 dark:text-primary-300">{categoryLabel}</span>}
-            <span className="text-xs font-semibold text-slate-400 dark:text-slate-500">{formatStageName(match.stage)}</span>
+            <span className="text-xs font-semibold text-slate-400 dark:text-slate-500">{getMatchStageLabel(match, tournamentsById[match.tournamentId] ?? tournament)}</span>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             {scheduleLabel && (
@@ -757,11 +775,20 @@ export function ScoreboardPage() {
       {completedPodiums.length > 0 && (
         <section className="mx-auto max-w-7xl px-3 pb-3 pt-1 sm:px-4 sm:pb-5">
           {completedPodiums.length === 1 ? (
-            <WinnerPodium
-              placements={completedPodiums[0].placementSummary.placements}
-              title="Final Podium"
-              subtitle={tournamentDisplayLabel(completedPodiums[0].tournament)}
-            />
+            <div className="space-y-4">
+              <WinnerPodium
+                placements={podiumPlacements(completedPodiums[0])}
+                title={completedPodiums[0].placementSummary.plate ? 'Main Bracket Podium' : 'Final Podium'}
+                subtitle={tournamentDisplayLabel(completedPodiums[0].tournament)}
+              />
+              {platePodium(completedPodiums[0]) && (
+                <WinnerPodium
+                  placements={platePodium(completedPodiums[0])!.placements}
+                  title={`${platePodium(completedPodiums[0])!.label} Podium`}
+                  subtitle={tournamentDisplayLabel(completedPodiums[0].tournament)}
+                />
+              )}
+            </div>
           ) : (
             <div>
               <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
@@ -775,12 +802,21 @@ export function ScoreboardPage() {
               </div>
               <div className="grid gap-4 lg:grid-cols-2">
                 {completedPodiums.map((summary) => (
-                  <WinnerPodium
-                    key={summary.tournament.id}
-                    placements={summary.placementSummary.placements}
-                    subtitle={tournamentDisplayLabel(summary.tournament)}
-                    compact
-                  />
+                  <div key={summary.tournament.id} className="space-y-3">
+                    <WinnerPodium
+                      placements={podiumPlacements(summary)}
+                      subtitle={tournamentDisplayLabel(summary.tournament)}
+                      compact
+                    />
+                    {platePodium(summary) && (
+                      <WinnerPodium
+                        placements={platePodium(summary)!.placements}
+                        title={`${platePodium(summary)!.label} Podium`}
+                        subtitle={tournamentDisplayLabel(summary.tournament)}
+                        compact
+                      />
+                    )}
+                  </div>
                 ))}
               </div>
             </div>
@@ -1031,6 +1067,9 @@ export function ScoreboardPage() {
                                 <td className="min-w-[9rem] px-3 py-2.5">
                                   <div className="truncate font-bold text-slate-900 dark:text-slate-100">{s.teamName}</div>
                                   {s.qualified && <div className="mt-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">Qualified</div>}
+                                  {!s.qualified && plateBadgeByPairId.get(s.pairId) && (
+                                    <div className="mt-0.5 text-[10px] font-bold text-primary-700 dark:text-primary-300">{plateBadgeByPairId.get(s.pairId)?.label}</div>
+                                  )}
                                 </td>
                                 <td className="px-2 py-2.5 text-center font-semibold text-slate-600 dark:text-slate-300">{s.played}</td>
                                 <td className="px-2 py-2.5 text-center font-semibold text-emerald-600 dark:text-emerald-300">{s.wins}</td>

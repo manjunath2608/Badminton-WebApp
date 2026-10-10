@@ -21,17 +21,25 @@ import { VenueSearch } from '../components/VenueSearch';
 import { VenueMap } from '../components/VenueMap';
 import { formatUsesGroups as doesFormatUseGroups, formatUsesGroupQualifiers as doesFormatUseGroupQualifiers, formatUsesKnockoutSettings, getDefaultKnockoutFormatForCourts, normalizeFormatForSetup } from '../utils/tournamentFormats';
 import { getKnockoutMatchIds, hasManualKnockoutResults } from '../utils/knockoutMaintenance';
+import { PlateSettingsFields } from '../components/PlateSettingsFields';
+import { buildKnockoutSettings, canOfferPlate, DEFAULT_PLATE_FORM, plateFormFromKnockout, type PlateFormState } from '../utils/plateSettings';
+import { usePairStore } from '../stores/pairStore';
+import { useGroupStore } from '../stores/groupStore';
+import { getCompetingPairs } from '../utils/tournamentEligibility';
 
 export function TournamentSetupPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { canEditSettings } = usePermissions();
   const tournament = useTournamentStore((s) => id ? s.tournaments[id] : undefined);
+  const allTournaments = useTournamentStore((s) => s.tournaments);
   const updateTournament = useTournamentStore((s) => s.updateTournament);
   const setStatus = useTournamentStore((s) => s.setTournamentStatus);
   const { createCourts, getCourtsByTournament, deleteCourtsByTournament, updateCourtName } = useCourtStore();
   const { getMatchesByTournament, deleteMatchesByIds } = useMatchStore();
   const { addTemplate } = useTemplateStore();
+  const getPairsByTournament = usePairStore((st) => st.getPairsByTournament);
+  const getGroupsByTournament = useGroupStore((st) => st.getGroupsByTournament);
   const addToast = useToastStore((s) => s.addToast);
 
   const [name, setName] = useState('');
@@ -57,6 +65,7 @@ export function TournamentSetupPage() {
   const [knockoutNumSets, setKnockoutNumSets] = useState('1');
   const [knockoutDeuce, setKnockoutDeuce] = useState<DeuceRule>('standard');
   const [knockoutKillGamePts, setKnockoutKillGamePts] = useState('3');
+  const [plateForm, setPlateForm] = useState<PlateFormState>(DEFAULT_PLATE_FORM);
   const [tournamentType, setTournamentType] = useState('');
   const [customType, setCustomType] = useState('');
   const [showSaveTemplate, setShowSaveTemplate] = useState(false);
@@ -105,6 +114,7 @@ export function TournamentSetupPage() {
       setKnockoutNumSets(String(tournament.settings.knockoutSettings?.numberOfSets || 1));
       setKnockoutDeuce(tournament.settings.knockoutSettings?.deuceRule || 'standard');
       setKnockoutKillGamePts(String(tournament.settings.knockoutSettings?.killGamePoints || 3));
+      setPlateForm(plateFormFromKnockout(tournament.settings.knockoutSettings));
       // Tournament type
       const tt = tournament.tournamentType || '';
       const isBuiltIn = TOURNAMENT_TYPES.some(t => t.value === tt);
@@ -175,6 +185,29 @@ export function TournamentSetupPage() {
   };
   const setupCourtCount = Math.max(1, parseInt(courts) || 1);
   const setupCourtNames = buildCourtNames(setupCourtCount);
+  const categoryTeamCounts: Record<string, number> = {};
+  Object.values(allTournaments).forEach((child) => {
+    if (child.parentTournamentId === id && child.categoryId) {
+      categoryTeamCounts[child.categoryId] = getCompetingPairs(getPairsByTournament(child.id)).length;
+    }
+  });
+  const setupCompetingTeamCount = getCompetingPairs(getPairsByTournament(id)).length;
+  const setupGroups = getGroupsByTournament(id);
+  const setupGroupSizes = setupGroups.length > 0 ? setupGroups.map((g) => g.pairIds.length) : undefined;
+  const advancingPerGroup = formatUsesGroupQualifiers ? parseInt(pairsAdvancing) || 1 : 1;
+  const plateOffered = canOfferPlate(format, knockoutFormat);
+  const buildFinalsScoring = () => ({
+    pointsPerSet: parseInt(knockoutPts) || parseInt(pts) || 21,
+    numberOfSets: parseInt(knockoutNumSets) || 1,
+    deuceRule: knockoutDeuce,
+    ...(showKnockoutKillGame ? { killGamePoints: parseInt(knockoutKillGamePts) || 3 } : {}),
+  });
+  const groupScoringForPlate = () => ({
+    pointsPerSet: parseInt(pts) || 21,
+    numberOfSets: parseInt(numSets) || 3,
+    deuceRule: deuce,
+    ...(showKillGame ? { killGamePoints: parseInt(killGamePts) || 3 } : {}),
+  });
   const categoryDefaultSettings: TournamentSettings = {
     pointsPerSet: parseInt(pts) || 21,
     numberOfSets: parseInt(numSets) || 3,
@@ -185,13 +218,18 @@ export function TournamentSetupPage() {
     numberOfGroups: formatUsesGroups ? parseInt(numGroups) || 0 : 0,
     ...(showKillGame ? { killGamePoints: parseInt(killGamePts) || 3 } : {}),
     knockoutFormat: showKnockoutSettings ? knockoutFormat : 'bracket',
-    ...(showKnockoutSettings ? {
-      knockoutSettings: {
-        pointsPerSet: parseInt(knockoutPts) || parseInt(pts) || 21,
-        numberOfSets: parseInt(knockoutNumSets) || 1,
-        deuceRule: knockoutDeuce,
-        ...(showKnockoutKillGame ? { killGamePoints: parseInt(knockoutKillGamePts) || 3 } : {}),
-      },
+    ...(buildKnockoutSettings(
+      showKnockoutSettings ? buildFinalsScoring() : undefined,
+      plateOffered ? plateForm : undefined,
+      groupScoringForPlate(),
+      advancingPerGroup
+    ) ? {
+      knockoutSettings: buildKnockoutSettings(
+        showKnockoutSettings ? buildFinalsScoring() : undefined,
+        plateOffered ? plateForm : undefined,
+        groupScoringForPlate(),
+        advancingPerGroup
+      ),
     } : {}),
   };
   const categoryCourtNamesPreview = (category: CategoryConfig) => {
@@ -244,12 +282,6 @@ export function TournamentSetupPage() {
     }
 
     const killGamePoints = showKillGame ? parseInt(killGamePts) || 3 : undefined;
-    const knockoutSettings = showKnockoutSettings ? {
-      pointsPerSet: parseInt(knockoutPts) || parseInt(pts) || 21,
-      numberOfSets: parseInt(knockoutNumSets) || 1,
-      deuceRule: knockoutDeuce,
-      ...(showKnockoutKillGame ? { killGamePoints: parseInt(knockoutKillGamePts) || 3 } : {}),
-    } : undefined;
     const courtCount = Math.max(1, parseInt(courts) || 1);
     const targetCourtNames = buildCourtNames(courtCount);
     const resolvedKnockoutFormat = eventMode === 'shuttle_smashers'
@@ -268,6 +300,14 @@ export function TournamentSetupPage() {
     const knockoutMatchIds = getKnockoutMatchIds(existingMatches);
     const oldKnockoutFormat = tournament.settings.knockoutFormat || 'bracket';
     const nextKnockoutFormat = showKnockoutSettings ? resolvedKnockoutFormat : 'bracket';
+    // knockoutSettings is also the home of the Plate switches, so it is persisted even when the
+    // format has no separate Finals-scoring card (scoring then mirrors the group rules).
+    const knockoutSettings = buildKnockoutSettings(
+      showKnockoutSettings ? buildFinalsScoring() : undefined,
+      canOfferPlate(format, nextKnockoutFormat) ? plateForm : undefined,
+      groupScoringForPlate(),
+      advancingPerGroup
+    );
     const knockoutFormatChanged = oldKnockoutFormat !== nextKnockoutFormat;
     const shouldResetUnscoredKnockout = knockoutFormatChanged && knockoutMatchIds.length > 0;
 
@@ -307,7 +347,7 @@ export function TournamentSetupPage() {
         knockoutSettings,
       } });
     if (shouldResetUnscoredKnockout) {
-      updateTournament(id, { knockoutBracket: undefined });
+      updateTournament(id, { knockoutBracket: undefined, plateBracket: undefined });
       addToast({ type: 'warning', message: 'Unscored knockout matches were reset for the new format.' });
     }
     const ex = existingCourts;
@@ -343,12 +383,12 @@ export function TournamentSetupPage() {
   const handleSaveTemplate = () => {
     if (!templateName.trim()) return;
     const killGamePoints = showKillGame ? parseInt(killGamePts) || 3 : undefined;
-    const knockoutSettings = showKnockoutSettings ? {
-      pointsPerSet: parseInt(knockoutPts) || parseInt(pts) || 21,
-      numberOfSets: parseInt(knockoutNumSets) || 1,
-      deuceRule: knockoutDeuce,
-      ...(showKnockoutKillGame ? { killGamePoints: parseInt(knockoutKillGamePts) || 3 } : {}),
-    } : undefined;
+    const knockoutSettings = buildKnockoutSettings(
+      showKnockoutSettings ? buildFinalsScoring() : undefined,
+      canOfferPlate(format, knockoutFormat) ? plateForm : undefined,
+      groupScoringForPlate(),
+      advancingPerGroup
+    );
     addTemplate({
       id: `custom-${Date.now()}`,
       name: templateName.trim(),
@@ -689,6 +729,7 @@ export function TournamentSetupPage() {
               defaultSettings={categoryDefaultSettings}
               defaultCourtCount={setupCourtCount}
               defaultCourtNames={setupCourtNames}
+              teamCounts={categoryTeamCounts}
             />
           </div>
         </Card>
@@ -845,6 +886,21 @@ export function TournamentSetupPage() {
                     )}
                   </div>
                 </div>
+
+                {plateOffered && (
+                  <PlateSettingsFields
+                    value={plateForm}
+                    onChange={setPlateForm}
+                    advancingPerGroup={advancingPerGroup}
+                    wildcardAdvancers={tournament.settings.wildcardAdvancers || 0}
+                    teamCount={setupCompetingTeamCount}
+                    groupCount={parseInt(numGroups) || 0}
+                    groupSizes={setupGroupSizes}
+                  />
+                )}
+                {plateOffered && plateForm.enabled && (tournament.knockoutBracket?.slots?.length ?? 0) > 0 && (
+                  <p className="mt-2 text-xs text-amber-800">The knockout bracket already exists. Plate changes apply the next time it is generated (use Reset Finals on the Knockout page).</p>
+                )}
               </div>
             </Card>
           )}

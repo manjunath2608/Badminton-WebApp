@@ -10,6 +10,14 @@ import { useGroupStore } from '../stores/groupStore';
 import { useCourtStore } from '../stores/courtStore';
 import { useScoreHistoryStore } from '../stores/scoreHistoryStore';
 import { useAnnouncementStore } from '../stores/announcementStore';
+import { useRegistrationRequestStore } from '../stores/registrationRequestStore';
+import { useSeekingPartnersStore } from '../stores/seekingPartnersStore';
+import {
+  preserveUnknownSeekingPartners,
+  sanitizePublicSeekingPartners,
+  seekingPartnersForSnapshots,
+  withoutSeekingPartners,
+} from '../utils/seekingPartners';
 import {
   buildPublicTournamentSnapshotUpdates,
   type PublicTournamentSnapshot,
@@ -137,7 +145,7 @@ function firebaseObjToArray(obj: unknown): unknown[] {
  * - Converts score.sets from Firebase object to array
  * - Ensures all expected fields exist with defaults
  */
-function sanitizeMatch(match: unknown): unknown {
+export function sanitizeMatch(match: unknown): unknown {
   if (!isRecord(match)) return match;
 
   const sanitized: Record<string, unknown> = { ...match };
@@ -199,22 +207,25 @@ function sanitizeGroup(group: unknown): unknown {
 
 /**
  * Sanitize tournament data from Firebase.
- * - Converts knockoutBracket.slots from Firebase object to array
+ * - Converts knockoutBracket.slots and plateBracket.slots from Firebase object to array
  */
-function sanitizeTournament(tournament: unknown): unknown {
+export function sanitizeTournament(tournament: unknown): unknown {
   if (!isRecord(tournament)) return tournament;
 
   const sanitized: Record<string, unknown> = { ...tournament };
 
-  if (isRecord(sanitized.knockoutBracket)) {
-    const knockoutBracket: Record<string, unknown> = { ...sanitized.knockoutBracket };
-    if (knockoutBracket.slots && !Array.isArray(knockoutBracket.slots)) {
-      knockoutBracket.slots = firebaseObjToArray(knockoutBracket.slots);
+  // knockoutBracket (main) and plateBracket (consolation): Firebase turns slots[] into an object.
+  for (const key of ['knockoutBracket', 'plateBracket'] as const) {
+    const rawBracket = sanitized[key];
+    if (!isRecord(rawBracket)) continue;
+    const bracket: Record<string, unknown> = { ...rawBracket };
+    if (bracket.slots && !Array.isArray(bracket.slots)) {
+      bracket.slots = firebaseObjToArray(bracket.slots);
     }
-    if (!Array.isArray(knockoutBracket.slots)) {
-      knockoutBracket.slots = [];
+    if (!Array.isArray(bracket.slots)) {
+      bracket.slots = [];
     }
-    sanitized.knockoutBracket = knockoutBracket;
+    sanitized[key] = bracket;
   }
 
   // v7.0.0 Tourny Style: Firebase converts arrays to objects; restore them
@@ -250,6 +261,7 @@ function resetSyncedStores() {
   useCourtStore.setState({ courts: {} });
   useScoreHistoryStore.setState({ events: {} });
   useAnnouncementStore.setState({ announcements: {} });
+  useSeekingPartnersStore.getState().reset();
 }
 
 function applyPublicTournamentSnapshot(data: unknown) {
@@ -274,6 +286,8 @@ function applyPublicTournamentSnapshot(data: unknown) {
     announcements: sanitizeRecord(snapshot.announcements) as ReturnType<typeof useAnnouncementStore.getState>['announcements'],
   });
   useScoreHistoryStore.setState({ events: {} });
+  // Rebuilt item by item: only id, category, first name and a contact-free note survive.
+  useSeekingPartnersStore.getState().setPartners(sanitizePublicSeekingPartners(snapshot.seekingPartners));
 }
 
 export function useFirebaseSync({
@@ -898,6 +912,15 @@ export function useFirebaseSync({
         groups: useGroupStore.getState().groups,
         courts: useCourtStore.getState().courts,
         announcements: useAnnouncementStore.getState().announcements,
+        // Only snapshots whose requests this client has fully loaded get a list; the others
+        // keep whatever is published (see preserveUnknownSeekingPartners).
+        seekingPartners: seekingPartnersForSnapshots(
+          tournamentIds,
+          useTournamentStore.getState().tournaments,
+          useRegistrationRequestStore.getState().requests,
+          useRegistrationRequestStore.getState().loadedTournamentIds,
+          Date.now()
+        ),
       });
 
       const updates: Record<string, unknown> = {};
@@ -906,7 +929,17 @@ export function useFirebaseSync({
       });
 
       if (Object.keys(updates).length === 0) return Promise.resolve();
-      return update(ref(database), stripUndefined(updates) as Record<string, unknown>);
+      const outgoing = preserveUnknownSeekingPartners(updates);
+      return update(ref(database), stripUndefined(outgoing) as Record<string, unknown>).catch((err) => {
+        // Database rules that predate `seekingPartners` reject the whole atomic update. Retry
+        // once without the list so scores and teams keep publishing until the rules are deployed.
+        const stripped = withoutSeekingPartners(outgoing);
+        const code = String((err as { code?: unknown })?.code ?? '').toLowerCase();
+        const message = String((err as { message?: unknown })?.message ?? '').toLowerCase();
+        const denied = code.includes('permission') || message.includes('permission');
+        if (!denied || JSON.stringify(stripped) === JSON.stringify(outgoing)) throw err;
+        return update(ref(database), stripUndefined(stripped) as Record<string, unknown>);
+      });
     }
 
     return () => {

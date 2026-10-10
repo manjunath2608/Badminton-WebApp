@@ -19,6 +19,8 @@ import {
 import { CategoryConfig, DeuceRule, FORMAT_META, KnockoutFormat, SELECTABLE_TOURNAMENT_FORMATS, SkillTier, TournamentFormat, TournamentSettings } from '../types';
 import { CATEGORY_QUICK_ADD, formatSkillTier, makeCategoryId } from '../types/category';
 import { formatUsesGroupQualifiers, formatUsesGroups, formatUsesKnockoutSettings } from '../utils/tournamentFormats';
+import { PlateSettingsFields } from './PlateSettingsFields';
+import { canOfferPlate, plateFieldsFromForm, plateFormFromKnockout, type PlateFormState } from '../utils/plateSettings';
 
 interface Props {
   categories: CategoryConfig[];
@@ -28,6 +30,8 @@ interface Props {
   defaultCourtCount?: number;
   defaultCourtNames?: string[];
   mode?: 'create' | 'settings';
+  /** Registered team count per category id, used for the Plate preview. */
+  teamCounts?: Record<string, number>;
 }
 
 type TierOption = {
@@ -146,6 +150,10 @@ function cloneSettings(settings: TournamentSettings): TournamentSettings {
   };
 }
 
+function pickPlate<T>(own: T | undefined, fallback: T | undefined): T | undefined {
+  return own !== undefined ? own : fallback;
+}
+
 function resolveCategorySettings(category: CategoryConfig, fallback: TournamentSettings): TournamentSettings {
   const rules = category.settings || {};
   const knockout = rules.knockoutSettings || fallback.knockoutSettings;
@@ -158,6 +166,15 @@ function resolveCategorySettings(category: CategoryConfig, fallback: TournamentS
       deuceRule: knockout.deuceRule || fallback.knockoutSettings?.deuceRule || 'standard',
       ...(knockout.deuceCap || fallback.knockoutSettings?.deuceCap ? { deuceCap: knockout.deuceCap || fallback.knockoutSettings?.deuceCap } : {}),
       ...(knockout.killGamePoints || fallback.knockoutSettings?.killGamePoints ? { killGamePoints: knockout.killGamePoints || fallback.knockoutSettings?.killGamePoints } : {}),
+      // Plate fields: the category's own value wins, the event default is the fallback (mirrors tournamentStore.categorySettings).
+      ...(pickPlate(knockout.plateEnabled, fallback.knockoutSettings?.plateEnabled) !== undefined
+        ? { plateEnabled: pickPlate(knockout.plateEnabled, fallback.knockoutSettings?.plateEnabled) } : {}),
+      ...((knockout.plateLabel || fallback.knockoutSettings?.plateLabel)
+        ? { plateLabel: knockout.plateLabel || fallback.knockoutSettings?.plateLabel } : {}),
+      ...(pickPlate(knockout.plateMaxRank, fallback.knockoutSettings?.plateMaxRank) !== undefined
+        ? { plateMaxRank: pickPlate(knockout.plateMaxRank, fallback.knockoutSettings?.plateMaxRank) } : {}),
+      ...(pickPlate(knockout.plateThirdPlacePlayoff, fallback.knockoutSettings?.plateThirdPlacePlayoff) !== undefined
+        ? { plateThirdPlacePlayoff: pickPlate(knockout.plateThirdPlacePlayoff, fallback.knockoutSettings?.plateThirdPlacePlayoff) } : {}),
     } : undefined,
   };
 }
@@ -200,6 +217,7 @@ export function CategoryEditor({
   defaultCourtCount = 2,
   defaultCourtNames = [],
   mode = 'settings',
+  teamCounts,
 }: Props) {
   const [newName, setNewName] = useState('');
   const [newTier, setNewTier] = useState<SkillTier | ''>('');
@@ -314,6 +332,33 @@ export function CategoryEditor({
       settings: {
         ...settings,
         knockoutSettings: { ...currentKnockout, ...patch },
+      },
+    };
+  }));
+  /** Plate form -> knockoutSettings, writing explicit false/true so a category can override the event default. */
+  const handlePlateChange = (id: string, form: PlateFormState) => onChange(categories.map(category => {
+    if (category.id !== id) return category;
+    const settings = resolveCategorySettings(category, fallbackSettings);
+    const advancing = Math.max(1, settings.pairsAdvancingPerGroup || 1);
+    const base = settings.knockoutSettings || {
+      pointsPerSet: settings.pointsPerSet,
+      numberOfSets: settings.numberOfSets,
+      deuceRule: settings.deuceRule,
+    };
+    const {
+      plateEnabled: _enabled, plateLabel: _label, plateMaxRank: _maxRank, plateThirdPlacePlayoff: _third,
+      ...scoring
+    } = base;
+    void _enabled; void _label; void _maxRank; void _third;
+    const fields = plateFieldsFromForm(form, advancing);
+    return {
+      ...category,
+      settings: {
+        ...settings,
+        knockoutSettings: {
+          ...scoring,
+          ...(form.enabled ? fields : { plateEnabled: false }),
+        },
       },
     };
   }));
@@ -1058,6 +1103,18 @@ export function CategoryEditor({
                             </label>
                           )}
                         </div>
+                        {canOfferPlate(categoryFormat, categorySettings.knockoutFormat) && (
+                          <PlateSettingsFields
+                            compact
+                            idPrefix={`plate-${cat.id}`}
+                            value={plateFormFromKnockout(categorySettings.knockoutSettings)}
+                            onChange={(form) => handlePlateChange(cat.id, form)}
+                            advancingPerGroup={Math.max(1, categorySettings.pairsAdvancingPerGroup || 1)}
+                            wildcardAdvancers={categorySettings.wildcardAdvancers || 0}
+                            teamCount={teamCounts?.[cat.id]}
+                            groupCount={categorySettings.numberOfGroups || 0}
+                          />
+                        )}
                       </div>
                     )}
                   </div>

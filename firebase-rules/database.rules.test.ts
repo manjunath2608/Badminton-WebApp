@@ -422,6 +422,17 @@ describe('Realtime Database tournament data rules', () => {
     await assertSucceeds(update(ref(dbAs('editor'), 'matches/m1'), { pair1Id: 'p9' }));
   });
 
+  it('accepts plate-bracket matches (new `bracket` field) and lets scorekeepers fill empty plate slots', async () => {
+    const plateMatch = {
+      id: 'pm1', tournamentId: 't1', pair1Id: '', pair2Id: '', status: 'scheduled', stage: 'final',
+      bracket: 'plate', round: 1, createdAt: '2026-05-01T00:00:00.000Z',
+    };
+    await assertSucceeds(set(ref(dbAs('editor'), 'matches/pm1'), plateMatch));
+    await assertSucceeds(update(ref(dbAs('scorekeeper'), 'matches/pm1'), { pair1Id: 'p1' }));
+    await assertFails(update(ref(dbAs('scorekeeper'), 'matches/pm1'), { pair1Id: 'p9' }));
+    await assertSucceeds(update(ref(dbAs('scorekeeper'), 'matches/pm1'), { status: 'in_progress' }));
+  });
+
   it('makes scoreHistory create-only for scorekeepers', async () => {
     const event = (id: string, description: string) => ({
       id, matchId: 'm1', tournamentId: 't1', timestamp: '2026-05-01T00:30:00.000Z', type: 'score_update',
@@ -626,6 +637,127 @@ describe('Realtime Database tournament data rules', () => {
       resolvedBy: 'tournamentViewer',
       updatedAt: '2026-05-01T00:21:00.000Z',
     }));
+  });
+
+  it('lets unauthenticated visitors create pending solo registrations ("looking for a partner") and nothing else', async () => {
+    const db = publicDb();
+    const solo = {
+      tournamentId: 't1',
+      type: 'solo_registration',
+      status: 'pending',
+      teamName: 'Alice Andersson',
+      player1: { name: 'Alice Andersson', phone: '+46701234567', email: 'alice@example.com' },
+      requester: { name: 'Alice Andersson', phone: '+46701234567', email: 'alice@example.com' },
+      paymentStatus: 'unpaid',
+      publicConsent: true,
+      publicNote: 'intermediate, evenings',
+      createdAt: '2026-05-01T00:10:00.000Z',
+      updatedAt: '2026-05-01T00:10:00.000Z',
+    };
+    const path = (id: string) => ref(db, `registrationRequests/t1/${id}`);
+    await assertSucceeds(set(path('solo-1'), { ...solo, id: 'solo-1' }));
+    const { publicNote: _note, ...withoutNote } = solo;
+    void _note;
+    await assertSucceeds(set(path('solo-2'), { ...withoutNote, id: 'solo-2', publicConsent: false }));
+    // Only pending, never pre-resolved or pre-paired, never an organizer-only category override.
+    await assertFails(set(path('solo-bad-status'), { ...solo, id: 'solo-bad-status', status: 'approved' }));
+    await assertFails(set(path('solo-bad-paired'), { ...solo, id: 'solo-bad-paired', pairedPairId: 'p1' }));
+    await assertFails(set(path('solo-bad-category'), { ...solo, id: 'solo-bad-category', categoryId: 't2' }));
+    // Consent is a required boolean; the note is capped; no second player; payment stays an enum.
+    const { publicConsent: _consent, ...withoutConsent } = solo;
+    void _consent;
+    await assertFails(set(path('solo-no-consent'), { ...withoutConsent, id: 'solo-no-consent' }));
+    await assertFails(set(path('solo-consent-string'), { ...solo, id: 'solo-consent-string', publicConsent: 'yes' }));
+    await assertFails(set(path('solo-long-note'), { ...solo, id: 'solo-long-note', publicNote: 'x'.repeat(121) }));
+    await assertSucceeds(set(path('solo-max-note'), { ...solo, id: 'solo-max-note', publicNote: 'x'.repeat(120) }));
+    await assertFails(set(path('solo-player2'), { ...solo, id: 'solo-player2', player2: { name: 'Bob' } }));
+    const { player1: _player1, ...withoutPlayer1 } = solo;
+    void _player1;
+    await assertFails(set(path('solo-no-player1'), { ...withoutPlayer1, id: 'solo-no-player1' }));
+    await assertFails(set(path('solo-bad-payment'), { ...solo, id: 'solo-bad-payment', paymentStatus: 'maybe' }));
+    await assertFails(set(path('solo-no-contact'), { ...solo, id: 'solo-no-contact', requester: { name: 'Alice' } }));
+    await assertFails(set(path('solo-target'), { ...solo, id: 'solo-target', targetSoloId: 'solo-1' }));
+    await assertFails(set(path('solo-extra'), { ...solo, id: 'solo-extra', surname: 'Andersson' }));
+    // Visitors cannot read requests back.
+    await assertFails(get(ref(db, 'registrationRequests/t1/solo-1')));
+  });
+
+  it('lets unauthenticated visitors send partner_interest requests aimed at a listed player', async () => {
+    const db = publicDb();
+    const interest = {
+      tournamentId: 't1',
+      type: 'partner_interest',
+      status: 'pending',
+      teamName: 'Bob Berg',
+      targetSoloId: 'solo-1',
+      requester: { name: 'Bob Berg', phone: '+46729876543', email: 'bob@example.com' },
+      paymentStatus: 'paid',
+      createdAt: '2026-05-01T00:12:00.000Z',
+      updatedAt: '2026-05-01T00:12:00.000Z',
+    };
+    const path = (id: string) => ref(db, `registrationRequests/t1/${id}`);
+    await assertSucceeds(set(path('interest-1'), { ...interest, id: 'interest-1' }));
+    const { targetSoloId: _target, ...withoutTarget } = interest;
+    void _target;
+    await assertFails(set(path('interest-no-target'), { ...withoutTarget, id: 'interest-no-target' }));
+    await assertFails(set(path('interest-number-target'), { ...interest, id: 'interest-number-target', targetSoloId: 7 }));
+    await assertFails(set(path('interest-empty-target'), { ...interest, id: 'interest-empty-target', targetSoloId: '' }));
+    await assertFails(set(path('interest-player1'), { ...interest, id: 'interest-player1', player1: { name: 'Bob' } }));
+    await assertFails(set(path('interest-consent'), { ...interest, id: 'interest-consent', publicConsent: true }));
+    await assertFails(set(path('interest-approved'), { ...interest, id: 'interest-approved', status: 'approved' }));
+    await assertFails(set(path('interest-paired'), { ...interest, id: 'interest-paired', pairedPairId: 'p1' }));
+    await assertFails(set(path('interest-no-contact'), { ...interest, id: 'interest-no-contact', requester: { name: 'Bob' } }));
+  });
+
+  it('lets staff list, pair, move and remove solo players but keeps team name and type immutable', async () => {
+    await assertSucceeds(set(ref(publicDb(), 'registrationRequests/t1/solo-1'), {
+      id: 'solo-1',
+      tournamentId: 't1',
+      type: 'solo_registration',
+      status: 'pending',
+      teamName: 'Alice Andersson',
+      player1: { name: 'Alice Andersson', phone: '+46701234567', email: 'alice@example.com' },
+      requester: { name: 'Alice Andersson', phone: '+46701234567', email: 'alice@example.com' },
+      publicConsent: true,
+      createdAt: '2026-05-01T00:10:00.000Z',
+      updatedAt: '2026-05-01T00:10:00.000Z',
+    }));
+    const editor = ref(dbAs('tournamentEditor'), 'registrationRequests/t1/solo-1');
+    // Accepted onto the waiting list.
+    await assertSucceeds(update(editor, { status: 'approved', resolvedAt: '2026-05-01T00:20:00.000Z', resolvedBy: 'tournamentEditor', updatedAt: '2026-05-01T00:20:00.000Z' }));
+    // Moved to another category (the request keeps its path) and paired.
+    await assertSucceeds(update(editor, { categoryId: 't2', updatedAt: '2026-05-01T00:21:00.000Z' }));
+    await assertSucceeds(update(editor, { pairedPairId: 'solo-a_b', updatedAt: '2026-05-01T00:22:00.000Z' }));
+    await assertFails(update(editor, { pairedPairId: 7 }));
+    await assertFails(update(editor, { teamName: 'Someone Else' }));
+    await assertFails(update(editor, { type: 'team_registration' }));
+    await assertFails(update(editor, { tournamentId: 't2' }));
+    await assertFails(update(editor, { publicNote: 'x'.repeat(121) }));
+    // Removal from the waiting list.
+    await assertSucceeds(update(editor, { status: 'rejected', rejectionReason: 'Withdrew', updatedAt: '2026-05-01T00:23:00.000Z' }));
+    await assertFails(update(ref(dbAs('tournamentViewer'), 'registrationRequests/t1/solo-1'), { status: 'approved' }));
+    await assertFails(update(ref(publicDb(), 'registrationRequests/t1/solo-1'), { status: 'approved' }));
+    await assertFails(get(ref(publicDb(), 'registrationRequests/t1/solo-1')));
+  });
+
+  it('lets staff publish a sanitised seekingPartners list and keeps contact details out of it', async () => {
+    const editorList = (path: string) => ref(dbAs('tournamentEditor'), `publicTournaments/t1/seekingPartners${path}`);
+    await assertSucceeds(set(editorList('/solo-1'), { id: 'solo-1', categoryId: 't1', firstName: 'Alice', note: 'intermediate, evenings' }));
+    await assertSucceeds(set(editorList('/solo-2'), { id: 'solo-2', categoryId: 't1', firstName: 'Bob' }));
+    // Anyone can read it (it is public by design) ...
+    await assertSucceeds(get(ref(publicDb(), 'publicTournaments/t1/seekingPartners')));
+    // ... but nobody unauthenticated or without a staff role can write it.
+    await assertFails(set(ref(publicDb(), 'publicTournaments/t1/seekingPartners/solo-3'), { id: 'solo-3', categoryId: 't1', firstName: 'Eve' }));
+    await assertFails(set(ref(dbAs('viewer'), 'publicTournaments/t1/seekingPartners/solo-3'), { id: 'solo-3', categoryId: 't1', firstName: 'Eve' }));
+    // Whitelist: no phone, email, surname or payment fields; id must match its key.
+    await assertFails(set(editorList('/solo-4'), { id: 'solo-4', categoryId: 't1', firstName: 'Dan', phone: '+46701234567' }));
+    await assertFails(set(editorList('/solo-5'), { id: 'solo-5', categoryId: 't1', firstName: 'Dan', email: 'dan@example.com' }));
+    await assertFails(set(editorList('/solo-6'), { id: 'solo-6', categoryId: 't1', firstName: 'Dan', paymentStatus: 'paid' }));
+    await assertFails(set(editorList('/solo-7'), { id: 'other', categoryId: 't1', firstName: 'Dan' }));
+    await assertFails(set(editorList('/solo-8'), { id: 'solo-8', categoryId: 't1' }));
+    await assertFails(set(editorList('/solo-9'), { id: 'solo-9', categoryId: 't1', firstName: 'Dan', note: 'x'.repeat(121) }));
+    // Pairing removes the entry.
+    await assertSucceeds(set(editorList('/solo-1'), null));
   });
 
   it('lets scorekeepers publish sanitized public snapshots for live scoreboards', async () => {

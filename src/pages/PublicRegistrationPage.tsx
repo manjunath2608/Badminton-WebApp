@@ -1,19 +1,23 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
-  AlertCircle, Banknote, CalendarDays, CheckCircle2, ClipboardCheck, Clock3, Lock, MapPin, Mail, MessageCircle,
+  AlertCircle, Banknote, CheckCircle2, ClipboardCheck, Clock3, Lock, Mail, MessageCircle,
   RotateCcw, Search, Send, ShieldCheck, Trophy, User, UserPlus, Users,
 } from 'lucide-react';
 import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
 import { EmptyState } from '../components/common/EmptyState';
 import { RegistrationBanner } from '../components/RegistrationBanner';
+import { EventBriefingPanel, EventWelcome } from '../components/EventBriefingPanel';
+import { BRIEFING_SECTION_IDS, scrollToSection } from '../utils/briefingNav';
 import { SegmentedChoice, SelectField, TextField } from '../components/PublicRegistrationFields';
 import { useRegistrationWindow } from '../hooks/useRegistrationWindow';
 import { registrationRejectionMessage } from '../utils/registrationWindow';
 import { getOpenRegistrationCategories, getRegistrationCategories, tournamentCategoryLabel } from '../utils/registrationCategories';
 import { usePairStore } from '../stores/pairStore';
 import { useRegistrationRequestStore } from '../stores/registrationRequestStore';
+import { useSeekingPartnersStore } from '../stores/seekingPartnersStore';
+import { SeekingPartnersSection, SoloRegistrationForm } from '../components/SeekingPartnersPublic';
 import { useTournamentStore } from '../stores/tournamentStore';
 import type { Pair, PaymentStatus } from '../types';
 import { formatSwedishMobile, formatSwedishPhoneInput, normalizeSwedishMobile } from '../utils/swedishPhone';
@@ -21,6 +25,7 @@ import { normalizeEmail } from '../utils/email';
 import { DUPLICATE_CONTACT_MESSAGE, requestIsTeamRegistration, sharedContact, teamRequestContacts } from '../utils/registrationContacts';
 import { cleanPlayerName, validateTeamFields, type TeamFieldKey } from '../utils/registrationForm';
 import { getActivePairsForTournament, normalizePlayerName } from '../utils/pairs';
+import { buildEventBriefing, resolveCategoryFee, formatSek, feePerPerson } from '../utils/eventBriefing';
 
 type PortalMode = 'register' | 'check_in';
 
@@ -76,6 +81,9 @@ export function PublicRegistrationPage() {
   );
 
   const [mode, setMode] = useState<PortalMode>('register');
+  // "I don't have a partner yet": the solo form replaces the two-player form.
+  const [hasPartner, setHasPartner] = useState<'yes' | 'no'>('yes');
+  const seekingPartnersRecord = useSeekingPartnersStore((s) => s.partners);
   const [registerCategoryId, setRegisterCategoryId] = useState('');
   const [checkInCategoryId, setCheckInCategoryId] = useState('');
   // A single open category (or a link to one category) is pre-selected.
@@ -98,6 +106,14 @@ export function PublicRegistrationPage() {
     () => allCategories.reduce((sum, category) => sum + getActivePairsForTournament(pairsRecord, category.id).length, 0),
     [allCategories, pairsRecord]
   );
+
+  const briefing = useMemo(() => {
+    if (!rootTournament) return null;
+    const teamCounts = Object.fromEntries(
+      allCategories.map((category) => [category.id, getActivePairsForTournament(pairsRecord, category.id).length])
+    );
+    return buildEventBriefing(rootTournament, allCategories, now, teamCounts);
+  }, [rootTournament, allCategories, pairsRecord, now]);
 
   const [player1, setPlayer1] = useState<PlayerDraft>(EMPTY_PLAYER);
   const [player2, setPlayer2] = useState<PlayerDraft>(EMPTY_PLAYER);
@@ -142,9 +158,22 @@ export function PublicRegistrationPage() {
     }
     return errors;
   }, [teamFields, player1.name, player2.name, pairs]);
+  const registerFee = rootTournament
+    ? resolveCategoryFee(rootTournament, registerTarget?.id || '').fee
+    : 0;
+  // Public "looking for a partner" list: first name + category + note, only for categories that
+  // are still open (the list disappears when the registration window closes).
+  const visibleSeekingPartners = useMemo(() => {
+    const openIds = new Set(openCategories.map((category) => category.id));
+    return Object.values(seekingPartnersRecord).filter((partner) => openIds.has(partner.categoryId));
+  }, [seekingPartnersRecord, openCategories]);
+  const categoryLabelsById = useMemo(
+    () => Object.fromEntries(allCategories.map((category) => [category.id, tournamentCategoryLabel(category)])),
+    [allCategories]
+  );
   const categoryError = !registerTarget ? 'Please choose a category' : undefined;
 
-  if (!rootTournament || allCategories.length === 0 || !bannerTarget) {
+  if (!rootTournament || !briefing || allCategories.length === 0 || !bannerTarget) {
     return (
       <div className="min-h-screen bg-slate-50 px-4 py-10">
         <div className="mx-auto max-w-3xl">
@@ -312,6 +341,58 @@ export function PublicRegistrationPage() {
     ...openCategories.map((category) => ({ value: category.id, label: tournamentCategoryLabel(category) })),
   ];
 
+  const partnerChoice = (
+    <SegmentedChoice<'yes' | 'no'>
+      legend="Do you have a partner?"
+      name="hasPartner"
+      value={hasPartner}
+      onChange={(value) => { setHasPartner(value); setMessage(null); }}
+      options={[{ value: 'yes', label: 'Yes, I have a partner' }, { value: 'no', label: "I don't have a partner yet" }]}
+    />
+  );
+
+  const categoryField = openCategories.length === 1 ? (
+    <div>
+      <p className="text-sm font-semibold text-slate-800">Category</p>
+      <p
+        id="reg-category"
+        tabIndex={-1}
+        className="mt-1.5 flex min-h-12 items-center gap-2 rounded-lg border border-primary-200 bg-primary-50 px-3.5 text-base font-semibold text-primary-900"
+      >
+        <Users size={18} aria-hidden="true" /> {tournamentCategoryLabel(openCategories[0])}
+      </p>
+    </div>
+  ) : (
+    <SelectField
+      id="reg-category"
+      label="Category"
+      required
+      value={registerTarget?.id || ''}
+      onChange={(value) => { setRegisterCategoryId(value); setMessage(null); }}
+      options={categoryOptions}
+      error={submitAttempted ? categoryError : undefined}
+      hint="Only categories that are open for registration are listed."
+    />
+  );
+
+  const registrationIntro = (title: string, text: string) => (
+    <section className={`${SURFACE} space-y-4 p-4 sm:p-5`}>
+      <div>
+        <h2 className="text-lg font-bold text-slate-950">{title}</h2>
+        <p className="mt-1 text-sm text-slate-600">{text}</p>
+      </div>
+      <div>{categoryField}</div>
+      {partnerChoice}
+    </section>
+  );
+
+  const scrollToSoloForm = () => {
+    setMode('register');
+    setHasPartner('no');
+    setConfirmation(null);
+    requestAnimationFrame(() => scrollToSection(BRIEFING_SECTION_IDS.form));
+  };
+
   const renderPartner = (index: 1 | 2) => {
     const draft = index === 1 ? player1 : player2;
     const setDraft = index === 1 ? setPlayer1 : setPlayer2;
@@ -476,11 +557,7 @@ export function PublicRegistrationPage() {
                 <Badge variant="info">Public portal</Badge>
                 <Badge variant={registrationOpen ? 'success' : 'warning'}>{statusLabel}</Badge>
               </div>
-              <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{rootTournament.name}</h1>
-              <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600">
-                <span className="inline-flex items-center gap-1.5"><CalendarDays size={15} aria-hidden="true" /> {rootTournament.date}</span>
-                <span className="inline-flex items-center gap-1.5"><MapPin size={15} aria-hidden="true" /> {rootTournament.venue}</span>
-              </p>
+              <EventWelcome briefing={briefing} />
             </div>
             <div className="flex shrink-0 items-center gap-2 self-start rounded-lg bg-primary-50 px-3 py-2 text-sm font-semibold text-primary-900">
               <Trophy size={18} aria-hidden="true" />
@@ -490,6 +567,39 @@ export function PublicRegistrationPage() {
         </header>
 
         <RegistrationBanner tournament={bannerTarget} variant="compact" />
+
+        <nav aria-label="Page sections" className="sticky top-0 z-20 -mx-4 flex items-center gap-2 border-b border-slate-200 bg-slate-50/95 px-4 py-2 backdrop-blur sm:mx-0 sm:rounded-lg sm:border">
+          <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
+            {([
+              ['Categories', BRIEFING_SECTION_IDS.categories],
+              ['Price', BRIEFING_SECTION_IDS.price],
+              ['Rules', BRIEFING_SECTION_IDS.rules],
+            ] as const).map(([label, target]) => (
+              <button
+                key={target}
+                type="button"
+                onClick={() => scrollToSection(target)}
+                className="min-h-10 shrink-0 rounded-md px-3 text-sm font-semibold text-slate-700 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <Button type="button" size="sm" onClick={() => scrollToSection(BRIEFING_SECTION_IDS.form)}>
+            <UserPlus size={16} aria-hidden="true" /> Register now
+          </Button>
+        </nav>
+
+        <EventBriefingPanel briefing={briefing} />
+
+        <SeekingPartnersSection
+          partners={visibleSeekingPartners}
+          categoryLabels={categoryLabelsById}
+          feePerPersonFor={(categoryId) => feePerPerson(resolveCategoryFee(rootTournament, categoryId).fee)}
+          onRegisterSolo={registrationOpen ? scrollToSoloForm : undefined}
+        />
+
+        <div id={BRIEFING_SECTION_IDS.form} tabIndex={-1} className="scroll-mt-16 focus:outline-none" />
 
         <div role="group" aria-label="Choose what to do" className="grid grid-cols-2 gap-1 rounded-lg bg-slate-200/70 p-1">
           {([
@@ -533,39 +643,20 @@ export function PublicRegistrationPage() {
               </div>
             </div>
           </section>
+        ) : mode === 'register' && hasPartner === 'no' ? (
+          <SoloRegistrationForm
+            categoryId={registerTarget?.id || ''}
+            categoryLabel={registerTarget ? tournamentCategoryLabel(registerTarget) : undefined}
+            feePerPerson={feePerPerson(registerFee)}
+            howToPay={briefing.price.howToPay || briefing.price.paymentFallback || ''}
+            registrationOpen={registrationOpen}
+            closedMessage={registrationClosedMessage}
+          >
+            {registrationIntro('Registration without a partner', "No partner yet? Register on your own and the organizer will help you find one.")}
+          </SoloRegistrationForm>
         ) : mode === 'register' ? (
           <form noValidate onSubmit={handleRegistrationSubmit} className={`flex flex-col gap-4 ${FADE_IN}`} aria-label="Team registration">
-            <section className={`${SURFACE} p-4 sm:p-5`}>
-              <h2 className="text-lg font-bold text-slate-950">Team registration</h2>
-              <p className="mt-1 text-sm text-slate-600">
-                Enter both partners. We need a WhatsApp number and an email for each of you.
-              </p>
-              <div className="mt-4">
-                {openCategories.length === 1 ? (
-                  <div>
-                    <p className="text-sm font-semibold text-slate-800">Category</p>
-                    <p
-                      id="reg-category"
-                      tabIndex={-1}
-                      className="mt-1.5 flex min-h-12 items-center gap-2 rounded-lg border border-primary-200 bg-primary-50 px-3.5 text-base font-semibold text-primary-900"
-                    >
-                      <Users size={18} aria-hidden="true" /> {tournamentCategoryLabel(openCategories[0])}
-                    </p>
-                  </div>
-                ) : (
-                  <SelectField
-                    id="reg-category"
-                    label="Category"
-                    required
-                    value={registerTarget?.id || ''}
-                    onChange={(value) => { setRegisterCategoryId(value); setMessage(null); }}
-                    options={categoryOptions}
-                    error={submitAttempted ? categoryError : undefined}
-                    hint="Only categories that are open for registration are listed."
-                  />
-                )}
-              </div>
-            </section>
+            {registrationIntro('Team registration', 'Enter both partners. We need a WhatsApp number and an email for each of you.')}
 
             <div className="grid gap-4 md:grid-cols-2">
               {renderPartner(1)}
@@ -578,6 +669,14 @@ export function PublicRegistrationPage() {
             </p>
 
             <section className={`${SURFACE} p-4 sm:p-5`}>
+              <div className="mb-4 rounded-lg bg-primary-50 p-3 text-sm text-primary-950" data-testid="payment-fee">
+                <p className="font-semibold">
+                  {registerFee === 0 ? 'Entry fee: Free' : `Entry fee: ${formatSek(registerFee)} per team (${formatSek(feePerPerson(registerFee))} per person)`}
+                </p>
+                <p className="mt-1 whitespace-pre-line text-primary-900">
+                  {briefing.price.howToPay || briefing.price.paymentFallback}
+                </p>
+              </div>
               <SegmentedChoice<PaymentStatus>
                 legend="Have you paid the registration fee?"
                 name="paymentStatus"

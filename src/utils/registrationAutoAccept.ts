@@ -1,4 +1,5 @@
 import type { Pair, RegistrationRequest, Tournament, TeamRegistrationRequest } from '../types';
+import type { SoloRegistrationRequest } from '../types/registrationRequest';
 import type { AddPairInput } from '../stores/pairStore';
 import {
   getRegistrationWindowState,
@@ -9,9 +10,13 @@ import {
 import { hasDuplicatePlayerInPairs, normalizePlayerName } from './pairs';
 import {
   DUPLICATE_CONTACT_MESSAGE,
+  isUnpairedSolo,
   pairContacts,
+  personRequestContacts,
+  requestIsSolo,
   requestIsTeamRegistration,
   sharedContact,
+  soloCategoryId,
   teamRequestContacts,
 } from './registrationContacts';
 import { PAYMENT_LABELS, requestPaymentState, requestPaymentStatus } from './payment';
@@ -119,6 +124,61 @@ export function evaluateAutoAccept(request: RegistrationRequest, ctx: AutoAccept
     if (shared) return skip('duplicate_contact', `${DUPLICATE_CONTACT_MESSAGE[shared]} An earlier request "${other.teamName}" is pending.`);
   }
 
+  // The same person is already waiting for a partner here: a team entry would double-book them.
+  for (const other of Object.values(ctx.requests)) {
+    if (!isUnpairedSolo(other) || soloCategoryId(other) !== request.tournamentId) continue;
+    const shared = sharedContact(contacts, personRequestContacts(other));
+    if (shared) {
+      return skip('duplicate_contact', `${DUPLICATE_CONTACT_MESSAGE[shared]} ${other.player1.name} is waiting for a partner in this category.`);
+    }
+  }
+
+  return { action: 'accept' };
+}
+
+/**
+ * Solo registrations are never turned into a team automatically. "Accepting" one only puts the
+ * player on the waiting list (status approved) so they can be paired later.
+ */
+export function evaluateSoloAutoAccept(request: SoloRegistrationRequest, ctx: AutoAcceptContext): AutoAcceptDecision {
+  if (request.status !== 'pending' || request.pairedPairId) {
+    return skip('disabled', 'Only pending solo registrations are listed automatically');
+  }
+  const categoryId = soloCategoryId(request);
+  const category = ctx.tournaments[categoryId];
+  if (!category) return skip('unknown_category', 'This category no longer exists');
+  if (!isAutoAcceptEnabled(category, ctx.tournaments)) {
+    return skip('disabled', 'Automatic adding is turned off for this event. Accept manually.');
+  }
+  if (!isRegistrationStatus(category.status)) {
+    return skip('category_closed', 'This category is no longer open for registration. Accept manually if the player should still be listed.');
+  }
+  const submittedAt = parseInstant(request.createdAt);
+  if (submittedAt === null) return skip('outside_window', 'The submission time is unreadable. Check it manually.');
+  const windowState = getRegistrationWindowState(
+    { status: category.status, ...resolveRegistrationWindow(category, ctx.tournaments) },
+    submittedAt
+  );
+  if (windowState.phase !== 'open') {
+    return skip('outside_window', 'Submitted outside the registration window. Accept manually if the player should still be listed.');
+  }
+  const contacts = personRequestContacts(request);
+  for (const pair of Object.values(ctx.pairs)) {
+    if (pair.tournamentId !== categoryId || pair.isActive === false) continue;
+    const shared = sharedContact(contacts, pairContacts(pair));
+    if (shared) return skip('duplicate_contact', `${DUPLICATE_CONTACT_MESSAGE[shared]} Matches team "${pair.teamName}".`);
+  }
+  for (const other of Object.values(ctx.requests)) {
+    if (other.id === request.id || other.status === 'rejected') continue;
+    if (requestIsTeamRegistration(other) && other.tournamentId === categoryId) {
+      const shared = sharedContact(contacts, teamRequestContacts(other));
+      if (shared) return skip('duplicate_contact', `${DUPLICATE_CONTACT_MESSAGE[shared]} Matches team request "${other.teamName}".`);
+    }
+    if (requestIsSolo(other) && soloCategoryId(other) === categoryId && requestOrder(other, request) < 0) {
+      const shared = sharedContact(contacts, personRequestContacts(other));
+      if (shared) return skip('duplicate_contact', `${DUPLICATE_CONTACT_MESSAGE[shared]} An earlier solo request from ${other.player1.name} exists.`);
+    }
+  }
   return { action: 'accept' };
 }
 
@@ -307,6 +367,48 @@ export async function runAutoAccept(
           type: 'success',
           message: `New team registered: ${current.teamName} (${categoryLabelOf(tournaments[current.tournamentId])}) — ${payment}`,
         });
+      }
+    } finally {
+      releaseRequest(request.id);
+    }
+  }
+
+  // Solo registrations: only listed as "looking for a partner", never paired automatically.
+  const pendingSolos = Object.values(deps.getRequests())
+    .filter((request): request is SoloRegistrationRequest => (
+      requestIsSolo(request) && request.status === 'pending' && tournamentIds.has(request.tournamentId)
+    ))
+    .sort(requestOrder);
+  for (const request of pendingSolos) {
+    if (!claimRequest(request.id)) continue;
+    try {
+      const current = deps.getRequests()[request.id];
+      if (!current || current.status !== 'pending' || !requestIsSolo(current)) continue;
+      const decision = evaluateSoloAutoAccept(current, {
+        tournaments: deps.getTournaments(),
+        pairs: deps.getPairs(),
+        requests: deps.getRequests(),
+      });
+      if (decision.action === 'skip') {
+        if (decision.code !== 'disabled' && !notified.has(current.id)) {
+          notified.add(current.id);
+          deps.notify({
+            type: 'warning',
+            message: `Solo registration "${current.player1.name}" needs manual review: ${decision.reason}`,
+          });
+        }
+        skipped.push(current.id);
+        continue;
+      }
+      const result = await deps.approveRequest(current.tournamentId, current.id, resolvedBy);
+      if (result.ok) {
+        accepted.push(current.id);
+        deps.notify({
+          type: 'success',
+          message: `New player looking for a partner: ${current.player1.name} (${categoryLabelOf(deps.getTournaments()[soloCategoryId(current)])})`,
+        });
+      } else {
+        skipped.push(current.id);
       }
     } finally {
       releaseRequest(request.id);

@@ -43,6 +43,11 @@ function bracketSlots(tournament: Tournament): BracketSlot[] {
   return Array.isArray(slots) ? slots : [];
 }
 
+function plateSlots(tournament: Tournament): BracketSlot[] {
+  const slots = tournament.plateBracket?.slots;
+  return Array.isArray(slots) ? slots : [];
+}
+
 export function buildTournamentHealthReport({
   tournament,
   pairs,
@@ -114,7 +119,12 @@ export function buildTournamentHealthReport({
     const pair1 = pairById.get(match.pair1Id);
     const pair2 = pairById.get(match.pair2Id);
 
-    if (match.pair1Id === match.pair2Id) {
+    // Knockout matches (main or plate) waiting for their feeder result legitimately have empty teams.
+    const awaitingTeams = match.stage !== 'group'
+      && match.status === 'scheduled'
+      && (!match.pair1Id || !match.pair2Id);
+
+    if (!awaitingTeams && match.pair1Id === match.pair2Id) {
       issues.push(issue({
         id: `match-${match.id}-same-team`,
         severity: 'critical',
@@ -125,7 +135,7 @@ export function buildTournamentHealthReport({
       }));
     }
 
-    if (!pair1 || !pair2) {
+    if (!awaitingTeams && (!pair1 || !pair2)) {
       issues.push(issue({
         id: `match-${match.id}-missing-team`,
         severity: 'critical',
@@ -255,30 +265,82 @@ export function buildTournamentHealthReport({
     }
   });
 
-  bracketSlots(tournament).forEach((slot) => {
-    if (slot.matchId && !matchById.has(slot.matchId)) {
-      issues.push(issue({
-        id: `slot-${slot.id}-missing-match`,
-        severity: 'critical',
-        type: 'bracket_missing_match',
-        title: 'Bracket slot points to a missing match',
-        detail: 'Regenerate or repair the bracket before continuing knockout scoring.',
-        entityId: slot.id,
-      }));
-    }
-    [slot.pair1Id, slot.pair2Id].filter(Boolean).forEach((pairId) => {
-      if (pairId && !pairById.has(pairId)) {
+  const mainBracketSlots = bracketSlots(tournament);
+  const plateBracketSlots = plateSlots(tournament);
+  const checkSlots = (slots: BracketSlot[], isPlate: boolean) => {
+    const prefix = isPlate ? 'plate-slot' : 'slot';
+    const label = isPlate ? 'Plate bracket' : 'Bracket';
+    const type = isPlate ? 'plate_bracket' : 'bracket';
+    slots.forEach((slot) => {
+      if (slot.matchId && !matchById.has(slot.matchId)) {
         issues.push(issue({
-          id: `slot-${slot.id}-missing-pair-${pairId}`,
+          id: `${prefix}-${slot.id}-missing-match`,
           severity: 'critical',
-          type: 'bracket_missing_pair',
-          title: 'Bracket slot has a missing team',
-          detail: 'A knockout slot references a team that is not registered.',
+          type: `${type}_missing_match`,
+          title: `${label} slot points to a missing match`,
+          detail: isPlate
+            ? 'Regenerate or repair the plate bracket before continuing plate scoring.'
+            : 'Regenerate or repair the bracket before continuing knockout scoring.',
           entityId: slot.id,
         }));
+      } else if (slot.matchId) {
+        const owner = matchById.get(slot.matchId)!;
+        if ((owner.bracket === 'plate') !== isPlate) {
+          issues.push(issue({
+            id: `${prefix}-${slot.id}-wrong-bracket`,
+            severity: 'critical',
+            type: `${type}_wrong_bracket_match`,
+            title: `${label} slot points to a match from the other bracket`,
+            detail: `Match ${owner.id} is tagged ${owner.bracket === 'plate' ? 'plate' : 'main'} but is referenced by the ${isPlate ? 'plate' : 'main'} bracket.`,
+            entityId: slot.id,
+          }));
+        }
       }
+      [slot.pair1Id, slot.pair2Id].filter(Boolean).forEach((pairId) => {
+        if (pairId && !pairById.has(pairId)) {
+          issues.push(issue({
+            id: `${prefix}-${slot.id}-missing-pair-${pairId}`,
+            severity: 'critical',
+            type: `${type}_missing_pair`,
+            title: `${label} slot has a missing team`,
+            detail: isPlate
+              ? 'A plate slot references a team that is not registered.'
+              : 'A knockout slot references a team that is not registered.',
+            entityId: slot.id,
+          }));
+        }
+      });
     });
-  });
+  };
+  checkSlots(mainBracketSlots, false);
+  checkSlots(plateBracketSlots, true);
+
+  // Plate matches that no plate-bracket slot references (bracket lost/reset without deleting its matches).
+  const plateSlotMatchIds = new Set(plateBracketSlots.map((slot) => slot.matchId).filter(Boolean));
+  matches
+    .filter((match) => match.bracket === 'plate' && !plateSlotMatchIds.has(match.id))
+    .forEach((match) => {
+      issues.push(issue({
+        id: `plate-match-${match.id}-orphaned`,
+        severity: 'warning',
+        type: 'plate_match_orphaned',
+        title: 'Plate match has no bracket slot',
+        detail: `Match ${match.id} is tagged as a plate match but the plate bracket does not reference it.`,
+        entityId: match.id,
+      }));
+    });
+
+  // A plate bracket needs the main knockout alongside it.
+  if (plateBracketSlots.length > 0 && mainBracketSlots.length === 0) {
+    issues.push(issue({
+      id: `tournament-${tournament.id}-plate-without-main`,
+      severity: 'warning',
+      type: 'plate_without_main_bracket',
+      title: 'Plate bracket exists without a main bracket',
+      detail: 'Regenerate the knockout stage so the main and plate brackets stay in sync.',
+      entityId: tournament.id,
+    }));
+  }
 
   if (tournament.status === 'completed' && matches.some((match) => match.status === 'scheduled' || match.status === 'in_progress')) {
     issues.push(issue({

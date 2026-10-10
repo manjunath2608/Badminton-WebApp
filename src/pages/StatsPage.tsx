@@ -9,7 +9,8 @@ import { ScrollableTable } from '../components/common/ScrollableTable';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
 import { BarChart3, Trophy, Download, Share2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { formatStageName, formatMatchScoreLine } from '../utils/formatters';
+import { formatMatchScoreLine } from '../utils/formatters';
+import { getMatchStageLabel } from '../utils/matchStageLabel';
 import { ensureArray } from '../utils/firebaseSanitize';
 import { exportSimpleStatsCSV, exportTournamentSummaryText, shareText } from '../utils/printExport';
 import { useToastStore } from '../stores/toastStore';
@@ -180,7 +181,7 @@ export function StatsPage() {
                     const winnerId = m.score.winnerId;
                     return (
                       <div key={m.id} className="flex items-center gap-3 p-3 rounded-lg border border-slate-100 dark:border-slate-700">
-                        <Badge variant="info" size="sm">{formatStageName(m.stage)}</Badge>
+                        <Badge variant="info" size="sm">{getMatchStageLabel(m, tournament)}</Badge>
                         <div className="flex-1 min-w-0 text-sm">
                           <span className={`font-medium ${winnerId === h2hTeam1 ? 'text-green-700 dark:text-green-400' : 'text-slate-700 dark:text-slate-300'}`}>
                             {isT1Pair1 ? t1Name : t2Name}

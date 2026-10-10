@@ -7,10 +7,11 @@ import { useToastStore } from '../stores/toastStore';
 import { Modal } from './common/Modal';
 import { Button } from './common/Button';
 import { Badge } from './common/Badge';
-import { Pair, Match, KnockoutBracket } from '../types';
-import { advanceWinner, getBracketPlacementStatus } from '../utils/algorithms/bracketGenerator';
+import { Pair, Match } from '../types';
+import { advanceMatchWinner, findBracketForMatch, getBracketMatches, getKnockoutStageStatus } from '../utils/plateBracket';
 import { getForfeitScoring } from '../utils/scoring/forfeitScoring';
-import { formatMatchSchedule, formatStageName } from '../utils/formatters';
+import { formatMatchSchedule } from '../utils/formatters';
+import { getMatchStageLabel } from '../utils/matchStageLabel';
 import { usePermissions } from '../hooks/usePermissions';
 
 interface Props {
@@ -27,21 +28,6 @@ function opponentId(match: Match, pairId: string): string | undefined {
   if (match.pair1Id === pairId) return match.pair2Id || undefined;
   if (match.pair2Id === pairId) return match.pair1Id || undefined;
   return undefined;
-}
-
-function buildBracketMatches(bracket: KnockoutBracket, matches: Record<string, Match>): Match[] {
-  return bracket.slots
-    .map((slot) => {
-      if (!slot.matchId) return null;
-      const match = matches[slot.matchId];
-      if (!match) return null;
-      return {
-        ...match,
-        pair1Id: slot.pair1Id || match.pair1Id,
-        pair2Id: slot.pair2Id || match.pair2Id,
-      };
-    })
-    .filter((match): match is Match => !!match);
 }
 
 export function WithdrawalForfeitWizard({ pair, isOpen, onClose }: Props) {
@@ -88,6 +74,7 @@ export function WithdrawalForfeitWizard({ pair, isOpen, onClose }: Props) {
     });
 
     let currentBracket = tournament.knockoutBracket;
+    let currentPlateBracket = tournament.plateBracket;
     let forfeited = 0;
     let skipped = 0;
 
@@ -102,23 +89,44 @@ export function WithdrawalForfeitWizard({ pair, isOpen, onClose }: Props) {
       forfeitMatch(match.id, winnerId, setsToWin, pointsPerSet);
       forfeited += 1;
 
-      if (currentBracket && match.stage !== 'group' && match.stage !== 'knockout_round_robin') {
-        const state = useMatchStore.getState();
-        const bracketMatches = buildBracketMatches(currentBracket, state.matches);
-        const loserId = match.pair1Id === winnerId ? match.pair2Id : match.pair1Id;
-        const result = advanceWinner(currentBracket, match.id, winnerId, loserId, bracketMatches);
-        currentBracket = result.updatedBracket;
-        addMatches(result.updatedMatches);
+      if ((currentBracket || currentPlateBracket) && match.stage !== 'group' && match.stage !== 'knockout_round_robin') {
+        // Route to the bracket that owns the match (main or plate); the other is untouched.
+        const liveTournament = { ...tournament, knockoutBracket: currentBracket, plateBracket: currentPlateBracket };
+        const allMatches = Object.values(useMatchStore.getState().matches);
+        const handle = findBracketForMatch(liveTournament, match.id);
+        if (handle) {
+          const loserId = match.pair1Id === winnerId ? match.pair2Id : match.pair1Id;
+          const routed = advanceMatchWinner(
+            liveTournament,
+            match.id,
+            winnerId,
+            loserId,
+            getBracketMatches(handle.bracket, allMatches)
+          );
+          if (routed) {
+            if (routed.knockoutBracket) currentBracket = routed.knockoutBracket;
+            if (routed.plateBracket) currentPlateBracket = routed.plateBracket;
+            addMatches(routed.matches);
+          }
+        }
       }
     });
 
-    if (currentBracket) {
-      updateTournament(pair.tournamentId, { knockoutBracket: currentBracket });
-      try { localStorage.setItem(`badminton-bracket-${pair.tournamentId}`, JSON.stringify(currentBracket)); } catch { /* ignore storage cleanup errors */ }
+    if (currentBracket || currentPlateBracket) {
+      updateTournament(pair.tournamentId, {
+        ...(currentBracket ? { knockoutBracket: currentBracket } : {}),
+        ...(currentPlateBracket ? { plateBracket: currentPlateBracket } : {}),
+      });
+      if (currentBracket) {
+        try { localStorage.setItem(`badminton-bracket-${pair.tournamentId}`, JSON.stringify(currentBracket)); } catch { /* ignore storage cleanup errors */ }
+      }
 
-      const bracketMatches = buildBracketMatches(currentBracket, useMatchStore.getState().matches);
-      const placementStatus = getBracketPlacementStatus(currentBracket, bracketMatches);
-      if (placementStatus.complete) {
+      // The event is complete only when the main bracket AND the plate (if any) are finished.
+      const stageStatus = getKnockoutStageStatus(
+        { ...tournament, knockoutBracket: currentBracket, plateBracket: currentPlateBracket },
+        Object.values(useMatchStore.getState().matches)
+      );
+      if (currentBracket && stageStatus.complete) {
         setTournamentStatus(pair.tournamentId, 'completed');
       }
     }
@@ -188,7 +196,7 @@ export function WithdrawalForfeitWizard({ pair, isOpen, onClose }: Props) {
                 return (
                   <div key={match.id} className="rounded-lg bg-slate-50 p-2 text-sm dark:bg-slate-800">
                     <div className="font-semibold text-slate-800 dark:text-slate-100">
-                      {formatStageName(match.stage)} vs {opponent ? getPair(opponent)?.teamName || 'Opponent' : 'TBD'}
+                      {getMatchStageLabel(match, tournament)} vs {opponent ? getPair(opponent)?.teamName || 'Opponent' : 'TBD'}
                     </div>
                     <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                       {formatMatchSchedule(match.scheduledTime) || (match.status === 'in_progress' ? 'Live match' : 'Not scheduled')}

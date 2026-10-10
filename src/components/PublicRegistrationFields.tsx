@@ -79,11 +79,12 @@ interface TextFieldProps {
   name?: string;
   /** Overrides the id (otherwise generated). */
   id?: string;
+  maxLength?: number;
 }
 
 export function TextField({
   label, value, onChange, onBlur, error, hint, valid, required, type = 'text', inputMode, autoComplete,
-  placeholder, icon, disabled, name, id: idProp,
+  placeholder, icon, disabled, name, id: idProp, maxLength,
 }: TextFieldProps) {
   const generated = useId();
   const id = idProp || `f-${generated}`;
@@ -101,6 +102,7 @@ export function TextField({
           value={value}
           placeholder={placeholder}
           disabled={disabled}
+          maxLength={maxLength}
           onChange={(event) => onChange(event.target.value)}
           onBlur={onBlur}
           {...aria}

@@ -8,21 +8,36 @@ import {
   registrationRejectionMessage,
   resolveRegistrationWindow,
 } from '../utils/registrationWindow';
-import { firstTeamFieldError, validateTeamFields } from '../utils/registrationForm';
+import {
+  firstTeamFieldError,
+  validatePublicNote,
+  validateSoloFields,
+  validateTeamFields,
+} from '../utils/registrationForm';
+import { useSeekingPartnersStore } from './seekingPartnersStore';
 import { paymentNote } from '../utils/payment';
 import { usePairStore } from './pairStore';
 import {
   DUPLICATE_CONTACT_MESSAGE,
   pairContacts,
+  personRequestContacts,
+  requestIsPartnerInterest,
+  requestIsSolo,
   requestIsTeamRegistration,
   sharedContact,
+  soloCategoryId,
   teamRequestContacts,
+  type ContactKeys,
 } from '../utils/registrationContacts';
 import type {
   CheckInRegistrationRequest,
   CheckInRegistrationRequestInput,
+  PartnerInterestRequest,
+  PartnerInterestRequestInput,
   RegistrationRequest,
   RegistrationRequestContact,
+  SoloRegistrationRequest,
+  SoloRegistrationRequestInput,
   TeamRegistrationRequest,
   TeamRegistrationRequestInput,
 } from '../types/registrationRequest';
@@ -33,11 +48,21 @@ type ResolutionResult = { ok: true } | { ok: false; error: string };
 
 interface RegistrationRequestState {
   requests: Record<string, RegistrationRequest>;
+  /** Tournaments whose requests this client has actually loaded (publishing needs a complete view). */
+  loadedTournamentIds: Record<string, true>;
   setRequests: (requests: Record<string, RegistrationRequest>) => void;
   /** Replace only one tournament's requests so several subscriptions can coexist. */
   setRequestsForTournament: (tournamentId: string, requests: Record<string, RegistrationRequest>) => void;
   submitTeamRegistrationRequest: (input: TeamRegistrationRequestInput) => Promise<RequestResult>;
   submitCheckInRequest: (input: CheckInRegistrationRequestInput) => Promise<RequestResult>;
+  /** "I don't have a partner yet": one person, listed as looking for a partner once accepted. */
+  submitSoloRegistrationRequest: (input: SoloRegistrationRequestInput) => Promise<RequestResult>;
+  /** A visitor asks the organizer to pair them with a listed solo player. */
+  submitPartnerInterestRequest: (input: PartnerInterestRequestInput) => Promise<RequestResult>;
+  /** Organizer: mark a solo / interest request as paired into `pairId` (approved + pairedPairId). */
+  markRequestPaired: (tournamentId: string, requestId: string, pairId: string, resolvedBy: string) => Promise<ResolutionResult>;
+  /** Organizer: move a waiting solo player to another category (the request keeps its path). */
+  moveSoloToCategory: (tournamentId: string, requestId: string, categoryId: string) => Promise<ResolutionResult>;
   approveRegistrationRequest: (tournamentId: string, requestId: string, resolvedBy: string) => Promise<ResolutionResult>;
   rejectRegistrationRequest: (
     tournamentId: string,
@@ -165,12 +190,74 @@ async function updateRequestStatus(
   }
 }
 
+const FRIENDLY_SUBMIT_ERROR = 'Could not submit right now. Please try again later.';
+const CONTACT_ORGANIZER_TEAM = 'You are already registered in a team in this category. Contact the organizer if you want to change it.';
+const CONTACT_ORGANIZER_SOLO = 'You are already on the list of players looking for a partner in this category. Contact the organizer if you want to change it.';
+
+/** Submissions in flight (double tap / double submit guard), keyed by type, category and phone. */
+const submissionsInFlight = new Set<string>();
+
+function isOffline(): boolean {
+  return typeof navigator !== 'undefined' && navigator.onLine === false;
+}
+
+/** A category-style event is entered through one of its categories, never the parent. */
+function categoryChoiceError(tournamentId: string): string | null {
+  if (!tournamentId) return 'Please choose a category';
+  const target = useTournamentStore.getState().tournaments[tournamentId];
+  if (target && !target.parentTournamentId && target.tournyStyleEnabled && target.childTournamentIds?.length) {
+    return 'Please choose a category';
+  }
+  return null;
+}
+
+/**
+ * Duplicate rule for a single person (solo registration or partner interest) in ONE category:
+ * the same phone/email may not already be in a team (pending/approved team request or active
+ * pair) or waiting as a solo player. Public visitors only see their own device's requests;
+ * organizers re-check when pairing.
+ */
+function personDuplicateError(
+  tournamentId: string,
+  contacts: ContactKeys,
+  requests: Record<string, RegistrationRequest>
+): string | null {
+  for (const existing of Object.values(requests)) {
+    if (existing.status !== 'pending' && existing.status !== 'approved') continue;
+    if (requestIsTeamRegistration(existing)) {
+      if (existing.tournamentId !== tournamentId) continue;
+      if (sharedContact(contacts, teamRequestContacts(existing))) return CONTACT_ORGANIZER_TEAM;
+    } else if (requestIsSolo(existing)) {
+      if (soloCategoryId(existing) !== tournamentId) continue;
+      if (sharedContact(contacts, personRequestContacts(existing))) {
+        return existing.pairedPairId ? CONTACT_ORGANIZER_TEAM : CONTACT_ORGANIZER_SOLO;
+      }
+    }
+  }
+  for (const pair of Object.values(usePairStore.getState().pairs)) {
+    if (pair.tournamentId !== tournamentId || pair.isActive === false) continue;
+    if (sharedContact(contacts, pairContacts(pair))) return CONTACT_ORGANIZER_TEAM;
+  }
+  return null;
+}
+
+async function writeNewPersonRequest(request: SoloRegistrationRequest | PartnerInterestRequest): Promise<RequestResult> {
+  // Offline: Firebase would queue the write silently; say so instead.
+  if (isOffline()) return { ok: false, error: 'You seem to be offline. Please reconnect and try again.' };
+  const result = await writeRequest(request);
+  if (result.ok) return { ok: true, id: request.id };
+  // Includes PERMISSION_DENIED while the new database rules are not deployed yet.
+  return { ok: false, error: FRIENDLY_SUBMIT_ERROR };
+}
+
 export const useRegistrationRequestStore = create<RegistrationRequestState>()((set, get) => ({
   requests: {},
+  loadedTournamentIds: {},
 
   setRequests: (requests) => set({ requests }),
 
   setRequestsForTournament: (tournamentId, requests) => set((state) => ({
+    loadedTournamentIds: { ...state.loadedTournamentIds, [tournamentId]: true as const },
     requests: {
       ...Object.fromEntries(
         Object.entries(state.requests).filter(([, request]) => request.tournamentId !== tournamentId)
@@ -207,8 +294,13 @@ export const useRegistrationRequestStore = create<RegistrationRequestState>()((s
       emails: [player1.email, player2.email],
     };
     for (const existing of Object.values(get().requests)) {
-      if (!requestIsTeamRegistration(existing) || existing.tournamentId !== tournamentId) continue;
       if (existing.status !== 'pending' && existing.status !== 'approved') continue;
+      // Already waiting for a partner in this category: a team entry would double-book them.
+      if (requestIsSolo(existing) && soloCategoryId(existing) === tournamentId
+        && sharedContact(candidate, personRequestContacts(existing))) {
+        return { ok: false, error: CONTACT_ORGANIZER_SOLO };
+      }
+      if (!requestIsTeamRegistration(existing) || existing.tournamentId !== tournamentId) continue;
       const shared = sharedContact(candidate, teamRequestContacts(existing));
       if (shared) return { ok: false, error: DUPLICATE_CONTACT_MESSAGE[shared] };
     }
@@ -278,6 +370,155 @@ export const useRegistrationRequestStore = create<RegistrationRequestState>()((s
       return { ok: true, id: request.id };
     }
     return { ok: false, error: result.error };
+  },
+
+  submitSoloRegistrationRequest: async (input) => {
+    const tournamentId = (input.tournamentId || '').trim();
+    const categoryError = categoryChoiceError(tournamentId);
+    if (categoryError) return { ok: false, error: categoryError };
+    const validated = validateSoloFields(input.player);
+    if (!validated.valid) {
+      return { ok: false, error: validated.errors.name || validated.errors.phone || validated.errors.email || 'Check your details' };
+    }
+    const player = validated.valid;
+    if (input.paymentStatus !== 'paid' && input.paymentStatus !== 'unpaid') {
+      return { ok: false, error: 'Please tell us whether you have paid the registration fee' };
+    }
+    const consent = input.publicConsent === true;
+    const note = validatePublicNote(input.publicNote);
+    if (!note.ok) return { ok: false, error: note.error };
+
+    const windowError = registrationWindowError(tournamentId);
+    if (windowError) return { ok: false, error: windowError };
+
+    const contacts: ContactKeys = { phones: [player.phone], emails: [player.email] };
+    const duplicate = personDuplicateError(tournamentId, contacts, get().requests);
+    if (duplicate) return { ok: false, error: duplicate };
+
+    const guardKey = `solo:${tournamentId}:${player.phone}`;
+    if (submissionsInFlight.has(guardKey)) return { ok: false, error: 'Your request is already being sent' };
+    submissionsInFlight.add(guardKey);
+    try {
+      const now = new Date().toISOString();
+      const request: SoloRegistrationRequest = {
+        id: uuidv4(),
+        tournamentId,
+        type: 'solo_registration',
+        status: 'pending',
+        teamName: player.name,
+        player1: { name: player.name, phone: player.phone, email: player.email },
+        requester: { name: player.name, email: player.email, phone: player.phone },
+        paymentStatus: input.paymentStatus,
+        publicConsent: consent,
+        // A public note only makes sense (and is only ever published) with consent.
+        ...(consent && note.note ? { publicNote: note.note } : {}),
+        createdAt: now,
+        updatedAt: now,
+      };
+      const result = await writeNewPersonRequest(request);
+      if (result.ok) set((state) => ({ requests: { ...state.requests, [request.id]: request } }));
+      return result;
+    } finally {
+      submissionsInFlight.delete(guardKey);
+    }
+  },
+
+  submitPartnerInterestRequest: async (input) => {
+    const tournamentId = (input.tournamentId || '').trim();
+    const targetSoloId = (input.targetSoloId || '').trim();
+    const categoryError = categoryChoiceError(tournamentId);
+    if (categoryError) return { ok: false, error: categoryError };
+    if (!targetSoloId) return { ok: false, error: 'Choose the player you want to team up with' };
+    const validated = validateSoloFields(input.requester);
+    if (!validated.valid) {
+      return { ok: false, error: validated.errors.name || validated.errors.phone || validated.errors.email || 'Check your details' };
+    }
+    const person = validated.valid;
+    if (input.paymentStatus !== 'paid' && input.paymentStatus !== 'unpaid') {
+      return { ok: false, error: 'Please tell us whether you have paid the registration fee' };
+    }
+
+    // The target must still be listed. Visitors see the public list; organizers see the request.
+    const published = useSeekingPartnersStore.getState();
+    const listed = published.partners[targetSoloId];
+    if (listed && listed.categoryId !== tournamentId) {
+      return { ok: false, error: 'Team-up requests must be in the same category as the player' };
+    }
+    if (!listed && published.loaded) {
+      return { ok: false, error: 'This player is no longer looking for a partner' };
+    }
+    const target = get().requests[targetSoloId];
+    if (target && (!requestIsSolo(target) || target.pairedPairId || target.status === 'rejected')) {
+      return { ok: false, error: 'This player is no longer looking for a partner' };
+    }
+
+    const windowError = registrationWindowError(tournamentId);
+    if (windowError) return { ok: false, error: windowError };
+
+    const contacts: ContactKeys = { phones: [person.phone], emails: [person.email] };
+    // Same phone/email already asking for this player (rate limit by duplicate).
+    for (const existing of Object.values(get().requests)) {
+      if (!requestIsPartnerInterest(existing) || existing.targetSoloId !== targetSoloId) continue;
+      if (existing.status !== 'pending') continue;
+      if (sharedContact(contacts, personRequestContacts(existing))) {
+        return { ok: false, error: 'You have already sent a request to this player. The organizer will get back to you.' };
+      }
+    }
+    const duplicate = personDuplicateError(tournamentId, contacts, get().requests);
+    if (duplicate) return { ok: false, error: duplicate };
+
+    const guardKey = `interest:${targetSoloId}:${person.phone}`;
+    if (submissionsInFlight.has(guardKey)) return { ok: false, error: 'Your request is already being sent' };
+    submissionsInFlight.add(guardKey);
+    try {
+      const now = new Date().toISOString();
+      const request: PartnerInterestRequest = {
+        id: uuidv4(),
+        tournamentId,
+        type: 'partner_interest',
+        status: 'pending',
+        teamName: person.name,
+        targetSoloId,
+        requester: { name: person.name, email: person.email, phone: person.phone },
+        paymentStatus: input.paymentStatus,
+        createdAt: now,
+        updatedAt: now,
+      };
+      const result = await writeNewPersonRequest(request);
+      if (result.ok) set((state) => ({ requests: { ...state.requests, [request.id]: request } }));
+      return result;
+    } finally {
+      submissionsInFlight.delete(guardKey);
+    }
+  },
+
+  markRequestPaired: async (tournamentId, requestId, pairId, resolvedBy) => {
+    const now = new Date().toISOString();
+    const patch = {
+      status: 'approved' as const,
+      pairedPairId: pairId,
+      resolvedAt: now,
+      resolvedBy,
+      updatedAt: now,
+    };
+    const result = await updateRequestStatus(tournamentId, requestId, patch);
+    if (result.ok) {
+      const existing = get().requests[requestId];
+      if (existing) set((state) => ({ requests: { ...state.requests, [requestId]: { ...existing, ...patch } as RegistrationRequest } }));
+    }
+    return result;
+  },
+
+  moveSoloToCategory: async (tournamentId, requestId, categoryId) => {
+    const existing = get().requests[requestId];
+    if (!existing || !requestIsSolo(existing)) return { ok: false, error: 'This player is no longer on the list' };
+    if (existing.pairedPairId || existing.status === 'rejected') {
+      return { ok: false, error: 'This player is no longer waiting for a partner' };
+    }
+    const patch = { categoryId, status: existing.status, updatedAt: new Date().toISOString() };
+    const result = await updateRequestStatus(tournamentId, requestId, patch);
+    if (result.ok) set((state) => ({ requests: { ...state.requests, [requestId]: { ...existing, ...patch } } }));
+    return result;
   },
 
   approveRegistrationRequest: async (tournamentId, requestId, resolvedBy) => {

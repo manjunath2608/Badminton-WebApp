@@ -31,9 +31,10 @@ import { usePairStore } from '../stores/pairStore';
 import { useToastStore } from '../stores/toastStore';
 import { useTournamentStore } from '../stores/tournamentStore';
 import type { Court, Match, Pair } from '../types';
-import { formatCourtStatus, formatMatchSchedule, formatMatchScoreLine, formatStageName, formatTournamentStatus } from '../utils/formatters';
+import { formatCourtStatus, formatMatchSchedule, formatMatchScoreLine, formatTournamentStatus } from '../utils/formatters';
 import { ensureArray } from '../utils/firebaseSanitize';
 import { deriveTournamentStatus } from '../utils/tournamentProgress';
+import { getMatchStageLabel } from '../utils/matchStageLabel';
 import { buildTournamentHealthReport, getTournamentHealthRepairPlan, type TournamentHealthIssue } from '../utils/tournamentHealth';
 
 function matchRoute(tournamentId: string, match: Match) {
@@ -574,7 +575,7 @@ export function LiveOperationsPage() {
                   <div key={match.id} className="flex flex-col gap-3 rounded-lg border border-slate-200/80 bg-white/62 p-4 dark:border-slate-800 dark:bg-slate-950/30 md:flex-row md:items-center md:justify-between">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant="info">{formatStageName(match.stage)}</Badge>
+                        <Badge variant="info">{getMatchStageLabel(match, tournament)}</Badge>
                         {scheduleLabel && <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{scheduleLabel}</span>}
                       </div>
                       <p className="mt-2 text-sm font-bold text-slate-950 dark:text-slate-100">{matchLabel(match, pairById)}</p>

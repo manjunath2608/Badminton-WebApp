@@ -3,6 +3,8 @@ import { useMatchStore } from '../stores/matchStore';
 import { useNotificationStore } from '../stores/notificationStore';
 import { usePairStore } from '../stores/pairStore';
 import { useGroupStore } from '../stores/groupStore';
+import { useTournamentStore } from '../stores/tournamentStore';
+import { getPlateLabel } from '../utils/plateBracket';
 import { Match, MatchStage } from '../types';
 
 /** Format a match stage into a human-readable label */
@@ -64,7 +66,10 @@ export function useMatchNotifications(tournamentId: string | string[]) {
 
       // Resolve stage context (e.g. "Group A", "Semifinal")
       const groupName = m.groupId ? getGroup(m.groupId)?.name : undefined;
-      const stageLabel = formatStage(m.stage, groupName);
+      const baseStageLabel = formatStage(m.stage, groupName);
+      const stageLabel = m.bracket === 'plate'
+        ? `${getPlateLabel(useTournamentStore.getState().tournaments[m.tournamentId])} ${baseStageLabel}`
+        : baseStageLabel;
 
       // Match started
       if (prev.status === 'scheduled' && m.status === 'in_progress') {

@@ -22,6 +22,8 @@ export interface Pair {
    * moved the team into a different category (audit trail). Organizer-only.
    */
   requestedCategoryId?: string;
+  /** True when an organizer paired two players who registered alone ("looking for a partner"). Organizer-only. */
+  pairedFromSolo?: boolean;
   isActive: boolean;
   checkedIn?: boolean;
   checkedInAt?: string;

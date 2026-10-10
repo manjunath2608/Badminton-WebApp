@@ -15,6 +15,7 @@ import { useToastStore } from '../stores/toastStore';
 import { usePermissions } from '../hooks/usePermissions';
 import { reconcileChildTournaments } from '../utils/tournamentActions';
 import { RegistrationWindowEditor } from './RegistrationWindowEditor';
+import { RegistrationContentEditor } from './RegistrationContentEditor';
 
 interface RegistrationSetupPanelProps {
   tournament: Tournament;
@@ -273,6 +274,9 @@ export function RegistrationSetupPanel({
       {canEditSettings && (
         <div className="mt-4">
           <RegistrationWindowEditor tournamentId={tournament.parentTournamentId || tournament.id} />
+          <div className="mt-4">
+            <RegistrationContentEditor tournamentId={tournament.parentTournamentId || tournament.id} />
+          </div>
         </div>
       )}
 

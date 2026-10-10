@@ -9,16 +9,16 @@ import { Button } from '../components/common/Button';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
 import { ScoringModal } from '../components/ScoringModal';
-import { Trophy, Play, Crown, Printer, Eye, Lock, GitBranch, RotateCcw } from 'lucide-react';
+import { Trophy, Play, Crown, Printer, Eye, Lock, GitBranch, RotateCcw, Medal } from 'lucide-react';
 import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useKeyboardScoring } from '../hooks/useKeyboardScoring';
-import { generateKnockoutBracket, advanceWinner, getBracketPlacementStatus, getLockedDependentBracketSlot } from '../utils/algorithms/bracketGenerator';
+import { getBracketPlacementStatus } from '../utils/algorithms/bracketGenerator';
 import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
 import { calculateMatchScore, getSetWinner, normalizeScoringSettings } from '../utils/scoring/badmintonRules';
 import { validateMatchSets } from '../utils/scoring/matchValidation';
 import { incompleteMatchMessage } from '../utils/scoring/scoreMessages';
 import { formatMatchSchedule, formatMatchScoreLine, formatStageName } from '../utils/formatters';
-import { KnockoutBracket, BracketSlot, SetScore, MatchStage, Match, MatchScore, TournamentSettings, GroupStanding } from '../types';
+import { KnockoutBracket, BracketSlot, SetScore, MatchStage, Match, MatchScore, MatchBracket, TournamentSettings, GroupStanding } from '../types';
 import { useToastStore } from '../stores/toastStore';
 import { ensureArray } from '../utils/firebaseSanitize';
 import { KnockoutRoundRobinView } from './KnockoutRoundRobinView';
@@ -26,7 +26,23 @@ import { usePermissions } from '../hooks/usePermissions';
 import { shouldUseRoundRobinKnockout } from '../utils/tournamentFormats';
 import { getKnockoutStageGate } from '../utils/tournamentStageGates';
 import { getMatchScoreRevision } from '../utils/scoreRevision';
-import { getKnockoutMatchIds, hasManualKnockoutResults, resetBracketProgressFromSlot } from '../utils/knockoutMaintenance';
+import { getKnockoutMatchIds, hasManualKnockoutResults } from '../utils/knockoutMaintenance';
+import {
+  advanceMatchWinner,
+  findBracketForMatch,
+  generateKnockoutStage,
+  getBracketMatches,
+  getKnockoutStageStatus,
+  getLockedDependentForMatch,
+  getPlateGenerationSettings,
+  getPlateLabel,
+  isPlateEnabled,
+  isPlateViable,
+  resetBracketFromMatch,
+  splitKnockoutQualifiers,
+} from '../utils/plateBracket';
+import { getTournamentPlacementSummary } from '../utils/tournamentPlacements';
+import { getMatchStageLabel } from '../utils/matchStageLabel';
 import { getCompetingPairs, getWithdrawnPairIds, removeWithdrawnFromStandings } from '../utils/tournamentEligibility';
 import type { StageGate } from '../utils/tournamentStageGates';
 
@@ -199,6 +215,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   const addToast = useToastStore((s) => s.addToast);
   const { canEditScores, canManageKnockout } = usePermissions();
   const [bracket, setBracket] = useState<KnockoutBracket | null>(null);
+  const [activeBracketTab, setActiveBracketTab] = useState<MatchBracket>('main');
   const [scoringId, setScoringId] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
   const [showCelebration, setShowCelebration] = useState(false);
@@ -281,23 +298,24 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     courts.forEach(court => m.set(court.id, court.name));
     return m;
   }, [courts]);
-  const bracketMatches = bracket
-    ? bracket.slots
-      .map((slot) => {
-        if (!slot.matchId) return null;
-        const match = getMatch(slot.matchId);
-        if (!match) return null;
-        return {
-          ...match,
-          pair1Id: slot.pair1Id || match.pair1Id,
-          pair2Id: slot.pair2Id || match.pair2Id,
-        };
-      })
-      .filter((match): match is Match => !!match)
-    : [];
+  // The plate bracket has its own state: it is read straight from the tournament record and never
+  // goes through the main bracket's local state / localStorage mirror.
+  const plateBracket = useMemo(() => {
+    const normalized = normalizeBracket(tournament?.plateBracket, tournamentId);
+    return normalized && normalized.slots.length > 0 ? normalized : null;
+  }, [tournament?.plateBracket, tournamentId]);
+  const plateLabel = getPlateLabel(tournament);
+  const bracketMatches = getBracketMatches(bracket ?? undefined, allTournamentMatches);
+  const plateMatches = getBracketMatches(plateBracket ?? undefined, allTournamentMatches);
   const placementStatus = getBracketPlacementStatus(bracket, bracketMatches);
   const finalWinnerId = placementStatus.championId;
   const tournamentStatus = tournament?.status;
+  // Event completes only when the main bracket AND the plate bracket (if any) are finished.
+  const stageStatus = getKnockoutStageStatus(tournament, allTournamentMatches);
+  const plateStatus = stageStatus.plate;
+  const knockoutStageComplete = placementStatus.complete && stageStatus.complete;
+  const placementSummary = getTournamentPlacementSummary(tournament, allTournamentMatches, pairNames);
+  const activeTab: MatchBracket = plateBracket ? activeBracketTab : 'main';
 
   useEffect(() => {
     if (placementStatus.complete && finalWinnerId) {
@@ -308,12 +326,12 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   useEffect(() => {
     if (!tournamentStatus || !bracket) return;
 
-    if (placementStatus.complete && tournamentStatus !== 'completed') {
+    if (knockoutStageComplete && tournamentStatus !== 'completed') {
       setTournamentStatus(tournamentId, 'completed');
-    } else if (!placementStatus.complete && tournamentStatus === 'completed') {
+    } else if (!knockoutStageComplete && tournamentStatus === 'completed') {
       setTournamentStatus(tournamentId, 'knockout');
     }
-  }, [bracket, placementStatus.complete, setTournamentStatus, tournamentId, tournamentStatus]);
+  }, [bracket, knockoutStageComplete, setTournamentStatus, tournamentId, tournamentStatus]);
 
   useEffect(() => {
     const syncedBracket = normalizeBracket(tournament?.knockoutBracket, tournamentId);
@@ -341,6 +359,29 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
       setBracket(null);
     }
   }, [canManageKnockout, tournament?.knockoutBracket, tournamentId, updateTournament]);
+
+  /** Standings per group (withdrawn teams removed) + advancing count: the single input to the knockout generator and the preview. */
+  const buildStageInputs = useCallback(() => {
+    const directSingleElimination = tournament.format === 'single_elimination';
+    const sbg = new Map<string, ReturnType<typeof calculateGroupStandings>>();
+    let gn: string[] = [];
+    let advancersPerGroup = knockoutAdvancersPerGroup;
+
+    if (directSingleElimination) {
+      sbg.set('All Teams', competingPairs.map((pair, idx) => directBracketStanding(pair.id, pair.teamName, idx + 1)));
+      gn = ['All Teams'];
+      advancersPerGroup = competingPairs.length;
+    } else {
+      groups.forEach(g => {
+        const ms = getMatchesByGroup(g.id);
+        const standings = calculateGroupStandings(g.pairIds, ms, pairNames, knockoutAdvancersPerGroup);
+        sbg.set(g.name, removeWithdrawnFromStandings(standings, withdrawnPairIds, knockoutAdvancersPerGroup));
+        gn.push(g.name);
+      });
+      gn.sort();
+    }
+    return { sbg, gn, advancersPerGroup };
+  }, [tournament.format, knockoutAdvancersPerGroup, competingPairs, groups, getMatchesByGroup, pairNames, withdrawnPairIds]);
 
   const handleGenerate = useCallback(() => {
     if (!tournament) return;
@@ -370,39 +411,23 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     setGenerating(true);
     setTimeout(() => {
       try {
-        const directSingleElimination = tournament.format === 'single_elimination';
-        const sbg = new Map<string, ReturnType<typeof calculateGroupStandings>>();
-        let gn: string[] = [];
-        let advancersPerGroup = knockoutAdvancersPerGroup;
-
-        if (directSingleElimination) {
-          sbg.set('All Teams', competingPairs.map((pair, idx) => directBracketStanding(pair.id, pair.teamName, idx + 1)));
-          gn = ['All Teams'];
-          advancersPerGroup = competingPairs.length;
-        } else {
-          groups.forEach(g => {
-            const ms = getMatchesByGroup(g.id);
-            const standings = calculateGroupStandings(g.pairIds, ms, pairNames, knockoutAdvancersPerGroup);
-            sbg.set(g.name, removeWithdrawnFromStandings(standings, withdrawnPairIds, knockoutAdvancersPerGroup));
-            gn.push(g.name);
-          });
-          gn.sort();
-        }
-
-        const { bracket: nb, matches } = generateKnockoutBracket(tournamentId, sbg, gn, true, advancersPerGroup, {
+        const { sbg, gn, advancersPerGroup } = buildStageInputs();
+        const { bracket: nb, matches, plateBracket: np, allMatches } = generateKnockoutStage(tournamentId, sbg, gn, true, advancersPerGroup, {
           wildcardAdvancers: baseSettings.wildcardAdvancers,
           qualifiedTeamsCount: baseSettings.qualifiedTeamsCount,
           placementPlayoffType: baseSettings.placementPlayoffType,
+          plate: getPlateGenerationSettings(tournament),
         });
         if (matches.length === 0 || nb.slots.length === 0) {
           addToast({ type: 'error', message: 'At least 2 non-withdrawn teams must qualify before generating the bracket.' });
           return;
         }
-        addMatches(matches);
+        addMatches(allMatches);
         setBracket(nb);
-        updateTournament(tournamentId, { knockoutBracket: nb });
+        updateTournament(tournamentId, { knockoutBracket: nb, ...(np ? { plateBracket: np } : {}) });
         try { localStorage.setItem(`badminton-bracket-${tournamentId}`, JSON.stringify(nb)); } catch (e) { console.warn('localStorage full, bracket already in tournament record', e); }
-        addToast({ type: 'success', message: 'Knockout bracket generated!' });
+        const plateNote = np ? ` ${getPlateLabel(tournament)} bracket created for teams outside the main knockout.` : '';
+        addToast({ type: 'success', message: `Knockout bracket generated!${plateNote}` });
       } catch (err) {
         console.error('Bracket generation error:', err);
         addToast({ type: 'error', message: 'Failed to generate bracket. Check group results.' });
@@ -417,10 +442,8 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     competingPairs,
     groups,
     allTournamentMatches,
-    pairNames,
+    buildStageInputs,
     knockoutAdvancersPerGroup,
-    withdrawnPairIds,
-    getMatchesByGroup,
     addMatches,
     addToast,
     updateTournament,
@@ -443,7 +466,8 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     setScoringId(null);
     setScoringBaseRevision(null);
     setInitialScoringSets([]);
-    updateTournament(tournamentId, { knockoutBracket: undefined });
+    updateTournament(tournamentId, { knockoutBracket: undefined, plateBracket: undefined });
+    setActiveBracketTab('main');
     if (tournament.status === 'completed') setTournamentStatus(tournamentId, 'knockout');
     try { localStorage.removeItem(`badminton-bracket-${tournamentId}`); } catch { /* ignore storage cleanup errors */ }
     addToast({ type: 'warning', message: 'Knockout stage reset. Generate the finals again when ready.' });
@@ -455,29 +479,36 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
       action: resetKnockoutStage,
       title: hasResults ? 'Reset Knockout Results?' : 'Reset Knockout Stage?',
       message: hasResults
-        ? 'This clears every knockout match, score, and advancement path. Group results and registered teams stay intact.'
-        : 'This clears the generated knockout bracket and unscored finals matches so you can generate a new format.',
+        ? `This clears every knockout match, score, and advancement path${plateBracket ? ` in the main bracket and the ${plateLabel} bracket` : ''}. Group results and registered teams stay intact.`
+        : `This clears the generated knockout bracket${plateBracket ? ` and the ${plateLabel} bracket` : ''} and unscored finals matches so you can generate a new format.`,
     });
   };
 
   const resetBracketFromSlot = (slot: BracketSlot) => {
-    if (!bracket || !canManageKnockout) return;
-    const result = resetBracketProgressFromSlot(bracket, slot, bracketMatches);
+    if (!bracket || !canManageKnockout || !slot.matchId) return;
+    // Bracket-isolated: only the bracket that owns this match is reset, the other is untouched.
+    const result = resetBracketFromMatch(tournament, slot.matchId, allTournamentMatches);
+    if (!result) return;
     result.matches
       .filter((match) => result.affectedMatchIds.includes(match.id) && match.courtId)
       .forEach((match) => clearStaleCourtAssignment(match.courtId!));
     addMatches(result.matches);
-    setBracket(result.bracket);
-    updateTournament(tournamentId, { knockoutBracket: result.bracket });
+    if (result.kind === 'plate' && result.plateBracket) {
+      updateTournament(tournamentId, { plateBracket: result.plateBracket });
+    } else if (result.knockoutBracket) {
+      setBracket(result.knockoutBracket);
+      updateTournament(tournamentId, { knockoutBracket: result.knockoutBracket });
+      try { localStorage.setItem(`badminton-bracket-${tournamentId}`, JSON.stringify(result.knockoutBracket)); } catch { /* ignore storage cleanup errors */ }
+    }
     if (tournament.status === 'completed') setTournamentStatus(tournamentId, 'knockout');
-    try { localStorage.setItem(`badminton-bracket-${tournamentId}`, JSON.stringify(result.bracket)); } catch { /* ignore storage cleanup errors */ }
-    addToast({ type: 'warning', message: `${result.affectedMatchIds.length} bracket match${result.affectedMatchIds.length === 1 ? '' : 'es'} reset for correction.` });
+    addToast({ type: 'warning', message: `${result.affectedMatchIds.length} ${result.kind === 'plate' ? `${plateLabel} ` : ''}bracket match${result.affectedMatchIds.length === 1 ? '' : 'es'} reset for correction.` });
   };
 
   const requestResetBracketFromSlot = (slot: BracketSlot) => {
+    const owner = slot.matchId ? findBracketForMatch(tournament, slot.matchId)?.kind : undefined;
     setConfirmAction({
       action: () => resetBracketFromSlot(slot),
-      title: `Reset ${formatStageName(slot.stage)} Path?`,
+      title: `Reset ${getMatchStageLabel({ stage: slot.stage, bracket: owner }, tournament)} Path?`,
       message: 'This clears this match result and every downstream match that depends on it. Use this before correcting a bracket result.',
     });
   };
@@ -533,15 +564,17 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     }
     setScoreErrors([]);
 
-    const currentSlot = bracket.slots.find(s => s.matchId === scoringId);
+    // Resolve the owning bracket (main or plate) so scoring, locks and advancement never cross over.
+    const handle = findBracketForMatch(tournament, scoringId);
+    const currentSlot = handle?.slot;
     const pair1Id = currentSlot?.pair1Id || m.pair1Id;
     const pair2Id = currentSlot?.pair2Id || m.pair2Id;
     const isThirdPlaceMatch = currentSlot?.stage === 'third_place';
     if (currentSlot && m.status === 'completed') {
-      const lockedDependent = getLockedDependentBracketSlot(bracket, currentSlot, bracketMatches);
+      const lockedDependent = getLockedDependentForMatch(tournament, scoringId, allTournamentMatches);
       if (lockedDependent) {
         setScoreErrors([
-          `${formatStageName(lockedDependent.stage)} has already started or been scored. Reopen downstream matches before changing this result.`,
+          `${getMatchStageLabel({ stage: lockedDependent.stage, bracket: handle?.kind }, tournament)} has already started or been scored. Reopen downstream matches before changing this result.`,
         ]);
         return;
       }
@@ -596,37 +629,37 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
       return;
     }
 
-    if (finalScore.winnerId) {
+    if (finalScore.winnerId && handle) {
       const loserId = finalScore.winnerId === pair1Id ? pair2Id : pair1Id;
-      const allM = bracket.slots
-        .map(s => {
-          if (!s.matchId) return null;
-          if (s.matchId === scoringId) return completedMatchForStatus;
-          const match = getMatch(s.matchId);
-          if (!match) return null;
-          const slot = bracket.slots.find(sl => sl.matchId === s.matchId);
-          return {
-            ...match,
-            pair1Id: slot?.pair1Id || match.pair1Id,
-            pair2Id: slot?.pair2Id || match.pair2Id,
-          };
-        })
-        .filter((x): x is Match => !!x);
-      const { updatedBracket, updatedMatches } = advanceWinner(bracket, scoringId, finalScore.winnerId, loserId, allM);
-      setBracket(updatedBracket);
-      updateTournament(tournamentId, { knockoutBracket: updatedBracket });
-      try { localStorage.setItem(`badminton-bracket-${tournamentId}`, JSON.stringify(updatedBracket)); } catch (e) { console.warn('localStorage full, bracket already in tournament record', e); }
+      const ownerMatches = getBracketMatches(handle.bracket, allTournamentMatches)
+        .map((match) => (match.id === scoringId ? completedMatchForStatus : match));
+      const routed = advanceMatchWinner(tournament, scoringId, finalScore.winnerId, loserId, ownerMatches);
+      if (routed) {
+        const nextTournament = {
+          ...tournament,
+          ...(routed.knockoutBracket ? { knockoutBracket: routed.knockoutBracket } : {}),
+          ...(routed.plateBracket ? { plateBracket: routed.plateBracket } : {}),
+        };
+        if (routed.kind === 'plate' && routed.plateBracket) {
+          updateTournament(tournamentId, { plateBracket: routed.plateBracket });
+        } else if (routed.knockoutBracket) {
+          setBracket(routed.knockoutBracket);
+          updateTournament(tournamentId, { knockoutBracket: routed.knockoutBracket });
+          try { localStorage.setItem(`badminton-bracket-${tournamentId}`, JSON.stringify(routed.knockoutBracket)); } catch (e) { console.warn('localStorage full, bracket already in tournament record', e); }
+        }
 
-      const matchesToSync = updatedMatches.filter(um => um.id !== scoringId);
-      if (matchesToSync.length > 0) {
-        addMatches(matchesToSync);
-      }
+        const matchesToSync = routed.matches.filter(um => um.id !== scoringId);
+        if (matchesToSync.length > 0) {
+          addMatches(matchesToSync);
+        }
 
-      const updatedPlacementStatus = getBracketPlacementStatus(updatedBracket, updatedMatches);
-      if (updatedPlacementStatus.complete) {
-        setTournamentStatus(tournamentId, 'completed');
-      } else if (tournament.status === 'completed') {
-        setTournamentStatus(tournamentId, 'knockout');
+        // The event completes only when the main bracket AND the plate (if any) are finished.
+        const mergedMatches = allTournamentMatches.map((match) => routed.matches.find((um) => um.id === match.id) ?? match);
+        if (getKnockoutStageStatus(nextTournament, mergedMatches).complete) {
+          setTournamentStatus(tournamentId, 'completed');
+        } else if (tournament.status === 'completed') {
+          setTournamentStatus(tournamentId, 'knockout');
+        }
       }
     }
     addToast({ type: 'success', message: 'Match result saved!' });
@@ -660,6 +693,24 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     const staleKnockoutMatchCount = getKnockoutMatchIds(allTournamentMatches).length;
     const hasStaleKnockoutMatches = staleKnockoutMatchCount > 0;
 
+    // Pre-generation preview of who goes to the main bracket vs the Plate.
+    const preview = !hasStaleKnockoutMatches && isPlateEnabled(tournament) && tournament.format !== 'single_elimination'
+      ? (() => {
+          const { sbg, gn, advancersPerGroup } = buildStageInputs();
+          const plateSettings = getPlateGenerationSettings(tournament);
+          const split = splitKnockoutQualifiers(sbg, gn, advancersPerGroup, {
+            wildcardAdvancers: baseSettings.wildcardAdvancers,
+            qualifiedTeamsCount: baseSettings.qualifiedTeamsCount,
+            plateMaxRank: plateSettings.maxRank,
+          });
+          const viable = isPlateViable(split, gn, baseSettings.placementPlayoffType);
+          const perGroup = new Map<string, number>();
+          split.plateQualifiers.forEach((q) => perGroup.set(q.groupName, (perGroup.get(q.groupName) || 0) + 1));
+          const sameGroupPlate = Array.from(perGroup.values()).some((n) => n > 1);
+          return { split, viable, sameGroupPlate, groupCount: gn.length };
+        })()
+      : null;
+
     return (
       <div className="space-y-6 animate-fadeIn">
         <PageHeader
@@ -691,6 +742,48 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
                 </>
               )}
           </p>
+          {preview && (
+            <div className="mx-auto mb-6 max-w-2xl text-left" data-testid="plate-preview">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-lg border border-slate-200 bg-white p-3">
+                  <div className="text-xs font-bold uppercase tracking-wider text-slate-500">Main bracket ({preview.split.mainQualifiers.length})</div>
+                  <ul className="mt-2 space-y-1 text-sm text-slate-800">
+                    {preview.split.mainQualifiers.map((q) => (
+                      <li key={q.pairId} className="flex justify-between gap-2">
+                        <span className="truncate font-medium">{q.teamName}</span>
+                        <span className="shrink-0 text-xs text-slate-500">{q.wildcard ? 'Wildcard' : `${q.groupName} #${q.groupRank}`}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="rounded-lg border border-slate-200 bg-white p-3">
+                  <div className="text-xs font-bold uppercase tracking-wider text-slate-500">{plateLabel} ({preview.split.plateQualifiers.length})</div>
+                  {preview.viable ? (
+                    <ul className="mt-2 space-y-1 text-sm text-slate-800">
+                      {preview.split.plateQualifiers.map((q) => (
+                        <li key={q.pairId} className="flex justify-between gap-2">
+                          <span className="truncate font-medium">{q.teamName}</span>
+                          <span className="shrink-0 text-xs text-slate-500">{q.groupName} #{q.groupRank}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-2 text-sm text-slate-600">
+                      {preview.groupCount < 2
+                        ? `A ${plateLabel} bracket needs at least 2 groups, so none will be created.`
+                        : `Fewer than 2 teams would play the ${plateLabel}, so no ${plateLabel} bracket will be created.`}
+                    </p>
+                  )}
+                </div>
+              </div>
+              {preview.viable && preview.sameGroupPlate && (
+                <p className="mt-3 text-xs text-slate-500">
+                  Teams from the same group are kept apart in the first {plateLabel} round where possible.
+                </p>
+              )}
+              <p className="mt-2 text-xs text-slate-500">Preview from the current group standings. Ties are resolved when the bracket is generated.</p>
+            </div>
+          )}
           {canManageKnockout ? (
             hasStaleKnockoutMatches ? (
               <Button variant="secondary" onClick={requestResetKnockoutStage} size="lg">
@@ -700,11 +793,12 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
               <Button onClick={() => setConfirmAction({
                 action: handleGenerate,
                 title: 'Generate Knockout Bracket',
-                message: tournament.format === 'single_elimination'
+                message: (tournament.format === 'single_elimination'
                   ? 'This will seed all registered teams into a direct elimination bracket.'
                   : knockoutAdvancersPerGroup >= 2
                   ? `This will create a Super 8 knockout bracket. Top ${knockoutAdvancersPerGroup} teams from each group advance to quarter-finals → semi-finals → final.`
-                  : 'This will create the knockout bracket from group stage results. Top teams from each group will advance to the elimination rounds.',
+                  : 'This will create the knockout bracket from group stage results. Top teams from each group will advance to the elimination rounds.')
+                  + (tournament.format !== 'single_elimination' && isPlateEnabled(tournament) ? ` Teams that do not qualify will play the separate ${plateLabel} bracket.` : ''),
               })} size="lg" loading={generating}>
                 <Trophy size={18} /> Generate Bracket
               </Button>
@@ -731,14 +825,13 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   }
 
   /* ─── Organize stages ─── */
-  const stageOrder: MatchStage[] = ['round_of_64', 'round_of_32', 'round_of_16', 'quarterfinal', 'semifinal', 'final'];
   const mainStages = stageOrder.filter(s => bracket.slots.some(sl => sl.stage === s));
-  const thirdPlaceSlot = bracket.slots.find(s => s.stage === 'third_place');
   const champion = placementStatus.championId;
   const runnerUp = placementStatus.runnerUpId;
   const thirdPlaceWinner = placementStatus.thirdPlaceId;
   const showThirdPlacePodium = !!thirdPlaceWinner;
-  const showThirdPlaceMatch = !!thirdPlaceSlot && placementStatus.thirdPlaceMatchRequired;
+  const plateSummary = placementSummary.plate;
+  const nameOf = (pairId?: string) => (pairId ? pairNames.get(pairId) || 'TBD' : 'TBD');
 
   return (
     <div className="space-y-6 animate-fadeIn">
@@ -747,7 +840,12 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
         title="Knockout Stage"
         description="Score elimination matches and follow teams through each round."
         icon={Trophy}
-        meta={<HeaderChip>{mainStages.length} active round{mainStages.length === 1 ? '' : 's'}</HeaderChip>}
+        meta={(
+          <>
+            <HeaderChip>{mainStages.length} active round{mainStages.length === 1 ? '' : 's'}</HeaderChip>
+            {plateBracket && <HeaderChip>{plateLabel} bracket</HeaderChip>}
+          </>
+        )}
         actions={
           <div className="flex flex-wrap items-center justify-end gap-2" data-print-hide>
             {canManageKnockout && (
@@ -768,10 +866,12 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
             <div className="absolute -top-10 -left-8 h-28 w-28 rounded-full bg-amber-200/30 blur-3xl" />
           </div>
 
-          <div className="relative">
+          <div className="relative" data-testid="podium-card">
             <div className="flex items-center justify-between gap-3 mb-4">
               <div>
-                <div className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-700 dark:text-amber-300">Tournament Complete</div>
+                <div className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-700 dark:text-amber-300">
+                  {knockoutStageComplete ? 'Tournament Complete' : 'Main bracket complete'}
+                </div>
                 <h3 className="text-2xl font-black text-amber-900 dark:text-amber-200">Winners Podium</h3>
               </div>
               <Button variant="ghost" size="sm" onClick={() => setShowCelebration(false)} data-print-hide>
@@ -779,6 +879,9 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
               </Button>
             </div>
 
+            {plateSummary && (
+              <div className="mb-2 text-xs font-bold uppercase tracking-[0.16em] text-amber-700 dark:text-amber-300">Main bracket</div>
+            )}
             <div className={`grid gap-3 ${showThirdPlacePodium ? 'md:grid-cols-3' : 'md:grid-cols-2'} animate-stagger`}>
               <div className="rounded-xl border border-amber-300/70 dark:border-amber-700/70 bg-white/60 dark:bg-slate-900/30 p-4">
                 <div className="text-xs uppercase tracking-wider text-amber-700 dark:text-amber-300 font-semibold">1st Place</div>
@@ -795,6 +898,36 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
                 </div>
               )}
             </div>
+
+            {plateSummary && (
+              <div className="mt-5 border-t border-amber-200/80 pt-4" data-testid="plate-podium">
+                <div className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.16em] text-amber-700 dark:text-amber-300">
+                  <Medal size={14} aria-hidden="true" /> {plateSummary.label}
+                </div>
+                {plateSummary.complete && plateSummary.winner ? (
+                  <div className={`grid gap-3 ${plateSummary.third ? 'md:grid-cols-3' : 'md:grid-cols-2'}`}>
+                    <div className="rounded-xl border border-amber-300/70 bg-white/60 p-4">
+                      <div className="text-xs uppercase tracking-wider text-amber-700 font-semibold">{plateSummary.label} winner</div>
+                      <div className="mt-1 text-lg font-extrabold text-amber-900">{plateSummary.winner.teamName}</div>
+                    </div>
+                    {plateSummary.runnerUp && (
+                      <div className="rounded-xl border border-slate-300/70 bg-white/60 p-4">
+                        <div className="text-xs uppercase tracking-wider text-slate-600 font-semibold">{plateSummary.label} runner-up</div>
+                        <div className="mt-1 text-lg font-extrabold text-slate-900">{plateSummary.runnerUp.teamName}</div>
+                      </div>
+                    )}
+                    {plateSummary.third && (
+                      <div className="rounded-xl border border-orange-300/70 bg-white/60 p-4">
+                        <div className="text-xs uppercase tracking-wider text-orange-700 font-semibold">{plateSummary.label} third</div>
+                        <div className="mt-1 text-lg font-extrabold text-orange-900">{plateSummary.third.teamName}</div>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-sm text-amber-900">The {plateSummary.label} bracket is still in progress.</p>
+                )}
+              </div>
+            )}
           </div>
         </Card>
       )}
@@ -829,104 +962,91 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
         </Card>
       )}
 
-      <Card padding={false} className="overflow-hidden">
-        <div className="border-b border-slate-200/70 bg-white/76 p-5 dark:border-slate-700/70 dark:bg-slate-900/40">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary-100 text-primary-700 dark:bg-primary-900/35 dark:text-primary-300">
-                <GitBranch size={20} />
-              </span>
+      {plateBracket && (
+        <div
+          role="tablist"
+          aria-label="Knockout brackets"
+          className="inline-flex w-full rounded-xl border border-slate-200 bg-white p-1 shadow-sm sm:w-auto"
+          data-print-hide
+        >
+          {([
+            { kind: 'main' as const, label: 'Main bracket', done: placementStatus.complete },
+            { kind: 'plate' as const, label: plateLabel, done: !!plateStatus?.complete },
+          ]).map((tab) => (
+            <button
+              key={tab.kind}
+              type="button"
+              role="tab"
+              id={`bracket-tab-${tab.kind}`}
+              aria-selected={activeTab === tab.kind}
+              aria-controls={`bracket-panel-${tab.kind}`}
+              onClick={() => setActiveBracketTab(tab.kind)}
+              className={`min-h-11 flex-1 cursor-pointer rounded-lg px-4 py-2 text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 sm:flex-none ${
+                activeTab === tab.kind ? 'bg-primary-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              {tab.label}
+              {tab.done && <span className="ml-1.5 text-xs font-medium opacity-80">(done)</span>}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {activeTab === 'plate' && plateBracket ? (
+        <div role="tabpanel" id="bracket-panel-plate" aria-labelledby="bracket-tab-plate" className="space-y-4">
+          {plateStatus?.championId && (
+            <div className="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4" data-testid="plate-champion">
+              <Medal size={24} className="text-amber-600" aria-hidden="true" />
               <div>
-                <div className="text-[11px] font-semibold uppercase tracking-[0.24em] text-slate-400 dark:text-slate-500">Bracket Map</div>
-                <h3 className="mt-1 text-xl font-black text-slate-950 dark:text-slate-100">Road to the final</h3>
-                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Follow winners left to right through each knockout round.</p>
+                <div className="text-xs font-semibold uppercase tracking-wider text-amber-700">{plateLabel} champion</div>
+                <div className="text-lg font-bold text-amber-900">{nameOf(plateStatus.championId)}</div>
               </div>
             </div>
-            <HeaderChip>{placementStatus.complete ? 'Placements resolved' : `${bracketMatches.filter(m => m.status === 'completed' || m.status === 'forfeit').length}/${bracketMatches.length} matches complete`}</HeaderChip>
-          </div>
+          )}
+          {plateStatus?.thirdPlacePending && (
+            <Card className="border border-orange-200 bg-orange-50/80">
+              <div className="text-sm font-bold text-orange-900">{plateLabel} 3rd place playoff pending</div>
+              <div className="text-sm text-orange-700">Score the {plateLabel} 3rd place match before closing this tournament.</div>
+            </Card>
+          )}
+          <BracketBoard
+            kind="plate"
+            title={plateLabel}
+            subtitle={`Teams outside the main knockout play on here. Winner is the ${plateLabel} champion.`}
+            bracket={plateBracket}
+            matches={plateMatches}
+            status={plateStatus ?? getBracketPlacementStatus(plateBracket, plateMatches)}
+            getMatch={getMatch}
+            pairNames={pairNames}
+            courtNames={courtNames}
+            onScore={openScoring}
+            onReset={canManageKnockout ? requestResetBracketFromSlot : undefined}
+            canEditScores={canEditScores}
+          />
         </div>
-        <div className="overflow-x-auto bg-slate-50/72 p-4 dark:bg-slate-900/30 sm:p-5">
-          <div className="inline-flex min-w-max gap-8">
-            {mainStages.map((stage, stageIdx) => {
-              const stageSlots = bracket.slots
-                .filter(s => s.stage === stage)
-                .sort((a, b) => a.position - b.position);
-
-              const visibleSlots = stageSlots.filter(slot => {
-                const match = slot.matchId ? getMatch(slot.matchId) : null;
-                return !(match?.status === 'completed' && (!slot.pair1Id || !slot.pair2Id));
-              });
-
-              const spacingFactor = Math.pow(2, stageIdx);
-              const cardGap = 14;
-              const topPad = (spacingFactor - 1) * (cardGap + 46);
-
-              return (
-                <div key={stage} className="w-[250px]">
-                  <div className="mb-4 rounded-2xl border border-slate-200 bg-white/86 px-3 py-2 text-center text-xs font-black uppercase tracking-[0.18em] text-slate-500 shadow-sm dark:border-slate-700 dark:bg-slate-800/78 dark:text-slate-300">
-                    {formatStageName(stage)}
-                  </div>
-                  <div className="space-y-3" style={{ paddingTop: topPad > 0 ? `${topPad}px` : undefined }}>
-                    {visibleSlots.map((slot, slotIdx) => {
-                      const gapStyle = { marginBottom: `${(spacingFactor - 1) * (cardGap + 46)}px` };
-                      const connectorHeight = Math.max(52, spacingFactor * 96);
-                      return (
-                        <div key={slot.id} className="relative" style={visibleSlots.length > 1 ? gapStyle : undefined}>
-                          {stageIdx < mainStages.length - 1 && (
-                            <>
-                              <div className="pointer-events-none absolute left-full top-1/2 hidden h-px w-8 -translate-y-1/2 bg-slate-300 dark:bg-slate-600 sm:block" />
-                              {slotIdx % 2 === 0 && visibleSlots[slotIdx + 1] && (
-                                <div
-                                  className="pointer-events-none absolute left-[calc(100%+2rem)] top-1/2 hidden w-px bg-slate-300 dark:bg-slate-600 sm:block"
-                                  style={{ height: `${connectorHeight}px` }}
-                                />
-                              )}
-                            </>
-                          )}
-                          <MatchCard
-                            slot={slot}
-                            getMatch={getMatch}
-                            pairNames={pairNames}
-                            courtNames={courtNames}
-                            onScore={openScoring}
-                            onReset={canManageKnockout ? requestResetBracketFromSlot : undefined}
-                            canEditScores={canEditScores}
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </Card>
-
-      {/* Third Place Playoff */}
-      {showThirdPlaceMatch && (
-        <div className="pt-2 border-t border-slate-100 dark:border-slate-700">
-          <div className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-3">
-            3rd Place Playoff
-          </div>
-          <div className="max-w-[230px]">
-            <MatchCard
-              slot={thirdPlaceSlot}
-              getMatch={getMatch}
-              pairNames={pairNames}
-              courtNames={courtNames}
-              onScore={openScoring}
-              onReset={canManageKnockout ? requestResetBracketFromSlot : undefined}
-              canEditScores={canEditScores}
-            />
-          </div>
+      ) : (
+        <div role={plateBracket ? 'tabpanel' : undefined} id="bracket-panel-main" aria-labelledby={plateBracket ? 'bracket-tab-main' : undefined}>
+          <BracketBoard
+            kind="main"
+            title="Road to the final"
+            subtitle="Follow winners left to right through each knockout round."
+            bracket={bracket}
+            matches={bracketMatches}
+            status={placementStatus}
+            getMatch={getMatch}
+            pairNames={pairNames}
+            courtNames={courtNames}
+            onScore={openScoring}
+            onReset={canManageKnockout ? requestResetBracketFromSlot : undefined}
+            canEditScores={canEditScores}
+          />
         </div>
       )}
 
       {/* Scoring Modal */}
       {(() => {
         const m = scoringId ? getMatch(scoringId) : null;
-        const slot = scoringId ? bracket?.slots.find(s => s.matchId === scoringId) : null;
+        const slot = scoringId ? findBracketForMatch(tournament, scoringId)?.slot : null;
         const p1Id = slot?.pair1Id || m?.pair1Id || '';
         const p2Id = slot?.pair2Id || m?.pair2Id || '';
         const scoreConflictWarning = m && scoringBaseRevision && getMatchScoreRevision(m) !== scoringBaseRevision
@@ -975,6 +1095,142 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
         onConfirm={() => { confirmAction?.action(); setConfirmAction(null); }}
         onCancel={() => setConfirmAction(null)}
       />
+    </div>
+  );
+}
+
+/* ───── Bracket board (one bracket: main or plate) ───── */
+const stageOrder: MatchStage[] = ['round_of_64', 'round_of_32', 'round_of_16', 'quarterfinal', 'semifinal', 'final'];
+
+function BracketBoard({
+  kind,
+  title,
+  subtitle,
+  bracket,
+  matches,
+  status,
+  getMatch,
+  pairNames,
+  courtNames,
+  onScore,
+  onReset,
+  canEditScores,
+}: {
+  kind: MatchBracket;
+  title: string;
+  subtitle: string;
+  bracket: KnockoutBracket;
+  matches: Match[];
+  status: ReturnType<typeof getBracketPlacementStatus>;
+  getMatch: (id: string) => Match | undefined;
+  pairNames: Map<string, string>;
+  courtNames: Map<string, string>;
+  onScore: (matchId: string) => void;
+  onReset?: (slot: BracketSlot) => void;
+  canEditScores: boolean;
+}) {
+  const stages = stageOrder.filter(stage => bracket.slots.some(sl => sl.stage === stage));
+  const thirdPlaceSlot = bracket.slots.find(s => s.stage === 'third_place');
+  const showThirdPlaceMatch = !!thirdPlaceSlot && status.thirdPlaceMatchRequired;
+  const doneCount = matches.filter(m => m.status === 'completed' || m.status === 'forfeit').length;
+
+  return (
+    <div className="space-y-4" data-testid={`bracket-board-${kind}`}>
+      <Card padding={false} className="overflow-hidden">
+        <div className="border-b border-slate-200/70 bg-white/76 p-5 dark:border-slate-700/70 dark:bg-slate-900/40">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary-100 text-primary-700 dark:bg-primary-900/35 dark:text-primary-300">
+                <GitBranch size={20} />
+              </span>
+              <div>
+                <div className="text-[11px] font-semibold uppercase tracking-[0.24em] text-slate-400 dark:text-slate-500">
+                  {kind === 'plate' ? `${title} bracket` : 'Bracket Map'}
+                </div>
+                <h3 className="mt-1 text-xl font-black text-slate-950 dark:text-slate-100">{title}</h3>
+                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>
+              </div>
+            </div>
+            <HeaderChip>{status.complete ? 'Placements resolved' : `${doneCount}/${matches.length} matches complete`}</HeaderChip>
+          </div>
+        </div>
+        <div className="overflow-x-auto bg-slate-50/72 p-4 dark:bg-slate-900/30 sm:p-5">
+          <div className="inline-flex min-w-max gap-8">
+            {stages.map((stage, stageIdx) => {
+              const stageSlots = bracket.slots
+                .filter(s => s.stage === stage)
+                .sort((a, b) => a.position - b.position);
+
+              const visibleSlots = stageSlots.filter(slot => {
+                const match = slot.matchId ? getMatch(slot.matchId) : null;
+                return !(match?.status === 'completed' && (!slot.pair1Id || !slot.pair2Id));
+              });
+
+              const spacingFactor = Math.pow(2, stageIdx);
+              const cardGap = 14;
+              const topPad = (spacingFactor - 1) * (cardGap + 46);
+
+              return (
+                <div key={stage} className="w-[250px]">
+                  <div className="mb-4 rounded-2xl border border-slate-200 bg-white/86 px-3 py-2 text-center text-xs font-black uppercase tracking-[0.18em] text-slate-500 shadow-sm dark:border-slate-700 dark:bg-slate-800/78 dark:text-slate-300">
+                    {formatStageName(stage)}
+                  </div>
+                  <div className="space-y-3" style={{ paddingTop: topPad > 0 ? `${topPad}px` : undefined }}>
+                    {visibleSlots.map((slot, slotIdx) => {
+                      const gapStyle = { marginBottom: `${(spacingFactor - 1) * (cardGap + 46)}px` };
+                      const connectorHeight = Math.max(52, spacingFactor * 96);
+                      return (
+                        <div key={slot.id} className="relative" style={visibleSlots.length > 1 ? gapStyle : undefined}>
+                          {stageIdx < stages.length - 1 && (
+                            <>
+                              <div className="pointer-events-none absolute left-full top-1/2 hidden h-px w-8 -translate-y-1/2 bg-slate-300 dark:bg-slate-600 sm:block" />
+                              {slotIdx % 2 === 0 && visibleSlots[slotIdx + 1] && (
+                                <div
+                                  className="pointer-events-none absolute left-[calc(100%+2rem)] top-1/2 hidden w-px bg-slate-300 dark:bg-slate-600 sm:block"
+                                  style={{ height: `${connectorHeight}px` }}
+                                />
+                              )}
+                            </>
+                          )}
+                          <MatchCard
+                            slot={slot}
+                            getMatch={getMatch}
+                            pairNames={pairNames}
+                            courtNames={courtNames}
+                            onScore={onScore}
+                            onReset={onReset}
+                            canEditScores={canEditScores}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </Card>
+
+      {/* Third Place Playoff (inside its own bracket) */}
+      {showThirdPlaceMatch && (
+        <div className="pt-2 border-t border-slate-100 dark:border-slate-700">
+          <div className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-3">
+            {kind === 'plate' ? `${title} 3rd Place Playoff` : '3rd Place Playoff'}
+          </div>
+          <div className="max-w-[230px]">
+            <MatchCard
+              slot={thirdPlaceSlot}
+              getMatch={getMatch}
+              pairNames={pairNames}
+              courtNames={courtNames}
+              onScore={onScore}
+              onReset={onReset}
+              canEditScores={canEditScores}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

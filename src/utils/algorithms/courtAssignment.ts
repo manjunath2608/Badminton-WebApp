@@ -25,6 +25,8 @@ export function autoAssignMatches(
   const available = courts.filter(c => c.status === 'available');
 
   scheduledMatches.forEach(match => {
+    // Never put a match with an unknown team on a court (TBD knockout slot).
+    if (!match.pair1Id || !match.pair2Id) return;
     // Filter out courts already assigned in this batch
     const free = available.filter(c => !assignedCourtIds.has(c.id));
     if (free.length === 0) return;

@@ -1,5 +1,10 @@
 import type { Pair } from '../types/pair';
-import type { RegistrationRequest, TeamRegistrationRequest } from '../types/registrationRequest';
+import type {
+  PartnerInterestRequest,
+  RegistrationRequest,
+  SoloRegistrationRequest,
+  TeamRegistrationRequest,
+} from '../types/registrationRequest';
 import { normalizeEmail } from './email';
 import { normalizeSwedishMobile } from './swedishPhone';
 
@@ -49,3 +54,32 @@ export const DUPLICATE_CONTACT_MESSAGE = {
   phone: 'This WhatsApp number is already registered in this category.',
   email: 'This email address is already registered in this category.',
 } as const;
+
+export function requestIsSolo(request: RegistrationRequest): request is SoloRegistrationRequest {
+  return request.type === 'solo_registration';
+}
+
+export function requestIsPartnerInterest(request: RegistrationRequest): request is PartnerInterestRequest {
+  return request.type === 'partner_interest';
+}
+
+/** Contact keys of the one person behind a solo request or a partner-interest request. */
+export function personRequestContacts(request: SoloRegistrationRequest | PartnerInterestRequest): ContactKeys {
+  const own = request.type === 'solo_registration' ? request.player1 : undefined;
+  return collect(
+    [request.requester.phone, own?.phone],
+    [request.requester.email, own?.email]
+  );
+}
+
+/** Category a solo player currently belongs to (an organizer move overrides the original). */
+export function soloCategoryId(request: SoloRegistrationRequest): string {
+  return request.categoryId || request.tournamentId;
+}
+
+/** A solo request that is still waiting for a partner (listed or about to be). */
+export function isUnpairedSolo(request: RegistrationRequest): request is SoloRegistrationRequest {
+  return request.type === 'solo_registration'
+    && (request.status === 'pending' || request.status === 'approved')
+    && !request.pairedPairId;
+}

@@ -9,7 +9,7 @@ import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
 import { Users, Trophy, Grid3X3, Timer, ArrowRight, Monitor, Printer, Share2, History, Download, Link as LinkIcon, Megaphone, LayoutDashboard, CalendarClock, CheckCircle2, AlertTriangle, Wrench } from 'lucide-react';
-import { formatMatchSchedule, formatMatchScoreLine, formatTournamentStatus, formatStageName, formatCourtStatus, formatMatchStatus } from '../utils/formatters';
+import { formatMatchSchedule, formatMatchScoreLine, formatTournamentStatus, formatCourtStatus, formatMatchStatus } from '../utils/formatters';
 import { useConflictDetection } from '../hooks/useConflictDetection';
 import { ConflictBanner } from '../components/ConflictBanner';
 import { AnnouncementBanner } from '../components/AnnouncementBanner';
@@ -19,6 +19,8 @@ import { ParentDashboardView } from '../components/ParentDashboardView';
 import { VenueMap } from '../components/VenueMap';
 import { WinnerPodium } from '../components/WinnerPodium';
 import { getDisplayableTournamentMatches, getTournamentPlacementSummary } from '../utils/tournamentPlacements';
+import { getMatchStageLabel } from '../utils/matchStageLabel';
+import { getKnockoutProgress } from '../utils/knockoutProgress';
 import { deriveTournamentStatus } from '../utils/tournamentProgress';
 import { ensureArray } from '../utils/firebaseSanitize';
 import { usePermissions } from '../hooks/usePermissions';
@@ -79,7 +81,8 @@ export function DashboardPage() {
   });
 
   const bracketMatchIdSet = new Set(
-    (tournament.knockoutBracket?.slots || [])
+    // Main AND plate bracket matches belong to the active knockout stage.
+    [...(tournament.knockoutBracket?.slots || []), ...(tournament.plateBracket?.slots || [])]
       .map((slot) => slot.matchId)
       .filter((mid): mid is string => !!mid)
   );
@@ -111,6 +114,7 @@ export function DashboardPage() {
     allTournamentMatches.filter((m) => activeMatchIdSet.has(m.id))
   );
   const placementSummary = getTournamentPlacementSummary(tournament, allTournamentMatches, pairNames);
+  const knockoutProgress = getKnockoutProgress(tournament, allTournamentMatches);
   const displayStatus = deriveTournamentStatus(tournament, groups, allTournamentMatches, pairs);
   const totalMatches = allM.length;
   const completedMatches = allM.filter((m) => m.status === 'completed' || m.status === 'forfeit').length;
@@ -248,7 +252,7 @@ export function DashboardPage() {
       pair1Name: getPair(m.pair1Id)?.teamName || '?',
       pair2Name: getPair(m.pair2Id)?.teamName || '?',
       winnerName: m.score.winnerId ? (getPair(m.score.winnerId)?.teamName || '?') : 'Draw',
-      stage: formatStageName(m.stage),
+      stage: getMatchStageLabel(m, tournament),
       scoreLine: formatMatchScoreLine(m.score.sets),
     }));
     exportResultsCSV(rows, `${tournament.name.replace(/\s+/g, '-')}-results.csv`);
@@ -264,7 +268,7 @@ export function DashboardPage() {
         courtName: m.courtId ? courts.find(c => c.id === m.courtId)?.name || '' : '',
         pair1Name: getPair(m.pair1Id)?.teamName || '?',
         pair2Name: getPair(m.pair2Id)?.teamName || '?',
-        stage: formatStageName(m.stage),
+        stage: getMatchStageLabel(m, tournament),
         status: formatMatchStatus(m.status),
       }));
     exportScheduleCSV(rows, `${tournament.name.replace(/\s+/g, '-')}-schedule.csv`);
@@ -327,6 +331,18 @@ export function DashboardPage() {
           <div className="h-2.5 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
             <div className="h-full bg-gradient-to-r from-primary-500 to-primary-400 rounded-full transition-all duration-700 ease-out" style={{ width: `${pct}%` }} />
           </div>
+          {knockoutProgress.plate && (
+            <dl className="mt-3 grid grid-cols-2 gap-3 text-sm" data-testid="knockout-progress">
+              <div>
+                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Main bracket</dt>
+                <dd className="font-bold text-slate-900">{knockoutProgress.main.done}/{knockoutProgress.main.total} matches</dd>
+              </div>
+              <div>
+                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{knockoutProgress.plate.label}</dt>
+                <dd className="font-bold text-slate-900">{knockoutProgress.plate.done}/{knockoutProgress.plate.total} matches</dd>
+              </div>
+            </dl>
+          )}
         </Card>
       )}
 
@@ -347,7 +363,7 @@ export function DashboardPage() {
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <Badge variant={commandMatch.status === 'in_progress' ? 'live' : 'info'}>
-                    {commandMatch.status === 'in_progress' ? 'Live' : formatStageName(commandMatch.stage)}
+                    {commandMatch.status === 'in_progress' ? 'Live' : getMatchStageLabel(commandMatch, tournament)}
                   </Badge>
                   {commandMatchSchedule && <HeaderChip>{commandMatchSchedule}</HeaderChip>}
                   {ensureArray(commandMatch.score.sets).length > 0 && <HeaderChip>{formatMatchScoreLine(commandMatch.score.sets)}</HeaderChip>}
@@ -605,7 +621,7 @@ export function DashboardPage() {
                       {formatMatchSchedule(m.scheduledTime, m.courtId ? courts.find(c => c.id === m.courtId)?.name : undefined)}
                     </span>
                   )}
-                  <Badge variant={m.status === 'in_progress' ? 'live' : 'default'}>{m.status === 'in_progress' ? 'Live' : formatStageName(m.stage)}</Badge>
+                  <Badge variant={m.status === 'in_progress' ? 'live' : 'default'}>{m.status === 'in_progress' ? 'Live' : getMatchStageLabel(m, tournament)}</Badge>
                 </div>
               </div>
             ))}</div>

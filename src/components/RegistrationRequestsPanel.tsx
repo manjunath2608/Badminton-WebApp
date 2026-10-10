@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CalendarClock, Check, ClipboardCheck, Copy, ExternalLink, FolderInput, Inbox, UserPlus, X } from 'lucide-react';
+import { AlertTriangle, CalendarClock, Check, ClipboardCheck, Copy, ExternalLink, FolderInput, Handshake, Inbox, UserPlus, X } from 'lucide-react';
 import { useAuth } from './AuthContext';
 import { Badge } from './common/Badge';
 import { Button } from './common/Button';
@@ -12,6 +12,7 @@ import {
 } from '../stores/registrationRequestStore';
 import { useToastStore } from '../stores/toastStore';
 import { RegistrationWindowEditor } from './RegistrationWindowEditor';
+import { RegistrationContentEditor } from './RegistrationContentEditor';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { formatStockholmDateTime } from '../utils/registrationWindow';
 import type { Pair, RegistrationRequest } from '../types';
@@ -28,6 +29,8 @@ import {
 } from '../utils/payment';
 import { formatSwedishMobile } from '../utils/swedishPhone';
 import { requestIsTeamRegistration } from '../utils/registrationContacts';
+import { PartnerMatchingPanel } from './PartnerMatchingPanel';
+import { unpairedCountsByCategory } from '../utils/partnerPairing';
 
 export interface RegistrationRequestCategory {
   /** Category tournament id (requests are stored under it). */
@@ -85,6 +88,8 @@ export function RegistrationRequestsPanel({
   const categoryFilter = filterChoice?.forTournament === tournamentId ? filterChoice.value : tournamentId;
   const setCategoryFilter = (value: string) => setFilterChoice({ forTournament: tournamentId, value });
   const [showWindow, setShowWindow] = useState(false);
+  // "Requests" (teams, check-ins) or "Looking for a partner" (solo players and team-up requests).
+  const [view, setView] = useState<'requests' | 'partners'>('requests');
   // Category the organizer wants a pending team request approved into (defaults to the registrant's pick).
   const [targetByRequest, setTargetByRequest] = useState<Record<string, string>>({});
   const categoryKey = categories?.map((category) => category.id).join('|') || '';
@@ -113,6 +118,8 @@ export function RegistrationRequestsPanel({
   const allPending = useMemo(
     () => Object.values(requestsRecord)
       .filter((request) => request.status === 'pending')
+      // Solo players and team-up requests live in the "Looking for a partner" view.
+      .filter((request) => request.type === 'team_registration' || request.type === 'check_in')
       .filter((request) => (categories
         ? categoryLabels.has(request.tournamentId)
         : request.tournamentId === tournamentId))
@@ -125,6 +132,12 @@ export function RegistrationRequestsPanel({
     return counts;
   }, [allPending]);
   const showAll = categoryFilter === '__all';
+  const partnerCounts = useMemo(() => {
+    return unpairedCountsByCategory(requestsRecord);
+  }, [requestsRecord]);
+  const partnerCategoryIds = categories ? categories.map((category) => category.id) : [tournamentId];
+  const partnerTotal = partnerCategoryIds.reduce((sum, id) => sum + (partnerCounts.get(id) || 0), 0);
+  const chipCounts = view === 'partners' ? partnerCounts : countsByCategory;
   const requests = useMemo(
     () => (categories && !showAll
       ? allPending.filter((request) => request.tournamentId === categoryFilter)
@@ -180,6 +193,11 @@ export function RegistrationRequestsPanel({
       return;
     }
 
+    // Solo players and team-up requests are handled in the "Looking for a partner" view.
+    if (request.type !== 'check_in') {
+      finish();
+      return;
+    }
     const targetPairs = Object.values(usePairStore.getState().pairs)
       .filter((pair) => pair.tournamentId === targetId && pair.isActive !== false);
     const pair = targetPairs.find((candidate) => candidate.id === request.pairId);
@@ -235,7 +253,9 @@ export function RegistrationRequestsPanel({
     <Card>
       <CardHeader
         title={title}
-        subtitle={`${requests.length} pending request${requests.length === 1 ? '' : 's'}`}
+        subtitle={view === 'partners'
+          ? `${partnerTotal} player${partnerTotal === 1 ? '' : 's'} looking for a partner`
+          : `${requests.length} pending request${requests.length === 1 ? '' : 's'}`}
         action={
           <>
             <Button size="sm" variant="secondary" onClick={copyPublicRegistrationLink}>
@@ -263,17 +283,41 @@ export function RegistrationRequestsPanel({
           {showWindow && (
             <div className="mt-3">
               <RegistrationWindowEditor tournamentId={rootTournament.id} />
+              <div className="mt-4">
+                <RegistrationContentEditor tournamentId={rootTournament.id} />
+              </div>
             </div>
           )}
         </div>
       )}
 
+      <div className="mb-4 grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1 sm:inline-grid sm:grid-cols-[auto_auto]" role="group" aria-label="Request type">
+        <button
+          type="button"
+          aria-pressed={view === 'requests'}
+          onClick={() => setView('requests')}
+          className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold transition-colors ${view === 'requests' ? 'bg-white text-primary-800 shadow-sm' : 'text-slate-600 hover:bg-white/60'}`}
+        >
+          <Inbox size={14} /> Requests
+          <span className="rounded-full bg-amber-100 px-1.5 text-[11px] tabular-nums text-amber-800">{allPending.length}</span>
+        </button>
+        <button
+          type="button"
+          aria-pressed={view === 'partners'}
+          onClick={() => setView('partners')}
+          className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold transition-colors ${view === 'partners' ? 'bg-white text-primary-800 shadow-sm' : 'text-slate-600 hover:bg-white/60'}`}
+        >
+          <Handshake size={14} /> Looking for a partner
+          <span className="rounded-full bg-amber-100 px-1.5 text-[11px] tabular-nums text-amber-800" data-testid="partner-tab-count">{partnerTotal}</span>
+        </button>
+      </div>
+
       {categories && categories.length > 1 && (
         <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Filter requests by category">
-          {[{ id: '__all', label: 'All categories', count: allPending.length }, ...categories.map((category) => ({
+          {[{ id: '__all', label: 'All categories', count: view === 'partners' ? partnerTotal : allPending.length }, ...categories.map((category) => ({
             id: category.id,
             label: category.label,
-            count: countsByCategory.get(category.id) || 0,
+            count: chipCounts.get(category.id) || 0,
           }))].map((option) => {
             const active = categoryFilter === option.id;
             return (
@@ -300,7 +344,14 @@ export function RegistrationRequestsPanel({
         </div>
       )}
 
-      {requests.length === 0 ? (
+      {view === 'partners' ? (
+        <PartnerMatchingPanel
+          tournamentId={tournamentId}
+          categories={categories}
+          categoryFilter={categoryFilter}
+          resolvedBy={resolvedBy}
+        />
+      ) : requests.length === 0 ? (
         <EmptyState
           icon={Inbox}
           title="No pending requests"

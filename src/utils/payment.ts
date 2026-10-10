@@ -13,7 +13,7 @@ export function paymentNote(status: PaymentStatus): string {
 }
 
 export function requestPaymentStatus(request: RegistrationRequest): PaymentStatus | undefined {
-  if (request.type !== 'team_registration') return undefined;
+  if (request.type === 'check_in') return undefined;
   if (request.paymentStatus === 'paid' || request.paymentStatus === 'unpaid') return request.paymentStatus;
   const note = request.note?.trim();
   if (note === paymentNote('paid')) return 'paid';

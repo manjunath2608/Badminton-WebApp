@@ -98,7 +98,28 @@ export interface TournamentSettings {
     deuceRule: DeuceRule;
     deuceCap?: number;
     killGamePoints?: number;
+    /** pool_to_bracket only: teams that miss the main knockout play their own Plate knockout. Default false. */
+    plateEnabled?: boolean;
+    /** Display name of the consolation bracket. Default 'Plate'. */
+    plateLabel?: string;
+    /** Highest in-group finishing rank allowed into the Plate (e.g. 4 = only 3rd/4th when 2 advance). Default: every non-qualifier. */
+    plateMaxRank?: number;
+    /** Play a third-place match inside the Plate. Default true (mirrors the main bracket). */
+    plateThirdPlacePlayoff?: boolean;
   };
+}
+
+/** Public registration page content, stored on the root (event) tournament. */
+export interface RegistrationInfo {
+  title?: string;             // defaults to the tournament name
+  welcomeText?: string;
+  venueOverride?: string;     // defaults to tournament.venue
+  dateText?: string;         // free text; defaults to dates derived from startsAt/endsAt/date
+  entryFeePerTeam?: number;   // SEK per team; default 300
+  categoryFees?: Record<string, number>; // per-category fee override keyed by category tournament id
+  howToPay?: string;          // free text (e.g. Swish instructions); empty = not shared yet
+  /** undefined = show default bullets. Present array = organizer's own list (blank entries ignored; [''] = none). */
+  extraRules?: string[];
 }
 
 export interface Tournament {
@@ -111,6 +132,8 @@ export interface Tournament {
   registrationDeadlineAt?: string;  // ISO instant — public registration closes (optional; '' = cleared)
   /** Organizer clients add incoming public team registrations automatically. Default ON (undefined = on). */
   autoAcceptRegistrations?: boolean;
+  /** Organizer-editable content of the public registration page (public by design; never personal data). */
+  registrationInfo?: RegistrationInfo;
   venue: string;
   venueLat?: number;            // optional geocoded latitude (from OSM Nominatim)
   venueLon?: number;            // optional geocoded longitude
@@ -119,6 +142,8 @@ export interface Tournament {
   status: TournamentStatus;
   settings: TournamentSettings;
   knockoutBracket?: KnockoutBracket;
+  /** Consolation (Plate) knockout for non-qualifiers; only present when plateEnabled and >= 2 teams. */
+  plateBracket?: KnockoutBracket;
   createdAt: string;
   updatedAt: string;
 

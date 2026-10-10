@@ -22,6 +22,8 @@ import { comparePairsForRegistration, hasDuplicatePlayerInPairs, normalizePlayer
 import { getMinimumTeamsForFormat } from '../utils/tournamentFormats';
 import { WithdrawalForfeitWizard } from './WithdrawalForfeitWizard';
 import { RegistrationRequestsPanel } from './RegistrationRequestsPanel';
+import { unpairedCountsByCategory } from '../utils/partnerPairing';
+import { useRegistrationRequestStore } from '../stores/registrationRequestStore';
 import { PairPaymentBadge, PairPaymentToggle } from './PairPayment';
 import { countUnpaid, pairPaymentState } from '../utils/payment';
 import { ContactAllActions, TeamContacts } from './TeamContacts';
@@ -48,6 +50,7 @@ export function CategoryRegistrationView({ tournament }: Props) {
   const groupsRecord = useGroupStore((s) => s.groups);
   const matchesRecord = useMatchStore((s) => s.matches);
   const addToast = useToastStore((s) => s.addToast);
+  const requestsRecord = useRegistrationRequestStore((s) => s.requests);
   const { canManageTeams, canManageGroups, canManageKnockout } = usePermissions();
 
   const children = useMemo(
@@ -56,6 +59,8 @@ export function CategoryRegistrationView({ tournament }: Props) {
       .sort((a, b) => (a.categoryLabel || '').localeCompare(b.categoryLabel || '')),
     [tournamentRecord, tournament.id]
   );
+  // Players who registered without a partner, per category (organizer-only badge).
+  const unpairedByCategory = useMemo(() => unpairedCountsByCategory(requestsRecord), [requestsRecord]);
   const activeCategories = tournament.tournyStyleCategories?.filter(c => c.isActive) || [];
 
   // Tab state — which category is selected (pre-select via ?category= query param if provided)
@@ -463,6 +468,15 @@ export function CategoryRegistrationView({ tournament }: Props) {
                   <span className={`text-2xl font-bold ${isActive ? 'text-slate-900 dark:text-slate-100' : 'text-slate-600 dark:text-slate-400'}`}>{childPairCount}</span>
                   <span className="text-xs text-slate-500 dark:text-slate-400">pair{childPairCount !== 1 ? 's' : ''}</span>
                 </div>
+                {canManageTeams && (unpairedByCategory.get(child.id) || 0) > 0 && (
+                  <span
+                    className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800"
+                    title="Players looking for a partner"
+                    data-testid="category-unpaired-badge"
+                  >
+                    {unpairedByCategory.get(child.id)} need{(unpairedByCategory.get(child.id) || 0) === 1 ? 's' : ''} a partner
+                  </span>
+                )}
                 {cat?.skillTier && <span className={theme.chip}>{cat.skillTier === 'beginner_plus' ? 'Beginner+' : cat.skillTier}</span>}
               </div>
             </button>

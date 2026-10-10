@@ -1,6 +1,6 @@
 import type { PaymentStatus, SkillLevel } from './pair';
 
-export type RegistrationRequestType = 'team_registration' | 'check_in';
+export type RegistrationRequestType = 'team_registration' | 'check_in' | 'solo_registration' | 'partner_interest';
 export type RegistrationRequestStatus = 'pending' | 'approved' | 'rejected';
 
 export interface RegistrationRequestContact {
@@ -46,7 +46,69 @@ export interface CheckInRegistrationRequest extends BaseRegistrationRequest {
   teamName: string;
 }
 
-export type RegistrationRequest = TeamRegistrationRequest | CheckInRegistrationRequest;
+/**
+ * "I don't have a partner yet": one person entering a doubles category. Lifecycle:
+ *   pending  -> new, not yet on the waiting list (organizer accepts, or auto-accept does)
+ *   approved -> on the waiting list ("looking for a partner"), no `pairedPairId`
+ *   approved + pairedPairId -> paired into a team
+ *   rejected -> removed from the waiting list (reason in `rejectionReason`)
+ * `teamName` is the player's name (the database rules require it on every request).
+ */
+export interface SoloRegistrationRequest extends BaseRegistrationRequest {
+  type: 'solo_registration';
+  teamName: string;
+  player1: RegistrationRequestPlayer;
+  paymentStatus?: PaymentStatus;
+  /** True only when the player ticked "Show my first name and category publicly". */
+  publicConsent: boolean;
+  /** Optional short public note ("intermediate, evenings"). Only published with consent. */
+  publicNote?: string;
+  /** Effective category after an organizer move; the request itself stays under `tournamentId`. */
+  categoryId?: string;
+  /** Pair created from this request (set together with status approved). */
+  pairedPairId?: string;
+}
+
+/** A visitor asks to team up with a listed solo player. `teamName` is the requester's name. */
+export interface PartnerInterestRequest extends BaseRegistrationRequest {
+  type: 'partner_interest';
+  teamName: string;
+  targetSoloId: string;
+  paymentStatus?: PaymentStatus;
+  /** Pair created when the organizer approved (set together with status approved). */
+  pairedPairId?: string;
+}
+
+export type RegistrationRequest =
+  | TeamRegistrationRequest
+  | CheckInRegistrationRequest
+  | SoloRegistrationRequest
+  | PartnerInterestRequest;
+
+/** Public solo form: Player 1 only. */
+export interface SoloRegistrationRequestInput {
+  tournamentId: string;
+  player: TeamRegistrationPlayerInput;
+  paymentStatus?: PaymentStatus;
+  publicConsent?: boolean;
+  publicNote?: string;
+}
+
+export interface PartnerInterestRequestInput {
+  /** Category of the solo player being approached. */
+  tournamentId: string;
+  targetSoloId: string;
+  requester: TeamRegistrationPlayerInput;
+  paymentStatus?: PaymentStatus;
+}
+
+/** The only things ever published about a player looking for a partner. */
+export interface PublicSeekingPartner {
+  id: string;
+  categoryId: string;
+  firstName: string;
+  note?: string;
+}
 
 /** One partner as typed on the public form. Every field is mandatory. */
 export interface TeamRegistrationPlayerInput {

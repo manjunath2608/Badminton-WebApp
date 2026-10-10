@@ -11,7 +11,7 @@ import { EmptyState } from '../components/common/EmptyState';
 import { ScrollableTable } from '../components/common/ScrollableTable';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
-import { Grid3X3, Play, CheckCircle, Users, Eye, Clock } from 'lucide-react';
+import { Grid3X3, Play, CheckCircle, Users, Eye, Clock, AlertTriangle } from 'lucide-react';
 import { ScoringModal } from '../components/ScoringModal';
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import { useKeyboardScoring } from '../hooks/useKeyboardScoring';
@@ -32,6 +32,9 @@ import { getMatchScoreRevision } from '../utils/scoreRevision';
 import { getMinimumTeamsForFormat } from '../utils/tournamentFormats';
 import { getCompetingPairs } from '../utils/tournamentEligibility';
 import { markWildcardQualification } from '../utils/qualification';
+import { getCutLineTies, getQualificationBadges, type QualificationBadge } from '../utils/groupQualification';
+import { getPlateGenerationSettings, getPlateLabel } from '../utils/plateBracket';
+import { getWithdrawnPairIds } from '../utils/tournamentEligibility';
 import { v4 as uuidv4 } from 'uuid';
 
 const DEFAULT_GROUP_SETTINGS: TournamentSettings = {
@@ -214,6 +217,31 @@ export function GroupStagePage() {
     });
     return cache;
   }, [effectiveSettings.qualifiedTeamsCount, effectiveSettings.wildcardAdvancers, groups, pairNames, knockoutAdvancersPerGroup, getMatchesByGroup]);
+
+  // Qualification badges (main / plate / eliminated) and unresolved ties, derived with the same split the knockout uses.
+  const qualification = useMemo(() => {
+    if (!tournament || tournament.format === 'round_robin' || groups.length === 0) return null;
+    const names = groups.map(group => group.name).sort();
+    const byName = new Map(groups.map(group => [group.name, groupStandingsCache.get(group.id) ?? []]));
+    const badges = getQualificationBadges(tournament, byName, names, knockoutAdvancersPerGroup, {
+      wildcardAdvancers: effectiveSettings.wildcardAdvancers,
+      qualifiedTeamsCount: effectiveSettings.qualifiedTeamsCount,
+      excludePairIds: getWithdrawnPairIds(pairs),
+      placementPlayoffType: effectiveSettings.placementPlayoffType,
+    });
+    const plate = getPlateGenerationSettings(tournament);
+    const completeGroupNames = new Set(
+      groups
+        .filter(group => {
+          const ms = getMatchesByGroup(group.id);
+          return ms.length > 0 && ms.every(m => m.status === 'completed' || m.status === 'forfeit');
+        })
+        .map(group => group.name)
+    );
+    const cutTies = getCutLineTies(byName, knockoutAdvancersPerGroup, plate.enabled ? plate.maxRank : undefined)
+      .filter(tie => completeGroupNames.has(tie.groupName));
+    return { badges, cutTies, completeGroupNames };
+  }, [tournament, groups, groupStandingsCache, knockoutAdvancersPerGroup, effectiveSettings.wildcardAdvancers, effectiveSettings.qualifiedTeamsCount, effectiveSettings.placementPlayoffType, pairs, getMatchesByGroup]);
 
   const handleAutoGenerate = () => {
     if (!tid) return;
@@ -437,6 +465,21 @@ export function GroupStagePage() {
     return ms.length > 0 && ms.every(m => m.status === 'completed' || m.status === 'forfeit');
   });
   const showDrawColumn = !!groupScoringSettings.allowMatchDraws;
+  const renderStatusBadges = (standing: { pairId: string; tieUnresolved?: boolean }, groupName: string) => {
+    const badge: QualificationBadge | undefined = qualification?.badges.get(standing.pairId);
+    const showTie = !!standing.tieUnresolved && !!qualification?.completeGroupNames.has(groupName);
+    if (!badge && !showTie) return null;
+    return (
+      <span className="mt-1 flex flex-wrap items-center gap-1">
+        {badge && (
+          <Badge variant={badge.status === 'main' ? 'success' : badge.status === 'plate' ? 'info' : 'default'} size="sm">
+            {badge.label}
+          </Badge>
+        )}
+        {showTie && <Badge variant="warning" size="sm"><AlertTriangle size={10} aria-hidden="true" /> Tied – decide manually</Badge>}
+      </span>
+    );
+  };
   const baseQualifiedPairCount = groups.reduce((sum, group) => sum + Math.min(knockoutAdvancersPerGroup, group.pairIds.length), 0);
   const maxQualifiedPairCount = groups.reduce((sum, group) => sum + group.pairIds.length, 0);
   const qualifiedPairCount = effectiveSettings.qualifiedTeamsCount
@@ -714,6 +757,22 @@ export function GroupStagePage() {
         ))}
       </div>
 
+      {qualification && qualification.cutTies.length > 0 && (
+        <div role="alert" className="flex gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900" data-testid="cut-line-tie-warning">
+          <AlertTriangle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <div>
+            <div className="font-bold">A tie decides who qualifies</div>
+            <ul className="mt-1 list-disc space-y-0.5 pl-5">
+              {qualification.cutTies.map((tie) => (
+                <li key={`${tie.groupName}-${tie.rank}`}>
+                  Group {tie.groupName}: {tie.teamNames.join(', ')} are level after every tiebreak and straddle the {tie.cut === 'main' ? 'main knockout' : `${tournament ? getPlateLabel(tournament) : 'Plate'}`} cut line. Decide this manually (for example a play-off) before generating the knockout.
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+
       {activeTab === 'overview' ? (
         <div className="grid gap-6 lg:grid-cols-2">
           {groups.map(group => {
@@ -741,7 +800,10 @@ export function GroupStagePage() {
                   <tbody>{st.map(s => (
                     <tr key={s.pairId} className={`border-b border-slate-50 transition-colors hover:bg-slate-50/70 dark:border-slate-700/50 dark:hover:bg-slate-800/40 ${s.qualified ? 'bg-green-50/50 dark:bg-green-900/20' : ''}`}>
                       <td className="py-2 px-2 text-slate-700 dark:text-slate-300">{s.rank}</td>
-                      <td className="py-2 px-2 font-medium text-slate-900 dark:text-slate-100 truncate max-w-[120px]">{s.teamName}</td>
+                      <td className="py-2 px-2 font-medium text-slate-900 dark:text-slate-100 max-w-[160px]">
+                        <span className="block truncate">{s.teamName}</span>
+                        {renderStatusBadges(s, group.name)}
+                      </td>
                       <td className="py-2 px-1 text-center text-green-600 dark:text-green-400 font-medium">{s.wins}</td>
                       {showDrawColumn && <td className="py-2 px-1 text-center text-amber-600 dark:text-amber-400">{s.draws || 0}</td>}
                       <td className="py-2 px-1 text-center text-red-500 dark:text-red-400">{s.losses}</td>
@@ -781,7 +843,10 @@ export function GroupStagePage() {
                   <tbody>{st.map(s => (
                     <tr key={s.pairId} className={`border-b border-slate-50 transition-colors hover:bg-slate-50/70 dark:border-slate-700/50 dark:hover:bg-slate-800/40 ${s.qualified ? 'bg-green-50/50 dark:bg-green-900/20' : ''}`}>
                       <td className="py-2.5 px-3"><span className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold ${s.qualified ? 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400' : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-400'}`}>{s.rank}</span></td>
-                      <td className="py-2.5 px-3 font-medium text-slate-900 dark:text-slate-100">{s.teamName}</td>
+                      <td className="py-2.5 px-3 font-medium text-slate-900 dark:text-slate-100">
+                        {s.teamName}
+                        {renderStatusBadges(s, group.name)}
+                      </td>
                       <td className="py-2.5 px-2 text-center text-slate-700 dark:text-slate-300">{s.played}</td>
                       <td className="py-2.5 px-2 text-center font-medium text-green-600 dark:text-green-400">{s.wins}</td>
                       {showDrawColumn && <td className="py-2.5 px-2 text-center text-amber-600 dark:text-amber-400">{s.draws || 0}</td>}

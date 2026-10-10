@@ -70,6 +70,26 @@
         "groups": {},
         "courts": {},
         "announcements": {},
+        "seekingPartners": {
+          "$sid": {
+            ".validate": "newData.hasChildren(['id', 'categoryId', 'firstName']) && newData.child('id').val() === $sid",
+            "id": {
+              ".validate": "newData.isString()"
+            },
+            "categoryId": {
+              ".validate": "newData.isString()"
+            },
+            "firstName": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
+            },
+            "note": {
+              ".validate": "newData.isString() && newData.val().length <= 120"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
         "pairs": {
           "$pid": {
             ".validate": "newData.hasChildren(['id', 'teamName', 'tournamentId', 'isActive', 'player1', 'player2'])",
@@ -147,8 +167,8 @@
       "$tid": {
         ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true) || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'editor' || root.child('tournamentMembers').child($tid).child(auth.uid).child('role').val() === 'owner' || root.child('tournamentMembers').child($tid).child(auth.uid).child('role').val() === 'admin' || root.child('tournamentMembers').child($tid).child(auth.uid).child('role').val() === 'editor')",
         "$rid": {
-          ".write": "(!data.exists() && newData.exists() && newData.child('id').val() === $rid && newData.child('tournamentId').val() === $tid && newData.child('status').val() === 'pending' && !newData.child('resolvedAt').exists() && !newData.child('resolvedBy').exists() && !newData.child('rejectionReason').exists() && (newData.child('type').val() === 'team_registration' || newData.child('type').val() === 'check_in') && newData.child('teamName').isString() && newData.child('requester').child('name').isString() && (newData.child('requester').child('email').isString() || newData.child('requester').child('phone').isString())) || (auth != null && data.exists() && newData.exists() && (root.child('users').child(auth.uid).child('role').val() === 'owner' || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true) || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'editor' || root.child('tournamentMembers').child($tid).child(auth.uid).child('role').val() === 'owner' || root.child('tournamentMembers').child($tid).child(auth.uid).child('role').val() === 'admin' || root.child('tournamentMembers').child($tid).child(auth.uid).child('role').val() === 'editor') && newData.child('id').val() === data.child('id').val() && newData.child('tournamentId').val() === data.child('tournamentId').val() && newData.child('type').val() === data.child('type').val() && newData.child('teamName').val() === data.child('teamName').val())",
-          ".validate": "newData.hasChildren(['id', 'tournamentId', 'type', 'status', 'teamName', 'requester', 'createdAt', 'updatedAt']) && newData.child('id').val() === $rid && newData.child('tournamentId').val() === $tid && (newData.child('type').val() === 'team_registration' || newData.child('type').val() === 'check_in') && (newData.child('status').val() === 'pending' || newData.child('status').val() === 'approved' || newData.child('status').val() === 'rejected') && ((newData.child('type').val() === 'team_registration' && newData.hasChildren(['player1', 'player2'])) || (newData.child('type').val() === 'check_in' && newData.child('pairId').isString()))",
+          ".write": "(!data.exists() && newData.exists() && newData.child('id').val() === $rid && newData.child('tournamentId').val() === $tid && newData.child('status').val() === 'pending' && !newData.child('resolvedAt').exists() && !newData.child('resolvedBy').exists() && !newData.child('rejectionReason').exists() && (newData.child('type').val() === 'team_registration' || newData.child('type').val() === 'check_in' || newData.child('type').val() === 'solo_registration' || newData.child('type').val() === 'partner_interest') && !newData.child('pairedPairId').exists() && !newData.child('categoryId').exists() && newData.child('teamName').isString() && newData.child('requester').child('name').isString() && (newData.child('requester').child('email').isString() || newData.child('requester').child('phone').isString())) || (auth != null && data.exists() && newData.exists() && (root.child('users').child(auth.uid).child('role').val() === 'owner' || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true) || root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'editor' || root.child('tournamentMembers').child($tid).child(auth.uid).child('role').val() === 'owner' || root.child('tournamentMembers').child($tid).child(auth.uid).child('role').val() === 'admin' || root.child('tournamentMembers').child($tid).child(auth.uid).child('role').val() === 'editor') && newData.child('id').val() === data.child('id').val() && newData.child('tournamentId').val() === data.child('tournamentId').val() && newData.child('type').val() === data.child('type').val() && newData.child('teamName').val() === data.child('teamName').val())",
+          ".validate": "newData.hasChildren(['id', 'tournamentId', 'type', 'status', 'teamName', 'requester', 'createdAt', 'updatedAt']) && newData.child('id').val() === $rid && newData.child('tournamentId').val() === $tid && (newData.child('type').val() === 'team_registration' || newData.child('type').val() === 'check_in' || newData.child('type').val() === 'solo_registration' || newData.child('type').val() === 'partner_interest') && (newData.child('status').val() === 'pending' || newData.child('status').val() === 'approved' || newData.child('status').val() === 'rejected') && ((newData.child('type').val() === 'team_registration' && newData.hasChildren(['player1', 'player2'])) || (newData.child('type').val() === 'check_in' && newData.child('pairId').isString()) || (newData.child('type').val() === 'solo_registration' && newData.hasChildren(['player1', 'publicConsent']) && !newData.child('player2').exists() && !newData.child('targetSoloId').exists()) || (newData.child('type').val() === 'partner_interest' && newData.child('targetSoloId').isString() && !newData.child('player1').exists() && !newData.child('player2').exists()))",
           "id": {
             ".validate": "newData.isString()"
           },
@@ -156,7 +176,7 @@
             ".validate": "newData.isString() && newData.val() === $tid"
           },
           "type": {
-            ".validate": "newData.val() === 'team_registration' || newData.val() === 'check_in'"
+            ".validate": "newData.val() === 'team_registration' || newData.val() === 'check_in' || newData.val() === 'solo_registration' || newData.val() === 'partner_interest'"
           },
           "status": {
             ".validate": "newData.val() === 'pending' || newData.val() === 'approved' || newData.val() === 'rejected'"
@@ -217,6 +237,21 @@
             "$other": {
               ".validate": false
             }
+          },
+          "targetSoloId": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 128 && newData.parent().child('type').val() === 'partner_interest'"
+          },
+          "publicConsent": {
+            ".validate": "newData.isBoolean() && newData.parent().child('type').val() === 'solo_registration'"
+          },
+          "publicNote": {
+            ".validate": "newData.isString() && newData.val().length <= 120 && newData.parent().child('type').val() === 'solo_registration'"
+          },
+          "categoryId": {
+            ".validate": "newData.isString() && newData.parent().child('type').val() === 'solo_registration'"
+          },
+          "pairedPairId": {
+            ".validate": "newData.isString() && (newData.parent().child('type').val() === 'solo_registration' || newData.parent().child('type').val() === 'partner_interest')"
           },
           "note": {
             ".validate": "newData.isString()"
