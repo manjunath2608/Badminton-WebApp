@@ -609,6 +609,30 @@ describe('Realtime Database tournament data rules', () => {
     await assertFails(set(ref(dbAs('owner'), 'publicTournaments/t1/pairs/p1/paymentConfirmed'), true));
   });
 
+  it('lets staff confirm payment on registration requests; registrants and viewers never can', async () => {
+    const base = {
+      tournamentId: 't1', status: 'pending', teamName: 'Pay Team', createdAt: '2026-05-01T00:10:00.000Z', updatedAt: '2026-05-01T00:10:00.000Z',
+      requester: { name: 'Alice', email: 'alice@example.com' }, paymentStatus: 'paid',
+    };
+    const team = { ...base, id: 'pay-team', type: 'team_registration', player1: { name: 'Alice' }, player2: { name: 'Bob' } };
+    const solo = { ...base, id: 'pay-solo', type: 'solo_registration', teamName: 'Alice', player1: { name: 'Alice' }, publicConsent: false };
+    const interest = { ...base, id: 'pay-int', type: 'partner_interest', teamName: 'Cy', targetSoloId: 'pay-solo' };
+    for (const request of [team, solo, interest]) {
+      await assertSucceeds(set(ref(publicDb(), `registrationRequests/t1/${request.id}`), request));
+      const editor = ref(dbAs('tournamentEditor'), `registrationRequests/t1/${request.id}`);
+      // One tap on "Paid", then undo through the same control (explicit false, never a delete).
+      await assertSucceeds(update(editor, { paymentStatus: 'paid', paymentConfirmed: true, status: 'pending', updatedAt: '2026-05-01T00:30:00.000Z' }));
+      await assertSucceeds(update(editor, { paymentStatus: 'unpaid', paymentConfirmed: false, status: 'pending', updatedAt: '2026-05-01T00:31:00.000Z' }));
+      await assertFails(update(editor, { paymentConfirmed: 'yes' }));
+      await assertFails(update(editor, { paymentStatus: 'maybe' }));
+      await assertFails(update(ref(dbAs('tournamentViewer'), `registrationRequests/t1/${request.id}`), { paymentStatus: 'paid', paymentConfirmed: true }));
+      await assertFails(update(ref(publicDb(), `registrationRequests/t1/${request.id}`), { paymentStatus: 'paid', paymentConfirmed: true }));
+    }
+    // A registrant can never pre-confirm their own payment on creation.
+    await assertFails(set(ref(publicDb(), 'registrationRequests/t1/pay-self'), { ...team, id: 'pay-self', paymentConfirmed: true }));
+    await assertFails(set(ref(publicDb(), 'registrationRequests/t1/pay-self-solo'), { ...solo, id: 'pay-self-solo', paymentConfirmed: true }));
+  });
+
   it('lets tournament editors moderate registration requests while viewers cannot read them', async () => {
     await assertSucceeds(set(ref(publicDb(), 'registrationRequests/t1/request-1'), {
       id: 'request-1',

@@ -11,6 +11,8 @@ import { Tournament } from '../types';
 import { formatTournamentStatus } from '../utils/formatters';
 import { Users, Grid3X3, Trophy, ArrowRight, LayoutDashboard } from 'lucide-react';
 import { WinnerPodium } from './WinnerPodium';
+import { PaymentsSummary } from './PaymentsSummary';
+import { usePermissions } from '../hooks/usePermissions';
 import { getDisplayableTournamentMatches, getTournamentPlacementSummary } from '../utils/tournamentPlacements';
 import { deriveTournamentStatus } from '../utils/tournamentProgress';
 import { getKnockoutProgress } from '../utils/knockoutProgress';
@@ -25,6 +27,7 @@ export function ParentDashboardView({ tournament }: Props) {
   const { getPairsByTournament } = usePairStore();
   const { getMatchesByTournament } = useMatchStore();
   const { getGroupsByTournament } = useGroupStore();
+  const { canManageTeams } = usePermissions();
 
   const children = getChildTournaments(tournament.id);
   const categorySummaries = children.map((child) => {
@@ -103,6 +106,8 @@ export function ParentDashboardView({ tournament }: Props) {
           </>
         }
       />
+
+      <PaymentsSummary tournamentIds={children.map((child) => child.id)} canManageTeams={canManageTeams} subscribe />
 
       {/* Aggregate progress */}
       {totalMatches > 0 && (

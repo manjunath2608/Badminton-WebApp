@@ -1,10 +1,13 @@
 import { Copy, Download, Mail, MessageCircle } from 'lucide-react';
 import type { Pair } from '../types';
+import type { SoloRegistrationRequest } from '../types/registrationRequest';
 import { Button } from './common/Button';
 import { useToastStore } from '../stores/toastStore';
+import { useCopy } from '../hooks/useCopy';
 import { displayPhone, mailtoLink, whatsappLink } from '../utils/contactLinks';
 import {
   buildContactRows,
+  buildSoloContactRows,
   buildContactsCsv,
   collectEmails,
   collectPhones,
@@ -18,25 +21,6 @@ import {
  * Organizer-only contact UI. Only render these behind a permission check
  * (canManageTeams); contact details never reach the public snapshot.
  */
-
-async function copyToClipboard(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function useCopy() {
-  const addToast = useToastStore((s) => s.addToast);
-  return async (text: string, what: string) => {
-    const ok = await copyToClipboard(text);
-    addToast(ok
-      ? { type: 'success', message: `${what} copied` }
-      : { type: 'error', message: `Could not copy ${what.toLowerCase()}` });
-  };
-}
 
 const ICON_BUTTON = 'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:border-primary-300 hover:bg-primary-50 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 motion-reduce:transition-none';
 
@@ -152,15 +136,17 @@ interface ContactAllActionsProps {
   /** "category" or "tournament": wording in labels and file name. */
   scopeLabel: string;
   eventName: string;
+  /** Players waiting for a partner: added to the CSV (with their payment status). */
+  soloRequests?: SoloRegistrationRequest[];
 }
 
 /** Copy all emails (BCC), copy all WhatsApp numbers, export CSV for a set of teams. */
-export function ContactAllActions({ pairs, categoryLabelOf, scopeLabel, eventName }: ContactAllActionsProps) {
+export function ContactAllActions({ pairs, categoryLabelOf, scopeLabel, eventName, soloRequests = [] }: ContactAllActionsProps) {
   const copy = useCopy();
   const addToast = useToastStore((s) => s.addToast);
   const emailCount = collectEmails(pairs).length;
   const phoneCount = collectPhones(pairs).length;
-  const disabled = pairs.length === 0;
+  const disabled = pairs.length === 0 && soloRequests.length === 0;
 
   return (
     <div className="flex flex-wrap items-center gap-2" role="group" aria-label={`Contact all teams in this ${scopeLabel}`}>
@@ -187,7 +173,7 @@ export function ContactAllActions({ pairs, categoryLabelOf, scopeLabel, eventNam
         variant="secondary"
         disabled={disabled}
         onClick={() => {
-          downloadTextFile(contactsCsvFilename(eventName), buildContactsCsv(buildContactRows(pairs, categoryLabelOf)));
+          downloadTextFile(contactsCsvFilename(eventName), buildContactsCsv([...buildContactRows(pairs, categoryLabelOf), ...buildSoloContactRows(soloRequests, categoryLabelOf)]));
           addToast({ type: 'success', message: 'Contacts exported' });
         }}
         title="Excel-friendly CSV (semicolon separated, UTF-8)"

@@ -22,9 +22,10 @@ import { comparePairsForRegistration, hasDuplicatePlayerInPairs, normalizePlayer
 import { getMinimumTeamsForFormat } from '../utils/tournamentFormats';
 import { WithdrawalForfeitWizard } from './WithdrawalForfeitWizard';
 import { RegistrationRequestsPanel } from './RegistrationRequestsPanel';
-import { unpairedCountsByCategory } from '../utils/partnerPairing';
+import { unpairedCountsByCategory, unpairedSolosIn } from '../utils/partnerPairing';
 import { useRegistrationRequestStore } from '../stores/registrationRequestStore';
-import { PairPaymentBadge, PairPaymentToggle } from './PairPayment';
+import { PairPaymentControl } from './PairPayment';
+import { PaymentsSummary } from './PaymentsSummary';
 import { countUnpaid, pairPaymentState } from '../utils/payment';
 import { ContactAllActions, TeamContacts } from './TeamContacts';
 import { canMovePair, movePairPatch } from '../utils/pairMove';
@@ -144,6 +145,7 @@ export function CategoryRegistrationView({ tournament }: Props) {
     return child?.categoryLabel || child?.name || '';
   };
   const allPairs = children.flatMap((child) => getChildPairs(child.id));
+  const allSolos = unpairedSolosIn(requestsRecord, new Set(children.map((child) => child.id)));
 
   const handleAdd = () => {
     const errors: Record<string, string> = {};
@@ -358,9 +360,12 @@ export function CategoryRegistrationView({ tournament }: Props) {
             categoryLabelOf={categoryLabelOf}
             scopeLabel="tournament"
             eventName={tournament.name}
+            soloRequests={allSolos}
           />
         </Card>
       )}
+
+      <PaymentsSummary tournamentIds={children.map((child) => child.id)} canManageTeams={canManageTeams} />
 
       {activeChild && (
         <RegistrationRequestsPanel
@@ -518,6 +523,7 @@ export function CategoryRegistrationView({ tournament }: Props) {
                 pairs={pairs}
                 categoryLabelOf={categoryLabelOf}
                 scopeLabel="category"
+                soloRequests={activeChild ? unpairedSolosIn(requestsRecord, new Set([activeChild.id])) : []}
                 eventName={`${tournament.name} ${activeChild.categoryLabel || ''}`}
               />
             </div>
@@ -534,7 +540,7 @@ export function CategoryRegistrationView({ tournament }: Props) {
               {canManageTeams && (
                 <div className="flex justify-end">
                   <Button variant={unpaidOnly ? 'primary' : 'ghost'} size="sm" aria-pressed={unpaidOnly} onClick={() => setUnpaidOnly((value) => !value)}>
-                    Unpaid teams ({countUnpaid(pairs)})
+                    Unpaid only ({countUnpaid(pairs)})
                   </Button>
                 </div>
               )}
@@ -576,7 +582,7 @@ export function CategoryRegistrationView({ tournament }: Props) {
                           #{pair.seeding || i + 1}
                         </div>
                         <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 mb-0.5">
+                          <div className="flex flex-wrap items-center gap-2 mb-0.5">
                             <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 truncate">{pair.teamName}</h3>
                             {pair.skillLevel && (
                               <Badge variant={pair.skillLevel === 'advanced' ? 'danger' : pair.skillLevel === 'intermediate' ? 'warning' : 'success'} size="sm">
@@ -587,9 +593,12 @@ export function CategoryRegistrationView({ tournament }: Props) {
                               {pair.checkedIn ? 'Checked in' : 'Not checked in'}
                             </Badge>
                             {pair.withdrawnAt && <Badge variant="danger" size="sm">Withdrawn</Badge>}
-                            <PairPaymentBadge pair={pair} />
                           </div>
                           <div className="text-xs text-slate-500 dark:text-slate-400 mb-3">Pair #{pair.seeding || i + 1}</div>
+
+                          <div className="mb-3">
+                            <PairPaymentControl pair={pair} canEdit={canManageTeams} />
+                          </div>
 
                           {/* Players */}
                           {canManageTeams ? (
@@ -604,11 +613,6 @@ export function CategoryRegistrationView({ tournament }: Props) {
                                   <span className="text-sm font-medium text-slate-800 dark:text-slate-200 truncate">{player.name}</span>
                                 </div>
                               ))}
-                            </div>
-                          )}
-                          {canManageTeams && (
-                            <div className="mt-3">
-                              <PairPaymentToggle pair={pair} />
                             </div>
                           )}
                         </div>

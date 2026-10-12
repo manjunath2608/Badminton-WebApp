@@ -79,6 +79,7 @@ function setup(opts: {
         createdAt: input.createdAt || 'now',
         player1: { id: `${id}-p1`, ...input.player1 }, player2: { id: `${id}-p2`, ...input.player2 },
         ...(input.paymentStatus ? { paymentStatus: input.paymentStatus } : {}),
+        ...(input.paymentConfirmed ? { paymentConfirmed: true } : {}),
       };
       return id;
     },
@@ -269,6 +270,23 @@ describe('runAutoAccept', () => {
     const { state, deps } = setup({ requests: [approvedBefore, retry] });
     await runAutoAccept(IDS, 'auto:me', deps, new Set());
     expect(Object.keys(state.pairs)).toEqual(['req-1']);
+  });
+});
+
+describe('payment confirmation on a pending request', () => {
+  beforeEach(() => releaseRequest('req-1'));
+
+  it('keeps an organizer confirmation when the team request becomes a team', async () => {
+    const { state, deps } = setup({ requests: [request({ paymentStatus: 'paid', paymentConfirmed: true })] });
+    await runAutoAccept(IDS, 'auto:me', deps, new Set());
+    expect(state.pairs['req-1']).toMatchObject({ paymentStatus: 'paid', paymentConfirmed: true });
+    expect(pairPaymentState(state.pairs['req-1'])).toBe('paid');
+  });
+
+  it('does not confirm a team whose registrant only reported paying', async () => {
+    const { state, deps } = setup({ requests: [request({ paymentStatus: 'paid' })] });
+    await runAutoAccept(IDS, 'auto:me', deps, new Set());
+    expect(pairPaymentState(state.pairs['req-1'])).toBe('reported_paid');
   });
 });
 

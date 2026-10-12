@@ -1,7 +1,8 @@
 import type { Pair } from '../types';
 import { normalizeEmail } from './email';
-import { PAYMENT_LABELS, pairPaymentState } from './payment';
-import { phoneKey } from './registrationContacts';
+import type { SoloRegistrationRequest } from '../types/registrationRequest';
+import { PAYMENT_LABELS, pairPaymentState, requestPaymentStateOf } from './payment';
+import { phoneKey, soloCategoryId } from './registrationContacts';
 import { formatSwedishMobile } from './swedishPhone';
 
 /**
@@ -70,6 +71,24 @@ export function buildContactRows(pairs: Pair[], categoryLabelOf: (tournamentId: 
     player1: { name: pair.player1.name, phone: pair.player1.phone ?? '', email: pair.player1.email ?? '' },
     player2: { name: pair.player2.name, phone: pair.player2.phone ?? '', email: pair.player2.email ?? '' },
     payment: PAYMENT_LABELS[pairPaymentState(pair)],
+  }));
+}
+
+/** Team column of a person who is still looking for a partner. */
+export const NO_PARTNER_TEAM_LABEL = '(looking for a partner)';
+
+/** One row per player waiting for a partner, so the export also tells who has paid for them. */
+export function buildSoloContactRows(solos: SoloRegistrationRequest[], categoryLabelOf: (tournamentId: string) => string): ContactRow[] {
+  return solos.map((solo) => ({
+    category: categoryLabelOf(soloCategoryId(solo)),
+    team: NO_PARTNER_TEAM_LABEL,
+    player1: {
+      name: solo.player1.name,
+      phone: solo.player1.phone || solo.requester.phone || '',
+      email: solo.player1.email || solo.requester.email || '',
+    },
+    player2: { name: '', phone: '', email: '' },
+    payment: PAYMENT_LABELS[requestPaymentStateOf(solo)],
   }));
 }
 

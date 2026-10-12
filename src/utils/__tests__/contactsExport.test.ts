@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Pair } from '../../types';
 import {
   buildContactRows,
+  buildSoloContactRows,
   buildContactsCsv,
   collectEmails,
   collectPhones,
@@ -93,5 +94,29 @@ describe('buildContactsCsv', () => {
   it('builds a safe file name', () => {
     expect(contactsCsvFilename('Spring Cup – Åre 2026!', new Date('2026-05-02T10:00:00Z'))).toBe('contacts-spring-cup-are-2026-2026-05-02.csv');
     expect(contactsCsvFilename('!!!', new Date('2026-05-02T10:00:00Z'))).toBe('contacts-tournament-2026-05-02.csv');
+  });
+});
+
+describe('payment column in the CSV', () => {
+  it('labels teams and waiting players Paid / Reported paid / Unpaid', () => {
+    const teams = [
+      pair({ id: 'p1', teamName: 'A', paymentStatus: 'paid', paymentConfirmed: true }),
+      pair({ id: 'p2', teamName: 'B', paymentStatus: 'paid' }),
+      pair({ id: 'p3', teamName: 'C' }),
+    ];
+    const solo = (id: string, extra: Record<string, unknown>) => ({
+      id, tournamentId: 'cat-1', type: 'solo_registration' as const, status: 'approved' as const, teamName: id,
+      player1: { name: id, phone: '+46701111111', email: `${id}@example.com` }, requester: { name: id },
+      publicConsent: false, createdAt: '', updatedAt: '', ...extra,
+    });
+    const rows = [
+      ...buildContactRows(teams, () => 'Open'),
+      ...buildSoloContactRows([solo('Eve', { paymentStatus: 'paid', paymentConfirmed: true }), solo('Finn', { paymentStatus: 'unpaid' })], () => 'Open'),
+    ];
+    expect(rows.map((row) => row.payment)).toEqual(['Paid', 'Reported paid', 'Unpaid', 'Paid', 'Unpaid']);
+    const csv = buildContactsCsv(rows);
+    expect(csv).toContain('Payment status');
+    expect(csv).toContain('(looking for a partner);Eve;');
+    expect(csv.trim().split('\r\n')).toHaveLength(6);
   });
 });

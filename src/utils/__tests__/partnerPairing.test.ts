@@ -127,6 +127,20 @@ describe('paid arithmetic per person', () => {
   });
 });
 
+describe('confirmed payment carries into the team', () => {
+  it('confirms the team only when both people were confirmed by an organizer', () => {
+    const confirmed = (name: string) => solo(name, { paymentConfirmed: true });
+    const both = buildPairInput(personFromRequest(confirmed('Anna')), personFromRequest(confirmed('Bo')), 'pid');
+    expect(both).toMatchObject({ paymentStatus: 'paid', paymentConfirmed: true });
+    const oneReported = buildPairInput(personFromRequest(confirmed('Anna')), personFromRequest(solo('Bo')), 'pid');
+    expect(oneReported.paymentStatus).toBe('paid');
+    expect(oneReported.paymentConfirmed).toBeUndefined();
+    const oneUnpaid = buildPairInput(personFromRequest(confirmed('Anna')), personFromRequest(solo('Bo', { paymentStatus: 'unpaid' })), 'pid');
+    expect(oneUnpaid.paymentStatus).toBe('unpaid');
+    expect(oneUnpaid.paymentConfirmed).toBeUndefined();
+  });
+});
+
 describe('evaluatePairUp', () => {
   const ctx = (pairs: Pair[] = []) => ({ tournaments, pairs: Object.fromEntries(pairs.map((p) => [p.id, p])) });
 

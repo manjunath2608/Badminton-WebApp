@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CalendarClock, Check, ClipboardCheck, Copy, ExternalLink, FolderInput, Handshake, Inbox, UserPlus, X } from 'lucide-react';
+import { AlertTriangle, Banknote, CalendarClock, Check, ClipboardCheck, Copy, ExternalLink, FolderInput, Handshake, Inbox, UserPlus, X } from 'lucide-react';
 import { useAuth } from './AuthContext';
 import { Badge } from './common/Badge';
 import { Button } from './common/Button';
@@ -20,17 +20,12 @@ import { formatSkillLevel } from '../utils/formatters';
 import { acceptTeamRequest, checkTeamPlacement, claimRequest, evaluateAutoAccept, releaseRequest } from '../utils/registrationAutoAccept';
 import { isRegistrationStatus } from '../utils/registrationWindow';
 import { PlayerContact } from './TeamContacts';
-import {
-  PAYMENT_BADGE_VARIANT,
-  PAYMENT_LABELS,
-  requestPaymentState,
-  requestPaymentStatus,
-  visibleRequestNote,
-} from '../utils/payment';
+import { RequestPaymentControl } from './PairPayment';
+import { requestPaymentStateOf, visibleRequestNote } from '../utils/payment';
 import { formatSwedishMobile } from '../utils/swedishPhone';
 import { requestIsTeamRegistration, soloCategoryId } from '../utils/registrationContacts';
 import { PartnerMatchingPanel } from './PartnerMatchingPanel';
-import { unpairedCountsByCategory } from '../utils/partnerPairing';
+import { unpairedCountsByCategory, unpairedSolosIn } from '../utils/partnerPairing';
 
 export interface RegistrationRequestCategory {
   /** Category tournament id (requests are stored under it). */
@@ -96,6 +91,8 @@ export function RegistrationRequestsPanel({
   const chosenFilter = filterChoice?.forTournament === tournamentId ? filterChoice.value : null;
   const setCategoryFilter = (value: string) => setFilterChoice({ forTournament: tournamentId, value });
   const [showWindow, setShowWindow] = useState(false);
+  // Organizer filter: only people / teams that have not paid (also applies to the partner view).
+  const [unpaidOnly, setUnpaidOnly] = useState(false);
   // "Requests" (teams, check-ins) or "Looking for a partner" (solo players and team-up requests).
   const [view, setView] = useState<'requests' | 'partners'>(initialView ?? 'requests');
   const [appliedInitialView, setAppliedInitialView] = useState(initialView);
@@ -158,13 +155,32 @@ export function RegistrationRequestsPanel({
   // The list follows the active category tab until the organizer picks a chip. Players looking for
   // a partner are the exception: until a chip is picked they are listed whatever the tab, so a new
   // solo registration in another category can never hide behind the current tab.
-  const requests = useMemo(
+  const inCategoryView = useMemo(
     () => (categories && !showAll
       ? allPending.filter((request) => requestCategoryId(request) === categoryFilter
         || (!chosenFilter && (request.type === 'solo_registration' || request.type === 'partner_interest')))
       : allPending),
     [allPending, categories, categoryFilter, showAll, chosenFilter]
   );
+  const requests = useMemo(
+    () => (unpaidOnly
+      ? inCategoryView.filter((request) => request.type !== 'check_in' && requestPaymentStateOf(request) === 'unpaid')
+      : inCategoryView),
+    [inCategoryView, unpaidOnly]
+  );
+  // Everyone an organizer can chase for money in these categories: pending team requests,
+  // people waiting for a partner (pending or accepted) and pending team-up requests.
+  const unpaidCount = useMemo(() => {
+    const ids = new Set(partnerCategoryIds);
+    const people = new Map<string, RegistrationRequest>();
+    unpairedSolosIn(requestsRecord, ids).forEach((request) => people.set(request.id, request));
+    allPending.forEach((request) => {
+      if (request.type === 'team_registration' || request.type === 'partner_interest') people.set(request.id, request);
+    });
+    return Array.from(people.values()).filter((request) => requestPaymentStateOf(request) === 'unpaid').length;
+  // partnerCategoryIds is derived from props; its content is captured by categoryKey / tournamentId.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requestsRecord, allPending, categoryKey, tournamentId]);
 
   if (!canManageTeams) return null;
 
@@ -333,6 +349,20 @@ export function RegistrationRequestsPanel({
         </button>
       </div>
 
+      <div className="mb-4">
+        <button
+          type="button"
+          aria-pressed={unpaidOnly}
+          onClick={() => setUnpaidOnly((value) => !value)}
+          className={`inline-flex min-h-11 items-center gap-2 rounded-lg border px-4 text-sm font-semibold transition-colors ${
+            unpaidOnly ? 'border-red-600 bg-red-600 text-white' : 'border-red-200 bg-white text-red-800 hover:bg-red-50'
+          }`}
+        >
+          <Banknote size={14} /> Unpaid only
+          <span className={`rounded-full px-1.5 text-[11px] tabular-nums ${unpaidOnly ? 'bg-white/20' : 'bg-red-50'}`} data-testid="unpaid-only-count">{unpaidCount}</span>
+        </button>
+      </div>
+
       {categories && categories.length > 1 && (
         <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Filter requests by category">
           {[{ id: '__all', label: 'All categories', count: view === 'partners' ? partnerTotal : allPending.length }, ...categories.map((category) => ({
@@ -371,6 +401,7 @@ export function RegistrationRequestsPanel({
           categories={categories}
           categoryFilter={categoryFilter}
           resolvedBy={resolvedBy}
+          unpaidOnly={unpaidOnly}
         />
       ) : requests.length === 0 ? (
         <EmptyState
@@ -385,7 +416,6 @@ export function RegistrationRequestsPanel({
               const categoryId = requestCategoryId(request);
               const personName = request.type === 'solo_registration' ? request.player1.name : request.requester.name;
               const target = request.type === 'partner_interest' ? requestsRecord[request.targetSoloId] : undefined;
-              const state = requestPaymentState(requestPaymentStatus(request));
               return (
                 <div key={request.id} className="rounded-lg border border-amber-200 bg-amber-50/40 p-4" data-testid="pending-partner-request">
                   <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
@@ -393,7 +423,9 @@ export function RegistrationRequestsPanel({
                       <div className="flex flex-wrap items-center gap-2">
                         <Badge variant="warning"><Handshake size={12} /> Looking for a partner — waiting</Badge>
                         {categoryLabels.get(categoryId) && <Badge variant="default">{categoryLabels.get(categoryId)}</Badge>}
-                        <Badge variant={PAYMENT_BADGE_VARIANT[state]}>{PAYMENT_LABELS[state]}</Badge>
+                      </div>
+                      <div className="mt-2">
+                        <RequestPaymentControl request={request} name={personName} canEdit={canManageTeams} />
                       </div>
                       <h3 className="mt-2 text-sm font-bold text-slate-950">
                         {request.type === 'solo_registration'
@@ -443,11 +475,12 @@ export function RegistrationRequestsPanel({
                       {isTeam && request.skillLevel && (
                         <Badge variant="warning">{formatSkillLevel(request.skillLevel)}</Badge>
                       )}
-                      {isTeam && (() => {
-                        const state = requestPaymentState(requestPaymentStatus(request));
-                        return <Badge variant={PAYMENT_BADGE_VARIANT[state]}>{PAYMENT_LABELS[state]}</Badge>;
-                      })()}
                     </div>
+                    {isTeam && (
+                      <div className="mt-2">
+                        <RequestPaymentControl request={request} name={request.teamName} canEdit={canManageTeams} />
+                      </div>
+                    )}
                     <h3 className="mt-2 text-sm font-bold text-slate-950">{request.teamName}</h3>
                     {isTeam ? (
                       <div className="mt-2">

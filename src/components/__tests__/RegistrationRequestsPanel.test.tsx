@@ -133,7 +133,7 @@ describe('RegistrationRequestsPanel', () => {
     });
     renderPanel();
 
-    expect(screen.getByText('Reported paid')).toBeTruthy();
+    expect(screen.getByTestId('payment-control').getAttribute('data-payment-state')).toBe('reported_paid');
     expect(screen.getByText('+46 70 123 45 67')).toBeTruthy();
     expect(screen.getByText('alice@example.com')).toBeTruthy();
 
@@ -142,6 +142,55 @@ describe('RegistrationRequestsPanel', () => {
     const pair = Object.values(usePairStore.getState().pairs)[0];
     expect(pair).toMatchObject({ id: 'request-1', paymentStatus: 'paid' });
     expect(pair.paymentConfirmed).toBeUndefined();
+  });
+
+  it('lets organizers mark a pending team request paid, and the confirmation survives approval', async () => {
+    renderPanel();
+    expect(screen.getByTestId('payment-control').getAttribute('data-payment-state')).toBe('unpaid');
+    fireEvent.click(screen.getByRole('button', { name: 'Mark Public Team as paid' }));
+    expect(useRegistrationRequestStore.getState().requests['request-1']).toMatchObject({ paymentStatus: 'paid', paymentConfirmed: true });
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(
+      { path: 'registrationRequests/tournament-1/request-1' },
+      expect.objectContaining({ paymentStatus: 'paid', paymentConfirmed: true }),
+    ));
+
+    fireEvent.click(screen.getByRole('button', { name: /Approve/i }));
+    await waitFor(() => expect(Object.values(usePairStore.getState().pairs)).toHaveLength(1));
+    expect(Object.values(usePairStore.getState().pairs)[0]).toMatchObject({ paymentStatus: 'paid', paymentConfirmed: true });
+  });
+
+  it('"Unpaid only" filters the requests list to teams that have not paid or reported', () => {
+    useRegistrationRequestStore.setState({
+      requests: {
+        'request-1': { ...(pendingTeamRequest() as TeamRegistrationRequest), paymentStatus: 'unpaid' },
+        'request-2': { ...(pendingTeamRequest() as TeamRegistrationRequest), id: 'request-2', teamName: 'Paid Team', paymentStatus: 'paid', paymentConfirmed: true },
+      },
+    });
+    renderPanel();
+    expect(screen.getByText('Paid Team')).toBeTruthy();
+    expect(screen.getByTestId('unpaid-only-count').textContent).toBe('1');
+    fireEvent.click(screen.getByRole('button', { name: /Unpaid only/ }));
+    expect(screen.queryByText('Paid Team')).toBeNull();
+    expect(screen.getByText('Public Team')).toBeTruthy();
+  });
+
+  it('puts a payment control on waiting solo players in the requests list too', async () => {
+    useRegistrationRequestStore.setState({
+      requests: {
+        'solo-1': {
+          id: 'solo-1', tournamentId: 'tournament-1', type: 'solo_registration', status: 'pending', teamName: 'Eve',
+          player1: { name: 'Eve', email: 'eve@example.com' }, requester: { name: 'Eve', email: 'eve@example.com' },
+          paymentStatus: 'unpaid', publicConsent: false, createdAt: '2026-05-01T10:00:00.000Z', updatedAt: '2026-05-01T10:00:00.000Z',
+        } as RegistrationRequest,
+      },
+    });
+    renderPanel();
+    const row = screen.getByTestId('pending-partner-request');
+    fireEvent.click(within(row).getByRole('button', { name: 'Mark Eve as paid' }));
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(
+      { path: 'registrationRequests/tournament-1/solo-1' },
+      expect.objectContaining({ paymentStatus: 'paid', paymentConfirmed: true }),
+    ));
   });
 
   it('shows both players\' WhatsApp and email with one-click links and copy buttons', async () => {

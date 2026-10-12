@@ -25,12 +25,8 @@ import {
   unpairedSolosIn,
   type PairUpDeps,
 } from '../utils/partnerPairing';
-import {
-  PAYMENT_BADGE_VARIANT,
-  PAYMENT_LABELS,
-  requestPaymentState,
-  requestPaymentStatus,
-} from '../utils/payment';
+import { RequestPaymentControl } from './PairPayment';
+import { PAYMENT_LABELS, requestPaymentStateOf } from '../utils/payment';
 
 /**
  * Organizer-only: players who registered without a partner, plus visitors asking to team up
@@ -47,11 +43,13 @@ interface PartnerMatchingPanelProps {
   /** '__all' or a category id. */
   categoryFilter: string;
   resolvedBy: string;
+  /** Organizer filter: only people who have not paid. */
+  unpaidOnly?: boolean;
 }
 
 const SELECT_CLASS = 'min-h-10 w-full cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-950 outline-none transition-colors hover:border-primary-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-100';
 
-export function PartnerMatchingPanel({ tournamentId, categories, categoryFilter, resolvedBy }: PartnerMatchingPanelProps) {
+export function PartnerMatchingPanel({ tournamentId, categories, categoryFilter, resolvedBy, unpaidOnly = false }: PartnerMatchingPanelProps) {
   const requests = useRegistrationRequestStore((s) => s.requests);
   const pairs = usePairStore((s) => s.pairs);
   const tournaments = useTournamentStore((s) => s.tournaments);
@@ -74,18 +72,28 @@ export function PartnerMatchingPanel({ tournamentId, categories, categoryFilter,
     return new Set([categoryFilter]);
   }, [categoryFilter, categoryList, labels]);
 
-  const solos = useMemo(() => unpairedSolosIn(requests, scope), [requests, scope]);
+  // Every solo player stays a pairing candidate; "unpaid only" just hides the paid ones from the list.
+  const allSolos = useMemo(() => unpairedSolosIn(requests, scope), [requests, scope]);
+  const solos = useMemo(
+    () => (unpaidOnly ? allSolos.filter((solo) => requestPaymentStateOf(solo) === 'unpaid') : allSolos),
+    [allSolos, unpaidOnly]
+  );
   const interests = useMemo(
     () => Object.values(requests)
       .filter((request): request is PartnerInterestRequest => requestIsPartnerInterest(request) && request.status === 'pending')
       .filter((request) => scope.has(request.tournamentId))
+      .filter((request) => !unpaidOnly || requestPaymentStateOf(request) === 'unpaid')
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
-    [requests, scope]
+    [requests, scope, unpaidOnly]
   );
   const groups = useMemo(() => categoryList
     .filter((category) => scope.has(category.id))
-    .map((category) => ({ ...category, solos: solos.filter((solo) => soloCategoryId(solo) === category.id) }))
-    .filter((group) => group.solos.length > 0), [categoryList, scope, solos]);
+    .map((category) => ({
+      ...category,
+      solos: solos.filter((solo) => soloCategoryId(solo) === category.id),
+      candidates: allSolos.filter((solo) => soloCategoryId(solo) === category.id),
+    }))
+    .filter((group) => group.solos.length > 0), [categoryList, scope, solos, allSolos]);
 
   const store = useRegistrationRequestStore;
   const deps: PairUpDeps = {
@@ -186,17 +194,14 @@ export function PartnerMatchingPanel({ tournamentId, categories, categoryFilter,
     return null;
   };
 
-  const paymentBadge = (request: SoloRegistrationRequest | PartnerInterestRequest) => {
-    const state = requestPaymentState(requestPaymentStatus(request));
-    return <Badge variant={PAYMENT_BADGE_VARIANT[state]}>{PAYMENT_LABELS[state]}</Badge>;
-  };
-
   if (groups.length === 0 && interests.length === 0) {
     return (
       <EmptyState
         icon={Handshake}
-        title="No players looking for a partner"
-        description="People who choose I don't have a partner yet on the public form appear here, ready to be paired."
+        title={unpaidOnly ? 'Nobody unpaid here' : 'No players looking for a partner'}
+        description={unpaidOnly
+          ? 'Everyone looking for a partner has paid or reported paying. Switch off Unpaid only to see them.'
+          : "People who choose I don't have a partner yet on the public form appear here, ready to be paired."}
       />
     );
   }
@@ -221,7 +226,9 @@ export function PartnerMatchingPanel({ tournamentId, categories, categoryFilter,
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant="info"><Link2 size={12} /> Team-up request</Badge>
                       {labels.get(interest.tournamentId) && <Badge variant="default">{labels.get(interest.tournamentId)}</Badge>}
-                      {paymentBadge(interest)}
+                    </div>
+                    <div className="mt-2">
+                      <RequestPaymentControl request={interest} name={interest.requester.name} canEdit />
                     </div>
                     <h5 className="mt-2 text-sm font-bold text-slate-950">
                       {interest.requester.name} wants to team up with {targetName}
@@ -274,7 +281,7 @@ export function PartnerMatchingPanel({ tournamentId, categories, categoryFilter,
             </span>
           </h4>
           {group.solos.map((solo) => {
-            const others = group.solos.filter((other) => other.id !== solo.id);
+            const others = group.candidates.filter((other) => other.id !== solo.id);
             const chosen = pairWith[solo.id] && others.some((other) => other.id === pairWith[solo.id]) ? pairWith[solo.id] : '';
             const partner = others.find((other) => other.id === chosen);
             const teamProblem = inTeamProblem(solo);
@@ -289,11 +296,13 @@ export function PartnerMatchingPanel({ tournamentId, categories, categoryFilter,
                   <Badge variant={solo.status === 'pending' ? 'warning' : 'info'}>
                     {solo.status === 'pending' ? 'New, not yet accepted' : 'Waiting for a partner'}
                   </Badge>
-                  {paymentBadge(solo)}
                   <Badge variant={listed ? 'success' : 'default'}>{listed ? 'Listed publicly' : 'Not on the public list'}</Badge>
                   {solo.tournamentId !== soloCategoryId(solo) && (
                     <Badge variant="default">Moved from {labels.get(solo.tournamentId) || 'another category'}</Badge>
                   )}
+                </div>
+                <div className="mt-2">
+                  <RequestPaymentControl request={solo} name={solo.player1.name} canEdit />
                 </div>
                 <h5 className="mt-2 text-sm font-bold text-slate-950">{solo.player1.name}</h5>
                 <div className="mt-2 max-w-md">
@@ -331,7 +340,7 @@ export function PartnerMatchingPanel({ tournamentId, categories, categoryFilter,
                         <option value="">{others.length === 0 ? 'No other players waiting' : 'Choose a player'}</option>
                         {others.map((other) => (
                           <option key={other.id} value={other.id}>
-                            {other.player1.name} ({PAYMENT_LABELS[requestPaymentState(requestPaymentStatus(other))]})
+                            {other.player1.name} ({PAYMENT_LABELS[requestPaymentStateOf(other)]})
                           </option>
                         ))}
                       </select>
@@ -346,6 +355,15 @@ export function PartnerMatchingPanel({ tournamentId, categories, categoryFilter,
                         <Check size={13} /> Pair up
                       </Button>
                     </div>
+                    {partner && (
+                      <p className="mt-1 text-xs font-semibold text-slate-700" data-testid="pair-payment-preview">
+                        {solo.player1.name}: {PAYMENT_LABELS[requestPaymentStateOf(solo)]} · {partner.player1.name}: {PAYMENT_LABELS[requestPaymentStateOf(partner)]}
+                        {' '}
+                        <span className="font-normal text-slate-500">
+                          (team starts {requestPaymentStateOf(solo) === 'paid' && requestPaymentStateOf(partner) === 'paid' ? 'Paid' : requestPaymentStateOf(solo) !== 'unpaid' && requestPaymentStateOf(partner) !== 'unpaid' ? 'Reported paid' : 'Unpaid'}; paid only if both paid)
+                        </span>
+                      </p>
+                    )}
                     {pairDecision && !pairDecision.ok && (
                       <p role="status" className="mt-1 text-xs text-amber-800">{pairDecision.error}</p>
                     )}

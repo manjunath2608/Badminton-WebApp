@@ -19,7 +19,7 @@ import {
   soloCategoryId,
   teamRequestContacts,
 } from './registrationContacts';
-import { PAYMENT_LABELS, requestPaymentState, requestPaymentStatus } from './payment';
+import { PAYMENT_LABELS, requestPaymentConfirmed, requestPaymentState, requestPaymentStatus } from './payment';
 
 /**
  * Auto-accept of public team registrations by organizer clients.
@@ -272,6 +272,7 @@ export async function acceptTeamRequest(
       },
       ...(request.skillLevel ? { skillLevel: request.skillLevel } : {}),
       ...(paymentStatus ? { paymentStatus } : {}),
+      ...(paymentStatus === 'paid' && requestPaymentConfirmed(request) ? { paymentConfirmed: true } : {}),
     });
     created = true;
   }

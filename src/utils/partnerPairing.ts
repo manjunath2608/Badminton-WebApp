@@ -11,7 +11,7 @@ import {
   soloCategoryId,
 } from './registrationContacts';
 import { claimRequest, releaseRequest } from './registrationAutoAccept';
-import { requestPaymentStatus } from './payment';
+import { requestPaymentConfirmed, requestPaymentStatus } from './payment';
 
 /**
  * Pairing two people who registered alone into a team ("looking for a partner").
@@ -29,6 +29,8 @@ export interface PairUpPerson {
   phone?: string;
   email?: string;
   paymentStatus?: PaymentStatus;
+  /** An organizer confirmed this person's payment. */
+  paymentConfirmed?: boolean;
   /** Category the person is in right now. */
   categoryId: string;
   createdAt: string;
@@ -46,6 +48,7 @@ export function personFromRequest(request: PairablePerson): PairUpPerson {
       phone: request.player1.phone || request.requester.phone,
       email: request.player1.email || request.requester.email,
       paymentStatus: requestPaymentStatus(request),
+      paymentConfirmed: requestPaymentConfirmed(request),
       categoryId: soloCategoryId(request),
       createdAt: request.createdAt,
     };
@@ -56,6 +59,7 @@ export function personFromRequest(request: PairablePerson): PairUpPerson {
     phone: request.requester.phone,
     email: request.requester.email,
     paymentStatus: requestPaymentStatus(request),
+    paymentConfirmed: requestPaymentConfirmed(request),
     categoryId: request.tournamentId,
     createdAt: request.createdAt,
   };
@@ -76,6 +80,10 @@ export function buildPairInput(a: PairUpPerson, b: PairUpPerson, pairId: string)
     player1: { name: a.name, phone: a.phone, email: a.email },
     player2: { name: b.name, phone: b.phone, email: b.email },
     paymentStatus: combinedPaymentStatus(a.paymentStatus, b.paymentStatus),
+    // The team is confirmed only when BOTH people were confirmed by an organizer.
+    ...(combinedPaymentStatus(a.paymentStatus, b.paymentStatus) === 'paid' && a.paymentConfirmed && b.paymentConfirmed
+      ? { paymentConfirmed: true }
+      : {}),
     pairedFromSolo: true,
   };
 }

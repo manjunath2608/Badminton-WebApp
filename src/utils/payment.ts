@@ -39,6 +39,18 @@ export function requestPaymentState(status: PaymentStatus | undefined): PaymentS
   return status === 'paid' ? 'reported_paid' : 'unpaid';
 }
 
+/** Payment state of a request: confirmed by an organizer, only reported by the registrant, or unpaid. */
+export function requestPaymentStateOf(request: RegistrationRequest): PaymentState {
+  const status = requestPaymentStatus(request);
+  if (status === 'paid' && 'paymentConfirmed' in request && request.paymentConfirmed === true) return 'paid';
+  return requestPaymentState(status);
+}
+
+/** True when an organizer has confirmed the payment on a request. */
+export function requestPaymentConfirmed(request: RegistrationRequest): boolean {
+  return requestPaymentStateOf(request) === 'paid';
+}
+
 export const PAYMENT_LABELS: Record<PaymentState, string> = {
   paid: 'Paid',
   reported_paid: 'Reported paid',

@@ -38,6 +38,8 @@ export interface TeamRegistrationRequest extends BaseRegistrationRequest {
   skillLevel?: SkillLevel;
   /** Self-reported by the registrant. May be absent on older requests. */
   paymentStatus?: PaymentStatus;
+  /** Set by an organizer (editor+) once the money is confirmed. Never written by the registrant. */
+  paymentConfirmed?: boolean;
 }
 
 export interface CheckInRegistrationRequest extends BaseRegistrationRequest {
@@ -59,6 +61,8 @@ export interface SoloRegistrationRequest extends BaseRegistrationRequest {
   teamName: string;
   player1: RegistrationRequestPlayer;
   paymentStatus?: PaymentStatus;
+  /** Set by an organizer (editor+) once the money is confirmed. Never written by the registrant. */
+  paymentConfirmed?: boolean;
   /** True only when the player ticked "Show my first name and category publicly". */
   publicConsent: boolean;
   /** Optional short public note ("intermediate, evenings"). Only published with consent. */
@@ -75,6 +79,8 @@ export interface PartnerInterestRequest extends BaseRegistrationRequest {
   teamName: string;
   targetSoloId: string;
   paymentStatus?: PaymentStatus;
+  /** Set by an organizer (editor+) once the money is confirmed. Never written by the registrant. */
+  paymentConfirmed?: boolean;
   /** Pair created when the organizer approved (set together with status approved). */
   pairedPairId?: string;
 }

@@ -22,7 +22,10 @@ import { getMinimumTeamsForFormat } from '../utils/tournamentFormats';
 import { usePermissions } from '../hooks/usePermissions';
 import { WithdrawalForfeitWizard } from '../components/WithdrawalForfeitWizard';
 import { RegistrationRequestsPanel } from '../components/RegistrationRequestsPanel';
-import { PairPaymentBadge, PairPaymentToggle } from '../components/PairPayment';
+import { PairPaymentControl } from '../components/PairPayment';
+import { PaymentsSummary } from '../components/PaymentsSummary';
+import { useRegistrationRequestStore } from '../stores/registrationRequestStore';
+import { unpairedSolosIn } from '../utils/partnerPairing';
 import { countUnpaid, pairPaymentState } from '../utils/payment';
 import { ContactAllActions, TeamContacts } from '../components/TeamContacts';
 import { validateEmail } from '../utils/email';
@@ -45,6 +48,8 @@ export function PairRegistrationPage() {
   const groupsRecord = useGroupStore((s) => s.groups);
   const matchesRecord = useMatchStore((s) => s.matches);
   const pairs = useMemo(() => getActivePairsForTournament(pairsRecord, tid || ''), [pairsRecord, tid]);
+  const requestsRecord = useRegistrationRequestStore((s) => s.requests);
+  const waitingSolos = useMemo(() => unpairedSolosIn(requestsRecord, new Set([tid || ''])), [requestsRecord, tid]);
   const addToast = useToastStore((s) => s.addToast);
   const { canManageTeams, canManageGroups, canManageKnockout, canEditSettings } = usePermissions();
   const [showForm, setShowForm] = useState(false);
@@ -266,6 +271,7 @@ export function PairRegistrationPage() {
         />
       ) : (
         <>
+          <PaymentsSummary tournamentIds={[tid]} canManageTeams={canManageTeams} />
           <RegistrationRequestsPanel
             tournamentId={tid}
             pairs={pairs}
@@ -316,6 +322,7 @@ export function PairRegistrationPage() {
                     categoryLabelOf={() => tournament.name}
                     scopeLabel="tournament"
                     eventName={tournament.name}
+                    soloRequests={waitingSolos}
                   />
                 </Card>
               )}
@@ -325,7 +332,7 @@ export function PairRegistrationPage() {
                   {canManageTeams && (
                     <div className="flex gap-2">
                       <Button variant={unpaidOnly ? 'primary' : 'ghost'} size="sm" aria-pressed={unpaidOnly} onClick={() => setUnpaidOnly((value) => !value)}>
-                        Unpaid teams ({unpaidCount})
+                        Unpaid only ({unpaidCount})
                       </Button>
                       <Button variant="ghost" size="sm" onClick={handleAutoSeed}><ArrowUpDown size={14} /> Auto Seed</Button>
                       <Button variant="ghost" size="sm" onClick={handleShuffle}>Shuffle</Button>
@@ -376,8 +383,6 @@ export function PairRegistrationPage() {
                           </Badge>
                         )}
                         {pair.withdrawnAt && <Badge variant="danger">Withdrawn</Badge>}
-                        <PairPaymentBadge pair={pair} />
-                        {canManageTeams && <PairPaymentToggle pair={pair} />}
                         {canManageTeams && !pair.withdrawnAt && (
                           <Button
                             type="button"
@@ -410,6 +415,9 @@ export function PairRegistrationPage() {
                             </button>
                           </>
                         )}
+                        <div className="w-full sm:basis-full">
+                          <PairPaymentControl pair={pair} canEdit={canManageTeams} />
+                        </div>
                         {canManageTeams && (
                           <div className="w-full sm:basis-full">
                             <TeamContacts pair={pair} eventName={tournament.name} />

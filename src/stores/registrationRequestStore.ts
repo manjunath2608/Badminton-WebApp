@@ -20,6 +20,7 @@ import { sanitizePublicSeekingPartner } from '../utils/seekingPartners';
 import { getPublicRootTournamentId } from '../utils/shareLinks';
 import { paymentNote } from '../utils/payment';
 import { usePairStore } from './pairStore';
+import type { PaymentStatus } from '../types/pair';
 import {
   DUPLICATE_CONTACT_MESSAGE,
   pairContacts,
@@ -66,6 +67,13 @@ interface RegistrationRequestState {
   markRequestPaired: (tournamentId: string, requestId: string, pairId: string, resolvedBy: string) => Promise<ResolutionResult>;
   /** Organizer: move a waiting solo player to another category (the request keeps its path). */
   moveSoloToCategory: (tournamentId: string, requestId: string, categoryId: string) => Promise<ResolutionResult>;
+  /**
+   * Organizer: record that a team / person has (or has not) paid. 'paid' also sets
+   * `paymentConfirmed`; 'unpaid' writes both fields explicitly (never deletes them, so a legacy
+   * "Payment reported" note cannot resurrect a stale state). The local store updates first so the
+   * UI answers at once, even offline; a rejected write rolls the change back.
+   */
+  setRequestPayment: (tournamentId: string, requestId: string, status: PaymentStatus) => Promise<ResolutionResult>;
   approveRegistrationRequest: (tournamentId: string, requestId: string, resolvedBy: string) => Promise<ResolutionResult>;
   rejectRegistrationRequest: (
     tournamentId: string,
@@ -566,6 +574,27 @@ export const useRegistrationRequestStore = create<RegistrationRequestState>()((s
     const patch = { categoryId, status: existing.status, updatedAt: new Date().toISOString() };
     const result = await updateRequestStatus(tournamentId, requestId, patch);
     if (result.ok) set((state) => ({ requests: { ...state.requests, [requestId]: { ...existing, ...patch } } }));
+    return result;
+  },
+
+  setRequestPayment: async (tournamentId, requestId, status) => {
+    const existing = get().requests[requestId];
+    if (!existing || existing.type === 'check_in') return { ok: false, error: 'This request no longer exists' };
+    const patch = {
+      paymentStatus: status,
+      paymentConfirmed: status === 'paid',
+      status: existing.status,
+      updatedAt: new Date().toISOString(),
+    };
+    set((state) => ({ requests: { ...state.requests, [requestId]: { ...existing, ...patch } as RegistrationRequest } }));
+    const result = await updateRequestStatus(tournamentId, requestId, patch);
+    if (!result.ok) {
+      // Roll back only if nothing newer changed this request in the meantime.
+      const current = get().requests[requestId];
+      if (current && current.updatedAt === patch.updatedAt) {
+        set((state) => ({ requests: { ...state.requests, [requestId]: existing } }));
+      }
+    }
     return result;
   },
 

@@ -220,6 +220,7 @@ describe('registrationRequestStore', () => {
       player2: { name: 'Bob Private', phone: '+46700000002', email: 'bob@example.com' },
       requester: { name: 'Alice', phone: '+46700000001', email: 'alice@example.com' },
       paymentStatus: 'paid',
+      paymentConfirmed: true,
       createdAt: '2026-05-01T10:00:00.000Z',
       updatedAt: '2026-05-01T10:00:00.000Z',
     };
@@ -232,6 +233,7 @@ describe('registrationRequestStore', () => {
     expect(serialized).not.toContain('Alice Private');
     expect(serialized).not.toContain('Bob Private');
     expect(serialized).not.toContain('paymentStatus');
+    expect(serialized).not.toContain('paymentConfirmed');
     expect(serialized).not.toContain('paid');
   });
 });

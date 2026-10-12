@@ -114,9 +114,62 @@ describe('Players looking for a partner (organizer panel)', () => {
     const anna = screen.getAllByTestId('unpaired-player').find((el) => within(el).queryByRole('heading', { name: 'Anna' }))!;
     expect(within(anna).getByRole('link', { name: 'WhatsApp Anna' }).getAttribute('href')).toContain('wa.me/46701111111');
     expect(within(anna).getByRole('link', { name: 'Email Anna' }).getAttribute('href')).toContain('mailto:anna@example.com');
-    expect(within(anna).getByText('Reported paid')).toBeTruthy();
+    expect(within(anna).getByTestId('payment-control').getAttribute('data-payment-state')).toBe('reported_paid');
+    expect(within(anna).getByText('Reported paid by registrant — confirm?')).toBeTruthy();
     const bo = screen.getAllByTestId('unpaired-player').find((el) => within(el).queryByRole('heading', { name: 'Bo' }))!;
-    expect(within(bo).getByText('Unpaid')).toBeTruthy();
+    expect(within(bo).getByTestId('payment-control').getAttribute('data-payment-state')).toBe('unpaid');
+  });
+
+  it('lets the organizer mark a waiting player paid right on the card', async () => {
+    renderPanel();
+    openTab();
+    const bo = screen.getAllByTestId('unpaired-player').find((el) => within(el).queryByRole('heading', { name: 'Bo' }))!;
+    fireEvent.click(within(bo).getByRole('button', { name: 'Mark Bo as paid' }));
+    expect(useRegistrationRequestStore.getState().requests['solo-bo']).toMatchObject({ paymentStatus: 'paid', paymentConfirmed: true });
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(
+      { path: 'registrationRequests/cat-a/solo-bo' },
+      expect.objectContaining({ paymentStatus: 'paid', paymentConfirmed: true }),
+    ));
+    expect(within(bo).getByTestId('payment-control').getAttribute('data-payment-state')).toBe('paid');
+  });
+
+  it('shows each person\'s payment on the pair-up card before pairing', () => {
+    renderPanel();
+    openTab();
+    fireEvent.change(screen.getByLabelText('Pair Anna with'), { target: { value: 'solo-bo' } });
+    expect(screen.getByTestId('pair-payment-preview').textContent).toContain('Anna: Reported paid · Bo: Unpaid');
+  });
+
+  it('marks a team-up request paid from its card', async () => {
+    const dee: PartnerInterestRequest = {
+      id: 'interest-dee', tournamentId: 'cat-a', type: 'partner_interest', status: 'pending', teamName: 'Dee', targetSoloId: 'solo-anna',
+      requester: { name: 'Dee', phone: '+46704444444', email: 'dee@example.com' }, paymentStatus: 'unpaid',
+      createdAt: '2026-05-01T10:00:00.000Z', updatedAt: '2026-05-01T10:00:00.000Z',
+    };
+    load([solo('Anna', '+46701111111'), dee]);
+    renderPanel();
+    openTab();
+    const card = screen.getByTestId('partner-interest');
+    fireEvent.click(within(card).getByRole('button', { name: 'Mark Dee as paid' }));
+    await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(
+      { path: 'registrationRequests/cat-a/interest-dee' },
+      expect.objectContaining({ paymentStatus: 'paid', paymentConfirmed: true }),
+    ));
+  });
+
+  it('"Unpaid only" hides paid players but keeps them available as pairing partners', () => {
+    load([
+      solo('Anna', '+46701111111', { paymentStatus: 'paid', paymentConfirmed: true }),
+      solo('Bo', '+46702222222', { paymentStatus: 'unpaid' }),
+    ]);
+    renderPanel();
+    openTab();
+    fireEvent.click(screen.getByRole('button', { name: /Unpaid only/ }));
+    const cards = screen.getAllByTestId('unpaired-player');
+    expect(cards).toHaveLength(1);
+    expect(within(cards[0]).getByRole('heading', { name: 'Bo' })).toBeTruthy();
+    const options = Array.from((screen.getByLabelText('Pair Bo with') as HTMLSelectElement).options).map((option) => option.textContent);
+    expect(options.some((text) => text?.startsWith('Anna'))).toBe(true);
   });
 
   it('pairs two players of the same category: one team, both resolved, paid only if both paid', async () => {

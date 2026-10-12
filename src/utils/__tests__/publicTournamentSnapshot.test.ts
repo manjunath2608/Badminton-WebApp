@@ -83,6 +83,18 @@ const announcement: Announcement = {
 };
 
 describe('public tournament snapshots', () => {
+  it('never publishes payment state, private to organizers', () => {
+    const paidPair: Pair = { ...pair, paymentStatus: 'paid', paymentConfirmed: true };
+    const snapshot = buildPublicTournamentSnapshot(
+      't1', { t1: baseTournament }, { p1: paidPair }, { m1: match }, { g1: group }, { c1: court }, { a1: announcement },
+      '2026-05-02T09:00:00.000Z'
+    );
+    expect(snapshot?.pairs.p1.teamName).toBe('Team One');
+    const serialized = JSON.stringify(snapshot);
+    expect(serialized).not.toMatch(/payment/i);
+    expect(serialized).not.toContain('paymentConfirmed');
+  });
+
   it('keeps scoreboard data while stripping player contact and private names', () => {
     const snapshot = buildPublicTournamentSnapshot(
       't1',

@@ -18,6 +18,7 @@ import { exportTournamentSummaryText, exportResultsCSV, exportScheduleCSV, share
 import { useToastStore } from '../stores/toastStore';
 import { ParentDashboardView } from '../components/ParentDashboardView';
 import { VenueMap } from '../components/VenueMap';
+import { PaymentsSummary } from '../components/PaymentsSummary';
 import { WinnerPodium } from '../components/WinnerPodium';
 import { getDisplayableTournamentMatches, getTournamentPlacementSummary } from '../utils/tournamentPlacements';
 import { getMatchStageLabel } from '../utils/matchStageLabel';
@@ -340,6 +341,8 @@ export function DashboardPage() {
           </div>
         </Card>
       )}
+
+      <PaymentsSummary tournamentIds={[tid]} canManageTeams={canManageTeams} subscribe />
 
       {allM.length > 0 && (
         <Card>

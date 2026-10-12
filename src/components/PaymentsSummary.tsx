@@ -1,0 +1,104 @@
+import { useEffect, useMemo } from 'react';
+import { Banknote, Mail, MessageCircle } from 'lucide-react';
+import { Button } from './common/Button';
+import { Card, CardHeader } from './common/Card';
+import { useCopy } from '../hooks/useCopy';
+import { usePairStore } from '../stores/pairStore';
+import { subscribeToRegistrationRequests, useRegistrationRequestStore } from '../stores/registrationRequestStore';
+import { useTournamentStore } from '../stores/tournamentStore';
+import { formatSek } from '../utils/eventBriefing';
+import { buildPaymentSummary, feePerTeamFor } from '../utils/paymentSummary';
+
+interface PaymentsSummaryProps {
+  /** Category tournament ids this summary covers (one id for a plain tournament). */
+  tournamentIds: string[];
+  /** Only editor / admin / owner. Renders nothing otherwise: payment is private. */
+  canManageTeams: boolean;
+  /** Load the registration requests too (the dashboard has no requests panel that does it). */
+  subscribe?: boolean;
+}
+
+function Tile({ label, value, tone }: { label: string; value: number; tone: 'green' | 'amber' | 'red' }) {
+  const tones = {
+    green: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+    amber: 'border-amber-200 bg-amber-50 text-amber-900',
+    red: 'border-red-200 bg-red-50 text-red-800',
+  } as const;
+  return (
+    <div className={`rounded-lg border px-3 py-2 ${tones[tone]}`} data-testid={`payments-${label.toLowerCase()}`}>
+      <div className="text-2xl font-bold tabular-nums leading-none">{value}</div>
+      <div className="mt-1 text-xs font-semibold uppercase tracking-[0.08em]">{label}</div>
+    </div>
+  );
+}
+
+/**
+ * Organizer-only: who has paid, how much is in, and one-tap reminder lists for the people who
+ * have not. Never mount on a public or spectator page.
+ */
+export function PaymentsSummary({ tournamentIds, canManageTeams, subscribe = false }: PaymentsSummaryProps) {
+  const pairsRecord = usePairStore((s) => s.pairs);
+  const requests = useRegistrationRequestStore((s) => s.requests);
+  const tournaments = useTournamentStore((s) => s.tournaments);
+  const copy = useCopy();
+  const idKey = tournamentIds.join('|');
+
+  useEffect(() => {
+    if (!canManageTeams || !subscribe) return undefined;
+    const unsubscribers = (idKey ? idKey.split('|') : []).map((id) => subscribeToRegistrationRequests(id, () => {}));
+    return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
+  }, [canManageTeams, subscribe, idKey]);
+
+  const summary = useMemo(() => buildPaymentSummary({
+    pairs: Object.values(pairsRecord).filter((pair) => pair.isActive),
+    requests,
+    tournamentIds: new Set(idKey ? idKey.split('|') : []),
+    feePerTeamOf: (id) => feePerTeamFor(tournaments, id),
+  }), [pairsRecord, requests, tournaments, idKey]);
+
+  if (!canManageTeams || summary.total === 0) return null;
+
+  return (
+    <Card>
+      <CardHeader
+        title="Payments"
+        subtitle={`${summary.total} team${summary.total === 1 ? '' : 's'} and player${summary.total === 1 ? '' : 's'} counted. A team pays the full fee, a player waiting for a partner half.`}
+      />
+      <div className="grid grid-cols-3 gap-2 sm:max-w-md">
+        <Tile label="Paid" value={summary.paid} tone="green" />
+        <Tile label="Reported" value={summary.reported} tone="amber" />
+        <Tile label="Unpaid" value={summary.unpaid} tone="red" />
+      </div>
+      <p className="mt-3 flex flex-wrap items-center gap-x-2 text-sm text-slate-700" data-testid="payments-amounts">
+        <Banknote size={15} className="text-slate-500" aria-hidden="true" />
+        <span>
+          Collected <strong className="tabular-nums">{formatSek(summary.collected)}</strong> of{' '}
+          <strong className="tabular-nums">{formatSek(summary.expected)}</strong> expected
+        </span>
+        {summary.reportedAmount > 0 && (
+          <span className="text-amber-800">(+ {formatSek(summary.reportedAmount)} reported, waiting for your confirmation)</span>
+        )}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Remind people who have not paid">
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={summary.unpaidPhones.length === 0}
+          onClick={() => copy(summary.unpaidPhones.join('\n'), `${summary.unpaidPhones.length} WhatsApp number${summary.unpaidPhones.length === 1 ? '' : 's'}`)}
+          title="One number per line, for a WhatsApp broadcast list"
+        >
+          <MessageCircle size={13} /> Copy WhatsApp numbers of unpaid ({summary.unpaidPhones.length})
+        </Button>
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={summary.unpaidEmails.length === 0}
+          onClick={() => copy(summary.unpaidEmails.join(', '), `${summary.unpaidEmails.length} email${summary.unpaidEmails.length === 1 ? '' : 's'}`)}
+          title="Comma-separated, ready for the BCC field"
+        >
+          <Mail size={13} /> Copy emails of unpaid ({summary.unpaidEmails.length})
+        </Button>
+      </div>
+    </Card>
+  );
+}
