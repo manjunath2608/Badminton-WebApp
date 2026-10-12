@@ -8,6 +8,7 @@ import { usePairStore } from '../stores/pairStore';
 import { useRegistrationRequestStore } from '../stores/registrationRequestStore';
 import { useToastStore } from '../stores/toastStore';
 import { useTournamentStore } from '../stores/tournamentStore';
+import { isCategoryOpenForRegistration } from '../utils/registrationCategories';
 import type { PartnerInterestRequest, SoloRegistrationRequest } from '../types/registrationRequest';
 import {
   DUPLICATE_CONTACT_MESSAGE,
@@ -280,7 +281,8 @@ export function PartnerMatchingPanel({ tournamentId, categories, categoryFilter,
             const pairDecision = partner ? evaluatePairUp(solo, partner, { tournaments, pairs }) : null;
             const otherCategories = categoryList.filter((category) => category.id !== soloCategoryId(solo));
             const target = moveTo[solo.id] && otherCategories.some((c) => c.id === moveTo[solo.id]) ? moveTo[solo.id] : '';
-            const listed = solo.status === 'approved' && solo.publicConsent;
+            const listed = solo.status === 'approved' && solo.publicConsent === true && !solo.pairedPairId
+              && !!tournaments[soloCategoryId(solo)] && isCategoryOpenForRegistration(tournaments[soloCategoryId(solo)], tournaments, Date.now());
             return (
               <div key={solo.id} className="rounded-lg border border-slate-200 bg-white p-4" data-testid="unpaired-player">
                 <div className="flex flex-wrap items-center gap-2">

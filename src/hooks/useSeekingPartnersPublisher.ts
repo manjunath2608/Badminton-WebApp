@@ -26,7 +26,7 @@ export function useSeekingPartnersPublisher(tournamentId: string | undefined, en
     const db = getFirebaseDatabase();
     if (!db) return undefined;
 
-    const publish = () => {
+    const publish = (force = false) => {
       const all = useTournamentStore.getState().tournaments;
       const root = all[tournamentId];
       if (!root) return;
@@ -43,7 +43,9 @@ export function useSeekingPartnersPublisher(tournamentId: string | undefined, en
       for (const [snapshotId, list] of Object.entries(lists)) {
         const value = Object.fromEntries(list.map((partner) => [partner.id, partner]));
         const serialised = JSON.stringify(value);
-        if (lastWritten.current.get(snapshotId) === serialised) continue;
+        // The minute timer forces a rewrite: a snapshot write elsewhere may have replaced the node
+        // without the list, and the change check alone would never restore it.
+        if (!force && lastWritten.current.get(snapshotId) === serialised) continue;
         lastWritten.current.set(snapshotId, serialised);
         updates[`publicTournaments/${snapshotId}/seekingPartners`] = list.length > 0 ? value : null;
       }
@@ -56,7 +58,7 @@ export function useSeekingPartnersPublisher(tournamentId: string | undefined, en
     };
 
     publish();
-    const timer = setInterval(publish, REFRESH_MS);
+    const timer = setInterval(() => publish(true), REFRESH_MS);
     return () => clearInterval(timer);
   }, [enabled, tournamentId, requests, loaded, tournaments]);
 }

@@ -264,7 +264,7 @@ function resetSyncedStores() {
   useSeekingPartnersStore.getState().reset();
 }
 
-function applyPublicTournamentSnapshot(data: unknown) {
+export function applyPublicTournamentSnapshot(data: unknown) {
   const snapshot = isRecord(data) ? data as Partial<PublicTournamentSnapshot> : {};
 
   useTournamentStore.setState({
