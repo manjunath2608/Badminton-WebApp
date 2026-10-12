@@ -13,7 +13,7 @@ import { soloCategoryId } from './registrationContacts';
  * and the organizer's own notes can therefore not leak, whatever the request contains.
  */
 
-/** Only players who ticked the consent box, are on the waiting list, and whose category is still open. */
+/** Only players who ticked the consent box, are unpaired (pending or accepted), and whose category is still open. */
 export function buildSeekingPartners(
   requests: Record<string, RegistrationRequest>,
   tournaments: Record<string, Tournament>,
@@ -23,8 +23,9 @@ export function buildSeekingPartners(
   for (const request of Object.values(requests)) {
     if (request.type !== 'solo_registration') continue;
     if (request.publicConsent !== true) continue;
-    // Waiting list only: pending (not yet accepted), paired and removed players never appear.
-    if (request.status !== 'approved' || request.pairedPairId) continue;
+    // Unpaired and not removed: pending requests are listed straight away (the visitor's own client
+    // publishes them, see publishOwnSeekingEntry); paired and rejected players never appear.
+    if ((request.status !== 'approved' && request.status !== 'pending') || request.pairedPairId) continue;
     const categoryId = soloCategoryId(request);
     const category = tournaments[categoryId];
     if (!category || !isCategoryOpenForRegistration(category, tournaments, now)) continue;

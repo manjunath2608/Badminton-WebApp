@@ -85,8 +85,8 @@ describe('buildSeekingPartners (public list)', () => {
     expect(list).toEqual([]);
   });
 
-  it('excludes pending (not yet accepted), paired and removed players, so they disappear when paired or removed', () => {
-    expect(buildSeekingPartners(record(solo({ status: 'pending' })), tournaments, NOW)).toEqual([]);
+  it('lists pending and accepted players but excludes paired and removed ones, so they disappear when paired or removed', () => {
+    expect(buildSeekingPartners(record(solo({ status: 'pending' })), tournaments, NOW)).toHaveLength(1);
     expect(buildSeekingPartners(record(solo({ pairedPairId: 'solo-a_b' })), tournaments, NOW)).toEqual([]);
     expect(buildSeekingPartners(record(solo({ status: 'rejected' })), tournaments, NOW)).toEqual([]);
     expect(buildSeekingPartners(record(solo()), tournaments, NOW)).toHaveLength(1);

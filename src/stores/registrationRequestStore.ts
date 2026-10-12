@@ -10,11 +10,14 @@ import {
 } from '../utils/registrationWindow';
 import {
   firstTeamFieldError,
+  publicFirstName,
   validatePublicNote,
   validateSoloFields,
   validateTeamFields,
 } from '../utils/registrationForm';
 import { useSeekingPartnersStore } from './seekingPartnersStore';
+import { sanitizePublicSeekingPartner } from '../utils/seekingPartners';
+import { getPublicRootTournamentId } from '../utils/shareLinks';
 import { paymentNote } from '../utils/payment';
 import { usePairStore } from './pairStore';
 import {
@@ -242,6 +245,36 @@ function personDuplicateError(
   return null;
 }
 
+/**
+ * Best-effort: right after a consenting solo request was accepted by the database, the visitor's
+ * own client also creates the public "looking for a partner" entry, so the list does not depend
+ * on an organizer browser being online. Same shape and key as the organizer publisher writes
+ * (publicTournaments/{rootId}/seekingPartners/{requestId}); organizer clients keep owning every
+ * later change (pairing, removal, move, window close). Never throws and never affects the
+ * registration result; if the database rules do not allow it (yet) it fails silently.
+ */
+async function publishOwnSeekingEntry(request: SoloRegistrationRequest): Promise<void> {
+  try {
+    if (request.publicConsent !== true) return;
+    const db = getFirebaseDatabase();
+    if (!db) return;
+    const tournaments = useTournamentStore.getState().tournaments;
+    // Unknown tournament: we cannot tell which public snapshot it belongs to, so do not guess.
+    if (!tournaments[request.tournamentId]) return;
+    const entry = sanitizePublicSeekingPartner({
+      id: request.id,
+      categoryId: request.tournamentId,
+      firstName: publicFirstName(request.player1.name),
+      note: request.publicNote,
+    });
+    if (!entry) return;
+    const rootId = getPublicRootTournamentId(tournaments, request.tournamentId);
+    await firebaseSet(ref(db, `publicTournaments/${rootId}/seekingPartners/${request.id}`), entry);
+  } catch (err) {
+    console.warn('Could not publish the public partner listing (the organizer will publish it):', err);
+  }
+}
+
 async function writeNewPersonRequest(request: SoloRegistrationRequest | PartnerInterestRequest): Promise<RequestResult> {
   // Offline: Firebase would queue the write silently; say so instead.
   if (isOffline()) return { ok: false, error: 'You seem to be offline. Please reconnect and try again.' };
@@ -428,7 +461,10 @@ export const useRegistrationRequestStore = create<RegistrationRequestState>()((s
         updatedAt: now,
       };
       const result = await writeNewPersonRequest(request);
-      if (result.ok) set((state) => ({ requests: { ...state.requests, [request.id]: request } }));
+      if (result.ok) {
+        set((state) => ({ requests: { ...state.requests, [request.id]: request } }));
+        if (consent) void publishOwnSeekingEntry(request);
+      }
       return result;
     } finally {
       submissionsInFlight.delete(guardKey);

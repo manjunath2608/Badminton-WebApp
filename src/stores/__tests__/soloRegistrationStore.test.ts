@@ -106,6 +106,56 @@ describe('solo registration and partner interest (store)', () => {
       expect(mocks.set).not.toHaveBeenCalled();
     });
 
+    describe('public partner listing written by the visitor', () => {
+      const publicWrites = () => mocks.set.mock.calls.filter(([r]) => String((r as { path: string }).path).startsWith('publicTournaments/'));
+      beforeEach(() => {
+        useTournamentStore.setState({ tournaments: {
+          root: { ...category({ id: 'root' }), parentTournamentId: undefined, tournyStyleEnabled: true, childTournamentIds: ['cat-1'] },
+          'cat-1': category(),
+        } });
+      });
+
+      it('writes only id, category, first name and note under the parent event id, after the request', async () => {
+        expect(await store().submitSoloRegistrationRequest(validSolo)).toEqual({ ok: true, id: 'req-1' });
+        await vi.waitFor(() => expect(publicWrites()).toHaveLength(1));
+        expect(mocks.set.mock.calls[0][0]).toEqual({ path: 'registrationRequests/cat-1/req-1' });
+        expect(publicWrites()[0]).toEqual([
+          { path: 'publicTournaments/root/seekingPartners/req-1' },
+          { id: 'req-1', categoryId: 'cat-1', firstName: 'Anna', note: 'intermediate, evenings' },
+        ]);
+        const json = JSON.stringify(publicWrites()[0][1]);
+        for (const secret of ['Svensson', '+46701234567', '0701234567', 'anna@example.com', 'phone', 'email', 'paymentStatus']) {
+          expect(json).not.toContain(secret);
+        }
+      });
+
+      it('does not write without consent, nor when the request itself fails', async () => {
+        await store().submitSoloRegistrationRequest({ ...validSolo, publicConsent: false });
+        mocks.set.mockRejectedValueOnce(new Error('denied'));
+        const failed = await store().submitSoloRegistrationRequest({ ...validSolo, player: { ...validSolo.player, whatsapp: '073 000 00 01', email: 'x@example.com' } });
+        expect(failed.ok).toBe(false);
+        await Promise.resolve();
+        expect(publicWrites()).toHaveLength(0);
+      });
+
+      it('does not guess the snapshot when the tournament is unknown to this client', async () => {
+        useTournamentStore.setState({ tournaments: {} });
+        expect((await store().submitSoloRegistrationRequest(validSolo)).ok).toBe(true);
+        await Promise.resolve();
+        expect(publicWrites()).toHaveLength(0);
+      });
+
+      it('never fails the registration when the public write is rejected', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        mocks.set.mockImplementation((r: { path: string }) =>
+          r.path.startsWith('publicTournaments/') ? Promise.reject(new Error('PERMISSION_DENIED')) : Promise.resolve());
+        expect(await store().submitSoloRegistrationRequest(validSolo)).toEqual({ ok: true, id: 'req-1' });
+        await vi.waitFor(() => expect(warn).toHaveBeenCalled());
+        expect(store().requests['req-1']).toBeDefined();
+        warn.mockRestore();
+      });
+    });
+
     it('rejects the parent event of a category-style tournament', async () => {
       useTournamentStore.setState({ tournaments: { root: { ...category({ id: 'root' }), parentTournamentId: undefined, tournyStyleEnabled: true, childTournamentIds: ['cat-1'] } } });
       expect(await store().submitSoloRegistrationRequest({ ...validSolo, tournamentId: 'root' })).toEqual({ ok: false, error: 'Please choose a category' });

@@ -760,6 +760,103 @@ describe('Realtime Database tournament data rules', () => {
     await assertSucceeds(set(editorList('/solo-1'), null));
   });
 
+  describe('visitor-created seekingPartners entry', () => {
+    const solo = (id: string, overrides: Record<string, unknown> = {}) => ({
+      id,
+      tournamentId: 't2',
+      type: 'solo_registration',
+      status: 'pending',
+      teamName: 'Alice Andersson',
+      player1: { name: 'Alice Andersson', phone: '+46701234567', email: 'alice@example.com' },
+      requester: { name: 'Alice Andersson', phone: '+46701234567', email: 'alice@example.com' },
+      publicConsent: true,
+      createdAt: '2026-05-01T00:10:00.000Z',
+      updatedAt: '2026-05-01T00:10:00.000Z',
+      ...overrides,
+    });
+    const entry = (id: string, overrides: Record<string, unknown> = {}) => ({ id, categoryId: 't2', firstName: 'Alice', ...overrides });
+    const list = (id: string, db = publicDb()) => ref(db, `publicTournaments/t1/seekingPartners/${id}`);
+
+    beforeEach(async () => {
+      await testEnv.withSecurityRulesDisabled(async (context) => {
+        const db = context.database();
+        await set(ref(db, 'tournaments/t2'), { id: 't2', name: 'Category', parentTournamentId: 't1' });
+        await set(ref(db, 'tournaments/t9'), { id: 't9', name: 'Other event category', parentTournamentId: 'other-event' });
+        await set(ref(db, 'registrationRequests/t2/ok'), solo('ok'));
+        await set(ref(db, 'registrationRequests/t2/approved'), solo('approved', { status: 'approved' }));
+        await set(ref(db, 'registrationRequests/t2/nope'), solo('nope', { publicConsent: false }));
+        await set(ref(db, 'registrationRequests/t2/paired'), solo('paired', { status: 'approved', pairedPairId: 'solo-a_b' }));
+        await set(ref(db, 'registrationRequests/t2/rejected'), solo('rejected', { status: 'rejected' }));
+        await set(ref(db, 'registrationRequests/t2/moved'), solo('moved', { categoryId: 't3' }));
+        await set(ref(db, 'registrationRequests/t2/team'), solo('team', { type: 'team_registration' }));
+        await set(ref(db, 'registrationRequests/t9/other'), solo('other', { tournamentId: 't9' }));
+        await set(ref(db, 'registrationRequests/t1/direct'), solo('direct', { tournamentId: 't1' }));
+      });
+    });
+
+    it('lets anyone create the entry for a consenting, unpaired solo request of a category of that event', async () => {
+      await assertSucceeds(set(list('ok'), entry('ok')));
+      await assertSucceeds(set(list('approved'), entry('approved', { note: 'intermediate, evenings' })));
+      await assertSucceeds(set(list('direct'), { id: 'direct', categoryId: 't1', firstName: 'Alice' }));
+      await assertSucceeds(get(ref(publicDb(), 'publicTournaments/t1/seekingPartners/ok')));
+    });
+
+    it('rejects entries that are not backed by a consenting, waiting solo request', async () => {
+      await assertFails(set(list('nope'), entry('nope')));
+      await assertFails(set(list('missing'), entry('missing')));
+      await assertFails(set(list('paired'), entry('paired')));
+      await assertFails(set(list('rejected'), entry('rejected')));
+      await assertFails(set(list('moved'), entry('moved')));
+      await assertFails(set(list('team'), entry('team')));
+      // Request exists in t2 but the entry claims another category, or the category belongs to another event.
+      await assertFails(set(list('ok'), entry('ok', { categoryId: 't1' })));
+      await assertFails(set(list('other'), entry('other', { categoryId: 't9' })));
+    });
+
+    it('rejects extra fields, id mismatch, a first name that is not the request name, and contact details', async () => {
+      await assertFails(set(list('ok'), entry('ok', { phone: '+46701234567' })));
+      await assertFails(set(list('ok'), entry('ok', { email: 'alice@example.com' })));
+      await assertFails(set(list('ok'), entry('ok', { paymentStatus: 'paid' })));
+      await assertFails(set(list('ok'), entry('other-id')));
+      await assertFails(set(list('ok'), entry('ok', { firstName: 'Bob' })));
+      await assertFails(set(list('ok'), entry('ok', { firstName: '' })));
+      await assertFails(set(list('ok'), entry('ok', { firstName: 'Alice Andersson' })));
+      await assertFails(set(list('ok'), { id: 'ok', categoryId: 't2' }));
+      await assertFails(set(list('ok'), entry('ok', { note: 'x'.repeat(81) })));
+      await assertFails(set(list('ok'), entry('ok', { note: 'mail me@example.com' })));
+      await assertFails(set(list('ok'), entry('ok', { note: 'see http://x.example' })));
+      await assertFails(set(list('ok'), entry('ok', { note: 7 })));
+    });
+
+    it('rejects a first name with an email or digits', async () => {
+      await testEnv.withSecurityRulesDisabled(async (context) => {
+        const db = context.database();
+        await set(ref(db, 'registrationRequests/t2/at'), solo('at', { player1: { name: 'a@b.se Andersson', phone: '+46701234567', email: 'a@example.com' } }));
+        await set(ref(db, 'registrationRequests/t2/digits'), solo('digits', { player1: { name: '0701234567 Andersson', phone: '+46701234567', email: 'a@example.com' } }));
+      });
+      await assertFails(set(list('at'), entry('at', { firstName: 'a@b.se' })));
+      await assertFails(set(list('digits'), entry('digits', { firstName: '0701234567' })));
+      await assertFails(set(list('digits'), entry('digits', { firstName: '070' })));
+    });
+
+    it('is create-only: no overwrite or delete by visitors, other public nodes stay closed, staff keep control', async () => {
+      await assertSucceeds(set(list('ok'), entry('ok')));
+      await assertFails(set(list('ok'), entry('ok', { note: 'changed' })));
+      await assertFails(set(list('ok'), null));
+      await assertFails(set(ref(publicDb(), 'publicTournaments/t1/seekingPartners'), null));
+      await assertFails(set(ref(publicDb(), 'publicTournaments/t1/seekingPartners/ok/firstName'), 'Alicia'));
+      await assertFails(set(ref(publicDb(), 'publicTournaments/t1/announcements/a1/message'), 'hacked'));
+      await assertFails(set(ref(publicDb(), 'publicTournaments/t1/matches/m1/status'), 'completed'));
+      await assertFails(set(ref(publicDb(), 'publicTournaments/t1/updatedAt'), 'x'));
+      await assertFails(set(ref(publicDb(), 'publicTournaments/t1'), null));
+      await assertFails(set(ref(dbAs('viewer'), 'publicTournaments/t1/seekingPartners/ok'), null));
+      await assertSucceeds(set(list('ok', dbAs('tournamentEditor')), null));
+      await assertSucceeds(set(list('ok'), entry('ok')));
+      await assertSucceeds(set(list('ok', dbAs('tournamentOwner')), entry('ok', { note: 'staff edit' })));
+      await assertSucceeds(set(list('ok', dbAs('tournamentOwner')), null));
+    });
+  });
+
   it('lets scorekeepers publish sanitized public snapshots for live scoreboards', async () => {
     await assertSucceeds(update(ref(dbAs('scorekeeper'), 'publicTournaments/t1/matches/m1'), {
       status: 'completed',

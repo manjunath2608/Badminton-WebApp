@@ -2,6 +2,7 @@ import { createContext, useContext, ReactNode, useEffect, useMemo, useState } fr
 import { useFirebaseSync, SyncStatus, type SyncStoreKey } from '../hooks/useFirebaseSync';
 import { useAuth } from './AuthContext';
 import { getPublicSpectatorTournamentId } from '../utils/publicRoutes';
+import { useSignedInPublicPartners } from '../hooks/useSignedInPublicPartners';
 
 const SyncContext = createContext<SyncStatus>('offline');
 
@@ -51,6 +52,9 @@ export function FirebaseSyncProvider({ children }: { children: ReactNode }) {
     window.addEventListener('hashchange', updatePublicRoute);
     return () => window.removeEventListener('hashchange', updatePublicRoute);
   }, []);
+
+  // Signed-in sessions skip the public snapshot sync, so load the public partner list separately.
+  useSignedInPublicPartners(isConfigured && !loading && !!user && isPublicSpectatorRoute, publicTournamentId);
 
   const status = useFirebaseSync({
     enabled: !isConfigured || (!loading && (!!user || shouldUsePublicRead)),
