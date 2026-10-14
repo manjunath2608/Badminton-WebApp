@@ -131,6 +131,17 @@ html.dark body {
   color: #e2e8f0;
 }
 
+@layer base {
+  /*
+   * A bare `grid` has one implicit `auto` column that grows to its widest unbreakable child,
+   * which is how a long button label pushed whole pages wider than a 320px phone. Every grid
+   * starts as a single shrinkable column; `grid-cols-*` utilities (later layer) still win.
+   */
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @layer components {
   /*
    * v2.0 surface system: solid, quiet, professional.
@@ -382,9 +393,20 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   input[type="time"] {
     font-size: 16px;
   }
-  select {
-    font-size: 16px;
+  select,
+  textarea,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]):not([type="hidden"]) {
+    font-size: 16px; /* iOS Safari zooms the page when a focused field is under 16px */
   }
+}
+
+/* Hide the scrollbar on swipe strips (tabs, chips, bracket columns); the edge fade shows there is more. */
+.scrollbar-none {
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
 }
 
 input[type="date"],

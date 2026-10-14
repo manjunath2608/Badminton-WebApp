@@ -4,6 +4,7 @@ import { useMatchStore } from '../stores/matchStore';
 import { usePairStore } from '../stores/pairStore';
 import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
+import { LinkButton } from '../components/common/LinkButton';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
 import { generateQRCodeDataURL } from '../utils/qrCode';
 import { buildPublicLinks, copyTextToClipboard, getPublicRootTournamentId, getAppBaseUrl, shareOrCopyLink } from '../utils/shareLinks';
@@ -151,14 +152,14 @@ export function SharePage() {
           const qr = generateQRCodeDataURL(link.url, 3);
           return (
             <Card key={link.label}>
-              <div className="flex items-start gap-4">
+              <div className="flex items-start gap-3 sm:gap-4">
                 <img src={qr} alt={`QR for ${link.label}`} className="w-20 h-20 shrink-0 rounded-lg border border-slate-200 dark:border-slate-700" />
                 <div className="flex-1 min-w-0">
                   <h3 className="font-semibold text-slate-900 dark:text-slate-100">
                     {link.icon} {link.label}
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{link.desc}</p>
-                  <div className="mt-2 flex flex-wrap gap-2">
+                  <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{link.desc}</p>
+                  <div className="mt-3 grid grid-cols-2 gap-2">
                     <Button
                       size="md"
                       variant={copied === link.label ? 'success' : 'secondary'}
@@ -166,14 +167,9 @@ export function SharePage() {
                     >
                       {copied === link.label ? 'Copied!' : 'Copy Link'}
                     </Button>
-                    <a
-                      href={link.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="min-h-11 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-300 dark:hover:bg-slate-600 transition-colors inline-flex items-center"
-                    >
+                    <LinkButton href={link.url} target="_blank" variant="secondary" aria-label={`Open ${link.label}`}>
                       Open
-                    </a>
+                    </LinkButton>
                   </div>
                 </div>
               </div>

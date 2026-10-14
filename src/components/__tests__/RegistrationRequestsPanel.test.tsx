@@ -28,16 +28,16 @@ vi.mock('firebase/database', () => ({
   onValue: mocks.onValue,
 }));
 
-function authValue(): AuthContextValue {
+function authValue(role: 'admin' | 'editor' = 'admin'): AuthContextValue {
   return {
-    user: { uid: 'editor-user', email: 'editor@example.com', displayName: 'Editor' } as AuthContextValue['user'],
+    user: { uid: `${role}-user`, email: `${role}@example.com`, displayName: role } as AuthContextValue['user'],
     appUser: {
-      uid: 'editor-user',
-      email: 'editor@example.com',
-      displayName: 'Editor',
+      uid: `${role}-user`,
+      email: `${role}@example.com`,
+      displayName: role,
       photoURL: null,
       phoneNumber: null,
-      role: 'editor',
+      role,
       isOwner: false,
       createdAt: '2026-05-01T10:00:00.000Z',
       lastLoginAt: '2026-05-01T10:00:00.000Z',
@@ -69,9 +69,9 @@ function pendingTeamRequest(): RegistrationRequest {
   };
 }
 
-function renderPanel() {
+function renderPanel(role: 'admin' | 'editor' = 'admin') {
   return render(
-    <AuthContext.Provider value={authValue()}>
+    <AuthContext.Provider value={authValue(role)}>
       <RegistrationRequestsPanel
         tournamentId="tournament-1"
         pairs={Object.values(usePairStore.getState().pairs)}
@@ -95,8 +95,8 @@ describe('RegistrationRequestsPanel', () => {
     localStorage.clear();
   });
 
-  it('approves a team request into the pair store and resolves the request', async () => {
-    renderPanel();
+  it('lets an editor approve a team request into the pair store and resolve the request', async () => {
+    renderPanel('editor');
 
     fireEvent.click(screen.getByRole('button', { name: /Approve/i }));
 
@@ -147,7 +147,7 @@ describe('RegistrationRequestsPanel', () => {
   it('lets organizers mark a pending team request paid, and the confirmation survives approval', async () => {
     renderPanel();
     expect(screen.getByTestId('payment-control').getAttribute('data-payment-state')).toBe('unpaid');
-    fireEvent.click(screen.getByRole('button', { name: 'Mark Public Team as paid' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Mark Public Team as paid' }));
     expect(useRegistrationRequestStore.getState().requests['request-1']).toMatchObject({ paymentStatus: 'paid', paymentConfirmed: true });
     await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(
       { path: 'registrationRequests/tournament-1/request-1' },
@@ -174,6 +174,25 @@ describe('RegistrationRequestsPanel', () => {
     expect(screen.getByText('Public Team')).toBeTruthy();
   });
 
+  it('shows editors the requests but no payment at all: no controls, no Unpaid-only filter, no reported text', () => {
+    useRegistrationRequestStore.setState({
+      requests: {
+        'request-1': { ...(pendingTeamRequest() as TeamRegistrationRequest), paymentStatus: 'unpaid' },
+        'request-2': { ...(pendingTeamRequest() as TeamRegistrationRequest), id: 'request-2', teamName: 'Paid Team', paymentStatus: 'paid' },
+      },
+    });
+    renderPanel('editor');
+    expect(screen.getByText('Public Team')).toBeTruthy();
+    expect(screen.getByText('Paid Team')).toBeTruthy();
+    expect(screen.queryByTestId('payment-control')).toBeNull();
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Unpaid only/ })).toBeNull();
+    expect(screen.queryByTestId('unpaid-only-count')).toBeNull();
+    expect(screen.queryByText(/unpaid|reported paid|payment/i)).toBeNull();
+    // Moderation still works for editors.
+    expect(screen.getAllByRole('button', { name: /Approve/i }).length).toBeGreaterThan(0);
+  });
+
   it('puts a payment control on waiting solo players in the requests list too', async () => {
     useRegistrationRequestStore.setState({
       requests: {
@@ -186,7 +205,7 @@ describe('RegistrationRequestsPanel', () => {
     });
     renderPanel();
     const row = screen.getByTestId('pending-partner-request');
-    fireEvent.click(within(row).getByRole('button', { name: 'Mark Eve as paid' }));
+    fireEvent.click(within(row).getByRole('radio', { name: 'Mark Eve as paid' }));
     await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(
       { path: 'registrationRequests/tournament-1/solo-1' },
       expect.objectContaining({ paymentStatus: 'paid', paymentConfirmed: true }),

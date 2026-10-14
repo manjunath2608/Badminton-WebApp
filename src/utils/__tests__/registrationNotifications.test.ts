@@ -45,7 +45,7 @@ const byId = (...list: RegistrationRequest[]) => Object.fromEntries(list.map((r)
 describe('registration notification messages', () => {
   it('words team, solo and team-up arrivals for the bell', () => {
     expect(notificationForRequest(team('t1', stamp(1)), tournaments)?.message)
-      .toBe("New team: A / B (Men's Doubles) — Unpaid");
+      .toBe("New team: A / B (Men's Doubles)");
     expect(notificationForRequest(solo('s1', stamp(1)), tournaments)?.message)
       .toBe('New solo player: Anna (Mixed) — looking for a partner');
     const interest = notificationForRequest({

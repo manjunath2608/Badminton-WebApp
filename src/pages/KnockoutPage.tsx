@@ -5,6 +5,7 @@ import { useMatchStore } from '../stores/matchStore';
 import { usePairStore } from '../stores/pairStore';
 import { useCourtStore } from '../stores/courtStore';
 import { Card } from '../components/common/Card';
+import { HorizontalScroller } from '../components/common/HorizontalScroller';
 import { Button } from '../components/common/Button';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
@@ -1158,7 +1159,7 @@ function BracketBoard({
             <HeaderChip>{status.complete ? 'Placements resolved' : `${doneCount}/${matches.length} matches complete`}</HeaderChip>
           </div>
         </div>
-        <div className="overflow-x-auto bg-slate-50/72 p-4 dark:bg-slate-900/30 sm:p-5">
+        <HorizontalScroller label={`${title} bracket, scroll sideways for later rounds`} innerClassName="bg-slate-50/72 p-4 dark:bg-slate-900/30 sm:p-5" fadeFrom="from-slate-50">
           <div className="inline-flex min-w-max gap-8">
             {stages.map((stage, stageIdx) => {
               const stageSlots = bracket.slots
@@ -1175,13 +1176,13 @@ function BracketBoard({
               const topPad = (spacingFactor - 1) * (cardGap + 46);
 
               return (
-                <div key={stage} className="w-[250px]">
+                <div key={stage} className="w-[250px] snap-start">
                   <div className="mb-4 rounded-2xl border border-slate-200 bg-white/86 px-3 py-2 text-center text-xs font-black uppercase tracking-[0.18em] text-slate-500 shadow-sm dark:border-slate-700 dark:bg-slate-800/78 dark:text-slate-300">
                     {formatStageName(stage)}
                   </div>
                   <div className="space-y-3" style={{ paddingTop: topPad > 0 ? `${topPad}px` : undefined }}>
                     {visibleSlots.map((slot, slotIdx) => {
-                      const gapStyle = { marginBottom: `${(spacingFactor - 1) * (cardGap + 46)}px` };
+                      const gapStyle = { marginBottom: `${Math.max(12, (spacingFactor - 1) * (cardGap + 46))}px` };
                       const connectorHeight = Math.max(52, spacingFactor * 96);
                       return (
                         <div key={slot.id} className="relative" style={visibleSlots.length > 1 ? gapStyle : undefined}>
@@ -1213,7 +1214,7 @@ function BracketBoard({
               );
             })}
           </div>
-        </div>
+        </HorizontalScroller>
       </Card>
 
       {/* Third Place Playoff (inside its own bracket) */}
@@ -1281,7 +1282,7 @@ function MatchCard({
       <div className={`flex items-center justify-between px-3.5 py-2.5 ${
         match?.score?.winnerId === slot.pair1Id ? 'bg-green-50/60 dark:bg-green-900/30' : ''
       }`}>
-        <span className={`text-sm truncate max-w-[150px] ${
+        <span title={p1} className={`line-clamp-2 min-w-0 break-words text-sm leading-snug ${
           match?.score?.winnerId === slot.pair1Id
             ? 'font-bold text-green-700 dark:text-green-400'
             : p1 === 'TBD' ? 'text-slate-300 dark:text-slate-600 italic' : 'text-slate-700 dark:text-slate-300 font-medium'
@@ -1303,7 +1304,7 @@ function MatchCard({
       <div className={`flex items-center justify-between px-3.5 py-2.5 ${
         match?.score?.winnerId === slot.pair2Id ? 'bg-green-50/60 dark:bg-green-900/30' : ''
       }`}>
-        <span className={`text-sm truncate max-w-[150px] ${
+        <span title={p2} className={`line-clamp-2 min-w-0 break-words text-sm leading-snug ${
           match?.score?.winnerId === slot.pair2Id
             ? 'font-bold text-green-700 dark:text-green-400'
             : p2 === 'TBD' ? 'text-slate-300 dark:text-slate-600 italic' : 'text-slate-700 dark:text-slate-300 font-medium'
@@ -1327,22 +1328,24 @@ function MatchCard({
 
       {/* Footer: score detail or action button */}
       {done && match?.score?.sets?.length > 0 ? (
-        <div className="px-3.5 py-1.5 bg-slate-50/80 dark:bg-slate-700/50 border-t border-slate-100 dark:border-slate-700 space-y-1">
+        <div className="space-y-2 border-t border-slate-100 bg-slate-50/80 px-3.5 py-2 dark:border-slate-700 dark:bg-slate-700/50">
           <div>
-            <span className="text-[11px] font-mono text-slate-400 dark:text-slate-500">{formatMatchScoreLine(match.score.sets)}</span>
+            <span className="text-xs font-mono text-slate-500 dark:text-slate-400">{formatMatchScoreLine(match.score.sets)}</span>
           </div>
           {canEditScores && (
-            <div className="grid gap-1 sm:grid-cols-2">
+            <div className="grid grid-cols-2 gap-2">
               <button
+                type="button"
                 onClick={() => onScore(match.id)}
-                className="w-full px-2 py-1 rounded-lg bg-slate-200/60 dark:bg-slate-600/40 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 text-[11px] font-semibold transition-colors cursor-pointer"
+                className="min-h-10 w-full rounded-lg bg-slate-200/60 px-2 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:bg-slate-600/40 dark:text-slate-200 dark:hover:bg-slate-600"
               >
                 Edit Score
               </button>
               {onReset && (
                 <button
+                  type="button"
                   onClick={() => onReset(slot)}
-                  className="w-full px-2 py-1 rounded-lg bg-amber-100/80 text-amber-800 hover:bg-amber-200 dark:bg-amber-900/30 dark:text-amber-200 dark:hover:bg-amber-900/50 text-[11px] font-semibold transition-colors cursor-pointer"
+                  className="min-h-10 w-full rounded-lg bg-amber-100/80 px-2 py-1 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:bg-amber-900/30 dark:text-amber-200 dark:hover:bg-amber-900/50"
                 >
                   Correct Path
                 </button>
@@ -1353,23 +1356,25 @@ function MatchCard({
       ) : ready && match && canEditScores ? (
         <div className="border-t border-primary-100 dark:border-primary-800/50">
           <button
+            type="button"
             onClick={() => onScore(match.id)}
-            className="w-full px-3 py-2 bg-primary-50 dark:bg-primary-900/30 hover:bg-primary-100 dark:hover:bg-primary-900/50 text-primary-700 dark:text-primary-400 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+            className="flex min-h-11 w-full items-center justify-center gap-1.5 bg-primary-50 px-3 py-2 text-sm font-semibold text-primary-700 transition-colors hover:bg-primary-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 dark:bg-primary-900/30 dark:text-primary-400 dark:hover:bg-primary-900/50"
           >
-            <Play size={11} /> {isLive ? 'Continue Scoring' : 'Enter Score'}
+            <Play size={14} aria-hidden="true" /> {isLive ? 'Continue Scoring' : 'Enter Score'}
           </button>
           {isLive && onReset && (
             <button
+              type="button"
               onClick={() => onReset(slot)}
-              className="w-full px-3 py-1.5 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:bg-amber-900/20 dark:text-amber-200 dark:hover:bg-amber-900/40 text-[11px] font-semibold transition-colors cursor-pointer"
+              className="min-h-10 w-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-500 dark:bg-amber-900/20 dark:text-amber-200 dark:hover:bg-amber-900/40"
             >
               Reset Live Match
             </button>
           )}
         </div>
       ) : ready && match && !canEditScores && (isLive || done) ? (
-        <div className="px-3.5 py-1.5 bg-slate-50/80 dark:bg-slate-700/50 border-t border-slate-100 dark:border-slate-700 flex items-center justify-center gap-1 text-[11px] text-slate-400 dark:text-slate-500">
-          <Eye size={10} /> {isLive ? 'In Progress' : 'View Only'}
+        <div className="px-3.5 py-1.5 bg-slate-50/80 dark:bg-slate-700/50 border-t border-slate-100 dark:border-slate-700 flex items-center justify-center gap-1 text-xs text-slate-500 dark:text-slate-400">
+          <Eye size={12} /> {isLive ? 'In Progress' : 'View Only'}
         </div>
       ) : null}
     </div>

@@ -601,12 +601,54 @@ describe('Realtime Database tournament data rules', () => {
       isActive: true,
       createdAt: '2026-05-01T00:20:00.000Z',
     }));
-    await assertSucceeds(update(ref(dbAs('tournamentEditor'), 'pairs/p-pay'), { paymentStatus: 'unpaid', paymentConfirmed: false }));
+    await assertSucceeds(update(ref(dbAs('admin'), 'pairs/p-pay'), { paymentStatus: 'unpaid', paymentConfirmed: false }));
+    await assertSucceeds(update(ref(dbAs('owner'), 'pairs/p-pay'), { paymentStatus: 'paid', paymentConfirmed: true }));
+    await assertSucceeds(update(ref(dbAs('tournamentAdmin'), 'pairs/p-pay'), { paymentStatus: 'unpaid', paymentConfirmed: false }));
     await assertFails(set(ref(dbAs('tournamentViewer'), 'pairs/p-pay2'), {
       id: 'p-pay2', tournamentId: 't1', teamName: 'X', paymentStatus: 'paid',
     }));
     await assertFails(set(ref(dbAs('owner'), 'publicTournaments/t1/pairs/p1/paymentStatus'), 'paid'));
     await assertFails(set(ref(dbAs('owner'), 'publicTournaments/t1/pairs/p1/paymentConfirmed'), true));
+  });
+
+  it('lets only owners and admins CHANGE payment on pairs; editors can still write the pair and create pairs with a payment carried over', async () => {
+    const paid = {
+      id: 'p-edit', tournamentId: 't1', teamName: 'Edit Team',
+      player1: { id: 'e1', name: 'Eli' }, player2: { id: 'e2', name: 'Eve' },
+      paymentStatus: 'paid', paymentConfirmed: false, isActive: true, createdAt: '2026-05-01T00:20:00.000Z',
+    };
+    // The same pair with the payment fields left out (replacing a paid pair with an unpaid-looking one).
+    const withoutPayment = (id: string) => ({
+      id, tournamentId: 't1', teamName: 'Edit Team',
+      player1: { id: 'e1', name: 'Eli' }, player2: { id: 'e2', name: 'Eve' },
+      isActive: true, createdAt: '2026-05-01T00:20:00.000Z',
+    });
+    // Approving a request / pairing two players creates the pair with the payment state of the request.
+    for (const [who, id] of [['editor', 'p-edit'], ['tournamentEditor', 'p-edit2']] as const) {
+      await assertSucceeds(set(ref(dbAs(who), `pairs/${id}`), { ...paid, id }));
+      // Normal editing resends the unchanged payment values (whole object, partial update, deep path).
+      await assertSucceeds(set(ref(dbAs(who), `pairs/${id}`), { ...paid, id, teamName: 'Renamed', checkedIn: true }));
+      await assertSucceeds(update(ref(dbAs(who), `pairs/${id}`), { teamName: 'Renamed again', paymentStatus: 'paid' }));
+      await assertSucceeds(set(ref(dbAs(who), `pairs/${id}/teamName`), 'Deep rename'));
+      await assertSucceeds(update(ref(dbAs(who)), { [`pairs/${id}/seeding`]: 2 }));
+      // But never a change: confirm, un-mark, flip, delete the field, or replace the pair without it.
+      await assertFails(update(ref(dbAs(who), `pairs/${id}`), { paymentConfirmed: true }));
+      await assertFails(update(ref(dbAs(who), `pairs/${id}`), { paymentStatus: 'unpaid', paymentConfirmed: false }));
+      await assertFails(set(ref(dbAs(who), `pairs/${id}/paymentConfirmed`), true));
+      await assertFails(set(ref(dbAs(who), `pairs/${id}/paymentStatus`), null));
+      await assertFails(set(ref(dbAs(who), `pairs/${id}`), withoutPayment(id)));
+      await assertFails(update(ref(dbAs(who)), { [`pairs/${id}/paymentConfirmed`]: true }));
+    }
+    // A pair that never had payment fields cannot get them from an editor either.
+    await assertFails(update(ref(dbAs('editor'), 'pairs/p1'), { paymentStatus: 'paid' }));
+    await assertSucceeds(update(ref(dbAs('editor'), 'pairs/p1'), { teamName: 'Team One renamed' }));
+    // Admins and owners can.
+    await assertSucceeds(update(ref(dbAs('admin'), 'pairs/p-edit'), { paymentConfirmed: true }));
+    await assertSucceeds(update(ref(dbAs('owner'), 'pairs/p-edit'), { paymentStatus: 'unpaid', paymentConfirmed: false }));
+    await assertSucceeds(update(ref(dbAs('legacyOwner'), 'pairs/p-edit'), { paymentStatus: 'paid', paymentConfirmed: true }));
+    // Types stay strict for everyone.
+    await assertFails(update(ref(dbAs('admin'), 'pairs/p-edit'), { paymentConfirmed: 'yes' }));
+    await assertFails(update(ref(dbAs('admin'), 'pairs/p-edit'), { paymentStatus: 'maybe' }));
   });
 
   it('lets staff confirm payment on registration requests; registrants and viewers never can', async () => {
@@ -620,11 +662,23 @@ describe('Realtime Database tournament data rules', () => {
     for (const request of [team, solo, interest]) {
       await assertSucceeds(set(ref(publicDb(), `registrationRequests/t1/${request.id}`), request));
       const editor = ref(dbAs('tournamentEditor'), `registrationRequests/t1/${request.id}`);
-      // One tap on "Paid", then undo through the same control (explicit false, never a delete).
-      await assertSucceeds(update(editor, { paymentStatus: 'paid', paymentConfirmed: true, status: 'pending', updatedAt: '2026-05-01T00:30:00.000Z' }));
-      await assertSucceeds(update(editor, { paymentStatus: 'unpaid', paymentConfirmed: false, status: 'pending', updatedAt: '2026-05-01T00:31:00.000Z' }));
-      await assertFails(update(editor, { paymentConfirmed: 'yes' }));
-      await assertFails(update(editor, { paymentStatus: 'maybe' }));
+      const admin = ref(dbAs('admin'), `registrationRequests/t1/${request.id}`);
+      // Editors can moderate the request (approve, resolve) but never change its payment fields.
+      await assertFails(update(editor, { paymentStatus: 'paid', paymentConfirmed: true, status: 'pending', updatedAt: '2026-05-01T00:30:00.000Z' }));
+      await assertFails(update(editor, { paymentStatus: 'unpaid' }));
+      await assertFails(update(editor, { paymentConfirmed: true }));
+      await assertFails(update(ref(dbAs('editor'), `registrationRequests/t1/${request.id}`), { paymentConfirmed: true }));
+      await assertSucceeds(update(editor, { status: 'pending', updatedAt: '2026-05-01T00:29:00.000Z' }));
+      await assertSucceeds(update(editor, { paymentStatus: 'paid', note: 'resent unchanged', updatedAt: '2026-05-01T00:29:30.000Z' }));
+      // One tap on "Paid" by an admin / owner, then undo through the same control (explicit false, never a delete).
+      await assertSucceeds(update(admin, { paymentStatus: 'paid', paymentConfirmed: true, status: 'pending', updatedAt: '2026-05-01T00:30:00.000Z' }));
+      // Editors keep working on a request that is already confirmed (payment values unchanged).
+      await assertSucceeds(update(editor, { status: 'pending', updatedAt: '2026-05-01T00:30:30.000Z' }));
+      await assertSucceeds(update(admin, { paymentStatus: 'unpaid', paymentConfirmed: false, status: 'pending', updatedAt: '2026-05-01T00:31:00.000Z' }));
+      await assertSucceeds(update(ref(dbAs('owner'), `registrationRequests/t1/${request.id}`), { paymentStatus: 'paid', paymentConfirmed: true }));
+      await assertSucceeds(update(ref(dbAs('owner'), `registrationRequests/t1/${request.id}`), { paymentStatus: 'paid', paymentConfirmed: false }));
+      await assertFails(update(admin, { paymentConfirmed: 'yes' }));
+      await assertFails(update(admin, { paymentStatus: 'maybe' }));
       await assertFails(update(ref(dbAs('tournamentViewer'), `registrationRequests/t1/${request.id}`), { paymentStatus: 'paid', paymentConfirmed: true }));
       await assertFails(update(ref(publicDb(), `registrationRequests/t1/${request.id}`), { paymentStatus: 'paid', paymentConfirmed: true }));
     }
@@ -919,6 +973,26 @@ describe('Realtime Database tournament data rules', () => {
     await assertFails(set(ref(dbAs('owner'), 'publicTournaments/t1/users/owner'), ownerProfile()));
   });
 
+  it('lets global editors post and delete announcements; scorekeepers and viewers cannot', async () => {
+    await assertSucceeds(set(ref(dbAs('editor'), 'announcements/a-ed'), { id: 'a-ed', tournamentId: 't1', message: 'Court 3 is free' }));
+    await assertSucceeds(update(ref(dbAs('editor'), 'announcements/a1'), { isPinned: false }));
+    await assertSucceeds(set(ref(dbAs('editor'), 'announcements/a-ed'), null));
+    await assertSucceeds(set(ref(dbAs('admin'), 'announcements/a-ad'), { id: 'a-ad', tournamentId: 't1', message: 'Hi' }));
+    await assertFails(set(ref(dbAs('scorekeeper'), 'announcements/a-sk'), { id: 'a-sk', tournamentId: 't1', message: 'No' }));
+    await assertFails(set(ref(dbAs('viewer'), 'announcements/a-v'), { id: 'a-v', tournamentId: 't1', message: 'No' }));
+  });
+
+  it('lets editors run the event: scores, courts, groups, pairs, score history; not user management or tournament deletion', async () => {
+    await assertSucceeds(update(ref(dbAs('editor'), 'matches/m1'), { status: 'in_progress' }));
+    await assertSucceeds(update(ref(dbAs('editor'), 'courts/c1'), { status: 'occupied', currentMatchId: 'm1' }));
+    await assertSucceeds(set(ref(dbAs('editor'), 'groups/g9'), { id: 'g9', tournamentId: 't1', name: 'Z', pairIds: ['p1'], matchIds: [] }));
+    await assertSucceeds(set(ref(dbAs('editor'), 'scoreHistory/e9'), { id: 'e9', tournamentId: 't1', matchId: 'm1' }));
+    await assertSucceeds(update(ref(dbAs('editor'), 'tournaments/t1'), { status: 'group_stage' }));
+    await assertFails(set(ref(dbAs('editor'), 'tournaments/t1'), null));
+    await assertFails(set(ref(dbAs('editor'), 'users/viewer/role'), 'admin'));
+    await assertFails(set(ref(dbAs('editor'), 'tournamentMembers/t1/viewer'), { uid: 'viewer', tournamentId: 't1', role: 'editor' }));
+  });
+
   it('lets admins and editors write tournament data, but not viewers', async () => {
     await assertSucceeds(update(ref(dbAs('admin'), 'tournaments/t1'), { name: 'Admin Update' }));
     await assertSucceeds(update(ref(dbAs('legacyOwner'), 'tournaments/t1'), { name: 'Legacy Owner Update' }));
@@ -987,11 +1061,14 @@ describe('Realtime Database tournament data rules', () => {
     await assertSucceeds(update(ref(dbAs('tournamentEditor'), 'tournaments/t1'), { status: 'group_stage' }));
 
     await assertFails(update(ref(dbAs('tournamentEditor'), 'tournaments/t1'), { name: 'Editor Member Rename' }));
-    await assertFails(set(ref(dbAs('tournamentEditor'), 'announcements/a3'), {
+    // Editors help run the event, announcements included.
+    await assertSucceeds(set(ref(dbAs('tournamentEditor'), 'announcements/a3'), {
       id: 'a3',
       tournamentId: 't1',
-      message: 'Editors cannot announce',
+      message: 'Editors can announce',
     }));
+    await assertSucceeds(set(ref(dbAs('tournamentEditor'), 'announcements/a3'), null));
+    await assertFails(set(ref(dbAs('tournamentScorekeeper'), 'announcements/a4'), { id: 'a4', tournamentId: 't1', message: 'No' }));
   });
 
   it('lets tournament scorekeeper members enter scores without structural writes', async () => {

@@ -1,7 +1,6 @@
 import type { Tournament } from '../types';
 import type { RegistrationRequest } from '../types/registrationRequest';
 import type { UserRole } from '../types/auth';
-import { PAYMENT_LABELS, requestPaymentState, requestPaymentStatus } from './payment';
 import { soloCategoryId } from './registrationContacts';
 
 /**
@@ -55,11 +54,11 @@ function rootIdOf(categoryId: string, tournaments: Record<string, Tournament>): 
   return tournaments[categoryId]?.parentTournamentId || categoryId;
 }
 
-function paymentLabel(request: RegistrationRequest): string {
-  return PAYMENT_LABELS[requestPaymentState(requestPaymentStatus(request))];
-}
-
-/** Notification for one arrived request; null for kinds organizers are not notified about (check-ins). */
+/**
+ * Notification for one arrived request. Never mentions payment: notifications go to editors too,
+ * and payment is visible to admins / owners only (they see it on the request card).
+ * Null for kinds organizers are not notified about (check-ins).
+ */
 export function notificationForRequest(
   request: RegistrationRequest,
   tournaments: Record<string, Tournament>
@@ -79,7 +78,7 @@ export function notificationForRequest(
     return {
       ...base,
       kind: 'team',
-      message: `New team: ${request.player1.name} / ${request.player2.name} (${label}) — ${paymentLabel(request)}`,
+      message: `New team: ${request.player1.name} / ${request.player2.name} (${label})`,
     };
   }
   if (request.type === 'solo_registration') {

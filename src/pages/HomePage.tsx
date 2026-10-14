@@ -2,6 +2,8 @@ import { useNavigate } from 'react-router-dom';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { useCourtStore } from '../stores/courtStore';
 import { Button } from '../components/common/Button';
+import { IconButton } from '../components/common/IconButton';
+import { HorizontalScroller } from '../components/common/HorizontalScroller';
 import { Card } from '../components/common/Card';
 import { Badge } from '../components/common/Badge';
 import { Select } from '../components/common/Select';
@@ -276,8 +278,8 @@ export function HomePage() {
 
   const featuredType = featured?.tournamentType ? formatTournamentType(featured.tournamentType) : null;
   const listSummary = `${filtered.length} tournament${filtered.length === 1 ? '' : 's'} shown`;
-  const heroActionBase = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-4 py-3 text-sm font-semibold transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 focus:ring-offset-white active:translate-y-px';
-  const headerActionBase = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm shadow-slate-950/5 transition-colors hover:bg-slate-50 hover:text-slate-950 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 focus:ring-offset-white dark:border-slate-700 dark:bg-slate-800/65 dark:text-slate-200 dark:hover:bg-slate-700 dark:hover:text-white dark:focus:ring-offset-slate-900';
+  const heroActionBase = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-semibold transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 focus:ring-offset-white active:translate-y-px';
+  const headerActionBase = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm shadow-slate-950/5 transition-colors hover:bg-slate-50 hover:text-slate-950 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 focus:ring-offset-white dark:border-slate-700 dark:bg-slate-800/65 dark:text-slate-200 dark:hover:bg-slate-700 dark:hover:text-white dark:focus:ring-offset-slate-900';
   const floatingFormCard = 'surface-glass surface-glass-strong relative overflow-hidden rounded-lg';
   const formPanel = 'surface-glass rounded-lg p-4';
   const sectionEyebrow = 'text-[11px] font-semibold uppercase tracking-[0.14em] text-primary-700 dark:text-primary-300';
@@ -315,6 +317,7 @@ export function HomePage() {
       <AppBackground />
 
       {/* ═══ Top bar: transparent so AppBackground image shows through top-to-bottom ═══ */}
+      {isConfigured && (appUser || user) && (
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 shadow-lg shadow-slate-950/10 backdrop-blur-xl safe-area-pt dark:border-slate-800/70 dark:bg-slate-950/76">
         <div className={`${pageShellWidth} mx-auto px-4 sm:px-6 py-3`}>
           {isConfigured && (appUser || user) && (
@@ -366,11 +369,12 @@ export function HomePage() {
           )}
         </div>
       </header>
+      )}
 
       {/* ═══ Main content (single light flow over photo bg) ═══ */}
       <div className={`${pageShellWidth} mx-auto px-4 sm:px-6 py-6 sm:py-10 relative`}>
         {!showCreate && (
-          <section className="surface-glass surface-glass-strong relative mb-10 overflow-hidden rounded-lg p-5 sm:p-8">
+          <section className="surface-glass surface-glass-strong relative mb-6 overflow-hidden rounded-lg p-4 sm:mb-10 sm:p-8">
             <div className="accent-bar absolute inset-x-0 top-0" />
 
             <div className="relative grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(300px,0.9fr)] lg:items-end">
@@ -379,18 +383,18 @@ export function HomePage() {
                   <img
                     src={shuttleSmashersLogo}
                     alt=""
-                    className="h-14 w-14 rounded-full object-cover shadow-md shadow-slate-950/15 ring-1 ring-white/80 dark:ring-slate-700/70"
+                    className="h-12 w-12 rounded-full object-cover shadow-md shadow-slate-950/15 ring-1 ring-white/80 sm:h-14 sm:w-14 dark:ring-slate-700/70"
                   />
                   <span>Shuttle Smashers Club</span>
                 </div>
-                <h1 className="font-display mt-4 pb-1 text-4xl font-black leading-[0.96] text-slate-950 dark:text-white sm:text-5xl">
+                <h1 className="font-display mt-3 pb-1 text-3xl font-black leading-[1] text-slate-950 dark:text-white sm:mt-4 sm:text-5xl">
                   Tournament Manager
                 </h1>
-                <p className="mt-4 max-w-2xl text-sm sm:text-base leading-relaxed text-slate-600 dark:text-slate-300">
+                <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-300 sm:mt-4 sm:text-base">
                   Run registrations, track match day momentum, and keep every tournament looking organized from first sign-up to final podium.
                 </p>
 
-                <div className="mt-6 flex flex-wrap gap-3">
+                <div className="mt-5 flex flex-wrap gap-3 sm:mt-6">
                   {canCreateTournament && (
                     <button
                       onClick={() => setShowCreate(true)}
@@ -407,7 +411,7 @@ export function HomePage() {
                   onClick={() => navigate(`/tournament/${featured.id}`)}
                   className="w-full text-left group"
                 >
-                  <div className="surface-glass surface-glass-dark relative overflow-hidden rounded-lg p-5 transition-all group-hover:-translate-y-0.5 group-hover:shadow-xl">
+                  <div className="surface-glass surface-glass-dark relative overflow-hidden rounded-lg p-4 transition-all sm:p-5 group-hover:-translate-y-0.5 group-hover:shadow-xl">
                     <div className="accent-bar absolute inset-x-0 top-0" />
                     <div className="relative flex flex-col gap-4">
                       <div className="flex items-start justify-between gap-4">
@@ -926,15 +930,17 @@ export function HomePage() {
                       value={search}
                       onChange={(e) => setSearch(e.target.value)}
                       placeholder="Search tournaments..."
-                      className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm outline-none transition-all focus:border-primary-500 focus:ring-2 focus:ring-primary-200 dark:border-slate-700/70 dark:bg-slate-900/72 dark:text-slate-100"
+                      className="min-h-11 w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm outline-none transition-all focus:border-primary-500 focus:ring-2 focus:ring-primary-200 dark:border-slate-700/70 dark:bg-slate-900/72 dark:text-slate-100"
                     />
                   </div>
-                  <div className="flex gap-1.5 overflow-x-auto">
+                  <HorizontalScroller label="Filter tournaments by status" className="sm:max-w-[60%]" innerClassName="flex gap-2 py-0.5" fadeFrom="from-white">
                     {statusFilters.map(f => (
                       <button
                         key={f.key}
+                        type="button"
+                        aria-pressed={statusFilter === f.key}
                         onClick={() => setStatusFilter(f.key)}
-                        className={`rounded-lg px-3 py-2 text-xs font-medium whitespace-nowrap transition-all ${
+                        className={`inline-flex min-h-10 shrink-0 items-center rounded-lg px-4 text-sm font-semibold whitespace-nowrap transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
                           statusFilter === f.key
                             ? 'bg-primary-600 text-white shadow-sm'
                             : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-700/70 dark:text-slate-300 dark:hover:bg-slate-600/90'
@@ -943,7 +949,7 @@ export function HomePage() {
                         {f.label}
                       </button>
                     ))}
-                  </div>
+                  </HorizontalScroller>
                 </div>
               </div>
             </div>
@@ -992,7 +998,7 @@ export function HomePage() {
                             )}
                           </div>
 
-                          <h3 className="mt-2 font-semibold tracking-[-0.012em] text-slate-900 dark:text-slate-100 break-words sm:truncate">{t.name}</h3>
+                          <h3 title={t.name} className="mt-2 break-words text-base font-semibold tracking-[-0.012em] text-slate-900 dark:text-slate-100 sm:truncate">{t.name}</h3>
 
                           <div className="mt-3 flex flex-wrap gap-2">
                             {t.venue && (
@@ -1020,17 +1026,18 @@ export function HomePage() {
                       {(canCreateTournament || canDeleteTournament) && (
                         <div className="flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-700/70 pt-3 sm:border-0 sm:pt-0 sm:pl-3 shrink-0">
                           {canCreateTournament && (
-                            <button onClick={(e) => handleDuplicate(e, t.id)}
-                              className="flex h-10 w-10 items-center justify-center text-slate-400 hover:text-primary-500 hover:bg-primary-50 dark:text-slate-500 dark:hover:text-primary-400 dark:hover:bg-primary-900/20 rounded-lg transition-colors"
-                              title="Duplicate tournament">
-                              <Copy size={16} />
-                            </button>
+                            <IconButton size="sm" variant="outline" onClick={(e) => handleDuplicate(e, t.id)}
+                              className="hover:text-primary-700 sm:border-transparent sm:bg-transparent"
+                              title="Duplicate tournament" aria-label={`Duplicate ${t.name}`}>
+                              <Copy size={18} aria-hidden="true" />
+                            </IconButton>
                           )}
                           {canDeleteTournament && (
-                            <button onClick={(e) => { e.stopPropagation(); setDeleteId(t.id); }}
-                              className="flex h-10 w-10 items-center justify-center text-slate-400 hover:text-red-500 hover:bg-red-50 dark:text-slate-500 dark:hover:text-red-400 dark:hover:bg-red-900/20 rounded-lg transition-colors">
-                              <Trash2 size={16} />
-                            </button>
+                            <IconButton size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); setDeleteId(t.id); }}
+                              className="hover:border-red-200 hover:bg-red-50 hover:text-red-600 sm:border-transparent sm:bg-transparent"
+                              title="Delete tournament" aria-label={`Delete ${t.name}`}>
+                              <Trash2 size={18} aria-hidden="true" />
+                            </IconButton>
                           )}
                         </div>
                       )}
@@ -1072,14 +1079,14 @@ export function HomePage() {
                 />
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Manjunath K</p>
-                  <p className="text-[10px] text-slate-400 dark:text-slate-500 mb-2 uppercase tracking-wider">Organizer</p>
-                  <div className="flex flex-col gap-1">
-                    <a href="tel:+46735162181" className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors">
-                      <Phone size={11} className="shrink-0" />
+                  <p className="mb-1 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">Organizer</p>
+                  <div className="flex flex-col">
+                    <a href="tel:+46735162181" className="flex min-h-10 items-center gap-2 text-sm text-slate-600 transition-colors hover:text-primary-600 dark:text-slate-400 dark:hover:text-primary-400">
+                      <Phone size={14} className="shrink-0" />
                       <span>+46 73 516 2181</span>
                     </a>
-                    <a href="mailto:manjunath2608@gmail.com" className="flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400 hover:text-primary-600 dark:hover:text-primary-400 transition-colors">
-                      <Mail size={11} className="shrink-0" />
+                    <a href="mailto:manjunath2608@gmail.com" className="flex min-h-10 items-center gap-2 text-sm text-slate-600 transition-colors hover:text-primary-600 dark:text-slate-400 dark:hover:text-primary-400">
+                      <Mail size={14} className="shrink-0" />
                       <span className="truncate">manjunath2608@gmail.com</span>
                     </a>
                   </div>

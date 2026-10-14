@@ -57,12 +57,6 @@ export const PAYMENT_LABELS: Record<PaymentState, string> = {
   unpaid: 'Unpaid',
 };
 
-export const PAYMENT_BADGE_VARIANT: Record<PaymentState, string> = {
-  paid: 'success',
-  reported_paid: 'warning',
-  unpaid: 'danger',
-};
-
 /** Teams that have neither reported nor been confirmed as paid. */
 export function countUnpaid(pairs: Pair[]): number {
   return pairs.filter((pair) => pairPaymentState(pair) === 'unpaid').length;

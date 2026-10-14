@@ -3,6 +3,7 @@ import { Clock, Layers, LayoutDashboard, UsersRound } from 'lucide-react';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { usePairStore } from '../stores/pairStore';
 import { Tournament } from '../types';
+import { HorizontalScroller } from './common/HorizontalScroller';
 
 interface CategorySwitcherProps {
   variant?: 'sidebar' | 'mobile';
@@ -61,18 +62,18 @@ export function CategorySwitcher({ variant = 'sidebar' }: CategorySwitcherProps)
   if (variant === 'mobile') {
     return (
       <div className="border-b border-slate-200/70 bg-white/90 px-3 py-2 shadow-sm shadow-slate-950/5 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-950/90">
-        <div className="flex items-center gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <HorizontalScroller label="Categories" innerClassName="flex items-center gap-2 px-0.5 py-0.5" fadeFrom="from-white">
           <button
             type="button"
             onClick={() => handleSwitch(parentId)}
             aria-pressed={id === parentId}
-            className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 ${
+            className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border px-3 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 ${
               id === parentId
                 ? 'border-primary-300 bg-primary-50 text-primary-700 shadow-sm ring-1 ring-primary-100 dark:border-primary-700 dark:bg-primary-900/30 dark:text-primary-300 dark:ring-primary-800/60'
                 : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:text-slate-100'
             }`}
           >
-            <LayoutDashboard size={15} />
+            <LayoutDashboard size={16} aria-hidden="true" />
             Overview
           </button>
 
@@ -86,15 +87,15 @@ export function CategorySwitcher({ variant = 'sidebar' }: CategorySwitcherProps)
                 type="button"
                 onClick={() => handleSwitch(child.id)}
                 aria-pressed={isActive}
-                className={`inline-flex min-h-10 max-w-[220px] shrink-0 items-center gap-2 rounded-lg border px-3 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 ${
+                className={`inline-flex min-h-11 max-w-[220px] shrink-0 items-center gap-2 rounded-lg border px-3 text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 ${
                   isActive
                     ? 'border-primary-300 bg-primary-50 text-primary-700 shadow-sm ring-1 ring-primary-100 dark:border-primary-700 dark:bg-primary-900/30 dark:text-primary-300 dark:ring-primary-800/60'
                     : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:text-slate-100'
                 }`}
               >
-                <Layers size={15} className="shrink-0" />
+                <Layers size={16} className="shrink-0" aria-hidden="true" />
                 <span className="truncate">{child.categoryLabel || 'Category'}</span>
-                <span className={`rounded-full px-1.5 py-0.5 text-[10px] leading-none ${
+                <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none ${
                   isActive
                     ? 'bg-primary-100 text-primary-700 dark:bg-primary-800 dark:text-primary-200'
                     : 'bg-slate-100 text-slate-500 dark:bg-slate-700 dark:text-slate-300'
@@ -104,7 +105,7 @@ export function CategorySwitcher({ variant = 'sidebar' }: CategorySwitcherProps)
               </button>
             );
           })}
-        </div>
+        </HorizontalScroller>
       </div>
     );
   }

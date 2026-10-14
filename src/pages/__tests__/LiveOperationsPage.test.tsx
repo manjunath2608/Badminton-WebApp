@@ -237,4 +237,43 @@ describe('LiveOperationsPage', () => {
     expect(useCourtStore.getState().courts['court-1'].currentMatchId).toBe('match-next');
     expect(screen.getByText('Groups Route')).toBeTruthy();
   });
+
+  describe('event-day role gating', () => {
+    function seedQueuedMatchAndStaleCourt() {
+      seedBaseState();
+      useCourtStore.setState({
+        courts: {
+          'court-1': makeCourt({ id: 'court-1', name: 'Court 1', status: 'available' }),
+          'court-2': makeCourt({ id: 'court-2', name: 'Court 2', status: 'in_use', currentMatchId: 'match-done' }),
+        },
+      });
+      useMatchStore.setState({
+        matches: {
+          'match-next': makeMatch({ id: 'match-next', pair1Id: 'pair-3', pair2Id: 'pair-4' }),
+          'match-done': makeMatch({ id: 'match-done', status: 'completed', courtId: 'court-2' }),
+        },
+      });
+    }
+
+    it.each(['owner', 'admin', 'editor'] as const)('%s can start matches and repair courts', (role) => {
+      seedQueuedMatchAndStaleCourt();
+      renderOperations(role);
+      expect(screen.getAllByRole('button', { name: /Start on Court 1/i }).length).toBeGreaterThan(0);
+      expect(screen.getByRole('button', { name: /Repair court locks/i })).toBeTruthy();
+    });
+
+    it('scorekeepers can start and score matches but not repair or assign courts', () => {
+      seedQueuedMatchAndStaleCourt();
+      renderOperations('scorekeeper');
+      expect(screen.getAllByRole('button', { name: /Start on Court 1/i }).length).toBeGreaterThan(0);
+      expect(screen.queryByRole('button', { name: /Repair court locks/i })).toBeNull();
+    });
+
+    it('viewers get no scoring or court controls', () => {
+      seedQueuedMatchAndStaleCourt();
+      renderOperations('viewer');
+      expect(screen.queryByRole('button', { name: /Start on Court 1/i })).toBeNull();
+      expect(screen.queryByRole('button', { name: /Repair court locks/i })).toBeNull();
+    });
+  });
 });

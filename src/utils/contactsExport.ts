@@ -101,8 +101,10 @@ export const CSV_HEADERS = [
   'Player 2 name',
   'Player 2 WhatsApp',
   'Player 2 email',
-  'Payment status',
 ] as const;
+
+/** Only admins / owners get this column (see canManagePayments); everyone else's CSV has no payment data. */
+export const PAYMENT_CSV_HEADER = 'Payment status';
 
 const PHONE_CELL = /^\+\d[\d ]*$/;
 
@@ -124,8 +126,8 @@ function phoneForCsv(phone: string): string {
 }
 
 /** UTF-8 BOM + CRLF rows, so Excel opens å/ä/ö correctly with the Swedish list separator. */
-export function buildContactsCsv(rows: ContactRow[]): string {
-  const lines = [CSV_HEADERS.map(csvCell).join(';')];
+export function buildContactsCsv(rows: ContactRow[], { includePayment = false }: { includePayment?: boolean } = {}): string {
+  const lines = [(includePayment ? [...CSV_HEADERS, PAYMENT_CSV_HEADER] : [...CSV_HEADERS]).map(csvCell).join(';')];
   rows.forEach((row) => {
     lines.push([
       row.category,
@@ -136,7 +138,7 @@ export function buildContactsCsv(rows: ContactRow[]): string {
       row.player2.name,
       phoneForCsv(row.player2.phone),
       row.player2.email,
-      row.payment,
+      ...(includePayment ? [row.payment] : []),
     ].map(csvCell).join(';'));
   });
   return `\uFEFF${lines.join('\r\n')}\r\n`;

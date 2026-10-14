@@ -27,6 +27,7 @@ import {
 } from '../utils/partnerPairing';
 import { RequestPaymentControl } from './PairPayment';
 import { PAYMENT_LABELS, requestPaymentStateOf } from '../utils/payment';
+import { usePermissions } from '../hooks/usePermissions';
 
 /**
  * Organizer-only: players who registered without a partner, plus visitors asking to team up
@@ -47,9 +48,12 @@ interface PartnerMatchingPanelProps {
   unpaidOnly?: boolean;
 }
 
-const SELECT_CLASS = 'min-h-10 w-full cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-950 outline-none transition-colors hover:border-primary-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-100';
+const SELECT_CLASS = 'min-h-11 min-w-0 flex-1 cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-2 text-base sm:text-sm text-slate-950 outline-none transition-colors hover:border-primary-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-100';
 
-export function PartnerMatchingPanel({ tournamentId, categories, categoryFilter, resolvedBy, unpaidOnly = false }: PartnerMatchingPanelProps) {
+export function PartnerMatchingPanel({ tournamentId, categories, categoryFilter, resolvedBy, unpaidOnly: unpaidOnlyRequested = false }: PartnerMatchingPanelProps) {
+  // Payment is admin / owner only: editors never see payment states, the filter or the controls.
+  const { canManagePayments } = usePermissions();
+  const unpaidOnly = canManagePayments && unpaidOnlyRequested;
   const requests = useRegistrationRequestStore((s) => s.requests);
   const pairs = usePairStore((s) => s.pairs);
   const tournaments = useTournamentStore((s) => s.tournaments);
@@ -227,10 +231,8 @@ export function PartnerMatchingPanel({ tournamentId, categories, categoryFilter,
                       <Badge variant="info"><Link2 size={12} /> Team-up request</Badge>
                       {labels.get(interest.tournamentId) && <Badge variant="default">{labels.get(interest.tournamentId)}</Badge>}
                     </div>
-                    <div className="mt-2">
-                      <RequestPaymentControl request={interest} name={interest.requester.name} canEdit />
-                    </div>
-                    <h5 className="mt-2 text-sm font-bold text-slate-950">
+                    <RequestPaymentControl request={interest} name={interest.requester.name} />
+                    <h5 className="mt-2 break-words text-base font-bold leading-snug text-slate-950">
                       {interest.requester.name} wants to team up with {targetName}
                     </h5>
                     <div className="mt-2 grid gap-2 sm:grid-cols-2">
@@ -251,18 +253,17 @@ export function PartnerMatchingPanel({ tournamentId, categories, categoryFilter,
                       </p>
                     )}
                   </div>
-                  <div className="flex shrink-0 flex-wrap gap-2">
+                  <div className="grid shrink-0 grid-cols-2 gap-2 md:flex">
                     <Button
-                      size="sm"
                       variant="success"
                       loading={busyId === interest.id}
                       disabled={!decision.ok || !!busyId}
                       onClick={() => runPairUp(interest.targetSoloId, interest.id, interest.id)}
                     >
-                      <Check size={13} /> Approve and pair
+                      <Check size={16} /> Approve and pair
                     </Button>
-                    <Button size="sm" variant="ghost" disabled={!!busyId} onClick={() => rejectInterest(interest)}>
-                      <X size={13} /> Reject
+                    <Button variant="secondary" disabled={!!busyId} onClick={() => rejectInterest(interest)}>
+                      <X size={16} /> Reject
                     </Button>
                   </div>
                 </div>
@@ -301,10 +302,8 @@ export function PartnerMatchingPanel({ tournamentId, categories, categoryFilter,
                     <Badge variant="default">Moved from {labels.get(solo.tournamentId) || 'another category'}</Badge>
                   )}
                 </div>
-                <div className="mt-2">
-                  <RequestPaymentControl request={solo} name={solo.player1.name} canEdit />
-                </div>
-                <h5 className="mt-2 text-sm font-bold text-slate-950">{solo.player1.name}</h5>
+                <RequestPaymentControl request={solo} name={solo.player1.name} />
+                <h5 title={solo.player1.name} className="mt-2 break-words text-base font-bold leading-snug text-slate-950">{solo.player1.name}</h5>
                 <div className="mt-2 max-w-md">
                   <PlayerContact
                     label="Player"
@@ -325,8 +324,8 @@ export function PartnerMatchingPanel({ tournamentId, categories, categoryFilter,
 
                 <div className="mt-3 grid gap-3 md:grid-cols-2">
                   <div>
-                    <label htmlFor={`pair-with-${solo.id}`} className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                      <Handshake size={13} /> Pair with
+                    <label htmlFor={`pair-with-${solo.id}`} className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-slate-700">
+                      <Handshake size={16} /> Pair with
                     </label>
                     <div className="flex gap-2">
                       <select
@@ -340,22 +339,21 @@ export function PartnerMatchingPanel({ tournamentId, categories, categoryFilter,
                         <option value="">{others.length === 0 ? 'No other players waiting' : 'Choose a player'}</option>
                         {others.map((other) => (
                           <option key={other.id} value={other.id}>
-                            {other.player1.name} ({PAYMENT_LABELS[requestPaymentStateOf(other)]})
+                            {canManagePayments ? `${other.player1.name} (${PAYMENT_LABELS[requestPaymentStateOf(other)]})` : other.player1.name}
                           </option>
                         ))}
                       </select>
                       <Button
-                        size="sm"
                         variant="success"
                         aria-label={`Pair up ${solo.player1.name}`}
                         loading={busyId === `${solo.id}+${chosen}`}
                         disabled={!partner || !!teamProblem || !pairDecision?.ok || !!busyId}
                         onClick={() => partner && runPairUp(solo.id, partner.id, `${solo.id}+${chosen}`)}
                       >
-                        <Check size={13} /> Pair up
+                        <Check size={16} /> Pair up
                       </Button>
                     </div>
-                    {partner && (
+                    {partner && canManagePayments && (
                       <p className="mt-1 text-xs font-semibold text-slate-700" data-testid="pair-payment-preview">
                         {solo.player1.name}: {PAYMENT_LABELS[requestPaymentStateOf(solo)]} · {partner.player1.name}: {PAYMENT_LABELS[requestPaymentStateOf(partner)]}
                         {' '}
@@ -370,8 +368,8 @@ export function PartnerMatchingPanel({ tournamentId, categories, categoryFilter,
                   </div>
                   {otherCategories.length > 0 && (
                     <div>
-                      <label htmlFor={`move-${solo.id}`} className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-slate-700">
-                        <FolderInput size={13} /> Move to another category
+                      <label htmlFor={`move-${solo.id}`} className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-slate-700">
+                        <FolderInput size={16} /> Move to another category
                       </label>
                       <div className="flex gap-2">
                         <select
@@ -385,7 +383,6 @@ export function PartnerMatchingPanel({ tournamentId, categories, categoryFilter,
                           {otherCategories.map((category) => <option key={category.id} value={category.id}>{category.label}</option>)}
                         </select>
                         <Button
-                          size="sm"
                           variant="secondary"
                           aria-label={`Move ${solo.player1.name}`}
                           disabled={!target || !!busyId}
@@ -398,10 +395,10 @@ export function PartnerMatchingPanel({ tournamentId, categories, categoryFilter,
                   )}
                 </div>
 
-                <div className="mt-3 flex flex-wrap gap-2">
+                <div className="mt-3 grid gap-2 sm:flex sm:flex-wrap">
                   {solo.status === 'pending' && (
-                    <Button size="sm" variant="success" loading={busyId === solo.id} disabled={!!busyId} onClick={() => acceptSolo(solo)}>
-                      <Inbox size={13} /> Accept to waiting list
+                    <Button variant="success" loading={busyId === solo.id} disabled={!!busyId} onClick={() => acceptSolo(solo)}>
+                      <Inbox size={16} /> Accept to waiting list
                     </Button>
                   )}
                   {removing === solo.id ? (
@@ -411,16 +408,16 @@ export function PartnerMatchingPanel({ tournamentId, categories, categoryFilter,
                         value={removeReason}
                         onChange={(event) => setRemoveReason(event.target.value)}
                         placeholder="Reason (optional)"
-                        className="min-h-10 flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100"
+                        className="min-h-11 flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-base outline-none sm:text-sm focus:border-primary-500 focus:ring-2 focus:ring-primary-100"
                       />
-                      <Button size="sm" variant="danger" loading={busyId === solo.id} disabled={!!busyId} onClick={() => removeSolo(solo)}>
-                        <UserMinus size={13} /> Confirm removal
+                      <Button variant="danger" loading={busyId === solo.id} disabled={!!busyId} onClick={() => removeSolo(solo)}>
+                        <UserMinus size={16} /> Confirm removal
                       </Button>
-                      <Button size="sm" variant="ghost" onClick={() => { setRemoving(null); setRemoveReason(''); }}>Cancel</Button>
+                      <Button variant="ghost" onClick={() => { setRemoving(null); setRemoveReason(''); }}>Cancel</Button>
                     </div>
                   ) : (
-                    <Button size="sm" variant="ghost" disabled={!!busyId} onClick={() => { setRemoving(solo.id); setRemoveReason(''); }}>
-                      <UserMinus size={13} /> Remove from waiting list
+                    <Button variant="ghost" disabled={!!busyId} onClick={() => { setRemoving(solo.id); setRemoveReason(''); }}>
+                      <UserMinus size={16} /> Remove from waiting list
                     </Button>
                   )}
                 </div>

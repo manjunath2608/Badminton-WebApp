@@ -7,6 +7,7 @@ import { useCourtStore } from '../stores/courtStore';
 import { Card, CardHeader } from '../components/common/Card';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
+import { LinkButton } from '../components/common/LinkButton';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
 import { Users, Trophy, Grid3X3, Timer, ArrowRight, Monitor, Printer, Share2, History, Download, Link as LinkIcon, Megaphone, LayoutDashboard, CalendarClock, CheckCircle2, AlertTriangle, Wrench, ClipboardCheck } from 'lucide-react';
 import { useShareLinks } from '../hooks/useShareLinks';
@@ -290,25 +291,20 @@ export function DashboardPage() {
           </>
         }
         actions={
-          <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap" data-testid="dashboard-share-actions">
-            <a
-              href={publicLinks?.follow ?? `#/tournament/${tid}/follow`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-primary-600 bg-primary-600 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 sm:min-h-10"
-            >
-              <Monitor size={16} className="shrink-0" /> <span className="min-w-0 text-center leading-tight">Open spectator view</span>
-            </a>
+          <div className="grid w-full grid-cols-2 gap-2 max-[359px]:grid-cols-1 sm:flex sm:w-auto sm:flex-wrap" data-testid="dashboard-share-actions">
+            <LinkButton href={publicLinks?.follow ?? `#/tournament/${tid}/follow`} target="_blank" variant="primary">
+              <Monitor size={16} className="shrink-0" aria-hidden="true" /> <span className="min-w-0 text-center leading-tight"><span className="sm:hidden">Spectator view</span><span className="hidden sm:inline">Open spectator view</span></span>
+            </LinkButton>
             {canShareTournament && (
               <>
-                <Button variant="secondary" className="!whitespace-normal" onClick={() => void copySpectatorLink()}>
-                  <LinkIcon size={16} className="shrink-0" /> <span className="min-w-0 text-center leading-tight">Copy spectator link</span>
+                <Button variant="secondary" onClick={() => void copySpectatorLink()}>
+                  <LinkIcon size={16} className="shrink-0" aria-hidden="true" /> <span className="min-w-0 text-center leading-tight"><span className="sm:hidden">Spectator link</span><span className="hidden sm:inline">Copy spectator link</span></span>
                 </Button>
-                <Button variant="secondary" className="!whitespace-normal" onClick={() => void copyRegistrationLink()}>
-                  <ClipboardCheck size={16} className="shrink-0" /> <span className="min-w-0 text-center leading-tight">Copy registration link</span>
+                <Button variant="secondary" onClick={() => void copyRegistrationLink()}>
+                  <ClipboardCheck size={16} className="shrink-0" aria-hidden="true" /> <span className="min-w-0 text-center leading-tight"><span className="sm:hidden">Registration link</span><span className="hidden sm:inline">Copy registration link</span></span>
                 </Button>
                 <Button variant="secondary" onClick={() => void shareSpectatorLink()}>
-                  <Share2 size={16} className="shrink-0" /> Share
+                  <Share2 size={16} className="shrink-0" aria-hidden="true" /> Share
                 </Button>
               </>
             )}
@@ -342,7 +338,7 @@ export function DashboardPage() {
         </Card>
       )}
 
-      <PaymentsSummary tournamentIds={[tid]} canManageTeams={canManageTeams} subscribe />
+      <PaymentsSummary tournamentIds={[tid]} subscribe />
 
       {allM.length > 0 && (
         <Card>
@@ -567,7 +563,7 @@ export function DashboardPage() {
 
                   {isPlaying && currentMatch ? (
                     <div className="space-y-1.5 mb-3">
-                      <div className="text-[10px] font-semibold uppercase tracking-wider text-green-600 dark:text-green-400">Now Playing</div>
+                      <div className="text-[11px] font-semibold uppercase tracking-wider text-green-600 dark:text-green-400">Now Playing</div>
                       <div className="text-sm font-medium text-slate-900 dark:text-slate-100">
                         {getPair(currentMatch.pair1Id)?.teamName || '?'} <span className="text-slate-400 dark:text-slate-500">vs</span> {getPair(currentMatch.pair2Id)?.teamName || '?'}
                       </div>
@@ -579,12 +575,12 @@ export function DashboardPage() {
 
                   {nextMatch && (
                     <div className="pt-2 border-t border-slate-100 dark:border-slate-700">
-                      <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">Up Next</div>
+                      <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Up Next</div>
                       <div className="text-xs font-medium text-slate-700 dark:text-slate-300 mt-1">
                         {getPair(nextMatch.pair1Id)?.teamName || '?'} vs {getPair(nextMatch.pair2Id)?.teamName || '?'}
                       </div>
                       {queueCount > 1 && (
-                        <div className="text-[10px] text-slate-400 dark:text-slate-500 mt-1">+{queueCount - 1} more in queue</div>
+                        <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">+{queueCount - 1} more in queue</div>
                       )}
                     </div>
                   )}
@@ -605,7 +601,7 @@ export function DashboardPage() {
           <div className="space-y-2">
             {liveMatches.map(m => (
               <div key={m.id} className="flex items-center justify-between p-3 rounded-lg bg-white dark:bg-slate-800 border border-red-100 dark:border-red-800/30">
-                <div className="text-sm min-w-0 flex-1">
+                <div className="min-w-0 flex-1 break-words text-sm">
                   <span className="font-semibold text-slate-900 dark:text-slate-100">{getPair(m.pair1Id)?.teamName || '?'}</span>
                   <span className="text-slate-400 dark:text-slate-500 mx-2">vs</span>
                   <span className="font-semibold text-slate-900 dark:text-slate-100">{getPair(m.pair2Id)?.teamName || '?'}</span>
@@ -625,7 +621,7 @@ export function DashboardPage() {
           <CardHeader
             title={showWinnerSummary ? 'Winners' : 'Upcoming Matches'}
             subtitle={showWinnerSummary ? `${tournament.categoryLabel || tournament.name} is complete` : undefined}
-            action={!showWinnerSummary && <Button variant="ghost" size="sm" onClick={() => navigate(`/tournament/${tid}/groups`)}>View All <ArrowRight size={14} /></Button>}
+            action={!showWinnerSummary && <Button variant="secondary" size="sm" onClick={() => navigate(`/tournament/${tid}/groups`)}>View All <ArrowRight size={16} /></Button>}
           />
           {showWinnerSummary ? (
             <WinnerPodium
@@ -634,19 +630,18 @@ export function DashboardPage() {
               subtitle="Final podium"
             />
           ) : upcoming.length === 0 ? <p className="text-sm text-slate-500 dark:text-slate-400 py-4 text-center">No upcoming matches</p> : (
-            <div className="space-y-2">{upcoming.map(m => (
-              <div key={m.id} className="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 dark:bg-slate-700/30">
-                <div className="text-sm"><span className="font-medium dark:text-slate-200">{getPair(m.pair1Id)?.teamName || '?'}</span><span className="text-slate-400 dark:text-slate-500 mx-2">vs</span><span className="font-medium dark:text-slate-200">{getPair(m.pair2Id)?.teamName || '?'}</span></div>
-                <div className="flex items-center gap-2 shrink-0">
-                  {formatMatchSchedule(m.scheduledTime, m.courtId ? courts.find(c => c.id === m.courtId)?.name : undefined) && (
-                    <span className="text-[10px] text-slate-400 dark:text-slate-500">
-                      {formatMatchSchedule(m.scheduledTime, m.courtId ? courts.find(c => c.id === m.courtId)?.name : undefined)}
-                    </span>
-                  )}
+            <div className="space-y-2">{upcoming.map(m => {
+              const when = formatMatchSchedule(m.scheduledTime, m.courtId ? courts.find(c => c.id === m.courtId)?.name : undefined);
+              return (
+              <div key={m.id} className="rounded-lg bg-slate-50 p-3 dark:bg-slate-700/30">
+                <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
                   <Badge variant={m.status === 'in_progress' ? 'live' : 'default'}>{m.status === 'in_progress' ? 'Live' : getMatchStageLabel(m, tournament)}</Badge>
+                  {when && <span className="text-xs text-slate-500 dark:text-slate-400">{when}</span>}
                 </div>
+                <div className="break-words text-sm"><span className="font-medium dark:text-slate-200">{getPair(m.pair1Id)?.teamName || '?'}</span><span className="mx-2 text-slate-400 dark:text-slate-500">vs</span><span className="font-medium dark:text-slate-200">{getPair(m.pair2Id)?.teamName || '?'}</span></div>
               </div>
-            ))}</div>
+              );
+            })}</div>
           )}
         </Card>
         <Card>
@@ -654,7 +649,7 @@ export function DashboardPage() {
           {recent.length === 0 ? <p className="text-sm text-slate-500 dark:text-slate-400 py-4 text-center">No results yet</p> : (
             <div className="space-y-2">{recent.map(m => (
               <div key={m.id} className="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 dark:bg-slate-700/30">
-                <div className="text-sm min-w-0">
+                <div className="min-w-0 break-words text-sm">
                   <span className={`font-medium ${m.score.winnerId===m.pair1Id?'text-green-700 dark:text-green-400':'text-slate-600 dark:text-slate-400'}`}>{getPair(m.pair1Id)?.teamName||'?'}</span>
                   <span className="text-slate-400 dark:text-slate-500 mx-1">vs</span>
                   <span className={`font-medium ${m.score.winnerId===m.pair2Id?'text-green-700 dark:text-green-400':'text-slate-600 dark:text-slate-400'}`}>{getPair(m.pair2Id)?.teamName||'?'}</span>
@@ -696,56 +691,51 @@ export function DashboardPage() {
         {/* Secondary: frequently used tools */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
           <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/courts`)}>
-            <Timer size={14} /> Courts
+            <Timer size={16} /> Courts
           </Button>
           <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/stats`)}>
-            <Trophy size={14} /> Stats
+            <Trophy size={16} /> Stats
           </Button>
-          <a
-            href={publicLinks?.follow ?? `#/tournament/${tid}/follow`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-sm font-medium border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
-          >
-            <Monitor size={14} /> Follow
-          </a>
+          <LinkButton href={publicLinks?.follow ?? `#/tournament/${tid}/follow`} target="_blank" variant="secondary">
+            <Monitor size={16} aria-hidden="true" /> Follow
+          </LinkButton>
           {canCreateTournament && (
             <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/announcements`)}>
-              <Megaphone size={14} /> Announce
+              <Megaphone size={16} /> Announce
             </Button>
           )}
         </div>
 
         {/* Tertiary: utility actions (compact) */}
-        <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-100 dark:border-slate-700">
+        <div className="grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 sm:flex sm:flex-wrap dark:border-slate-700">
           {canShareTournament && (
             <>
-              <Button variant="ghost" size="sm" onClick={handleCopyLink}>
-                <LinkIcon size={13} /> Copy Spectator Link
+              <Button variant="secondary" size="sm" onClick={handleCopyLink}>
+                <LinkIcon size={16} /> Copy Spectator Link
               </Button>
-              <Button variant="ghost" size="sm" onClick={handleShareSummary}>
-                <Share2 size={13} /> Share Results
+              <Button variant="secondary" size="sm" onClick={handleShareSummary}>
+                <Share2 size={16} /> Share Results
               </Button>
-              <Button variant="ghost" size="sm" onClick={() => navigate(`/tournament/${tid}/share`)}>
-                <Share2 size={13} /> Share & QR
+              <Button variant="secondary" size="sm" onClick={() => navigate(`/tournament/${tid}/share`)}>
+                <Share2 size={16} /> Share & QR
               </Button>
             </>
           )}
-          <Button variant="ghost" size="sm" onClick={() => navigate(`/tournament/${tid}/print`)}>
-            <Printer size={13} /> Print Bracket
+          <Button variant="secondary" size="sm" onClick={() => navigate(`/tournament/${tid}/print`)}>
+            <Printer size={16} /> Print Bracket
           </Button>
           {canShareTournament && (
             <>
-              <Button variant="ghost" size="sm" onClick={handleExportSchedule}>
-                <CalendarClock size={13} /> Export Schedule
+              <Button variant="secondary" size="sm" onClick={handleExportSchedule}>
+                <CalendarClock size={16} /> Export Schedule
               </Button>
-              <Button variant="ghost" size="sm" onClick={handleExportCSV}>
-                <Download size={13} /> Export CSV
+              <Button variant="secondary" size="sm" onClick={handleExportCSV}>
+                <Download size={16} /> Export CSV
               </Button>
             </>
           )}
-          <Button variant="ghost" size="sm" onClick={() => navigate(`/tournament/${tid}/history`)}>
-            <History size={13} /> Score History
+          <Button variant="secondary" size="sm" onClick={() => navigate(`/tournament/${tid}/history`)}>
+            <History size={16} /> Score History
           </Button>
         </div>
       </Card>

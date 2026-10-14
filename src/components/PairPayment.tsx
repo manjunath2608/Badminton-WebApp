@@ -1,138 +1,160 @@
-import { Badge } from './common/Badge';
+import { useState, type KeyboardEvent } from 'react';
+import { Check, Clock, X } from 'lucide-react';
+import { usePermissions } from '../hooks/usePermissions';
 import { usePairStore } from '../stores/pairStore';
 import { useRegistrationRequestStore } from '../stores/registrationRequestStore';
 import { useToastStore } from '../stores/toastStore';
 import type { Pair, PaymentStatus } from '../types';
 import type { RegistrationRequest } from '../types/registrationRequest';
-import {
-  PAYMENT_BADGE_VARIANT,
-  PAYMENT_LABELS,
-  pairPaymentState,
-  requestPaymentStateOf,
-  type PaymentState,
-} from '../utils/payment';
+import { pairPaymentState, requestPaymentStateOf, type PaymentState } from '../utils/payment';
 
 /**
- * Organizer-only payment UI. Never render any of this on public pages: payment state is private
- * and is not part of the public snapshot.
+ * Admin / owner only payment UI (see `canManagePayments` in types/auth.ts). Every wrapper here reads
+ * the permission itself and renders NOTHING for anyone else, so no caller can leak payment state by
+ * forgetting a prop. Never render any of this on public pages.
  */
 
-/** Read-only state badge (Paid / Reported paid / Unpaid). */
-export function PaymentBadge({ state }: { state: PaymentState }) {
-  return <Badge variant={PAYMENT_BADGE_VARIANT[state]}>{PAYMENT_LABELS[state]}</Badge>;
-}
+const SEGMENT_BASE = 'inline-flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap px-2 text-sm font-semibold leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none sm:h-9 sm:w-24 sm:flex-none aria-disabled:cursor-default';
+const ICON = 'h-4 w-4 shrink-0';
 
-/** Organizer-only payment badge for a team. */
-export function PairPaymentBadge({ pair }: { pair: Pair }) {
-  return <PaymentBadge state={pairPaymentState(pair)} />;
-}
-
-const SEGMENT = 'inline-flex min-h-11 min-w-20 flex-1 items-center justify-center px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 motion-reduce:transition-none sm:flex-none';
+const BORDER_BY_STATE: Record<PaymentState, string> = {
+  unpaid: 'border-red-300',
+  reported_paid: 'border-amber-400',
+  paid: 'border-emerald-600',
+};
 
 interface PaymentControlProps {
   state: PaymentState;
   /** Who is being marked (team name or person name): used in labels and the toast. */
   name: string;
-  /** Editor, admin and owner only. Everyone else gets the read-only badge. */
-  canEdit: boolean;
+  /** Saving in flight: the control stays the same size but cannot be tapped. */
+  pending?: boolean;
+  disabled?: boolean;
   onChange: (status: PaymentStatus) => void;
 }
 
 /**
- * "Payment: Unpaid | Paid" segmented control. One tap marks paid, one tap on Unpaid undoes it.
- * When the registrant said they paid, the amber "Reported paid" state asks the organizer to
- * confirm. Always visible in the row (no menu), full width on phones.
+ * "Unpaid | Reported | Paid" segmented radiogroup, identical on every row: same size (44px phone /
+ * 36px desktop), three equal segments, same icons and colours, and it never changes height between
+ * states. "Reported" shows when the registrant said they paid; tapping Paid then confirms it. One tap
+ * marks paid, one tap on Unpaid undoes it. Full width under the name on phones, right-aligned on desktop.
  */
-export function PaymentControl({ state, name, canEdit, onChange }: PaymentControlProps) {
+export function PaymentControl({ state, name, pending = false, disabled = false, onChange }: PaymentControlProps) {
   const addToast = useToastStore((s) => s.addToast);
-  if (!canEdit) return <PaymentBadge state={state} />;
+  const blocked = pending || disabled;
+  const reported = state === 'reported_paid';
 
   const set = (status: PaymentStatus) => {
+    if (blocked) return;
     const next: PaymentState = status === 'paid' ? 'paid' : 'unpaid';
     if (state === next) return;
     onChange(status);
     addToast({ type: 'success', message: `Marked ${name} as ${status}` });
   };
 
-  const reported = state === 'reported_paid';
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      set('unpaid');
+    } else if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+      event.preventDefault();
+      set('paid');
+    }
+  };
+
+  const tone = (selected: boolean, selectedClass: string, hoverClass: string) => (
+    selected ? selectedClass : `bg-white text-slate-600 ${hoverClass}`
+  );
+
   return (
-    <div className="w-full sm:w-auto" data-testid="payment-control" data-payment-state={state}>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <span className="text-xs font-bold uppercase tracking-[0.1em] text-slate-500">Payment</span>
-        <div
-          role="group"
-          aria-label={`Payment for ${name}`}
-          className={`flex min-w-0 flex-1 overflow-hidden rounded-lg border-2 sm:flex-none ${
-            state === 'paid' ? 'border-emerald-600' : reported ? 'border-amber-500' : 'border-red-300'
-          }`}
+    <div className="flex w-full justify-stretch sm:justify-end" data-testid="payment-control" data-payment-state={state}>
+      <div
+        role="radiogroup"
+        aria-label={`Payment for ${name}`}
+        aria-busy={pending || undefined}
+        onKeyDown={onKeyDown}
+        className={`flex w-full min-w-0 divide-x divide-slate-200 overflow-hidden rounded-lg border-2 sm:w-auto ${BORDER_BY_STATE[state]}`}
+      >
+        <button
+          type="button"
+          role="radio"
+          aria-checked={state === 'unpaid'}
+          aria-label={`Mark ${name} as unpaid`}
+          tabIndex={state === 'paid' ? -1 : 0}
+          disabled={blocked}
+          onClick={() => set('unpaid')}
+          className={`${SEGMENT_BASE} ${tone(state === 'unpaid', 'bg-red-600 text-white', 'hover:bg-red-50 hover:text-red-700')}`}
         >
-          <button
-            type="button"
-            aria-pressed={state === 'unpaid'}
-            aria-label={`Mark ${name} as unpaid`}
-            onClick={() => set('unpaid')}
-            className={`${SEGMENT} ${state === 'unpaid' ? 'bg-red-600 text-white' : 'bg-white text-slate-600 hover:bg-red-50'}`}
-          >
-            Unpaid
-          </button>
-          <button
-            type="button"
-            aria-pressed={state === 'paid'}
-            aria-label={`Mark ${name} as paid`}
-            onClick={() => set('paid')}
-            className={`${SEGMENT} border-l border-slate-200 ${
-              state === 'paid' ? 'bg-emerald-600 text-white' : reported ? 'bg-amber-50 text-amber-900 hover:bg-amber-100' : 'bg-white text-slate-600 hover:bg-emerald-50'
-            }`}
-          >
-            Paid
-          </button>
-        </div>
+          <X className={ICON} aria-hidden="true" />
+          Unpaid
+        </button>
+        {/* Status only: the registrant said they paid. Not an action, so it is not focusable. */}
+        <span
+          role="radio"
+          aria-checked={reported}
+          aria-disabled="true"
+          aria-label="Reported paid by registrant, waiting for confirmation"
+          className={`${SEGMENT_BASE} ${reported ? 'bg-amber-100 text-amber-900' : 'bg-white text-slate-400'}`}
+        >
+          <Clock className={ICON} aria-hidden="true" />
+          Reported
+        </span>
+        <button
+          type="button"
+          role="radio"
+          aria-checked={state === 'paid'}
+          aria-label={reported ? `Confirm payment for ${name}` : `Mark ${name} as paid`}
+          tabIndex={state === 'unpaid' ? -1 : 0}
+          disabled={blocked}
+          onClick={() => set('paid')}
+          className={`${SEGMENT_BASE} ${tone(state === 'paid', 'bg-emerald-600 text-white', 'hover:bg-emerald-50 hover:text-emerald-800')}`}
+        >
+          <Check className={ICON} aria-hidden="true" />
+          Paid
+        </button>
       </div>
-      {reported && (
-        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 ring-1 ring-inset ring-amber-200">
-          <span className="min-w-0 flex-1 font-semibold">Reported paid by registrant — confirm?</span>
-          <button
-            type="button"
-            aria-label={`Confirm payment for ${name}`}
-            onClick={() => set('paid')}
-            className="inline-flex min-h-11 items-center rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-          >
-            Confirm paid
-          </button>
-        </div>
-      )}
     </div>
   );
 }
 
-/** Payment control for a team (a pair). */
-export function PairPaymentControl({ pair, canEdit }: { pair: Pair; canEdit: boolean }) {
+/** Payment control for a team (a pair). Admin / owner only; renders nothing for anyone else. */
+export function PairPaymentControl({ pair }: { pair: Pair }) {
+  const { canManagePayments } = usePermissions();
   const setPairPayment = usePairStore((s) => s.setPairPayment);
+  if (!canManagePayments) return null;
   return (
-    <PaymentControl
-      state={pairPaymentState(pair)}
-      name={pair.teamName}
-      canEdit={canEdit}
-      onChange={(status) => setPairPayment(pair.id, status)}
-    />
+    <div className="mt-2 w-full sm:basis-full">
+      <PaymentControl
+        state={pairPaymentState(pair)}
+        name={pair.teamName}
+        onChange={(status) => setPairPayment(pair.id, status)}
+      />
+    </div>
   );
 }
 
-/** Payment control for a pending team request, a waiting solo player or a team-up request. */
-export function RequestPaymentControl({ request, name, canEdit }: { request: RegistrationRequest; name: string; canEdit: boolean }) {
+/** Payment control for a pending team request, a waiting solo player or a team-up request. Admin / owner only. */
+export function RequestPaymentControl({ request, name }: { request: RegistrationRequest; name: string }) {
+  const { canManagePayments } = usePermissions();
   const setRequestPayment = useRegistrationRequestStore((s) => s.setRequestPayment);
   const addToast = useToastStore((s) => s.addToast);
-  if (request.type === 'check_in') return null;
+  const [pending, setPending] = useState(false);
+  if (!canManagePayments || request.type === 'check_in') return null;
   return (
-    <PaymentControl
-      state={requestPaymentStateOf(request)}
-      name={name}
-      canEdit={canEdit}
-      onChange={(status) => {
-        void setRequestPayment(request.tournamentId, request.id, status).then((result) => {
-          if (!result.ok) addToast({ type: 'error', message: `Could not save payment for ${name}. It was reverted.` });
-        });
-      }}
-    />
+    <div className="mt-2 w-full sm:basis-full">
+      <PaymentControl
+        state={requestPaymentStateOf(request)}
+        name={name}
+        pending={pending}
+        onChange={(status) => {
+          setPending(true);
+          void setRequestPayment(request.tournamentId, request.id, status)
+            .then((result) => {
+              if (!result.ok) addToast({ type: 'error', message: `Could not save payment for ${name}. It was reverted.` });
+            })
+            .finally(() => setPending(false));
+        }}
+      />
+    </div>
   );
 }

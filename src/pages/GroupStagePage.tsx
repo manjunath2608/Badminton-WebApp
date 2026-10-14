@@ -9,6 +9,7 @@ import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
 import { EmptyState } from '../components/common/EmptyState';
 import { ScrollableTable } from '../components/common/ScrollableTable';
+import { HorizontalScroller } from '../components/common/HorizontalScroller';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
 import { Grid3X3, Play, CheckCircle, Users, Eye, Clock, AlertTriangle } from 'lucide-react';
@@ -353,7 +354,8 @@ export function GroupStagePage() {
       <select
         value={selectedCourtId || ''}
         onChange={(e) => handleGroupCourtChange(groupId, e.target.value)}
-        className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 text-xs bg-white dark:bg-slate-800 dark:text-slate-100 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40 outline-none"
+        aria-label="Court for this group"
+        className="min-h-10 w-full cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 sm:w-auto sm:text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:focus:ring-primary-900/40"
       >
         <option value="" disabled>Select court</option>
         {courts.map((court) => (
@@ -522,7 +524,7 @@ export function GroupStagePage() {
                 ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/50 dark:text-primary-300'
                 : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
             }`}>
-              <Clock size={16} />
+              <Clock size={18} />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
@@ -534,10 +536,11 @@ export function GroupStagePage() {
                 )}
               </div>
               <div className="mt-2 min-w-0 text-sm font-semibold text-slate-900 dark:text-slate-100">
-                <div className={`truncate ${match.score.winnerId === match.pair1Id ? 'text-green-700 dark:text-green-400' : ''}`}>
+                <div title={pair1?.teamName} className={`line-clamp-2 break-words ${match.score.winnerId === match.pair1Id ? 'text-green-700 dark:text-green-400' : ''}`}>
                   {pair1?.teamName || 'Team 1'}
                 </div>
-                <div className={`truncate ${match.score.winnerId === match.pair2Id ? 'text-green-700 dark:text-green-400' : ''}`}>
+                <div className="my-0.5 text-[11px] font-bold uppercase tracking-wider text-slate-400" aria-hidden="true">vs</div>
+                <div title={pair2?.teamName} className={`line-clamp-2 break-words ${match.score.winnerId === match.pair2Id ? 'text-green-700 dark:text-green-400' : ''}`}>
                   {pair2?.teamName || 'Team 2'}
                 </div>
               </div>
@@ -548,17 +551,16 @@ export function GroupStagePage() {
           </div>
           {canEditScores && !groupResultsLocked ? (
             <Button
-              size="sm"
               variant={isLive ? 'success' : 'secondary'}
               className="w-full sm:w-auto"
               aria-label={`${isLive ? 'Continue scoring' : 'Score'} ${pair1?.teamName || 'Team 1'} vs ${pair2?.teamName || 'Team 2'}`}
               onClick={() => openScoring(match.id)}
             >
-              <Play size={12} /> {isLive ? 'Continue' : 'Score'}
+              <Play size={16} /> {isLive ? 'Continue' : 'Score'}
             </Button>
           ) : (
             <Badge variant="info" size="sm" className="self-start sm:self-center">
-              <Eye size={10} /> {groupResultsLocked ? 'Locked' : isLive ? 'In Progress' : 'Pending'}
+              <Eye size={12} /> {groupResultsLocked ? 'Locked' : isLive ? 'In Progress' : 'Pending'}
             </Badge>
           )}
         </div>
@@ -640,7 +642,7 @@ export function GroupStagePage() {
                   <select
                     value={assignments[pair.id] || ''}
                     onChange={(e) => handleAssign(pair.id, e.target.value)}
-                    className="px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-600 text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40 outline-none"
+                    className="min-h-11 rounded-lg border border-slate-200 dark:border-slate-600 px-3 py-2 text-base sm:text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40 outline-none"
                   >
                     <option value="">Select group...</option>
                     {manualGroups.map(g => (
@@ -650,7 +652,7 @@ export function GroupStagePage() {
                 </div>
               ))}
             </div>
-            <div className="flex gap-3 mt-6">
+            <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:gap-3">
               <Button onClick={handleConfirmManual} disabled={!allAssigned} size="lg">
                 <CheckCircle size={16} /> Confirm & Generate Matches
               </Button>
@@ -726,8 +728,9 @@ export function GroupStagePage() {
         icon={Grid3X3}
         meta={<HeaderChip>{completedGroupMatches}/{totalGroupMatches} matches completed</HeaderChip>}
         actions={hasKnockoutStage && canManageKnockout ? (
-          <div className="text-right">
+          <div className="w-full sm:w-auto sm:text-right">
           <Button
+            className="w-full sm:w-auto"
             variant="success"
             onClick={() => setConfirmAction({
               action: () => {
@@ -750,12 +753,19 @@ export function GroupStagePage() {
         ) : undefined}
       />
 
-      <div className="flex gap-2 overflow-x-auto pb-2">
-        <button onClick={() => setActiveTab('overview')} className={`px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${activeTab === 'overview' ? 'bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-400' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'}`}>Overview</button>
-        {groups.map(g => (
-          <button key={g.id} onClick={() => setActiveTab(g.id)} className={`px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${activeTab === g.id ? 'bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-400' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'}`}>Group {g.name}</button>
+      <HorizontalScroller label="Group tabs" innerClassName="flex gap-2 py-0.5" fadeFrom="from-slate-50">
+        {[{ id: 'overview', label: 'Overview' }, ...groups.map(g => ({ id: g.id, label: `Group ${g.name}` }))].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            aria-pressed={activeTab === tab.id}
+            onClick={() => setActiveTab(tab.id)}
+            className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-lg border px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${activeTab === tab.id ? 'border-primary-300 bg-primary-50 text-primary-800 dark:border-primary-700 dark:bg-primary-900/40 dark:text-primary-300' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}
+          >
+            {tab.label}
+          </button>
         ))}
-      </div>
+      </HorizontalScroller>
 
       {qualification && qualification.cutTies.length > 0 && (
         <div role="alert" className="flex gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900" data-testid="cut-line-tie-warning">
@@ -800,8 +810,8 @@ export function GroupStagePage() {
                   <tbody>{st.map(s => (
                     <tr key={s.pairId} className={`border-b border-slate-50 transition-colors hover:bg-slate-50/70 dark:border-slate-700/50 dark:hover:bg-slate-800/40 ${s.qualified ? 'bg-green-50/50 dark:bg-green-900/20' : ''}`}>
                       <td className="py-2 px-2 text-slate-700 dark:text-slate-300">{s.rank}</td>
-                      <td className="py-2 px-2 font-medium text-slate-900 dark:text-slate-100 max-w-[160px]">
-                        <span className="block truncate">{s.teamName}</span>
+                      <td className="max-w-0 px-2 py-2.5 font-medium text-slate-900 dark:text-slate-100">
+                        <span title={s.teamName} className="block truncate">{s.teamName}</span>
                         {renderStatusBadges(s, group.name)}
                       </td>
                       <td className="py-2 px-1 text-center text-green-600 dark:text-green-400 font-medium">{s.wins}</td>
@@ -831,28 +841,28 @@ export function GroupStagePage() {
               <ScrollableTable>
                 <table className="w-full text-sm">
                   <thead><tr className="border-y border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50">
-                    <th className="text-left py-2.5 px-3 font-medium text-slate-500 dark:text-slate-400">#</th>
-                    <th className="text-left py-2.5 px-3 font-medium text-slate-500 dark:text-slate-400">Team</th>
-                    <th className="text-center py-2.5 px-2 font-medium text-slate-500 dark:text-slate-400">P</th>
-                    <th className="text-center py-2.5 px-2 font-medium text-slate-500 dark:text-slate-400">W</th>
-                    {showDrawColumn && <th className="text-center py-2.5 px-2 font-medium text-slate-500 dark:text-slate-400">D</th>}
-                    <th className="text-center py-2.5 px-2 font-medium text-slate-500 dark:text-slate-400">L</th>
-                    <th className="text-center py-2.5 px-2 font-medium text-slate-500 dark:text-slate-400">Sets</th>
-                    <th className="text-center py-2.5 px-2 font-medium text-slate-500 dark:text-slate-400">PD</th>
+                    <th className="text-left py-2.5 px-2 sm:px-3 font-medium text-slate-500 dark:text-slate-400">#</th>
+                    <th className="text-left py-2.5 px-2 sm:px-3 font-medium text-slate-500 dark:text-slate-400">Team</th>
+                    <th className="text-center py-2.5 px-1 sm:px-2 font-medium text-slate-500 dark:text-slate-400">P</th>
+                    <th className="text-center py-2.5 px-1 sm:px-2 font-medium text-slate-500 dark:text-slate-400">W</th>
+                    {showDrawColumn && <th className="text-center py-2.5 px-1 sm:px-2 font-medium text-slate-500 dark:text-slate-400">D</th>}
+                    <th className="text-center py-2.5 px-1 sm:px-2 font-medium text-slate-500 dark:text-slate-400">L</th>
+                    <th className="text-center py-2.5 px-1 sm:px-2 font-medium text-slate-500 dark:text-slate-400">Sets</th>
+                    <th className="text-center py-2.5 px-1 sm:px-2 font-medium text-slate-500 dark:text-slate-400">PD</th>
                   </tr></thead>
                   <tbody>{st.map(s => (
                     <tr key={s.pairId} className={`border-b border-slate-50 transition-colors hover:bg-slate-50/70 dark:border-slate-700/50 dark:hover:bg-slate-800/40 ${s.qualified ? 'bg-green-50/50 dark:bg-green-900/20' : ''}`}>
                       <td className="py-2.5 px-3"><span className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold ${s.qualified ? 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400' : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-400'}`}>{s.rank}</span></td>
-                      <td className="py-2.5 px-3 font-medium text-slate-900 dark:text-slate-100">
-                        {s.teamName}
+                      <td className="min-w-[7.5rem] px-2 py-2.5 sm:px-3 font-medium text-slate-900 dark:text-slate-100">
+                        <span title={s.teamName} className="line-clamp-2 break-words">{s.teamName}</span>
                         {renderStatusBadges(s, group.name)}
                       </td>
-                      <td className="py-2.5 px-2 text-center text-slate-700 dark:text-slate-300">{s.played}</td>
-                      <td className="py-2.5 px-2 text-center font-medium text-green-600 dark:text-green-400">{s.wins}</td>
-                      {showDrawColumn && <td className="py-2.5 px-2 text-center text-amber-600 dark:text-amber-400">{s.draws || 0}</td>}
-                      <td className="py-2.5 px-2 text-center text-red-500 dark:text-red-400">{s.losses}</td>
-                      <td className="py-2.5 px-2 text-center text-slate-700 dark:text-slate-300">{s.setsWon}-{s.setsLost}</td>
-                      <td className="py-2.5 px-2 text-center text-slate-700 dark:text-slate-300">{s.pointDifference > 0 ? '+' : ''}{s.pointDifference}</td>
+                      <td className="py-2.5 px-1 sm:px-2 text-center text-slate-700 dark:text-slate-300">{s.played}</td>
+                      <td className="py-2.5 px-1 sm:px-2 text-center font-medium text-green-600 dark:text-green-400">{s.wins}</td>
+                      {showDrawColumn && <td className="py-2.5 px-1 sm:px-2 text-center text-amber-600 dark:text-amber-400">{s.draws || 0}</td>}
+                      <td className="py-2.5 px-1 sm:px-2 text-center text-red-500 dark:text-red-400">{s.losses}</td>
+                      <td className="py-2.5 px-1 sm:px-2 text-center text-slate-700 dark:text-slate-300">{s.setsWon}-{s.setsLost}</td>
+                      <td className="py-2.5 px-1 sm:px-2 text-center text-slate-700 dark:text-slate-300">{s.pointDifference > 0 ? '+' : ''}{s.pointDifference}</td>
                     </tr>
                   ))}</tbody>
                 </table>
@@ -862,41 +872,40 @@ export function GroupStagePage() {
               <CardHeader title="Matches" />
               {rounds.map(round => (
                 <div key={round} className="mb-4">
-                  <h4 className="text-xs font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-2">Round {round}</h4>
+                  <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Round {round}</h4>
                   <div className="space-y-2">
                     {ms.filter(m => (m.round || 1) === round).map(match => {
                       const a = getPair(match.pair1Id); const b = getPair(match.pair2Id);
                       const scheduleLabel = formatMatchSchedule(match.scheduledTime, match.courtId ? courts.find(court => court.id === match.courtId)?.name : undefined);
                       return (
-                        <div key={match.id} className="flex items-center gap-3 p-3 rounded-lg border border-slate-100 dark:border-slate-700 hover:border-slate-200 dark:hover:border-slate-600">
-                          <div className="flex-1 min-w-0">
-                            <div className={`text-sm font-medium ${match.score.winnerId === match.pair1Id ? 'text-green-700 dark:text-green-400' : 'text-slate-900 dark:text-slate-100'}`}>{a?.teamName || '?'}</div>
-                            <div className={`text-sm font-medium ${match.score.winnerId === match.pair2Id ? 'text-green-700 dark:text-green-400' : 'text-slate-900 dark:text-slate-100'}`}>{b?.teamName || '?'}</div>
-                            {scheduleLabel && <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{scheduleLabel}</div>}
+                        <div key={match.id} className="flex items-stretch gap-3 rounded-lg border border-slate-200 p-3 hover:border-slate-300 dark:border-slate-700 dark:hover:border-slate-600">
+                          <div className="flex min-w-0 flex-1 flex-col justify-center">
+                            <div title={a?.teamName} className={`line-clamp-2 break-words text-sm font-semibold ${match.score.winnerId === match.pair1Id ? 'text-green-700 dark:text-green-400' : 'text-slate-900 dark:text-slate-100'}`}>{a?.teamName || '?'}</div>
+                            <div className="my-0.5 text-[11px] font-bold uppercase tracking-wider text-slate-400" aria-hidden="true">vs</div>
+                            <div title={b?.teamName} className={`line-clamp-2 break-words text-sm font-semibold ${match.score.winnerId === match.pair2Id ? 'text-green-700 dark:text-green-400' : 'text-slate-900 dark:text-slate-100'}`}>{b?.teamName || '?'}</div>
+                            {scheduleLabel && <div className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">{scheduleLabel}</div>}
                           </div>
                           {match.status === 'completed' ? (
-                            <div className="text-right">
-                              <div className="text-sm font-mono text-slate-700 dark:text-slate-300">{formatMatchScoreLine(match.score.sets)}</div>
-                              <Badge variant="success" size="sm"><CheckCircle size={10} /> Done</Badge>
+                            <div className="flex w-28 shrink-0 flex-col items-end justify-center gap-1.5 text-right">
+                              <div className="font-mono text-sm font-semibold text-slate-800 dark:text-slate-200">{formatMatchScoreLine(match.score.sets)}</div>
+                              <Badge variant="success" size="sm"><CheckCircle size={12} /> Done</Badge>
                               {canEditScores && !groupResultsLocked && (
-                                <div className="mt-1">
-                                  <Button size="sm" variant="ghost" onClick={() => openScoring(match.id)}>
-                                    Edit Score
-                                  </Button>
-                                </div>
+                                <Button size="sm" variant="secondary" className="w-full" onClick={() => openScoring(match.id)}>
+                                  Edit Score
+                                </Button>
                               )}
                             </div>
                           ) : (
-                            <div className="text-right space-y-1">
+                            <div className="flex w-28 shrink-0 flex-col items-end justify-center gap-1.5 text-right">
                               {ensureArray(match.score.sets).length > 0 && (
-                                <div className="text-xs font-mono text-slate-500 dark:text-slate-400">{formatMatchScoreLine(match.score.sets)}</div>
+                                <div className="font-mono text-sm font-semibold text-slate-700 dark:text-slate-300">{formatMatchScoreLine(match.score.sets)}</div>
                               )}
                               {canEditScores && !groupResultsLocked ? (
-                                <Button size="sm" variant={match.status === 'in_progress' ? 'success' : 'secondary'} onClick={() => openScoring(match.id)}>
-                                  <Play size={12} /> {match.status === 'in_progress' ? 'Continue' : 'Score'}
+                                <Button variant={match.status === 'in_progress' ? 'success' : 'secondary'} className="w-full" onClick={() => openScoring(match.id)}>
+                                  <Play size={16} /> {match.status === 'in_progress' ? 'Continue' : 'Score'}
                                 </Button>
                               ) : (
-                                <Badge variant="info" size="sm"><Eye size={10} /> {groupResultsLocked ? 'Locked' : match.status === 'in_progress' ? 'In Progress' : 'Pending'}</Badge>
+                                <Badge variant="info" size="sm"><Eye size={12} /> {groupResultsLocked ? 'Locked' : match.status === 'in_progress' ? 'In Progress' : 'Pending'}</Badge>
                               )}
                             </div>
                           )}

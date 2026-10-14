@@ -2,7 +2,25 @@ import { ReactNode, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
-export function Modal({ isOpen, onClose, title, children, size = 'md' }: { isOpen: boolean; onClose: () => void; title: string; children: ReactNode; size?: string }) {
+interface ModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  title: string;
+  children: ReactNode;
+  size?: string;
+  /**
+   * Action bar pinned to the bottom of the dialog (Save / Cancel). It stays reachable while the body
+   * scrolls and above the on-screen keyboard, and respects the home-indicator safe area.
+   */
+  footer?: ReactNode;
+}
+
+/**
+ * Phones: a bottom sheet capped to the dynamic viewport (so it shrinks with the on-screen keyboard
+ * and browser chrome) with a sticky header and an optional sticky footer.
+ * sm and up: a centred dialog.
+ */
+export function Modal({ isOpen, onClose, title, children, size = 'md', footer }: ModalProps) {
   useEffect(() => {
     document.body.style.overflow = isOpen ? 'hidden' : '';
     return () => { document.body.style.overflow = ''; };
@@ -19,24 +37,34 @@ export function Modal({ isOpen, onClose, title, children, size = 'md' }: { isOpe
 
   if (!isOpen) return null;
 
-  const s: Record<string, string> = { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-4xl' };
+  const s: Record<string, string> = { sm: 'sm:max-w-sm', md: 'sm:max-w-lg', lg: 'sm:max-w-2xl', xl: 'sm:max-w-4xl' };
 
   // Render via portal at document.body so the modal escapes any ancestor
   // containing block (transform/filter/will-change parents would otherwise
   // anchor `position: fixed` to the parent instead of the viewport).
   return createPortal(
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={title || 'Dialog'}>
+    <div className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={title || 'Dialog'}>
       <div className="absolute inset-0 bg-slate-950/50 backdrop-blur-[3px] dark:bg-black/65 animate-fadeIn" onClick={onClose} />
-      <div className={`relative max-h-[90vh] w-full overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl shadow-slate-950/25 dark:border-slate-700 dark:bg-slate-900 dark:shadow-black/40 ${s[size] || s.md} animate-scaleIn`}>
+      <div className={`relative flex max-h-[calc(100dvh-0.75rem-env(safe-area-inset-top,0px))] w-full flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white shadow-2xl shadow-slate-950/25 sm:max-h-[90dvh] sm:rounded-2xl dark:border-slate-700 dark:bg-slate-900 dark:shadow-black/40 ${s[size] || s.md} animate-scaleIn`}>
         {title && (
-          <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white/95 p-5 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95">
-            <h2 className="text-lg font-bold tracking-[-0.018em] text-slate-950 dark:text-slate-100">{title}</h2>
-            <button onClick={onClose} className="flex h-10 w-10 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-200">
-              <X size={18} />
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white py-2 pl-4 pr-2 sm:py-3 sm:pl-5 sm:pr-3 dark:border-slate-800 dark:bg-slate-900">
+            <h2 className="min-w-0 text-lg font-bold tracking-[-0.018em] text-slate-950 dark:text-slate-100">{title}</h2>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close dialog"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            >
+              <X size={18} aria-hidden="true" />
             </button>
           </div>
         )}
-        <div className="p-5">{children}</div>
+        <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5 ${footer ? '' : 'pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:pb-5'}`}>{children}</div>
+        {footer && (
+          <div className="shrink-0 border-t border-slate-200 bg-white px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] pt-3 sm:px-5 sm:pb-4 dark:border-slate-800 dark:bg-slate-900">
+            {footer}
+          </div>
+        )}
       </div>
     </div>,
     document.body

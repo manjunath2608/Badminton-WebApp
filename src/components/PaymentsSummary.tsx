@@ -3,6 +3,7 @@ import { Banknote, Mail, MessageCircle } from 'lucide-react';
 import { Button } from './common/Button';
 import { Card, CardHeader } from './common/Card';
 import { useCopy } from '../hooks/useCopy';
+import { usePermissions } from '../hooks/usePermissions';
 import { usePairStore } from '../stores/pairStore';
 import { subscribeToRegistrationRequests, useRegistrationRequestStore } from '../stores/registrationRequestStore';
 import { useTournamentStore } from '../stores/tournamentStore';
@@ -12,8 +13,6 @@ import { buildPaymentSummary, feePerTeamFor } from '../utils/paymentSummary';
 interface PaymentsSummaryProps {
   /** Category tournament ids this summary covers (one id for a plain tournament). */
   tournamentIds: string[];
-  /** Only editor / admin / owner. Renders nothing otherwise: payment is private. */
-  canManageTeams: boolean;
   /** Load the registration requests too (the dashboard has no requests panel that does it). */
   subscribe?: boolean;
 }
@@ -33,10 +32,12 @@ function Tile({ label, value, tone }: { label: string; value: number; tone: 'gre
 }
 
 /**
- * Organizer-only: who has paid, how much is in, and one-tap reminder lists for the people who
+ * Admin / owner only: who has paid, how much is in, and one-tap reminder lists for the people who
  * have not. Never mount on a public or spectator page.
  */
-export function PaymentsSummary({ tournamentIds, canManageTeams, subscribe = false }: PaymentsSummaryProps) {
+export function PaymentsSummary({ tournamentIds, subscribe = false }: PaymentsSummaryProps) {
+  // Admin / owner only: editors, scorekeepers and viewers get nothing (and no extra data loading).
+  const { canManagePayments } = usePermissions();
   const pairsRecord = usePairStore((s) => s.pairs);
   const requests = useRegistrationRequestStore((s) => s.requests);
   const tournaments = useTournamentStore((s) => s.tournaments);
@@ -44,10 +45,10 @@ export function PaymentsSummary({ tournamentIds, canManageTeams, subscribe = fal
   const idKey = tournamentIds.join('|');
 
   useEffect(() => {
-    if (!canManageTeams || !subscribe) return undefined;
+    if (!canManagePayments || !subscribe) return undefined;
     const unsubscribers = (idKey ? idKey.split('|') : []).map((id) => subscribeToRegistrationRequests(id, () => {}));
     return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
-  }, [canManageTeams, subscribe, idKey]);
+  }, [canManagePayments, subscribe, idKey]);
 
   const summary = useMemo(() => buildPaymentSummary({
     pairs: Object.values(pairsRecord).filter((pair) => pair.isActive),
@@ -56,7 +57,7 @@ export function PaymentsSummary({ tournamentIds, canManageTeams, subscribe = fal
     feePerTeamOf: (id) => feePerTeamFor(tournaments, id),
   }), [pairsRecord, requests, tournaments, idKey]);
 
-  if (!canManageTeams || summary.total === 0) return null;
+  if (!canManagePayments || summary.total === 0) return null;
 
   return (
     <Card>

@@ -64,11 +64,11 @@ function issueVariant(issue: TournamentHealthIssue) {
 
 function StatTile({ label, value, detail, tone }: { label: string; value: string | number; detail: string; tone: string }) {
   return (
-    <div className="rounded-lg border border-white/70 bg-white/62 p-4 shadow-sm shadow-slate-950/5 backdrop-blur dark:border-slate-800/70 dark:bg-slate-900/62">
-      <div className={`mb-3 h-1.5 w-12 rounded-full ${tone}`} />
+    <div className="min-w-0 rounded-lg border border-white/70 bg-white/62 p-3 shadow-sm shadow-slate-950/5 backdrop-blur sm:p-4 dark:border-slate-800/70 dark:bg-slate-900/62">
+      <div className={`mb-2 h-1.5 w-10 rounded-full sm:mb-3 sm:w-12 ${tone}`} />
       <div className="text-2xl font-black leading-none text-slate-950 tabular-nums dark:text-slate-100">{value}</div>
-      <div className="mt-2 text-xs font-bold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">{label}</div>
-      <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{detail}</p>
+      <div className="mt-2 text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500 sm:text-xs dark:text-slate-400">{label}</div>
+      <p className="mt-1 text-xs leading-snug text-slate-600 sm:text-sm dark:text-slate-300">{detail}</p>
     </div>
   );
 }
@@ -323,8 +323,8 @@ export function LiveOperationsPage() {
           <>
             <HeaderChip>{formatTournamentStatus(displayStatus)}</HeaderChip>
             <HeaderChip>{liveMatches.length} live</HeaderChip>
-            <HeaderChip>{availableCourts.length} courts ready</HeaderChip>
-            <HeaderChip>{healthReport.criticalCount + healthReport.warningCount} health flags</HeaderChip>
+            <HeaderChip>{availableCourts.length} court{availableCourts.length === 1 ? '' : 's'} ready</HeaderChip>
+            <HeaderChip>{healthReport.criticalCount + healthReport.warningCount} health flag{healthReport.criticalCount + healthReport.warningCount === 1 ? '' : 's'}</HeaderChip>
           </>
         }
       />
@@ -333,49 +333,49 @@ export function LiveOperationsPage() {
         <div className="grid gap-5 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
           <div className="rounded-lg border border-white/70 bg-white/62 p-4 shadow-sm shadow-slate-950/5 backdrop-blur dark:border-slate-800/70 dark:bg-slate-950/30">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-primary-700 dark:text-primary-300">
-              <Gauge size={15} /> Command Center
+              <Gauge size={16} /> Command Center
             </div>
             {repairableCourtCount > 0 ? (
               <>
-                <h2 className="mt-3 text-2xl font-black text-slate-950 dark:text-slate-100">Repair stale courts first</h2>
+                <h2 className="mt-2 text-xl font-black text-slate-950 sm:mt-3 sm:text-2xl dark:text-slate-100">Repair stale courts first</h2>
                 <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
                   {repairableCourtCount} court assignment{repairableCourtCount === 1 ? '' : 's'} can be safely cleared before the next match starts.
                 </p>
                 {canManageCourts && (
-                  <Button className="mt-4" variant="secondary" onClick={handleRepairStaleCourts}>
+                  <Button className="mt-4 w-full sm:w-auto" variant="secondary" onClick={handleRepairStaleCourts}>
                     <RefreshCw size={15} /> Repair court locks
                   </Button>
                 )}
               </>
             ) : liveMatches.length > 0 ? (
               <>
-                <h2 className="mt-3 text-2xl font-black text-slate-950 dark:text-slate-100">Keep live scoring moving</h2>
+                <h2 className="mt-2 text-xl font-black text-slate-950 sm:mt-3 sm:text-2xl dark:text-slate-100">Keep live scoring moving</h2>
                 <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
                   {liveMatches.length} match{liveMatches.length === 1 ? '' : 'es'} are live. Continue scoring before starting more courts.
                 </p>
-                <Button className="mt-4" variant="success" onClick={() => navigate(matchRoute(tid, liveMatches[0]))}>
+                <Button className="mt-4 w-full sm:w-auto" variant="success" onClick={() => navigate(matchRoute(tid, liveMatches[0]))}>
                   <Trophy size={15} /> Continue next live match
                 </Button>
               </>
             ) : nextRecommendedMatch && nextRecommendedCourt ? (
               <>
-                <h2 className="mt-3 text-2xl font-black text-slate-950 dark:text-slate-100">Start the next match</h2>
+                <h2 className="mt-2 text-xl font-black text-slate-950 sm:mt-3 sm:text-2xl dark:text-slate-100">Start the next match</h2>
                 <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
                   {matchLabel(nextRecommendedMatch, pairById)} is the top queued match. {nextRecommendedCourt.name} is ready.
                 </p>
                 {canEditScores && (
-                  <Button className="mt-4" onClick={() => startMatchOnCourt(nextRecommendedMatch, nextRecommendedCourt)}>
+                  <Button className="mt-4 w-full sm:w-auto" onClick={() => startMatchOnCourt(nextRecommendedMatch, nextRecommendedCourt)}>
                     <Play size={15} /> Start recommended on {nextRecommendedCourt.name}
                   </Button>
                 )}
               </>
             ) : (
               <>
-                <h2 className="mt-3 text-2xl font-black text-slate-950 dark:text-slate-100">No immediate action</h2>
+                <h2 className="mt-2 text-xl font-black text-slate-950 sm:mt-3 sm:text-2xl dark:text-slate-100">No immediate action</h2>
                 <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
                   The console is waiting for matches to be generated, scheduled, or completed.
                 </p>
-                <Button className="mt-4" variant="secondary" onClick={() => navigate(`/tournament/${tid}/groups`)}>
+                <Button className="mt-4 w-full sm:w-auto" variant="secondary" onClick={() => navigate(`/tournament/${tid}/groups`)}>
                   <CalendarClock size={15} /> Review match flow
                 </Button>
               </>
@@ -384,7 +384,7 @@ export function LiveOperationsPage() {
 
           <div>
             <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
-              <ListChecks size={15} /> Event Readiness
+              <ListChecks size={16} /> Event Readiness
             </div>
             <div className="grid gap-3 md:grid-cols-2">
               {readiness.map((item) => (
@@ -395,7 +395,7 @@ export function LiveOperationsPage() {
         </div>
       </Card>
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <StatTile
           label="Tournament"
           value={`${progress}%`}
@@ -444,8 +444,8 @@ export function LiveOperationsPage() {
                   <div key={court.id} className="rounded-lg border border-slate-200/80 bg-white/62 p-4 dark:border-slate-800 dark:bg-slate-950/30">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <h3 className="truncate text-sm font-bold text-slate-950 dark:text-slate-100">{court.name}</h3>
-                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{court.matchesPlayed} matches completed here</p>
+                        <h3 title={court.name} className="truncate text-base font-bold text-slate-950 dark:text-slate-100">{court.name}</h3>
+                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{court.matchesPlayed} match{court.matchesPlayed === 1 ? '' : 'es'} completed here</p>
                       </div>
                       <Badge variant={statusVariant}>{formatCourtStatus(court.status)}</Badge>
                     </div>
@@ -453,7 +453,7 @@ export function LiveOperationsPage() {
                     {liveMatch ? (
                       <div className="mt-4 rounded-lg border border-red-100 bg-red-50/60 p-3 dark:border-red-900/50 dark:bg-red-950/20">
                         <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-red-600 dark:text-red-300">
-                          <Activity size={13} /> Live Match
+                          <Activity size={14} /> Live Match
                         </div>
                         <div className="mt-1.5 text-sm font-semibold text-slate-950 dark:text-slate-100">
                           {matchLabel(liveMatch, pairById)}
@@ -463,18 +463,18 @@ export function LiveOperationsPage() {
                     ) : recommendedMatch && court.status === 'available' ? (
                       <div className="mt-4 rounded-lg border border-sky-100 bg-sky-50/60 p-3 dark:border-sky-900/50 dark:bg-sky-950/20">
                         <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-sky-700 dark:text-sky-300">
-                          <CalendarClock size={13} /> Next on this court
+                          <CalendarClock size={14} /> Next on this court
                         </div>
                         <div className="mt-1.5 text-sm font-semibold text-slate-950 dark:text-slate-100">
                           {matchLabel(recommendedMatch, pairById)}
                         </div>
-                        <div className="mt-3 flex flex-wrap gap-2">
-                          <Button size="sm" variant="secondary" onClick={() => navigate(matchRoute(tid, recommendedMatch))}>
+                        <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+                          <Button variant="secondary" onClick={() => navigate(matchRoute(tid, recommendedMatch))}>
                             Open
                           </Button>
                           {canEditScores && (
-                            <Button size="sm" onClick={() => startMatchOnCourt(recommendedMatch, court)}>
-                              <Play size={13} /> Start here
+                            <Button onClick={() => startMatchOnCourt(recommendedMatch, court)}>
+                              <Play size={16} /> Start here
                             </Button>
                           )}
                         </div>
@@ -489,20 +489,20 @@ export function LiveOperationsPage() {
                     )}
 
                     {canManageCourts && (
-                      <div className="mt-4 flex flex-wrap justify-end gap-2 border-t border-slate-200/70 pt-3 dark:border-slate-800">
+                      <div className="mt-4 grid gap-2 border-t border-slate-200/70 pt-3 sm:flex sm:flex-wrap sm:justify-end dark:border-slate-800">
                         {court.status === 'in_use' && (
                           <Button size="sm" variant="secondary" onClick={() => releaseCourt(court, liveMatch?.id)}>
-                            <RefreshCw size={13} /> Release
+                            <RefreshCw size={16} /> Release
                           </Button>
                         )}
                         {court.status === 'available' && (
                           <Button size="sm" variant="ghost" onClick={() => setCourtMaintenance(court)}>
-                            <Wrench size={13} /> Maintenance
+                            <Wrench size={16} /> Maintenance
                           </Button>
                         )}
                         {court.status === 'maintenance' && (
                           <Button size="sm" variant="success" onClick={() => activateCourt(court)}>
-                            <Play size={13} /> Activate
+                            <Play size={16} /> Activate
                           </Button>
                         )}
                       </div>
@@ -520,7 +520,7 @@ export function LiveOperationsPage() {
             subtitle="Critical and warning issues that can slow live operations."
             action={repairPlan.courtIdsToClear.length > 0 && canManageCourts ? (
               <Button size="sm" variant="secondary" onClick={handleRepairStaleCourts}>
-                <RefreshCw size={14} /> Repair stale courts
+                <RefreshCw size={16} /> Repair stale courts
               </Button>
             ) : undefined}
           />
@@ -578,18 +578,18 @@ export function LiveOperationsPage() {
                         <Badge variant="info">{getMatchStageLabel(match, tournament)}</Badge>
                         {scheduleLabel && <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{scheduleLabel}</span>}
                       </div>
-                      <p className="mt-2 text-sm font-bold text-slate-950 dark:text-slate-100">{matchLabel(match, pairById)}</p>
+                      <p className="mt-2 break-words text-sm font-bold text-slate-950 dark:text-slate-100">{matchLabel(match, pairById)}</p>
                       <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                         Round {match.round || 1} · {court ? formatCourtStatus(court.status) : fallbackCourt ? 'Auto-assign available court' : 'Needs court'}
                       </p>
                     </div>
-                    <div className="flex shrink-0 flex-wrap gap-2">
-                      <Button size="sm" variant="secondary" onClick={() => navigate(matchRoute(tid, match))}>
-                        <CalendarClock size={14} /> Open
+                    <div className="grid shrink-0 grid-cols-2 gap-2 md:flex">
+                      <Button variant="secondary" onClick={() => navigate(matchRoute(tid, match))}>
+                        <CalendarClock size={16} /> Open
                       </Button>
                       {canEditScores && (
-                        <Button size="sm" onClick={() => openScoringEntry(match)} disabled={!canStart}>
-                          <Play size={14} /> {startLabel}
+                        <Button onClick={() => openScoringEntry(match)} disabled={!canStart}>
+                          <Play size={16} /> {startLabel}
                         </Button>
                       )}
                     </div>
@@ -621,11 +621,11 @@ export function LiveOperationsPage() {
                           <Badge variant="live">Live</Badge>
                           <span className="text-xs font-semibold text-red-600 dark:text-red-300">{formatMatchSchedule(match.scheduledTime, court?.name) || court?.name || 'Court TBD'}</span>
                         </div>
-                        <p className="mt-2 text-sm font-bold text-slate-950 dark:text-slate-100">{matchLabel(match, pairById)}</p>
+                        <p className="mt-2 break-words text-sm font-bold text-slate-950 dark:text-slate-100">{matchLabel(match, pairById)}</p>
                         {liveScoreLine && <p className="mt-1 font-mono text-xs text-slate-600 dark:text-slate-300">{liveScoreLine}</p>}
                       </div>
-                      <Button size="sm" variant="success" onClick={() => navigate(matchRoute(tid, match))}>
-                        <Trophy size={14} /> Continue scoring
+                      <Button variant="success" className="w-full sm:w-auto" onClick={() => navigate(matchRoute(tid, match))}>
+                        <Trophy size={16} /> Continue scoring
                       </Button>
                     </div>
                   </div>

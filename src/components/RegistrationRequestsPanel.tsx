@@ -5,6 +5,7 @@ import { Badge } from './common/Badge';
 import { Button } from './common/Button';
 import { Card, CardHeader } from './common/Card';
 import { EmptyState } from './common/EmptyState';
+import { HorizontalScroller } from './common/HorizontalScroller';
 import { usePairStore } from '../stores/pairStore';
 import {
   subscribeToRegistrationRequests,
@@ -25,6 +26,7 @@ import { requestPaymentStateOf, visibleRequestNote } from '../utils/payment';
 import { formatSwedishMobile } from '../utils/swedishPhone';
 import { requestIsTeamRegistration, soloCategoryId } from '../utils/registrationContacts';
 import { PartnerMatchingPanel } from './PartnerMatchingPanel';
+import { usePermissions } from '../hooks/usePermissions';
 import { unpairedCountsByCategory, unpairedSolosIn } from '../utils/partnerPairing';
 
 export interface RegistrationRequestCategory {
@@ -92,7 +94,10 @@ export function RegistrationRequestsPanel({
   const setCategoryFilter = (value: string) => setFilterChoice({ forTournament: tournamentId, value });
   const [showWindow, setShowWindow] = useState(false);
   // Organizer filter: only people / teams that have not paid (also applies to the partner view).
-  const [unpaidOnly, setUnpaidOnly] = useState(false);
+  const [unpaidOnlyChoice, setUnpaidOnly] = useState(false);
+  // Payment is admin / owner only: for everyone else the filter is off and its button is not rendered.
+  const { canManagePayments } = usePermissions();
+  const unpaidOnly = canManagePayments && unpaidOnlyChoice;
   // "Requests" (teams, check-ins) or "Looking for a partner" (solo players and team-up requests).
   const [view, setView] = useState<'requests' | 'partners'>(initialView ?? 'requests');
   const [appliedInitialView, setAppliedInitialView] = useState(initialView);
@@ -295,11 +300,11 @@ export function RegistrationRequestsPanel({
           : `${requests.length} pending request${requests.length === 1 ? '' : 's'}`}
         action={
           <>
-            <Button size="sm" variant="secondary" onClick={copyPublicRegistrationLink}>
-              <Copy size={13} /> Copy public form
+            <Button size="sm" variant="secondary" className="flex-1 sm:flex-none" onClick={copyPublicRegistrationLink}>
+              <Copy size={16} /> Copy public form
             </Button>
-            <Button size="sm" variant="ghost" onClick={openPublicRegistrationLink}>
-              <ExternalLink size={13} /> Open form
+            <Button size="sm" variant="secondary" className="flex-1 sm:flex-none" onClick={openPublicRegistrationLink}>
+              <ExternalLink size={16} /> Open form
             </Button>
           </>
         }
@@ -310,9 +315,9 @@ export function RegistrationRequestsPanel({
             type="button"
             aria-expanded={showWindow}
             onClick={() => setShowWindow((open) => !open)}
-            className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-primary-300"
+            className="inline-flex min-h-10 w-full items-center justify-start gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:border-primary-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 sm:w-auto"
           >
-            <CalendarClock size={13} />
+            <CalendarClock size={16} className="shrink-0" aria-hidden="true" />
             {rootTournament.registrationDeadlineAt
               ? `Registration closes ${formatStockholmDateTime(rootTournament.registrationDeadlineAt)}`
               : 'Set registration window'}
@@ -333,22 +338,24 @@ export function RegistrationRequestsPanel({
           type="button"
           aria-pressed={view === 'requests'}
           onClick={() => setView('requests')}
-          className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold transition-colors ${view === 'requests' ? 'bg-white text-primary-800 shadow-sm' : 'text-slate-600 hover:bg-white/60'}`}
+          className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md px-2 text-center text-sm font-semibold leading-tight transition-colors sm:gap-2 sm:px-4 ${view === 'requests' ? 'bg-white text-primary-800 shadow-sm' : 'text-slate-600 hover:bg-white/60'}`}
         >
-          <Inbox size={14} /> Requests
+          <Inbox size={16} className="shrink-0" aria-hidden="true" /> Requests
           <span className="rounded-full bg-amber-100 px-1.5 text-[11px] tabular-nums text-amber-800">{allPending.length}</span>
         </button>
         <button
           type="button"
           aria-pressed={view === 'partners'}
+          aria-label="Looking for a partner"
           onClick={() => setView('partners')}
-          className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-md px-4 text-sm font-semibold transition-colors ${view === 'partners' ? 'bg-white text-primary-800 shadow-sm' : 'text-slate-600 hover:bg-white/60'}`}
+          className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md px-2 text-center text-sm font-semibold leading-tight transition-colors sm:gap-2 sm:px-4 ${view === 'partners' ? 'bg-white text-primary-800 shadow-sm' : 'text-slate-600 hover:bg-white/60'}`}
         >
-          <Handshake size={14} /> Looking for a partner
+          <Handshake size={16} className="shrink-0" aria-hidden="true" /> <span className="sm:hidden" aria-hidden="true">Partners</span><span className="hidden sm:inline">Looking for a partner</span>
           <span className="rounded-full bg-amber-100 px-1.5 text-[11px] tabular-nums text-amber-800" data-testid="partner-tab-count">{partnerTotal}</span>
         </button>
       </div>
 
+      {canManagePayments && (
       <div className="mb-4">
         <button
           type="button"
@@ -362,9 +369,10 @@ export function RegistrationRequestsPanel({
           <span className={`rounded-full px-1.5 text-[11px] tabular-nums ${unpaidOnly ? 'bg-white/20' : 'bg-red-50'}`} data-testid="unpaid-only-count">{unpaidCount}</span>
         </button>
       </div>
+      )}
 
       {categories && categories.length > 1 && (
-        <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Filter requests by category">
+        <HorizontalScroller className="mb-4" innerClassName="flex gap-2 py-0.5 sm:flex-wrap" label="Filter requests by category">
           {[{ id: '__all', label: 'All categories', count: view === 'partners' ? partnerTotal : allPending.length }, ...categories.map((category) => ({
             id: category.id,
             label: category.label,
@@ -377,7 +385,7 @@ export function RegistrationRequestsPanel({
                 type="button"
                 aria-pressed={active}
                 onClick={() => setCategoryFilter(option.id)}
-                className={`inline-flex min-h-9 items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                className={`inline-flex min-h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border px-3 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
                   active
                     ? 'border-primary-600 bg-primary-600 text-white'
                     : 'border-slate-200 bg-white text-slate-700 hover:border-primary-300'
@@ -392,7 +400,7 @@ export function RegistrationRequestsPanel({
               </button>
             );
           })}
-        </div>
+        </HorizontalScroller>
       )}
 
       {view === 'partners' ? (
@@ -424,24 +432,22 @@ export function RegistrationRequestsPanel({
                         <Badge variant="warning"><Handshake size={12} /> Looking for a partner — waiting</Badge>
                         {categoryLabels.get(categoryId) && <Badge variant="default">{categoryLabels.get(categoryId)}</Badge>}
                       </div>
-                      <div className="mt-2">
-                        <RequestPaymentControl request={request} name={personName} canEdit={canManageTeams} />
-                      </div>
-                      <h3 className="mt-2 text-sm font-bold text-slate-950">
+                      <RequestPaymentControl request={request} name={personName} />
+                      <h3 className="mt-2 break-words text-base font-bold leading-snug text-slate-950">
                         {request.type === 'solo_registration'
                           ? personName
                           : `${personName} wants to team up with ${target && target.type === 'solo_registration' ? target.player1.name : 'a listed player'}`}
                       </h3>
-                      <p className="mt-1 text-xs text-slate-600">
+                      <p className="mt-1 text-sm text-slate-600">
                         {request.type === 'solo_registration'
                           ? 'Registered without a partner. Accept, pair or remove them under Looking for a partner.'
                           : 'Team-up request. Approve and pair, or reject it under Looking for a partner.'}
                       </p>
-                      <p className="mt-1 text-xs text-slate-500">{requesterLabel(request)}</p>
+                      <p className="mt-1 break-words text-sm text-slate-500">{requesterLabel(request)}</p>
                     </div>
                     <div className="flex shrink-0 flex-wrap gap-2">
-                      <Button size="sm" variant="secondary" onClick={() => { setCategoryFilter(categories ? categoryId : tournamentId); setView('partners'); }}>
-                        <Handshake size={13} /> Open
+                      <Button variant="secondary" className="w-full md:w-auto" onClick={() => { setCategoryFilter(categories ? categoryId : tournamentId); setView('partners'); }}>
+                        <Handshake size={16} /> Open
                       </Button>
                     </div>
                   </div>
@@ -476,12 +482,8 @@ export function RegistrationRequestsPanel({
                         <Badge variant="warning">{formatSkillLevel(request.skillLevel)}</Badge>
                       )}
                     </div>
-                    {isTeam && (
-                      <div className="mt-2">
-                        <RequestPaymentControl request={request} name={request.teamName} canEdit={canManageTeams} />
-                      </div>
-                    )}
-                    <h3 className="mt-2 text-sm font-bold text-slate-950">{request.teamName}</h3>
+                    {isTeam && <RequestPaymentControl request={request} name={request.teamName} />}
+                    <h3 title={request.teamName} className="mt-2 break-words text-base font-bold leading-snug text-slate-950">{request.teamName}</h3>
                     {isTeam ? (
                       <div className="mt-2">
                         <div className="grid gap-2 sm:grid-cols-2">
@@ -522,7 +524,7 @@ export function RegistrationRequestsPanel({
                           aria-label={`Category for ${request.teamName}`}
                           value={targetId}
                           onChange={(event) => setTargetByRequest((prev) => ({ ...prev, [request.id]: event.target.value }))}
-                          className="min-h-10 w-full cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-950 outline-none transition-colors hover:border-primary-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-100"
+                          className="min-h-11 w-full cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-2 text-base text-slate-950 sm:text-sm outline-none transition-colors hover:border-primary-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-100"
                         >
                           {categoryOptions.map((category) => (
                             <option key={category.id} value={category.id}>
@@ -548,23 +550,21 @@ export function RegistrationRequestsPanel({
                       </p>
                     )}
                   </div>
-                  <div className="flex shrink-0 flex-wrap gap-2">
+                  <div className="grid shrink-0 grid-cols-2 gap-2 md:flex">
                     <Button
-                      size="sm"
                       variant="success"
                       loading={resolvingId === request.id}
                       disabled={!!placementProblem}
                       onClick={() => approveRequest(request)}
                     >
-                      <Check size={13} /> Approve
+                      <Check size={16} /> Approve
                     </Button>
                     <Button
-                      size="sm"
-                      variant="ghost"
+                      variant="secondary"
                       disabled={resolvingId === request.id}
                       onClick={() => rejectRequest(request)}
                     >
-                      <X size={13} /> Reject
+                      <X size={16} /> Reject
                     </Button>
                   </div>
                 </div>

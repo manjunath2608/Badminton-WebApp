@@ -108,16 +108,33 @@ export function ScoringModal({
   const regularSetsToShow = hasKillGame ? 2 : configuredSetCount;
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Enter Match Score" size="lg">
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Enter Match Score"
+      size="lg"
+      footer={(
+        <div className="flex gap-2 sm:gap-3">
+          <Button onClick={onSave} size="lg" className="min-w-0 flex-1" disabled={saveDisabled}>Save Score</Button>
+          {onSaveAndNext && hasNextMatch && (
+            <Button onClick={onSaveAndNext} variant="secondary" size="lg" className="min-w-0 flex-1" disabled={saveDisabled}>
+              Save & Next
+            </Button>
+          )}
+          {/* On phones the sticky header close button is the Cancel; keep the text button from sm up. */}
+          <Button variant="ghost" size="lg" onClick={onClose} className="max-sm:hidden">Cancel</Button>
+        </div>
+      )}
+    >
       <div {...(swipeHandlers ?? {})}>
         {/* Team names header */}
-        <div className="mb-5 rounded-2xl border border-slate-200 bg-slate-50/80 p-2.5 dark:border-slate-700 dark:bg-slate-800/40">
-          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-2">
-            <div className="min-w-0 rounded-xl border border-white bg-white p-3 text-center shadow-sm shadow-slate-900/5 dark:border-slate-700 dark:bg-slate-900">
+        <div className="mb-4 rounded-2xl border border-slate-200 bg-slate-50/80 p-2 dark:border-slate-700 dark:bg-slate-800/40">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-1.5 sm:gap-2">
+            <div className="min-w-0 rounded-xl border border-white bg-white p-2 text-center shadow-sm sm:p-3 shadow-slate-900/5 dark:border-slate-700 dark:bg-slate-900">
               <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary-600 dark:text-primary-300">
                 Team 1
               </span>
-              <div className="mt-1 break-words text-base font-black leading-tight text-slate-950 sm:text-xl dark:text-slate-100">
+              <div title={pair1Name} className="mt-1 line-clamp-2 break-words text-sm font-black leading-tight text-slate-950 sm:text-xl dark:text-slate-100">
                 {pair1Name}
               </div>
             </div>
@@ -126,11 +143,11 @@ export function ScoringModal({
                 vs
               </span>
             </div>
-            <div className="min-w-0 rounded-xl border border-white bg-white p-3 text-center shadow-sm shadow-slate-900/5 dark:border-slate-700 dark:bg-slate-900">
+            <div className="min-w-0 rounded-xl border border-white bg-white p-2 text-center shadow-sm sm:p-3 shadow-slate-900/5 dark:border-slate-700 dark:bg-slate-900">
               <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary-600 dark:text-primary-300">
                 Team 2
               </span>
-              <div className="mt-1 break-words text-base font-black leading-tight text-slate-950 sm:text-xl dark:text-slate-100">
+              <div title={pair2Name} className="mt-1 line-clamp-2 break-words text-sm font-black leading-tight text-slate-950 sm:text-xl dark:text-slate-100">
                 {pair2Name}
               </div>
             </div>
@@ -277,7 +294,7 @@ export function ScoringModal({
         {/* Mobile swipe hint / desktop keyboard hint */}
         {swipeHandlers ? (
           <>
-            <p className="text-[10px] text-slate-400 dark:text-slate-500 text-center mt-3 lg:hidden">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 text-center mt-3 lg:hidden">
               Swipe right = +1 left team &middot; Swipe left = +1 right team
             </p>
             <p className="text-[10px] text-slate-400 dark:text-slate-500 text-center mt-1 hidden lg:block">
@@ -332,17 +349,6 @@ export function ScoringModal({
             </div>
           </div>
         )}
-
-        {/* Action buttons */}
-        <div className="flex flex-col gap-3 mt-4 sm:flex-row">
-          <Button onClick={onSave} size="lg" className="flex-1" disabled={saveDisabled}>Save Score</Button>
-          {onSaveAndNext && hasNextMatch && (
-            <Button onClick={onSaveAndNext} variant="secondary" size="lg" className="flex-1" disabled={saveDisabled}>
-              Save & Next
-            </Button>
-          )}
-          <Button variant="ghost" size="lg" onClick={onClose}>Cancel</Button>
-        </div>
       </div>
     </Modal>
   );

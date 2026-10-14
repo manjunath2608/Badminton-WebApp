@@ -74,14 +74,15 @@ describe('FirebaseSyncProvider', () => {
     }));
   });
 
-  it('lets editors sync operations data but not announcements or tournament deletes', () => {
+  it('lets editors sync operations data and announcements but not tournament deletes', () => {
     renderWithAuth(authValue({ appUser: appUser('editor') }));
 
     expect(syncMocks.useFirebaseSync).toHaveBeenCalledWith(expect.objectContaining({
-      writableKeys: ['tournaments', 'pairs', 'matches', 'groups', 'courts', 'scoreHistory'],
-      childWriteKeys: ['tournaments', 'pairs', 'matches', 'groups', 'courts', 'scoreHistory'],
-      childDeleteKeys: ['pairs', 'matches', 'groups', 'courts', 'scoreHistory'],
+      writableKeys: ['tournaments', 'pairs', 'matches', 'groups', 'courts', 'scoreHistory', 'announcements'],
+      childWriteKeys: ['tournaments', 'pairs', 'matches', 'groups', 'courts', 'scoreHistory', 'announcements'],
+      childDeleteKeys: ['pairs', 'matches', 'groups', 'courts', 'scoreHistory', 'announcements'],
       readOnly: false,
+      replacePublicSnapshots: false,
     }));
   });
 
@@ -94,6 +95,11 @@ describe('FirebaseSyncProvider', () => {
       childDeleteKeys: ['tournaments', 'pairs', 'matches', 'groups', 'courts', 'scoreHistory', 'announcements'],
       replacePublicSnapshots: true,
     }));
+  });
+
+  it('keeps a signed-in user without a role document read-only', () => {
+    renderWithAuth(authValue({ appUser: null }));
+    expect(syncMocks.useFirebaseSync).toHaveBeenCalledWith(expect.objectContaining({ readOnly: true, childWriteKeys: [] }));
   });
 
   it('opens authenticated viewers in read-only mode', () => {

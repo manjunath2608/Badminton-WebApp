@@ -51,7 +51,7 @@ export function PairRegistrationPage() {
   const requestsRecord = useRegistrationRequestStore((s) => s.requests);
   const waitingSolos = useMemo(() => unpairedSolosIn(requestsRecord, new Set([tid || ''])), [requestsRecord, tid]);
   const addToast = useToastStore((s) => s.addToast);
-  const { canManageTeams, canManageGroups, canManageKnockout, canEditSettings } = usePermissions();
+  const { canManageTeams, canManageGroups, canManageKnockout, canEditSettings, canManagePayments } = usePermissions();
   const [showForm, setShowForm] = useState(false);
   const [unpaidOnly, setUnpaidOnly] = useState(false);
   const [teamName, setTeamName] = useState('');
@@ -90,7 +90,7 @@ export function PairRegistrationPage() {
 
   const checkedInCount = pairs.filter((pair) => pair.checkedIn).length;
   const unpaidCount = countUnpaid(pairs);
-  const visiblePairs = unpaidOnly ? pairs.filter((pair) => pairPaymentState(pair) === 'unpaid') : pairs;
+  const visiblePairs = canManagePayments && unpaidOnly ? pairs.filter((pair) => pairPaymentState(pair) === 'unpaid') : pairs;
   const needsCategorySetup = tournament.eventMode === 'tourny_style' && !tournament.childTournamentIds?.length;
   const minimumTeams = getMinimumTeamsForFormat(tournament.format);
   const canProceed = tournament.format === 'single_elimination' ? canManageKnockout : canManageGroups;
@@ -271,7 +271,7 @@ export function PairRegistrationPage() {
         />
       ) : (
         <>
-          <PaymentsSummary tournamentIds={[tid]} canManageTeams={canManageTeams} />
+          <PaymentsSummary tournamentIds={[tid]} />
           <RegistrationRequestsPanel
             tournamentId={tid}
             pairs={pairs}
@@ -331,9 +331,11 @@ export function PairRegistrationPage() {
                   <CardHeader title="Registered Pairs" subtitle="Seeding order determines group placement" />
                   {canManageTeams && (
                     <div className="flex gap-2">
-                      <Button variant={unpaidOnly ? 'primary' : 'ghost'} size="sm" aria-pressed={unpaidOnly} onClick={() => setUnpaidOnly((value) => !value)}>
-                        Unpaid only ({unpaidCount})
-                      </Button>
+                      {canManagePayments && (
+                        <Button variant={unpaidOnly ? 'primary' : 'ghost'} size="sm" aria-pressed={unpaidOnly} onClick={() => setUnpaidOnly((value) => !value)}>
+                          Unpaid only ({unpaidCount})
+                        </Button>
+                      )}
                       <Button variant="ghost" size="sm" onClick={handleAutoSeed}><ArrowUpDown size={14} /> Auto Seed</Button>
                       <Button variant="ghost" size="sm" onClick={handleShuffle}>Shuffle</Button>
                     </div>
@@ -415,9 +417,7 @@ export function PairRegistrationPage() {
                             </button>
                           </>
                         )}
-                        <div className="w-full sm:basis-full">
-                          <PairPaymentControl pair={pair} canEdit={canManageTeams} />
-                        </div>
+                        <PairPaymentControl pair={pair} />
                         {canManageTeams && (
                           <div className="w-full sm:basis-full">
                             <TeamContacts pair={pair} eventName={tournament.name} />

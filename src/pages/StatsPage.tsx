@@ -207,9 +207,9 @@ export function StatsPage() {
       <Card padding={false}>
         <div className="p-5 pb-3">
           <CardHeader title="All Teams" action={
-            <div className="flex gap-1">
+            <div className="flex w-full gap-1 rounded-lg bg-slate-100 p-1 sm:w-auto" role="group" aria-label="Sort teams by">
               {(['winRate','won','ptsFor'] as const).map(k => (
-                <button key={k} onClick={() => setSortBy(k)} className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${sortBy===k?'bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-400':'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'}`}>
+                <button key={k} type="button" aria-pressed={sortBy===k} onClick={() => setSortBy(k)} className={`min-h-10 flex-1 rounded-md px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 sm:flex-none ${sortBy===k?'bg-white text-primary-800 shadow-sm dark:bg-primary-900/40 dark:text-primary-300':'text-slate-600 hover:bg-white/60 dark:text-slate-400 dark:hover:bg-slate-700'}`}>
                   {k==='winRate'?'Win Rate':k==='won'?'Wins':'Points'}
                 </button>
               ))}
@@ -219,7 +219,7 @@ export function StatsPage() {
         <ScrollableTable>
           <table className="w-full text-sm">
             <thead><tr className="border-y border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50">
-              <th className="text-left py-3 px-5 font-medium text-slate-500 dark:text-slate-400">#</th>
+              <th className="px-3 py-3 text-left font-medium text-slate-500 sm:px-5 dark:text-slate-400">#</th>
               <th className="text-left py-3 px-3 font-medium text-slate-500 dark:text-slate-400">Team</th>
               <th className="text-center py-3 px-2 font-medium text-slate-500 dark:text-slate-400">P</th>
               <th className="text-center py-3 px-2 font-medium text-slate-500 dark:text-slate-400">W</th>
@@ -231,8 +231,8 @@ export function StatsPage() {
             </tr></thead>
             <tbody>{stats.map((s, i) => (
               <tr key={s.pairId} className="border-b border-slate-50 dark:border-slate-700/50 hover:bg-slate-50/50 dark:hover:bg-slate-700/30">
-                <td className="py-3 px-5 text-slate-500 dark:text-slate-400">{i+1}</td>
-                <td className="py-3 px-3 font-medium text-slate-900 dark:text-slate-100">{s.teamName}</td>
+                <td className="px-3 py-3 text-slate-500 sm:px-5 dark:text-slate-400">{i+1}</td>
+                <td className="min-w-[8rem] px-2 py-3 font-medium text-slate-900 sm:px-3 dark:text-slate-100"><span title={s.teamName} className="line-clamp-2 break-words">{s.teamName}</span></td>
                 <td className="py-3 px-2 text-center text-slate-700 dark:text-slate-300">{s.played}</td>
                 <td className="py-3 px-2 text-center font-medium text-green-600 dark:text-green-400">{s.won}</td>
                 <td className="py-3 px-2 text-center text-red-500 dark:text-red-400">{s.lost}</td>

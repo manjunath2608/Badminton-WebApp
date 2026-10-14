@@ -79,8 +79,15 @@ describe('buildContactsCsv', () => {
     }),
   ], (id) => (id === 'cat-1' ? "Men's Doubles - Intermediate" : id));
 
-  it('starts with a UTF-8 BOM, uses ; and CRLF, and has the requested columns', () => {
+  it('has no payment column for editors (the default): no header, no values', () => {
     const csv = buildContactsCsv(rows);
+    expect(csv).not.toContain('Payment status');
+    expect(csv).not.toMatch(/Paid|Reported paid|Unpaid/);
+    expect(csv.slice(1).split('\r\n')[0]).toBe('Category;Team;Player 1 name;Player 1 WhatsApp;Player 1 email;Player 2 name;Player 2 WhatsApp;Player 2 email');
+  });
+
+  it('starts with a UTF-8 BOM, uses ; and CRLF, and has the requested columns (admin / owner)', () => {
+    const csv = buildContactsCsv(rows, { includePayment: true });
     expect(csv.charCodeAt(0)).toBe(0xfeff);
     const lines = csv.slice(1).split('\r\n');
     expect(lines[0]).toBe('Category;Team;Player 1 name;Player 1 WhatsApp;Player 1 email;Player 2 name;Player 2 WhatsApp;Player 2 email;Payment status');
@@ -114,7 +121,7 @@ describe('payment column in the CSV', () => {
       ...buildSoloContactRows([solo('Eve', { paymentStatus: 'paid', paymentConfirmed: true }), solo('Finn', { paymentStatus: 'unpaid' })], () => 'Open'),
     ];
     expect(rows.map((row) => row.payment)).toEqual(['Paid', 'Reported paid', 'Unpaid', 'Paid', 'Unpaid']);
-    const csv = buildContactsCsv(rows);
+    const csv = buildContactsCsv(rows, { includePayment: true });
     expect(csv).toContain('Payment status');
     expect(csv).toContain('(looking for a partner);Eve;');
     expect(csv.trim().split('\r\n')).toHaveLength(6);

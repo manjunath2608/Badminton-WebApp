@@ -29,7 +29,7 @@ const allMoreItems: { key: string; label: string; icon: LucideIcon; path: string
 const MORE_ROW_BASE = 'flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100';
 const MORE_ICON_BOX = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400';
 
-const BOTTOM_ITEM_BASE = 'flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-1 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-400';
+const BOTTOM_ITEM_BASE = 'flex h-full min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0.5 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-400';
 const BOTTOM_ICON_BASE = 'flex h-8 w-11 items-center justify-center rounded-lg transition-all';
 
 export function BottomNav() {
@@ -109,7 +109,7 @@ export function BottomNav() {
 
             {links && (
               <div className="mt-1 border-t border-slate-100 pt-1 dark:border-slate-800" role="group" aria-label="Share and spectator view">
-                <p className="px-3 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">Share &amp; spectator view</p>
+                <p className="px-3 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">Share &amp; spectator view</p>
                 <a
                   href={links.follow}
                   target="_blank"
@@ -154,7 +154,7 @@ export function BottomNav() {
 
       {/* Bottom navigation bar */}
       <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-slate-200/80 bg-white/95 shadow-[0_-10px_28px_rgba(15,23,42,0.08)] backdrop-blur-xl safe-area-pb dark:border-slate-800 dark:bg-slate-950/95 lg:hidden">
-        <div className="flex h-16 items-center justify-around px-1">
+        <div className="flex h-16 items-stretch justify-around px-1">
           {navItems.map(item => {
             const isActive = currentPath === item.path;
             const lockReason = item.key === 'knockout' && !knockoutGate.allowed ? knockoutGate.reason : undefined;
@@ -167,7 +167,7 @@ export function BottomNav() {
                 onClick={() => navigate(`${basePath}${item.path}`)}
                 className={`${BOTTOM_ITEM_BASE} ${
                   lockReason
-                    ? 'cursor-not-allowed text-slate-300 dark:text-slate-700'
+                    ? 'cursor-not-allowed text-slate-400/80 dark:text-slate-600'
                     : isActive
                     ? 'text-primary-700 dark:text-primary-300'
                     : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
@@ -182,7 +182,7 @@ export function BottomNav() {
                 }`}>
                   <item.icon size={20} strokeWidth={isActive ? 2.5 : 2} />
                 </span>
-                <span className={`max-w-full truncate text-[11px] leading-tight ${isActive ? 'font-bold' : 'font-semibold'}`}>{item.label}</span>
+                <span className={`max-w-full truncate text-[11px] font-semibold leading-tight max-[359px]:text-[10px] ${isActive ? 'text-current' : ''}`}>{item.label}</span>
               </button>
             );
           })}
@@ -205,7 +205,7 @@ export function BottomNav() {
             }`}>
               <MoreHorizontal size={20} />
             </span>
-            <span className="max-w-full truncate text-[10px] font-semibold leading-tight">More</span>
+            <span className="max-w-full truncate text-[11px] font-semibold leading-tight max-[359px]:text-[10px]">More</span>
           </button>
         </div>
       </nav>

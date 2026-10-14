@@ -168,7 +168,7 @@ export function Layout() {
     <div className="min-h-screen relative">
       <AppBackground />
       {/* Mobile top bar */}
-      <div className="fixed left-0 right-0 top-0 z-40 flex items-end gap-1 border-b border-slate-200 bg-white/90 px-3 pb-2 shadow-[0_1px_0_rgb(15_23_42/0.04),0_8px_20px_-12px_rgb(15_23_42/0.18)] backdrop-blur-xl safe-top-bar dark:border-slate-800/70 dark:bg-slate-950/76 lg:hidden">
+      <div className="fixed left-0 right-0 top-0 z-40 flex items-center gap-1 border-b border-slate-200 bg-white/95 px-2 shadow-[0_1px_0_rgb(15_23_42/0.04),0_8px_20px_-12px_rgb(15_23_42/0.18)] backdrop-blur-xl safe-top-bar dark:border-slate-800/70 dark:bg-slate-950/76 lg:hidden">
         <button
           type="button"
           onClick={() => navigate('/')}
@@ -194,7 +194,7 @@ export function Layout() {
             <UserCircle size={18} />
           )}
         </button>
-        <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-semibold leading-none ${statusColors[displayStatus || tournament.status] || ''}`}>
+        <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold leading-none max-[359px]:hidden ${statusColors[displayStatus || tournament.status] || ''}`}>
           {formatTournamentStatus(displayStatus || tournament.status)}
         </span>
       </div>

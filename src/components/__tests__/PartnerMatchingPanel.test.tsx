@@ -23,12 +23,12 @@ vi.mock('firebase/database', () => ({
   ref: mocks.ref, set: mocks.set, update: mocks.update, onValue: mocks.onValue,
 }));
 
-function authValue(): AuthContextValue {
+function authValue(role: 'admin' | 'editor' = 'admin'): AuthContextValue {
   return {
-    user: { uid: 'editor-user', email: 'editor@example.com', displayName: 'Editor' } as AuthContextValue['user'],
+    user: { uid: `${role}-user`, email: `${role}@example.com`, displayName: role } as AuthContextValue['user'],
     appUser: {
-      uid: 'editor-user', email: 'editor@example.com', displayName: 'Editor', photoURL: null, phoneNumber: null,
-      role: 'editor', isOwner: false, createdAt: '2026-05-01T10:00:00.000Z', lastLoginAt: '2026-05-01T10:00:00.000Z',
+      uid: `${role}-user`, email: `${role}@example.com`, displayName: role, photoURL: null, phoneNumber: null,
+      role, isOwner: false, createdAt: '2026-05-01T10:00:00.000Z', lastLoginAt: '2026-05-01T10:00:00.000Z',
     },
     loading: false, signInWithGoogle: async () => {}, signInWithEmail: async () => {}, signUpWithEmail: async () => {},
     signOut: async () => {}, isConfigured: true, error: null, clearError: () => {},
@@ -55,9 +55,9 @@ function solo(name: string, phone: string, overrides: Partial<SoloRegistrationRe
 
 const categories = [{ id: 'cat-a', label: 'Open A' }, { id: 'cat-b', label: 'Open B' }];
 
-function renderPanel() {
+function renderPanel(role: 'admin' | 'editor' = 'admin') {
   return render(
-    <AuthContext.Provider value={authValue()}>
+    <AuthContext.Provider value={authValue(role)}>
       <RegistrationRequestsPanel tournamentId="cat-a" categories={categories} canManageTeams publicRegistrationTournamentId="root" />
     </AuthContext.Provider>
   );
@@ -115,7 +115,7 @@ describe('Players looking for a partner (organizer panel)', () => {
     expect(within(anna).getByRole('link', { name: 'WhatsApp Anna' }).getAttribute('href')).toContain('wa.me/46701111111');
     expect(within(anna).getByRole('link', { name: 'Email Anna' }).getAttribute('href')).toContain('mailto:anna@example.com');
     expect(within(anna).getByTestId('payment-control').getAttribute('data-payment-state')).toBe('reported_paid');
-    expect(within(anna).getByText('Reported paid by registrant — confirm?')).toBeTruthy();
+    expect(within(anna).getByRole('radio', { name: /Reported paid by registrant/ })).toBeTruthy();
     const bo = screen.getAllByTestId('unpaired-player').find((el) => within(el).queryByRole('heading', { name: 'Bo' }))!;
     expect(within(bo).getByTestId('payment-control').getAttribute('data-payment-state')).toBe('unpaid');
   });
@@ -124,7 +124,7 @@ describe('Players looking for a partner (organizer panel)', () => {
     renderPanel();
     openTab();
     const bo = screen.getAllByTestId('unpaired-player').find((el) => within(el).queryByRole('heading', { name: 'Bo' }))!;
-    fireEvent.click(within(bo).getByRole('button', { name: 'Mark Bo as paid' }));
+    fireEvent.click(within(bo).getByRole('radio', { name: 'Mark Bo as paid' }));
     expect(useRegistrationRequestStore.getState().requests['solo-bo']).toMatchObject({ paymentStatus: 'paid', paymentConfirmed: true });
     await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(
       { path: 'registrationRequests/cat-a/solo-bo' },
@@ -150,7 +150,7 @@ describe('Players looking for a partner (organizer panel)', () => {
     renderPanel();
     openTab();
     const card = screen.getByTestId('partner-interest');
-    fireEvent.click(within(card).getByRole('button', { name: 'Mark Dee as paid' }));
+    fireEvent.click(within(card).getByRole('radio', { name: 'Mark Dee as paid' }));
     await waitFor(() => expect(mocks.update).toHaveBeenCalledWith(
       { path: 'registrationRequests/cat-a/interest-dee' },
       expect.objectContaining({ paymentStatus: 'paid', paymentConfirmed: true }),

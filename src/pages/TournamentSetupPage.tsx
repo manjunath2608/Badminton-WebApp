@@ -418,31 +418,31 @@ export function TournamentSetupPage() {
 
   return (
     <div className="space-y-6 pb-8">
-      <section className="relative overflow-hidden rounded-lg border border-slate-200/80 bg-white/90 p-5 shadow-lg shadow-slate-950/10 backdrop-blur-xl dark:border-slate-700/70 dark:bg-slate-900/88 sm:p-6">
+      <section className="relative overflow-hidden rounded-lg border border-slate-200/80 bg-white/90 p-4 shadow-lg shadow-slate-950/10 backdrop-blur-xl dark:border-slate-700/70 dark:bg-slate-900/88 sm:p-6">
         <div className="absolute inset-x-0 top-0 h-1 bg-primary-500" />
 
         <div className="relative">
           <div className="max-w-4xl">
             <p className={sectionEyebrow}>Advanced Settings</p>
-            <h2 className="mt-2 text-2xl font-black leading-tight tracking-tight text-slate-900 dark:text-slate-100 sm:text-3xl">
+            <h2 className="mt-1.5 line-clamp-2 break-words text-xl font-black leading-tight tracking-tight text-slate-900 dark:text-slate-100 sm:mt-2 sm:text-3xl">
               {name || tournament.name}
             </h2>
-            <p className="mt-2 max-w-3xl text-sm leading-relaxed text-slate-600 dark:text-slate-300 sm:text-base">
+            <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-slate-600 dark:text-slate-300 sm:mt-2 sm:text-base">
               Fine-tune event details, rules, categories, and knockout flow before match day so registration and scoring stay smooth later.
             </p>
           </div>
 
           <div className="mt-4 flex flex-wrap gap-2">
-            <span className="inline-flex min-h-8 items-center rounded-full border border-slate-200 bg-white/86 px-3 py-1 text-xs font-bold text-slate-700 shadow-sm shadow-slate-900/5 dark:border-slate-700 dark:bg-slate-950/35 dark:text-slate-200">
+            <span className="inline-flex min-h-7 items-center rounded-full border border-slate-200 bg-white/86 px-2.5 py-1 text-xs font-bold text-slate-700 shadow-sm shadow-slate-900/5 dark:border-slate-700 dark:bg-slate-950/35 dark:text-slate-200">
               Mode · {eventMode === 'tourny_style' ? 'Tourny Style' : 'Shuttle Smashers'}
             </span>
-            <span className="inline-flex min-h-8 items-center rounded-full border border-slate-200 bg-white/86 px-3 py-1 text-xs font-bold text-slate-700 shadow-sm shadow-slate-900/5 dark:border-slate-700 dark:bg-slate-950/35 dark:text-slate-200">
+            <span className="inline-flex min-h-7 items-center rounded-full border border-slate-200 bg-white/86 px-2.5 py-1 text-xs font-bold text-slate-700 shadow-sm shadow-slate-900/5 dark:border-slate-700 dark:bg-slate-950/35 dark:text-slate-200">
               Format · {currentFormatMeta?.label || 'Pool Play'}
             </span>
-            <span className="inline-flex min-h-8 items-center rounded-full border border-slate-200 bg-white/86 px-3 py-1 text-xs font-bold text-slate-700 shadow-sm shadow-slate-900/5 dark:border-slate-700 dark:bg-slate-950/35 dark:text-slate-200">
+            <span className="inline-flex min-h-7 items-center rounded-full border border-slate-200 bg-white/86 px-2.5 py-1 text-xs font-bold text-slate-700 shadow-sm shadow-slate-900/5 dark:border-slate-700 dark:bg-slate-950/35 dark:text-slate-200">
               {eventMode === 'tourny_style' ? `${activeCategoryCount} active categories` : `${courts} courts`}
             </span>
-            <span className="inline-flex min-h-8 max-w-full items-center rounded-full border border-slate-200 bg-white/86 px-3 py-1 text-xs font-bold text-slate-700 shadow-sm shadow-slate-900/5 dark:border-slate-700 dark:bg-slate-950/35 dark:text-slate-200">
+            <span className="inline-flex min-h-7 max-w-full items-center rounded-full border border-slate-200 bg-white/86 px-2.5 py-1 text-xs font-bold text-slate-700 shadow-sm shadow-slate-900/5 dark:border-slate-700 dark:bg-slate-950/35 dark:text-slate-200">
               <span className="truncate">{venue || 'Venue not set'}</span>
             </span>
           </div>
@@ -533,18 +533,18 @@ export function TournamentSetupPage() {
                     <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"><Calendar size={12} className="inline mr-1" /> Starts</label>
                     <div className="grid gap-2 sm:grid-cols-[minmax(9rem,1fr)_minmax(7.25rem,0.7fr)]">
                       <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)}
-                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition-all focus:border-primary-500 focus:ring-2 focus:ring-primary-200 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100" />
+                        className="w-full min-h-11 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition-all focus:border-primary-500 focus:ring-2 focus:ring-primary-200 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100" />
                       <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)}
-                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition-all focus:border-primary-500 focus:ring-2 focus:ring-primary-200 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100" />
+                        className="w-full min-h-11 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition-all focus:border-primary-500 focus:ring-2 focus:ring-primary-200 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100" />
                     </div>
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5"><Clock size={12} className="inline mr-1" /> Ends</label>
                     <div className="grid gap-2 sm:grid-cols-[minmax(9rem,1fr)_minmax(7.25rem,0.7fr)]">
                       <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)}
-                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition-all focus:border-primary-500 focus:ring-2 focus:ring-primary-200 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100" />
+                        className="w-full min-h-11 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition-all focus:border-primary-500 focus:ring-2 focus:ring-primary-200 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100" />
                       <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)}
-                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition-all focus:border-primary-500 focus:ring-2 focus:ring-primary-200 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100" />
+                        className="w-full min-h-11 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none transition-all focus:border-primary-500 focus:ring-2 focus:ring-primary-200 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100" />
                     </div>
                   </div>
                 </div>

@@ -145,23 +145,31 @@ describe('PairRegistrationPage', () => {
     expect(screen.queryByLabelText(/Remove pair/i)).toBeNull();
   });
 
-  it('gives editors an inline payment control and a summary; viewers see only a read-only badge', () => {
+  it.each(['owner', 'admin'] as const)('gives %s an inline payment control and a summary', (role) => {
     const tournament = makeTournament();
     usePairStore.setState({
       pairs: { p1: makePair({ id: 'p1', tournamentId: tournament.id, teamName: 'Alpha', paymentStatus: 'paid' }) },
     });
-    renderRegistrationPage(tournament, 'editor');
-    expect(screen.getByRole('button', { name: 'Mark Alpha as paid' })).toBeTruthy();
-    expect(screen.getByText('Reported paid by registrant — confirm?')).toBeTruthy();
+    renderRegistrationPage(tournament, role);
+    expect(screen.getByRole('radiogroup', { name: 'Payment for Alpha' })).toBeTruthy();
     expect(screen.getByText('Payments')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm payment for Alpha' }));
+    expect(screen.getAllByRole('button', { name: /Unpaid only/ }).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('radio', { name: 'Confirm payment for Alpha' }));
     expect(usePairStore.getState().pairs.p1.paymentConfirmed).toBe(true);
-    cleanup();
+  });
 
-    renderRegistrationPage(tournament, 'viewer');
-    expect(screen.queryByRole('button', { name: /Mark Alpha as/ })).toBeNull();
+  it.each(['editor', 'scorekeeper', 'viewer'] as const)('shows %s no payment information at all', (role) => {
+    const tournament = makeTournament();
+    usePairStore.setState({
+      pairs: { p1: makePair({ id: 'p1', tournamentId: tournament.id, teamName: 'Alpha', paymentStatus: 'paid' }) },
+    });
+    renderRegistrationPage(tournament, role);
+    expect(screen.getByText('Alpha')).toBeTruthy();
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+    expect(screen.queryByTestId('payment-control')).toBeNull();
     expect(screen.queryByText('Payments')).toBeNull();
-    expect(screen.getByText('Paid')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Unpaid only/ })).toBeNull();
+    expect(screen.queryByText(/SEK|Reported paid|Unpaid/)).toBeNull();
   });
 
   it('lets editors manage teams and proceed to groups', () => {

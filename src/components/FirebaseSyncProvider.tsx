@@ -1,5 +1,6 @@
 import { createContext, useContext, ReactNode, useEffect, useMemo, useState } from 'react';
-import { useFirebaseSync, SyncStatus, type SyncStoreKey } from '../hooks/useFirebaseSync';
+import { deriveSyncAccess } from '../utils/syncAccess';
+import { useFirebaseSync, SyncStatus } from '../hooks/useFirebaseSync';
 import { useAuth } from './AuthContext';
 import { getPublicSpectatorTournamentId } from '../utils/publicRoutes';
 import { useSignedInPublicPartners } from '../hooks/useSignedInPublicPartners';
@@ -18,28 +19,9 @@ export function FirebaseSyncProvider({ children }: { children: ReactNode }) {
   ));
   const isPublicSpectatorRoute = !!publicTournamentId;
   const shouldUsePublicRead = isConfigured && !loading && !user && isPublicSpectatorRoute;
-  const shouldUseAuthenticatedReadOnly = isConfigured && !loading && !!user && (!appUser || appUser.role === 'viewer');
-  const canReplacePublicSnapshots = appUser?.role === 'owner' || appUser?.role === 'admin';
-  const allWriteKeys = useMemo<SyncStoreKey[]>(() => ['tournaments', 'pairs', 'matches', 'groups', 'courts', 'scoreHistory', 'announcements'], []);
-  const editorWriteKeys = useMemo<SyncStoreKey[]>(() => ['tournaments', 'pairs', 'matches', 'groups', 'courts', 'scoreHistory'], []);
-  const scorekeeperWriteKeys = useMemo<SyncStoreKey[]>(() => ['tournaments', 'matches', 'courts', 'scoreHistory'], []);
-  const writableKeys = useMemo<SyncStoreKey[] | undefined>(() => (
-    appUser?.role === 'editor' ? editorWriteKeys
-      : appUser?.role === 'scorekeeper' ? scorekeeperWriteKeys
-        : undefined
-  ), [appUser?.role, editorWriteKeys, scorekeeperWriteKeys]);
-  const childWriteKeys = useMemo<SyncStoreKey[]>(() => {
-    if (appUser?.role === 'owner' || appUser?.role === 'admin') return allWriteKeys;
-    if (appUser?.role === 'editor') return editorWriteKeys;
-    if (appUser?.role === 'scorekeeper') return scorekeeperWriteKeys;
-    return [];
-  }, [appUser?.role, allWriteKeys, editorWriteKeys, scorekeeperWriteKeys]);
-  const childDeleteKeys = useMemo<SyncStoreKey[] | undefined>(() => {
-    if (appUser?.role === 'owner' || appUser?.role === 'admin') return allWriteKeys;
-    if (appUser?.role === 'editor') return ['pairs', 'matches', 'groups', 'courts', 'scoreHistory'];
-    if (appUser?.role === 'scorekeeper') return [];
-    return undefined;
-  }, [appUser?.role, allWriteKeys]);
+  const access = useMemo(() => deriveSyncAccess(appUser?.role), [appUser?.role]);
+  const shouldUseAuthenticatedReadOnly = isConfigured && !loading && !!user && access.readOnly;
+  const { writableKeys, childWriteKeys, childDeleteKeys, canReplacePublicSnapshots } = access;
 
   useEffect(() => {
     if (typeof window === 'undefined') return;

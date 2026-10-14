@@ -5,6 +5,7 @@ import { usePairStore } from '../../stores/pairStore';
 import { useRegistrationRequestStore } from '../../stores/registrationRequestStore';
 import { useTournamentStore } from '../../stores/tournamentStore';
 import type { Pair, Tournament } from '../../types';
+import { authWrapper } from '../../test/authHarness';
 import type { SoloRegistrationRequest } from '../../types/registrationRequest';
 
 const now = '2026-05-01T10:00:00.000Z';
@@ -53,7 +54,7 @@ describe('PaymentsSummary', () => {
   });
 
   it('shows counts and collected vs expected SEK to organizers', () => {
-    render(<PaymentsSummary tournamentIds={['cat-a']} canManageTeams />);
+    render(<PaymentsSummary tournamentIds={['cat-a']} />);
     expect(screen.getByTestId('payments-paid').textContent).toContain('1');
     expect(screen.getByTestId('payments-reported').textContent).toContain('1');
     expect(screen.getByTestId('payments-unpaid').textContent).toContain('2');
@@ -66,15 +67,21 @@ describe('PaymentsSummary', () => {
   it('copies WhatsApp numbers and emails of unpaid people only', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-    render(<PaymentsSummary tournamentIds={['cat-a']} canManageTeams />);
+    render(<PaymentsSummary tournamentIds={['cat-a']} />);
     fireEvent.click(screen.getByRole('button', { name: /Copy WhatsApp numbers of unpaid \(1\)/ }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('+46701234567'));
     fireEvent.click(screen.getByRole('button', { name: /Copy emails of unpaid \(2\)/ }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('t3@example.com, eve@example.com'));
   });
 
-  it('renders nothing for scorekeepers and viewers (canManageTeams false)', () => {
-    const { container } = render(<PaymentsSummary tournamentIds={['cat-a']} canManageTeams={false} />);
+  it.each(['owner', 'admin'] as const)('shows the summary to %s', (role) => {
+    render(<PaymentsSummary tournamentIds={['cat-a']} />, { wrapper: authWrapper(role) });
+    expect(screen.getByTestId('payments-amounts')).toBeTruthy();
+  });
+
+  it.each(['editor', 'scorekeeper', 'viewer', null] as const)('renders nothing for %s: no totals, counts or copy helpers', (role) => {
+    const { container } = render(<PaymentsSummary tournamentIds={['cat-a']} subscribe />, { wrapper: authWrapper(role) });
     expect(container.textContent).toBe('');
+    expect(screen.queryByRole('button')).toBeNull();
   });
 });

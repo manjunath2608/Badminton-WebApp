@@ -2,7 +2,7 @@ import { ReactNode } from 'react';
 
 export function Card({ children, className = '', padding = true }: { children: ReactNode; className?: string; padding?: boolean }) {
   return (
-    <div className={`surface-glass surface-glass-strong rounded-xl ${padding ? 'p-5 sm:p-6' : ''} ${className}`}>
+    <div className={`surface-glass surface-glass-strong rounded-xl ${padding ? 'p-4 sm:p-6' : ''} ${className}`}>
       {children}
     </div>
   );
@@ -15,7 +15,7 @@ export function CardHeader({ title, subtitle, action }: { title: string; subtitl
         <h3 className="text-base font-bold leading-6 tracking-[-0.015em] text-slate-950 dark:text-slate-100">{title}</h3>
         {subtitle && <p className="mt-1 text-sm leading-relaxed text-slate-500 dark:text-slate-400">{subtitle}</p>}
       </div>
-      {action && <div className="flex shrink-0 flex-wrap gap-2">{action}</div>}
+      {action && <div className="flex flex-wrap gap-2 sm:shrink-0">{action}</div>}
     </div>
   );
 }

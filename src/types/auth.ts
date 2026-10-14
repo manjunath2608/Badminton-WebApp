@@ -3,8 +3,8 @@
  *
  * Roles:
  * - owner:   Full access. Can manage users and all tournament operations.
- * - admin:   Tournament admin. Can create/delete tournaments and manage operations, but not users.
- * - editor:  Existing-tournament operator. Can manage teams, groups, courts, knockout, and scores.
+ * - admin:   Tournament admin. Can create/delete tournaments, manage operations and payments, but not users.
+ * - editor:  Existing-tournament operator. Can manage teams, groups, courts, knockout, scores and announcements. No payments.
  * - scorekeeper: Match-day scoring. Can enter scores and trigger automatic score progression only.
  * - viewer:  Read-only. Can view tournaments, scores, stats, and scoreboard.
  */
@@ -51,6 +51,12 @@ export const ROLE_PERMISSIONS: Record<UserRole, {
   canManageKnockout: boolean;
   canManageCourts: boolean;
   canManageUsers: boolean;
+  /** Post / edit / delete announcements (owner, admin, editor). */
+  canPostAnnouncements: boolean;
+  /** See AND change payment information (fees collected, Paid/Unpaid, reminders). Owner and admin only. */
+  canManagePayments: boolean;
+  /** Alias of canManagePayments: viewing and managing payments are the same privilege. */
+  canViewPayments: boolean;
   canViewTournament: boolean;
   canShareTournament: boolean;
 }> = {
@@ -67,6 +73,9 @@ export const ROLE_PERMISSIONS: Record<UserRole, {
     canManageKnockout: true,
     canManageCourts: true,
     canManageUsers: true,
+    canPostAnnouncements: true,
+    canManagePayments: true,
+    canViewPayments: true,
     canViewTournament: true,
     canShareTournament: true,
   },
@@ -83,13 +92,16 @@ export const ROLE_PERMISSIONS: Record<UserRole, {
     canManageKnockout: true,
     canManageCourts: true,
     canManageUsers: false,
+    canPostAnnouncements: true,
+    canManagePayments: true,
+    canViewPayments: true,
     canViewTournament: true,
     canShareTournament: true,
   },
   editor: {
     label: 'Editor',
     emoji: '✏️',
-    description: 'Existing tournaments — teams, groups, courts, knockout, and scores',
+    description: 'Existing tournaments — teams, groups, courts, knockout, scores and announcements (no payments)',
     canCreateTournament: false,
     canDeleteTournament: false,
     canEditSettings: false,
@@ -99,6 +111,9 @@ export const ROLE_PERMISSIONS: Record<UserRole, {
     canManageKnockout: true,
     canManageCourts: true,
     canManageUsers: false,
+    canPostAnnouncements: true,
+    canManagePayments: false,
+    canViewPayments: false,
     canViewTournament: true,
     canShareTournament: true,
   },
@@ -115,6 +130,9 @@ export const ROLE_PERMISSIONS: Record<UserRole, {
     canManageKnockout: false,
     canManageCourts: false,
     canManageUsers: false,
+    canPostAnnouncements: false,
+    canManagePayments: false,
+    canViewPayments: false,
     canViewTournament: true,
     canShareTournament: false,
   },
@@ -131,6 +149,9 @@ export const ROLE_PERMISSIONS: Record<UserRole, {
     canManageKnockout: false,
     canManageCourts: false,
     canManageUsers: false,
+    canPostAnnouncements: false,
+    canManagePayments: false,
+    canViewPayments: false,
     canViewTournament: true,
     canShareTournament: false,
   },
@@ -145,4 +166,13 @@ export function roleStoragePatch(role: UserRole): { role: Exclude<UserRole, 'own
   return role === 'owner'
     ? { role: 'admin', isOwner: true }
     : { role, isOwner: false };
+}
+
+/**
+ * Single source of truth for payment visibility AND marking paid: owner and admin only (the app
+ * normalises Firebase role admin + isOwner to owner). Use this for non-hook code (CSV, notifications);
+ * components use `usePermissions().canManagePayments`, which is derived from the same table.
+ */
+export function canManagePaymentsFor(role: UserRole | null | undefined): boolean {
+  return !!role && ROLE_PERMISSIONS[role]?.canManagePayments === true;
 }
