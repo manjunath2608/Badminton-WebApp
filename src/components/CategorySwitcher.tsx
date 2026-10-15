@@ -61,7 +61,7 @@ export function CategorySwitcher({ variant = 'sidebar' }: CategorySwitcherProps)
 
   if (variant === 'mobile') {
     return (
-      <div className="border-b border-slate-200/70 bg-white/90 px-3 py-2 shadow-sm shadow-slate-950/5 backdrop-blur-xl dark:border-slate-800 dark:bg-slate-950/90">
+      <div className="border-b border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-950">
         <HorizontalScroller label="Categories" innerClassName="flex items-center gap-2 px-0.5 py-0.5" fadeFrom="from-white">
           <button
             type="button"

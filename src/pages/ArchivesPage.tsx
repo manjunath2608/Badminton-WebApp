@@ -6,6 +6,7 @@ import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
+import { ActionRow } from '../components/common/ActionRow';
 import { formatDate, formatMatchScoreLine } from '../utils/formatters';
 import { useMemo, useState } from 'react';
 import { Trophy, Users, BarChart3, ArrowRight, ChevronDown, ChevronUp, Copy } from 'lucide-react';
@@ -108,9 +109,11 @@ export function ArchivesPage() {
               </>
             }
             actions={
-              <Button variant="secondary" onClick={() => navigate('/')}>
-                &larr; Home
-              </Button>
+              <ActionRow align="end">
+                <Button variant="secondary" onClick={() => navigate('/')}>
+                  &larr; Home
+                </Button>
+              </ActionRow>
             }
           />
         </div>

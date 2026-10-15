@@ -11,6 +11,7 @@ import { Input } from '../components/common/Input';
 import { EmptyState } from '../components/common/EmptyState';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
+import { ActionRow } from '../components/common/ActionRow';
 import { Timer, Play, Wrench, RefreshCw, CalendarClock, Activity, AlertTriangle } from 'lucide-react';
 import { useToastStore } from '../stores/toastStore';
 import { formatCourtStatus, formatMatchSchedule, formatMatchScoreLine } from '../utils/formatters';
@@ -127,6 +128,7 @@ export function CourtsPage() {
           </>
         }
         actions={canManageCourts && courts.some(c => c.status !== 'available') ? (
+          <ActionRow align="end">
           <Button
             variant="secondary"
             size="sm"
@@ -149,6 +151,7 @@ export function CourtsPage() {
           >
             <RefreshCw size={16} /> Mark all available
           </Button>
+          </ActionRow>
         ) : undefined}
       />
       {canManageCourts && (

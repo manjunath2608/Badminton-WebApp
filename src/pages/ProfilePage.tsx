@@ -5,6 +5,7 @@ import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
 import { ToastContainer } from '../components/common/Toast';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
+import { ActionRow } from '../components/common/ActionRow';
 import { ROLE_PERMISSIONS, AdminRequest } from '../types/auth';
 import { useNavigate } from 'react-router-dom';
 import { LogOut, Shield, Mail, Clock, User, ChevronLeft, Phone, Save, ShieldCheck, AlertTriangle, Check, Lock, XCircle, Hourglass } from 'lucide-react';
@@ -109,9 +110,11 @@ export function ProfilePage() {
               </>
             }
             actions={
-              <Button variant="danger" onClick={handleSignOut}>
-                <LogOut size={16} /> Sign Out
-              </Button>
+              <ActionRow align="end">
+                <Button variant="danger" onClick={handleSignOut}>
+                  <LogOut size={16} /> Sign Out
+                </Button>
+              </ActionRow>
             }
           />
 

@@ -8,6 +8,7 @@ import { EmptyState } from '../components/common/EmptyState';
 import { Skeleton } from '../components/common/Skeleton';
 import { ToastContainer } from '../components/common/Toast';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
+import { ActionRow } from '../components/common/ActionRow';
 import { AppUser, AdminRequest, UserRole, ROLE_ORDER, ROLE_PERMISSIONS } from '../types/auth';
 import { getAllUsers, subscribeToUsers, updateUserRole } from '../stores/authStore';
 import { subscribeToPendingRequests, approveAdminRequest, denyAdminRequest } from '../stores/adminRequestStore';
@@ -256,9 +257,11 @@ export function UserManagementPage() {
           )
         }
         actions={
-          <Button variant="ghost" size="sm" onClick={loadUsers} disabled={loading}>
-            <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
-          </Button>
+          <ActionRow align="end">
+            <Button variant="secondary" size="sm" onClick={loadUsers} disabled={loading}>
+              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
+            </Button>
+          </ActionRow>
         }
       />
 

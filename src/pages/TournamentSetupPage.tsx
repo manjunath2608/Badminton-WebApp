@@ -165,7 +165,7 @@ export function TournamentSetupPage() {
 
   const showKillGame = numSets === '2' && !allowMatchDraws;
   const showKnockoutKillGame = knockoutNumSets === '2';
-  const surfaceCard = 'border-slate-200/80 bg-white/94 shadow-lg shadow-slate-950/10 backdrop-blur-xl dark:border-slate-700/70 dark:bg-slate-900/88';
+  const surfaceCard = 'border-slate-200 bg-white dark:border-slate-700/70 dark:bg-slate-900/88';
   const insetPanel = 'rounded-lg border border-slate-200/80 bg-slate-50/88 p-4 shadow-sm shadow-slate-900/5 dark:border-slate-700/70 dark:bg-slate-900/40';
   const sectionEyebrow = 'text-[11px] font-semibold uppercase tracking-[0.14em] text-primary-700 dark:text-primary-300';
   const currentFormatMeta = FORMAT_META[format];
@@ -418,7 +418,7 @@ export function TournamentSetupPage() {
 
   return (
     <div className="space-y-6 pb-8">
-      <section className="relative overflow-hidden rounded-lg border border-slate-200/80 bg-white/90 p-4 shadow-lg shadow-slate-950/10 backdrop-blur-xl dark:border-slate-700/70 dark:bg-slate-900/88 sm:p-6">
+      <section className="surface-glass surface-glass-strong relative overflow-hidden rounded-xl p-4 sm:p-6">
         <div className="absolute inset-x-0 top-0 h-1 bg-primary-500" />
 
         <div className="relative">
@@ -433,16 +433,16 @@ export function TournamentSetupPage() {
           </div>
 
           <div className="mt-4 flex flex-wrap gap-2">
-            <span className="inline-flex min-h-7 items-center rounded-full border border-slate-200 bg-white/86 px-2.5 py-1 text-xs font-bold text-slate-700 shadow-sm shadow-slate-900/5 dark:border-slate-700 dark:bg-slate-950/35 dark:text-slate-200">
+            <span className="inline-flex min-h-7 items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700 dark:bg-slate-950/35 dark:text-slate-200">
               Mode · {eventMode === 'tourny_style' ? 'Tourny Style' : 'Shuttle Smashers'}
             </span>
-            <span className="inline-flex min-h-7 items-center rounded-full border border-slate-200 bg-white/86 px-2.5 py-1 text-xs font-bold text-slate-700 shadow-sm shadow-slate-900/5 dark:border-slate-700 dark:bg-slate-950/35 dark:text-slate-200">
+            <span className="inline-flex min-h-7 items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700 dark:bg-slate-950/35 dark:text-slate-200">
               Format · {currentFormatMeta?.label || 'Pool Play'}
             </span>
-            <span className="inline-flex min-h-7 items-center rounded-full border border-slate-200 bg-white/86 px-2.5 py-1 text-xs font-bold text-slate-700 shadow-sm shadow-slate-900/5 dark:border-slate-700 dark:bg-slate-950/35 dark:text-slate-200">
+            <span className="inline-flex min-h-7 items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700 dark:bg-slate-950/35 dark:text-slate-200">
               {eventMode === 'tourny_style' ? `${activeCategoryCount} active categories` : `${courts} courts`}
             </span>
-            <span className="inline-flex min-h-7 max-w-full items-center rounded-full border border-slate-200 bg-white/86 px-2.5 py-1 text-xs font-bold text-slate-700 shadow-sm shadow-slate-900/5 dark:border-slate-700 dark:bg-slate-950/35 dark:text-slate-200">
+            <span className="inline-flex min-h-7 max-w-full items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700 dark:bg-slate-950/35 dark:text-slate-200">
               <span className="truncate">{venue || 'Venue not set'}</span>
             </span>
           </div>
@@ -907,7 +907,7 @@ export function TournamentSetupPage() {
         </>
       )}
 
-      <div className="rounded-lg border border-slate-200/80 bg-white/90 p-4 shadow-lg shadow-slate-950/10 backdrop-blur-xl dark:border-slate-700/70 dark:bg-slate-900/76">
+      <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700/70 dark:bg-slate-900/76">
         <div className="flex items-center gap-4 flex-wrap">
           <Button onClick={handleSave}>Save Settings</Button>
           <Button variant="secondary" onClick={handleSaveAndGoToRegistration}>Go to Registration →</Button>

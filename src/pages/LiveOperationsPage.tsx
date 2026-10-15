@@ -64,7 +64,7 @@ function issueVariant(issue: TournamentHealthIssue) {
 
 function StatTile({ label, value, detail, tone }: { label: string; value: string | number; detail: string; tone: string }) {
   return (
-    <div className="min-w-0 rounded-lg border border-white/70 bg-white/62 p-3 shadow-sm shadow-slate-950/5 backdrop-blur sm:p-4 dark:border-slate-800/70 dark:bg-slate-900/62">
+    <div className="min-w-0 rounded-lg border border-slate-200 bg-white p-3 sm:p-4 dark:border-slate-800/70 dark:bg-slate-900/62">
       <div className={`mb-2 h-1.5 w-10 rounded-full sm:mb-3 sm:w-12 ${tone}`} />
       <div className="text-2xl font-black leading-none text-slate-950 tabular-nums dark:text-slate-100">{value}</div>
       <div className="mt-2 text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500 sm:text-xs dark:text-slate-400">{label}</div>
@@ -75,7 +75,7 @@ function StatTile({ label, value, detail, tone }: { label: string; value: string
 
 function ReadinessRow({ ready, label, detail }: { ready: boolean; label: string; detail: string }) {
   return (
-    <div className="flex items-start gap-3 rounded-lg border border-white/70 bg-white/56 p-3 shadow-sm shadow-slate-950/5 backdrop-blur dark:border-slate-800/70 dark:bg-slate-950/30">
+    <div className="flex items-start gap-3 rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-800/70 dark:bg-slate-950/30">
       <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${ready ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/35 dark:text-emerald-300' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/35 dark:text-amber-300'}`}>
         {ready ? <CheckCircle2 size={15} /> : <AlertTriangle size={15} />}
       </span>
@@ -331,7 +331,7 @@ export function LiveOperationsPage() {
 
       <Card>
         <div className="grid gap-5 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-          <div className="rounded-lg border border-white/70 bg-white/62 p-4 shadow-sm shadow-slate-950/5 backdrop-blur dark:border-slate-800/70 dark:bg-slate-950/30">
+          <div className="rounded-lg border-slate-200 bg-slate-50 sm:border sm:p-4 dark:border-slate-800/70 dark:bg-slate-950/30 max-sm:bg-transparent">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.16em] text-primary-700 dark:text-primary-300">
               <Gauge size={16} /> Command Center
             </div>

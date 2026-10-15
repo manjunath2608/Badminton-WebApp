@@ -78,13 +78,18 @@ html {
 /* Type scale: tighter tracking on headings, tabular numerals for data */
 :where(h1, h2) {
   letter-spacing: -0.022em;
-  text-wrap: balance;
 }
 :where(h3, h4) {
   letter-spacing: -0.012em;
 }
-:where(p) {
-  text-wrap: pretty;
+/*
+ * text-wrap is a shorthand that also sets white-space's wrap mode. Unlayered, it beat Tailwind's
+ * layered `truncate` / `whitespace-nowrap` on every <p>/<h1>/<h2>, so "truncated" paragraphs wrapped
+ * onto several lines. Keep it in the base layer so utilities win.
+ */
+@layer base {
+  :where(h1, h2) { text-wrap: balance; }
+  :where(p) { text-wrap: pretty; }
 }
 :where(table, time, .tabular) {
   font-variant-numeric: tabular-nums;

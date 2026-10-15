@@ -27,7 +27,7 @@ function formatArrival(iso: string): string {
   return date.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
 }
 
-export function NotificationBell() {
+export function NotificationBell({ variant = 'ghost' }: { variant?: 'ghost' | 'outline' }) {
   const { id: tid } = useParams<{ id: string }>();
   const { notifications, enabled, soundEnabled, markRead, markAllRead, toggleEnabled, toggleSound, getUnreadCount } = useNotificationStore();
   const { appUser, isConfigured } = useAuth();
@@ -150,14 +150,21 @@ export function NotificationBell() {
         onClick={() => setOpen(!open)}
         aria-label={totalBadge > 0 ? `Notifications, ${totalBadge} unread` : 'Notifications'}
         aria-expanded={open}
-        className="relative flex h-11 w-11 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+        className={`flex h-11 w-11 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 ${
+          variant === 'outline'
+            ? 'border border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 active:bg-slate-100'
+            : 'text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200'
+        }`}
       >
-        <Bell size={18} />
-        {totalBadge > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 w-4.5 h-4.5 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center min-w-[18px] h-[18px]">
-            {totalBadge > 9 ? '9+' : totalBadge}
-          </span>
-        )}
+        {/* The badge is anchored to the icon (not the 44px tile) so it always sits on the bell's corner. */}
+        <span className="relative inline-flex">
+          <Bell size={variant === 'outline' ? 20 : 18} aria-hidden="true" />
+          {totalBadge > 0 && (
+            <span className="absolute -right-2 -top-2 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white">
+              {totalBadge > 9 ? '9+' : totalBadge}
+            </span>
+          )}
+        </span>
       </button>
 
       {open && (

@@ -153,7 +153,7 @@ export function BottomNav() {
       )}
 
       {/* Bottom navigation bar */}
-      <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-slate-200/80 bg-white/95 shadow-[0_-10px_28px_rgba(15,23,42,0.08)] backdrop-blur-xl safe-area-pb dark:border-slate-800 dark:bg-slate-950/95 lg:hidden">
+      <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-slate-200 bg-white safe-area-pb dark:border-slate-800 dark:bg-slate-950 lg:hidden">
         <div className="flex h-16 items-stretch justify-around px-1">
           {navItems.map(item => {
             const isActive = currentPath === item.path;

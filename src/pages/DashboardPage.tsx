@@ -9,6 +9,7 @@ import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
 import { LinkButton } from '../components/common/LinkButton';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
+import { ActionRow } from '../components/common/ActionRow';
 import { Users, Trophy, Grid3X3, Timer, ArrowRight, Monitor, Printer, Share2, History, Download, Link as LinkIcon, Megaphone, LayoutDashboard, CalendarClock, CheckCircle2, AlertTriangle, Wrench, ClipboardCheck } from 'lucide-react';
 import { useShareLinks } from '../hooks/useShareLinks';
 import { formatMatchSchedule, formatMatchScoreLine, formatTournamentStatus, formatCourtStatus, formatMatchStatus } from '../utils/formatters';
@@ -291,7 +292,7 @@ export function DashboardPage() {
           </>
         }
         actions={
-          <div className="grid w-full grid-cols-2 gap-2 max-[359px]:grid-cols-1 sm:flex sm:w-auto sm:flex-wrap" data-testid="dashboard-share-actions">
+          <ActionRow align="end" data-testid="dashboard-share-actions">
             <LinkButton href={publicLinks?.follow ?? `#/tournament/${tid}/follow`} target="_blank" variant="primary">
               <Monitor size={16} className="shrink-0" aria-hidden="true" /> <span className="min-w-0 text-center leading-tight"><span className="sm:hidden">Spectator view</span><span className="hidden sm:inline">Open spectator view</span></span>
             </LinkButton>
@@ -301,14 +302,14 @@ export function DashboardPage() {
                   <LinkIcon size={16} className="shrink-0" aria-hidden="true" /> <span className="min-w-0 text-center leading-tight"><span className="sm:hidden">Spectator link</span><span className="hidden sm:inline">Copy spectator link</span></span>
                 </Button>
                 <Button variant="secondary" onClick={() => void copyRegistrationLink()}>
-                  <ClipboardCheck size={16} className="shrink-0" aria-hidden="true" /> <span className="min-w-0 text-center leading-tight"><span className="sm:hidden">Registration link</span><span className="hidden sm:inline">Copy registration link</span></span>
+                  <ClipboardCheck size={16} className="shrink-0" aria-hidden="true" /> <span className="min-w-0 text-center leading-tight"><span className="sm:hidden">Sign-up link</span><span className="hidden sm:inline">Copy registration link</span></span>
                 </Button>
                 <Button variant="secondary" onClick={() => void shareSpectatorLink()}>
                   <Share2 size={16} className="shrink-0" aria-hidden="true" /> Share
                 </Button>
               </>
             )}
-          </div>
+          </ActionRow>
         }
       />
 

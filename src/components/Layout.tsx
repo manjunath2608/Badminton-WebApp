@@ -11,6 +11,8 @@ import { ToastContainer } from './common/Toast';
 import { BottomNav } from './BottomNav';
 import { SyncStatusIndicator } from './SyncStatusIndicator';
 import { NotificationBell } from './NotificationBell';
+import { HEADER_ICON_BUTTON, AvatarImage } from './AccountMenu';
+import { IconButton } from './common/IconButton';
 import { useSyncStatus } from './FirebaseSyncProvider';
 import { useAuth } from './AuthContext';
 import { usePermissions } from '../hooks/usePermissions';
@@ -167,40 +169,34 @@ export function Layout() {
   return (
     <div className="min-h-screen relative">
       <AppBackground />
-      {/* Mobile top bar */}
-      <div className="fixed left-0 right-0 top-0 z-40 flex items-center gap-1 border-b border-slate-200 bg-white/95 px-2 shadow-[0_1px_0_rgb(15_23_42/0.04),0_8px_20px_-12px_rgb(15_23_42/0.18)] backdrop-blur-xl safe-top-bar dark:border-slate-800/70 dark:bg-slate-950/76 lg:hidden">
-        <button
-          type="button"
+      {/* Mobile top bar: one solid 56px row (+ safe area): back, title/status, bell, profile */}
+      <div className="fixed left-0 right-0 top-0 z-40 flex items-center gap-2 border-b border-slate-200 bg-white px-2 safe-top-bar dark:border-slate-800 dark:bg-slate-950 lg:hidden">
+        <IconButton
           onClick={() => navigate('/')}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
           aria-label="All tournaments"
+          className="text-slate-500 hover:text-slate-800"
         >
-          <ChevronLeft size={20} />
-        </button>
-        <span className="min-w-0 flex-1 truncate px-1 text-sm font-bold text-slate-900 dark:text-slate-100">{tournament.name}</span>
-        <div className="shrink-0">
-          <NotificationBell />
+          <ChevronLeft size={22} aria-hidden="true" />
+        </IconButton>
+        <div className="min-w-0 flex-1 leading-tight">
+          <p className="truncate text-sm font-bold text-slate-900 dark:text-slate-100">{tournament.name}</p>
+          <span className={`mt-0.5 inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold leading-none ${statusColors[displayStatus || tournament.status] || ''}`}>
+            {formatTournamentStatus(displayStatus || tournament.status)}
+          </span>
         </div>
-        <button
-          type="button"
+        <NotificationBell variant="outline" />
+        <IconButton
           onClick={() => navigate('/profile')}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-primary-50 hover:text-primary-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 dark:text-slate-400 dark:hover:bg-primary-900/25 dark:hover:text-primary-300"
           title="Profile"
           aria-label="Profile"
+          className={HEADER_ICON_BUTTON}
         >
-          {appUser?.photoURL ? (
-            <img src={appUser.photoURL} alt="" className="w-5 h-5 rounded-full object-cover border border-slate-200 dark:border-slate-700" referrerPolicy="no-referrer" />
-          ) : (
-            <UserCircle size={18} />
-          )}
-        </button>
-        <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold leading-none max-[359px]:hidden ${statusColors[displayStatus || tournament.status] || ''}`}>
-          {formatTournamentStatus(displayStatus || tournament.status)}
-        </span>
+          <AvatarImage size={28} />
+        </IconButton>
       </div>
 
       {/* Desktop sidebar */}
-      <aside className="fixed left-0 top-0 z-50 hidden h-full w-72 flex-col border-r border-slate-200 bg-white/95 backdrop-blur-xl dark:border-slate-800/70 dark:bg-slate-950/76 lg:flex">
+      <aside className="fixed left-0 top-0 z-50 hidden h-full w-72 flex-col border-r border-slate-200 bg-white dark:border-slate-800/70 dark:bg-slate-950 lg:flex">
         <div className="shrink-0 border-b border-slate-200/70 p-4 dark:border-slate-800/70">
           <button
             type="button"

@@ -10,6 +10,7 @@ import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
+import { ActionRow } from '../components/common/ActionRow';
 import { ScoringModal } from '../components/ScoringModal';
 import { Trophy, Play, Crown, Eye, GitBranch, RotateCcw } from 'lucide-react';
 import { useToastStore } from '../stores/toastStore';
@@ -502,9 +503,11 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
         icon={Trophy}
         meta={<HeaderChip>{completedCount}/{rrMatches.length} matches complete</HeaderChip>}
         actions={canManageKnockout ? (
-          <Button variant="secondary" size="sm" onClick={requestResetKnockoutRoundRobin}>
-            <RotateCcw size={14} /> Reset Finals
-          </Button>
+          <ActionRow align="end">
+            <Button variant="secondary" size="sm" onClick={requestResetKnockoutRoundRobin}>
+              <RotateCcw size={14} /> Reset Finals
+            </Button>
+          </ActionRow>
         ) : undefined}
       />
 

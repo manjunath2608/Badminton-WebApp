@@ -14,6 +14,7 @@ import { HorizontalScroller } from './common/HorizontalScroller';
 import { EmptyState } from './common/EmptyState';
 import { ConfirmDialog } from './common/ConfirmDialog';
 import { HeaderChip, PageHeader } from './common/PageHeader';
+import { ActionRow } from './common/ActionRow';
 import { Users, Plus, Trash2, Pencil, Check, X, Trophy, Sparkles, ArrowRight, UserX, FolderInput } from 'lucide-react';
 import { useToastStore } from '../stores/toastStore';
 import { Tournament, Pair, SkillLevel } from '../types';
@@ -342,7 +343,7 @@ export function CategoryRegistrationView({ tournament }: Props) {
           </>
         }
         actions={canManageTeams ? (
-          <div className="flex flex-wrap gap-2">
+          <ActionRow align="end">
             {activeChild && pairs.length > 0 && (
               <Button variant="secondary" onClick={() => bulkSetCheckIn(activeChild.id, true)}>
                 <Check size={16} /> Check in all
@@ -351,7 +352,7 @@ export function CategoryRegistrationView({ tournament }: Props) {
             <Button onClick={() => { if (activeChild) setSelectedCategoryIds([activeChild.id]); setShowForm(true); }}>
               <Plus size={16} /> Add Pair
             </Button>
-          </div>
+          </ActionRow>
         ) : undefined}
       />
 

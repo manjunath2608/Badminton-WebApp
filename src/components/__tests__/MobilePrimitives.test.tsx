@@ -141,3 +141,53 @@ describe('ToastContainer', () => {
     expect(useToastStore.getState().toasts).toHaveLength(0);
   });
 });
+
+describe('ActionRow', () => {
+  it('lays buttons out in equal phone columns, spans a trailing odd button and keeps equal columns on tablets (three or more actions)', async () => {
+    const { ActionRow } = await import('../common/ActionRow');
+    render(
+      <ActionRow data-testid="row">
+        <Button>One</Button>
+        <Button>Two</Button>
+        <Button>Three</Button>
+      </ActionRow>,
+    );
+    const cls = screen.getByTestId('row').className;
+    expect(cls).toContain('grid-cols-2');
+    expect(cls).toContain('gap-2');
+    expect(cls).toContain('[&>*:last-child:nth-child(odd)]:col-span-2');
+    expect(cls).toContain('lg:w-[28rem]');
+    expect(cls).toContain('[&>*]:min-w-0');
+  });
+
+  it('can stack full width and align to the end on large screens', async () => {
+    const { ActionRow } = await import('../common/ActionRow');
+    render(<ActionRow columns={1} align="end" data-testid="row"><Button>Only</Button></ActionRow>);
+    const cls = screen.getByTestId('row').className;
+    expect(cls).toContain('grid-cols-1');
+    expect(cls).not.toContain('grid-cols-2');
+    expect(cls).toContain('lg:justify-end');
+    expect(cls).toContain('sm:flex');
+  });
+
+  it('counts through fragments so a pair of buttons keeps natural widths from sm up', async () => {
+    const { ActionRow } = await import('../common/ActionRow');
+    render(<ActionRow data-testid="few"><><Button>A</Button><Button>B</Button></></ActionRow>);
+    expect(screen.getByTestId('few').className).toContain('sm:flex');
+    cleanup();
+    render(<ActionRow data-testid="many"><><Button>A</Button><Button>B</Button><Button>C</Button></></ActionRow>);
+    expect(screen.getByTestId('many').className).not.toContain('sm:flex');
+  });
+});
+
+describe('Modal focus handling', () => {
+  it('keeps focus on an autofocused field instead of stealing it', () => {
+    render(
+      <Modal isOpen onClose={() => {}} title="Edit">
+        <input aria-label="Name" autoFocus />
+        <button type="button">Save</button>
+      </Modal>,
+    );
+    expect(document.activeElement).toBe(screen.getByLabelText('Name'));
+  });
+});

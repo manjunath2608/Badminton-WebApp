@@ -9,13 +9,13 @@ import { Badge } from '../components/common/Badge';
 import { Select } from '../components/common/Select';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { ToastContainer } from '../components/common/Toast';
-import { NotificationBell } from '../components/NotificationBell';
+import { HomeHeader } from '../components/HomeHeader';
 import { TournamentCardSkeleton } from '../components/common/Skeleton';
 import { EmptyState } from '../components/common/EmptyState';
 import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
 import { AppBackground } from '../components/AppBackground';
 import organizerManjunath from '../assets/organizer-manjunath.png';
-import { Plus, Trash2, Search, Archive, LogOut, UserCircle, ShieldCheck, Copy, Code2, Phone, Mail, Layers, Trophy, Calendar, MapPin, Clock, Activity, ArrowRight, Repeat, Target, Zap, Shuffle, Settings, Grid3X3, Medal } from 'lucide-react';
+import { Plus, Trash2, Search, ChevronRight, Copy, Code2, Phone, Mail, Layers, Trophy, Calendar, MapPin, Clock, Activity, Repeat, Target, Zap, Shuffle, Settings, Grid3X3, Medal } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { formatDate, formatDateRange, formatTournamentStatus, formatTournamentType } from '../utils/formatters';
 import { deleteTournamentCascade, duplicateTournamentCascade, reconcileChildTournaments } from '../utils/tournamentActions';
@@ -55,7 +55,7 @@ export function HomePage() {
   const createCourts = useCourtStore((s) => s.createCourts);
   const addToast = useToastStore((s) => s.addToast);
   const { user, appUser, signOut, isConfigured } = useAuth();
-  const { canCreateTournament, canDeleteTournament, canManageUsers, label: currentRoleLabel } = usePermissions();
+  const { canCreateTournament, canDeleteTournament, label: currentRoleLabel } = usePermissions();
   const syncStatus = useSyncStatus();
   const defaultEventDate = useMemo(() => new Date().toISOString().split('T')[0], []);
 
@@ -278,8 +278,6 @@ export function HomePage() {
 
   const featuredType = featured?.tournamentType ? formatTournamentType(featured.tournamentType) : null;
   const listSummary = `${filtered.length} tournament${filtered.length === 1 ? '' : 's'} shown`;
-  const heroActionBase = 'inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-semibold transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 focus:ring-offset-white active:translate-y-px';
-  const headerActionBase = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm shadow-slate-950/5 transition-colors hover:bg-slate-50 hover:text-slate-950 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 focus:ring-offset-white dark:border-slate-700 dark:bg-slate-800/65 dark:text-slate-200 dark:hover:bg-slate-700 dark:hover:text-white dark:focus:ring-offset-slate-900';
   const floatingFormCard = 'surface-glass surface-glass-strong relative overflow-hidden rounded-lg';
   const formPanel = 'surface-glass rounded-lg p-4';
   const sectionEyebrow = 'text-[11px] font-semibold uppercase tracking-[0.14em] text-primary-700 dark:text-primary-300';
@@ -316,135 +314,87 @@ export function HomePage() {
       {/* App-wide themed background (photo + tone-down overlay) */}
       <AppBackground />
 
-      {/* ═══ Top bar: transparent so AppBackground image shows through top-to-bottom ═══ */}
+      {/* ═══ App bar: one solid 56px row (safe-area aware) ═══ */}
       {isConfigured && (appUser || user) && (
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 shadow-lg shadow-slate-950/10 backdrop-blur-xl safe-area-pt dark:border-slate-800/70 dark:bg-slate-950/76">
-        <div className={`${pageShellWidth} mx-auto px-4 sm:px-6 py-3`}>
-          {isConfigured && (appUser || user) && (
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              <div className="flex h-11 items-center justify-center">
-                <NotificationBell />
-              </div>
-              {canManageUsers && (
-                <button
-                  onClick={() => navigate('/archives')}
-                  className={headerActionBase}
-                  title="Tournament history"
-                >
-                  <Archive size={17} />
-                  <span>History</span>
-                </button>
-              )}
-              <button
-                onClick={() => navigate('/profile')}
-                className={`${headerActionBase} min-w-[7.25rem]`}
-                title="Profile"
-              >
-                {appUser?.photoURL ? (
-                  <img src={appUser.photoURL} alt="" className="h-6 w-6 rounded-full object-cover" referrerPolicy="no-referrer" />
-                ) : (
-                  <UserCircle size={19} className="text-slate-500 dark:text-slate-400" />
-                )}
-                <span>Profile</span>
-              </button>
-              {canManageUsers && (
-                <button
-                  onClick={() => navigate('/users')}
-                  className={headerActionBase}
-                  title="Manage Users"
-                >
-                  <ShieldCheck size={17} />
-                  <span>Users</span>
-                </button>
-              )}
-              <button
-                onClick={handleSignOut}
-                className={`${headerActionBase} min-w-[7.25rem] hover:border-red-200 hover:text-red-700 dark:hover:border-red-800/70 dark:hover:text-red-300`}
-                title="Sign out"
-              >
-                <LogOut size={17} />
-                <span>Sign out</span>
-              </button>
-            </div>
-          )}
-        </div>
-      </header>
+        <HomeHeader onSignOut={handleSignOut} maxWidthClass={pageShellWidth} />
       )}
 
       {/* ═══ Main content (single light flow over photo bg) ═══ */}
       <div className={`${pageShellWidth} mx-auto px-4 sm:px-6 py-6 sm:py-10 relative`}>
         {!showCreate && (
-          <section className="surface-glass surface-glass-strong relative mb-6 overflow-hidden rounded-lg p-4 sm:mb-10 sm:p-8">
-            <div className="accent-bar absolute inset-x-0 top-0" />
+          <section className="surface-glass surface-glass-strong relative mb-6 overflow-hidden rounded-xl max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none sm:mb-10 sm:p-8">
+            <div className="accent-bar absolute inset-x-0 top-0 max-sm:hidden" />
 
-            <div className="relative grid gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(300px,0.9fr)] lg:items-end">
+            <div className="relative grid gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(300px,0.9fr)] lg:items-end">
               <div className="lg:pr-4">
-                <div className="flex items-center gap-3 text-[11px] font-semibold uppercase text-primary-700 dark:text-primary-300">
+                <div className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.08em] text-primary-700 dark:text-primary-300">
                   <img
                     src={shuttleSmashersLogo}
                     alt=""
-                    className="h-12 w-12 rounded-full object-cover shadow-md shadow-slate-950/15 ring-1 ring-white/80 sm:h-14 sm:w-14 dark:ring-slate-700/70"
+                    className="h-10 w-10 rounded-full object-cover ring-1 ring-slate-200 sm:h-14 sm:w-14 dark:ring-slate-700/70"
                   />
                   <span>Shuttle Smashers Club</span>
                 </div>
-                <h1 className="font-display mt-3 pb-1 text-3xl font-black leading-[1] text-slate-950 dark:text-white sm:mt-4 sm:text-5xl">
+                <h1 className="font-display mt-3 text-2xl font-black leading-tight text-slate-950 dark:text-white sm:mt-4 sm:text-5xl sm:leading-[1]">
                   Tournament Manager
                 </h1>
-                <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-300 sm:mt-4 sm:text-base">
-                  Run registrations, track match day momentum, and keep every tournament looking organized from first sign-up to final podium.
+                <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-600 line-clamp-2 dark:text-slate-300 sm:mt-4 sm:line-clamp-none sm:text-base">
+                  <span className="sm:hidden">Run registrations, track match day, and keep every event organized.</span>
+                  <span className="hidden sm:inline">Run registrations, track match day momentum, and keep every tournament organized from first sign-up to final podium.</span>
                 </p>
 
-                <div className="mt-5 flex flex-wrap gap-3 sm:mt-6">
-                  {canCreateTournament && (
-                    <button
-                      onClick={() => setShowCreate(true)}
-                      className={`${heroActionBase} w-full max-w-md bg-primary-600 text-white shadow-sm shadow-primary-900/25 hover:bg-primary-700 sm:min-w-[22rem] sm:w-auto`}
-                    >
-                      <Plus size={16} /> Create Tournament
-                    </button>
-                  )}
-                </div>
+                {canCreateTournament && (
+                  <div className="mt-4 sm:mt-6">
+                    <Button size="lg" onClick={() => setShowCreate(true)} className="w-full max-w-md sm:min-w-[22rem] sm:w-auto">
+                      <Plus size={18} aria-hidden="true" /> Create Tournament
+                    </Button>
+                  </div>
+                )}
               </div>
 
               {featured ? (
                 <button
+                  type="button"
                   onClick={() => navigate(`/tournament/${featured.id}`)}
-                  className="w-full text-left group"
+                  aria-label={`${featuredIsLive ? 'Happening now' : 'Up next'}: ${featured.name}`}
+                  className="group block w-full rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
                 >
-                  <div className="surface-glass surface-glass-dark relative overflow-hidden rounded-lg p-4 transition-all sm:p-5 group-hover:-translate-y-0.5 group-hover:shadow-xl">
+                  <div className="surface-glass surface-glass-dark relative overflow-hidden rounded-xl p-4 transition-all sm:p-5 group-hover:-translate-y-0.5 group-hover:shadow-xl group-active:scale-[0.99]">
                     <div className="accent-bar absolute inset-x-0 top-0" />
-                    <div className="relative flex flex-col gap-4">
-                      <div className="flex items-start justify-between gap-4">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className={`text-[10px] font-bold uppercase tracking-[0.24em] ${featuredIsLive ? 'text-emerald-300' : 'text-sky-300'}`}>
-                            {featuredIsLive ? 'Happening now' : 'Up next'}
-                          </span>
-                          <Badge variant={featured.status === 'group_stage' ? 'warning' : featured.status === 'knockout' ? 'purple' : 'info'} size="sm">
-                            {formatTournamentStatus(featured.status)}
-                          </Badge>
+                    <div className="relative flex flex-col gap-3">
+                      <div className="flex items-center gap-2">
+                        <span className={`text-[11px] font-bold uppercase tracking-[0.18em] ${featuredIsLive ? 'text-emerald-300' : 'text-sky-300'}`}>
+                          {featuredIsLive ? 'Happening now' : 'Up next'}
+                        </span>
+                        <Badge variant={featured.status === 'group_stage' ? 'warning' : featured.status === 'knockout' ? 'purple' : 'info'} size="sm">
+                          {formatTournamentStatus(featured.status)}
+                        </Badge>
+                      </div>
+                      <div className="flex items-start gap-3">
+                        <div className="min-w-0 flex-1">
+                          <h3 className="text-lg font-bold leading-snug text-white break-words sm:text-xl">{featured.name}</h3>
+                          <p className="mt-1.5 text-sm leading-relaxed text-slate-300 line-clamp-2">
+                            {featuredIsLive ? 'The current spotlight event. Jump back in and keep the tournament moving.' : 'The next event on deck. Open it to review setup, scheduling, and registrations.'}
+                          </p>
                         </div>
-                        <ArrowRight size={18} className="shrink-0 text-white/50 group-hover:text-white group-hover:translate-x-0.5 transition-all" />
+                        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-white transition-colors group-hover:bg-white/20" aria-hidden="true">
+                          <ChevronRight size={18} />
+                        </span>
                       </div>
-                      <div>
-                        <h3 className="text-xl font-bold text-white break-words">{featured.name}</h3>
-                        <p className="mt-2 text-sm leading-relaxed text-slate-300">
-                          {featuredIsLive ? 'The current spotlight event. Jump back in and keep the tournament moving.' : 'The next event on deck. Open it to review setup, scheduling, and registrations.'}
-                        </p>
-                      </div>
-                      <div className="flex flex-wrap gap-2">
+                      <div className="grid grid-cols-[repeat(auto-fit,minmax(10.5rem,1fr))] gap-2">
                         {featured.venue && (
-                          <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] text-slate-200">
-                            <MapPin size={12} className="shrink-0 text-sky-300" />
-                            <span className="min-w-0 break-words">{featured.venue}</span>
+                          <span className="inline-flex min-h-8 min-w-0 items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1.5 text-xs text-slate-100">
+                            <MapPin size={13} className="shrink-0 text-sky-300" aria-hidden="true" />
+                            <span className="min-w-0 truncate">{featured.venue}</span>
                           </span>
                         )}
-                        <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-[11px] text-slate-200">
-                          <Calendar size={12} className="shrink-0 text-sky-300" />
-                          <span className="min-w-0 break-words">{formatDateRange(featured.startsAt, featured.endsAt, featured.date) || formatDate(featured.date)}</span>
+                        <span className="inline-flex min-h-8 min-w-0 items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-1.5 text-xs text-slate-100">
+                          <Calendar size={13} className="shrink-0 text-sky-300" aria-hidden="true" />
+                          <span className="min-w-0 truncate">{formatDateRange(featured.startsAt, featured.endsAt, featured.date) || formatDate(featured.date)}</span>
                         </span>
                         {featuredType && (
-                          <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-400/14 px-2.5 py-1 text-[11px] text-primary-100">
-                            <span>{featuredType.label}</span>
+                          <span className="inline-flex min-h-8 min-w-0 items-center gap-1.5 rounded-lg bg-primary-400/15 px-2.5 py-1.5 text-xs text-primary-100">
+                            <span className="truncate">{featuredType.label}</span>
                           </span>
                         )}
                       </div>
@@ -452,12 +402,12 @@ export function HomePage() {
                   </div>
                 </button>
               ) : (
-                <div className="surface-glass rounded-lg border-dashed p-5">
+                <div className="surface-glass rounded-xl border-dashed p-4 sm:p-5">
                   <div className="icon-glass-muted flex h-11 w-11 items-center justify-center">
                     <Calendar size={20} />
                   </div>
-                  <h3 className="mt-4 text-lg font-semibold text-slate-900 dark:text-slate-100">No spotlight tournament yet</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
+                  <h3 className="mt-3 text-lg font-semibold text-slate-900 dark:text-slate-100">No spotlight tournament yet</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
                     Once you create or schedule a tournament, it will be highlighted here for quick access on match day.
                   </p>
                 </div>

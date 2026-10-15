@@ -9,6 +9,7 @@ import { HorizontalScroller } from '../components/common/HorizontalScroller';
 import { Button } from '../components/common/Button';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
+import { ActionRow } from '../components/common/ActionRow';
 import { ScoringModal } from '../components/ScoringModal';
 import { Trophy, Play, Crown, Printer, Eye, Lock, GitBranch, RotateCcw, Medal } from 'lucide-react';
 import { useState, useMemo, useEffect, useCallback } from 'react';
@@ -852,16 +853,16 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
           </>
         )}
         actions={
-          <div className="flex flex-wrap items-center justify-end gap-2" data-print-hide>
+          <ActionRow align="end" data-print-hide>
             {canManageKnockout && (
               <Button variant="secondary" size="sm" onClick={requestResetKnockoutStage}>
                 <RotateCcw size={14} /> Reset Finals
               </Button>
             )}
-            <Button variant="ghost" size="sm" onClick={() => window.print()}>
+            <Button variant="secondary" size="sm" onClick={() => window.print()}>
               <Printer size={16} /> Print
             </Button>
-          </div>
+          </ActionRow>
         }
       />
 
@@ -1142,7 +1143,7 @@ function BracketBoard({
   return (
     <div className="space-y-4" data-testid={`bracket-board-${kind}`}>
       <Card padding={false} className="overflow-hidden">
-        <div className="border-b border-slate-200/70 bg-white/76 p-5 dark:border-slate-700/70 dark:bg-slate-900/40">
+        <div className="border-b border-slate-200 bg-white p-4 sm:p-5 dark:border-slate-700/70 dark:bg-slate-900/40">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3">
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary-100 text-primary-700 dark:bg-primary-900/35 dark:text-primary-300">
@@ -1156,10 +1157,10 @@ function BracketBoard({
                 <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>
               </div>
             </div>
-            <HeaderChip>{status.complete ? 'Placements resolved' : `${doneCount}/${matches.length} matches complete`}</HeaderChip>
+            <div className="flex sm:block"><HeaderChip>{status.complete ? 'Placements resolved' : `${doneCount}/${matches.length} matches complete`}</HeaderChip></div>
           </div>
         </div>
-        <HorizontalScroller label={`${title} bracket, scroll sideways for later rounds`} innerClassName="bg-slate-50/72 p-4 dark:bg-slate-900/30 sm:p-5" fadeFrom="from-slate-50">
+        <HorizontalScroller label={`${title} bracket, scroll sideways for later rounds`} innerClassName="bg-slate-50 p-4 dark:bg-slate-900/30 sm:p-5" fadeFrom="from-slate-50">
           <div className="inline-flex min-w-max gap-8">
             {stages.map((stage, stageIdx) => {
               const stageSlots = bracket.slots
@@ -1177,7 +1178,7 @@ function BracketBoard({
 
               return (
                 <div key={stage} className="w-[250px] snap-start">
-                  <div className="mb-4 rounded-2xl border border-slate-200 bg-white/86 px-3 py-2 text-center text-xs font-black uppercase tracking-[0.18em] text-slate-500 shadow-sm dark:border-slate-700 dark:bg-slate-800/78 dark:text-slate-300">
+                  <div className="mb-4 rounded-lg border border-slate-200 bg-white px-3 py-2 text-center text-xs font-black uppercase tracking-[0.18em] text-slate-500 dark:border-slate-700 dark:bg-slate-800/78 dark:text-slate-300">
                     {formatStageName(stage)}
                   </div>
                   <div className="space-y-3" style={{ paddingTop: topPad > 0 ? `${topPad}px` : undefined }}>

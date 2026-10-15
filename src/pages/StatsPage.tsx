@@ -7,6 +7,7 @@ import { Button } from '../components/common/Button';
 import { EmptyState } from '../components/common/EmptyState';
 import { ScrollableTable } from '../components/common/ScrollableTable';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
+import { ActionRow } from '../components/common/ActionRow';
 import { BarChart3, Trophy, Download, Share2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { formatMatchScoreLine } from '../utils/formatters';
@@ -84,14 +85,14 @@ export function StatsPage() {
         icon={BarChart3}
         meta={<HeaderChip>{done.length} matches completed across {pairs.length} pairs</HeaderChip>}
         actions={
-          <>
-          <Button variant="ghost" size="sm" onClick={handleShareResults}>
-            <Share2 size={16} /> Share
-          </Button>
-          <Button variant="ghost" size="sm" onClick={handleExportCSV}>
-            <Download size={16} /> CSV
-          </Button>
-          </>
+          <ActionRow align="end">
+            <Button variant="secondary" size="sm" onClick={handleShareResults}>
+              <Share2 size={16} /> Share
+            </Button>
+            <Button variant="secondary" size="sm" onClick={handleExportCSV}>
+              <Download size={16} /> CSV
+            </Button>
+          </ActionRow>
         }
       />
 
