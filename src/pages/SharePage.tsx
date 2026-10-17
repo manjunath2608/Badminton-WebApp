@@ -2,26 +2,82 @@ import { useParams } from 'react-router-dom';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { useMatchStore } from '../stores/matchStore';
 import { usePairStore } from '../stores/pairStore';
+import { useGroupStore } from '../stores/groupStore';
+import { useCourtStore } from '../stores/courtStore';
 import { Card } from '../components/common/Card';
+import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
 import { LinkButton } from '../components/common/LinkButton';
+import { Modal } from '../components/common/Modal';
+import { ActionRow } from '../components/common/ActionRow';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
+import { AccordionSection, BP, PageContainer, SectionCard, useIsAtLeast } from '../components/layout/index';
+import { getActiveTournamentMatches } from '../components/today/activeMatches';
 import { generateQRCodeDataURL } from '../utils/qrCode';
 import { buildPublicLinks, copyTextToClipboard, getPublicRootTournamentId, getAppBaseUrl, shareOrCopyLink } from '../utils/shareLinks';
-import { useMemo, useState } from 'react';
-import { formatTournamentStatus, formatDate } from '../utils/formatters';
+import { useMemo, useState, type ReactNode } from 'react';
+import { formatMatchSchedule, formatMatchScoreLine, formatMatchStatus } from '../utils/formatters';
+import { exportResultsCSV, exportScheduleCSV } from '../utils/printExport';
+import { getMatchStageLabel } from '../utils/matchStageLabel';
 import { useToastStore } from '../stores/toastStore';
-import { Share2, ShieldAlert } from 'lucide-react';
+import { CalendarClock, ClipboardCheck, Download, QrCode, Printer, Share2, ShieldAlert, Smartphone } from 'lucide-react';
 import { usePermissions } from '../hooks/usePermissions';
+
+interface ShareLink {
+  key: string;
+  label: string;
+  desc: string;
+  url: string;
+}
+
+function CopyOpenButtons({ link, copied, onCopy, size = 'lg' }: { link: ShareLink; copied: boolean; onCopy: () => void; size?: 'md' | 'lg' }) {
+  return (
+    <ActionRow>
+      <Button size={size} variant={copied ? 'success' : 'secondary'} onClick={onCopy}>
+        {copied ? 'Copied!' : 'Copy link'}
+      </Button>
+      <LinkButton href={link.url} target="_blank" variant="secondary" size={size} aria-label={`Open ${link.label}`}>
+        Open
+      </LinkButton>
+    </ActionRow>
+  );
+}
+
+function LinkCard({ link, icon, qr, copied, onCopy, badge }: {
+  link: ShareLink; icon: ReactNode; qr: string; copied: boolean; onCopy: () => void; badge: ReactNode;
+}) {
+  return (
+    <Card>
+      <div className="flex items-start gap-3 sm:gap-4">
+        <img src={qr} alt={`QR for ${link.label}`} width={80} height={80} className="h-20 w-20 shrink-0 rounded-lg border border-slate-200" />
+        <div className="min-w-0 flex-1">
+          <h3 className="type-section-title flex items-center gap-2">
+            <span className="shrink-0 text-primary-700" aria-hidden="true">{icon}</span>
+            {link.label}
+          </h3>
+          <div className="mt-1">{badge}</div>
+          <p className="type-body mt-1.5 text-slate-600">{link.desc}</p>
+        </div>
+      </div>
+      <div className="mt-4">
+        <CopyOpenButtons link={link} copied={copied} onCopy={onCopy} />
+      </div>
+    </Card>
+  );
+}
 
 export function SharePage() {
   const { id: tid } = useParams<{ id: string }>();
   const tournament = useTournamentStore((s) => (tid ? s.tournaments[tid] : undefined));
   const { getMatchesByTournament } = useMatchStore();
-  const { getPairsByTournament } = usePairStore();
+  const { getPairsByTournament, getPair } = usePairStore();
+  const { getGroupsByTournament } = useGroupStore();
+  const { getCourtsByTournament } = useCourtStore();
   const addToast = useToastStore((s) => s.addToast);
   const { canShareTournament } = usePermissions();
   const [copied, setCopied] = useState<string | null>(null);
+  const [posterOpen, setPosterOpen] = useState(false);
+  const inlinePoster = useIsAtLeast(BP.lg);
 
   const tournaments = useTournamentStore((s) => s.tournaments);
   const baseUrl = getAppBaseUrl();
@@ -30,70 +86,62 @@ export function SharePage() {
   const publicLinks = buildPublicLinks(publicRootId, baseUrl);
   const isCategoryChild = !!tid && publicRootId !== tid;
 
-  const links = useMemo(() => {
-    if (!tid) return [];
-    return [
-      {
-        label: 'Participant Live View',
-        desc: 'Public no-login view with teams, groups, schedule, standings, and scores',
-        url: publicLinks.follow,
-        icon: '📱',
-      },
-      {
-        label: 'Registration & Check-In',
-        desc: 'Public no-login portal for captains to request entry or arrival confirmation',
-        url: publicLinks.join,
-        icon: '✅',
-      },
-      {
-        label: 'Print Bracket',
-        desc: 'Public print-ready bracket, schedule, and standings',
-        url: publicLinks.print,
-        icon: '🖨️',
-      },
-      {
-        label: 'Organizer Dashboard',
-        desc: 'Management controls and operational tools, login required',
-        url: `${baseUrl}#/tournament/${tid}/dashboard`,
-        icon: '🛠️',
-      },
-      {
-        label: 'Statistics',
-        desc: 'Team stats and match history, login required',
-        url: `${baseUrl}#/tournament/${tid}/stats`,
-        icon: '📈',
-      },
-    ];
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tid, baseUrl, publicRootId]);
+  const spectator: ShareLink = useMemo(() => ({
+    key: 'spectator',
+    label: 'Spectator view',
+    desc: 'Public view, no login: teams, groups, schedule, standings and live scores.',
+    url: publicLinks.follow,
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [baseUrl, publicRootId]);
+  const registration: ShareLink = useMemo(() => ({
+    key: 'registration',
+    label: 'Registration & check-in',
+    desc: 'Public portal, no login: captains request entry or confirm they have arrived.',
+    url: publicLinks.join,
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [baseUrl, publicRootId]);
+  const printLink: ShareLink = useMemo(() => ({
+    key: 'print',
+    label: 'Print bracket',
+    desc: 'Public print-ready bracket, schedule and standings.',
+    url: publicLinks.print,
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [baseUrl, publicRootId]);
+  const organizerLinks: ShareLink[] = useMemo(() => (tid ? [
+    { key: 'dashboard', label: 'Organizer dashboard', desc: 'Management controls and operational tools.', url: `${baseUrl}#/tournament/${tid}/dashboard` },
+    { key: 'stats', label: 'Statistics', desc: 'Team stats and match history.', url: `${baseUrl}#/tournament/${tid}/stats` },
+  ] : []), [tid, baseUrl]);
+
+  const spectatorQr = useMemo(() => generateQRCodeDataURL(spectator.url, 3), [spectator.url]);
+  const registrationQr = useMemo(() => generateQRCodeDataURL(registration.url, 3), [registration.url]);
+  const posterQr = useMemo(() => generateQRCodeDataURL(spectator.url, 8), [spectator.url]);
 
   if (!tid || !tournament) return null;
 
   if (!canShareTournament) {
     return (
-      <div className="space-y-6">
+      <PageContainer width="medium">
         <PageHeader
-          eyebrow="Restricted"
-          title="Share Tournament"
+          title="Share"
           description="Only owners, admins, and editors can create organizer share links and QR codes."
-          icon={Share2}
         />
-        <Card className="text-center py-12">
-          <ShieldAlert size={42} className="mx-auto mb-4 text-slate-300 dark:text-slate-600" />
-          <h3 className="text-lg font-semibold text-slate-800 dark:text-slate-200 mb-2">Sharing is unavailable for this role</h3>
-          <p className="text-sm text-slate-500 dark:text-slate-400">You can still view tournament pages your role is allowed to access.</p>
+        <Card className="py-12 text-center">
+          <ShieldAlert size={42} className="mx-auto mb-4 text-slate-400" aria-hidden="true" />
+          <h3 className="type-section-title mb-2">Sharing is unavailable for this role</h3>
+          <p className="type-body text-slate-500">You can still view tournament pages your role is allowed to access.</p>
         </Card>
-      </div>
+      </PageContainer>
     );
   }
 
   const allMatches = getMatchesByTournament(tid);
   const pairs = getPairsByTournament(tid);
+  const courts = getCourtsByTournament(tid);
   const completedMatches = allMatches.filter((m) => m.status === 'completed' || m.status === 'forfeit');
 
-  const handleCopy = async (url: string, label: string) => {
-    if ((await copyTextToClipboard(url)) === 'copied') {
-      setCopied(label);
+  const handleCopy = async (link: ShareLink) => {
+    if ((await copyTextToClipboard(link.url)) === 'copied') {
+      setCopied(link.key);
       addToast({ type: 'success', message: 'Link copied!' });
       setTimeout(() => setCopied(null), 2000);
     } else {
@@ -111,92 +159,150 @@ export function SharePage() {
     else if (result === 'failed') addToast({ type: 'error', message: 'Failed to share' });
   };
 
+  const activeMatches = () => getActiveTournamentMatches(tournament, getGroupsByTournament(tid), allMatches);
+
+  const handleExportCSV = () => {
+    const completed = activeMatches().filter((m) => m.status === 'completed' || m.status === 'forfeit');
+    const rows = completed.map((m) => ({
+      pair1Name: getPair(m.pair1Id)?.teamName || '?',
+      pair2Name: getPair(m.pair2Id)?.teamName || '?',
+      winnerName: m.score.winnerId ? (getPair(m.score.winnerId)?.teamName || '?') : 'Draw',
+      stage: getMatchStageLabel(m, tournament),
+      scoreLine: formatMatchScoreLine(m.score.sets),
+    }));
+    exportResultsCSV(rows, `${tournament.name.replace(/\s+/g, '-')}-results.csv`);
+    addToast({ type: 'success', message: 'Match results exported to CSV' });
+  };
+
+  const handleExportSchedule = () => {
+    const rows = activeMatches()
+      .filter((m) => m.status === 'scheduled' || m.status === 'in_progress')
+      .sort((a, b) => (a.scheduledTime || '').localeCompare(b.scheduledTime || '') || (a.round || 0) - (b.round || 0))
+      .map((m) => ({
+        scheduledTime: formatMatchSchedule(m.scheduledTime),
+        courtName: m.courtId ? courts.find((c) => c.id === m.courtId)?.name || '' : '',
+        pair1Name: getPair(m.pair1Id)?.teamName || '?',
+        pair2Name: getPair(m.pair2Id)?.teamName || '?',
+        stage: getMatchStageLabel(m, tournament),
+        status: formatMatchStatus(m.status),
+      }));
+    exportScheduleCSV(rows, `${tournament.name.replace(/\s+/g, '-')}-schedule.csv`);
+    addToast({ type: 'success', message: 'Match schedule exported to CSV' });
+  };
+
+  const posterBody = (
+    <div className="text-center">
+      <img
+        src={posterQr}
+        alt="Large QR code"
+        className="mx-auto h-56 w-56 rounded-lg border-2 border-slate-200 sm:h-64 sm:w-64"
+      />
+      <p className="type-caption mx-auto mt-3 max-w-xs break-all">{publicLinks.follow}</p>
+      <p className="type-body mt-3 text-slate-600">Print and pin this at the venue so spectators can follow along on their phones.</p>
+    </div>
+  );
+
   return (
-    <div className="space-y-6">
+    <PageContainer width="medium">
       <PageHeader
-        eyebrow="Distribution"
-        title="Share Tournament"
-        description="Create spectator-first links and QR codes, with organizer tools clearly marked."
-        icon={Share2}
+        title="Share"
+        description={isCategoryChild
+          ? `Public links open the whole event (${tournaments[publicRootId]?.name || 'parent event'}) with all categories.`
+          : 'Links and QR codes for spectators and players, plus print and export.'}
         meta={
           <>
             <HeaderChip>{pairs.length} teams</HeaderChip>
             <HeaderChip>{completedMatches.length}/{allMatches.length} matches played</HeaderChip>
           </>
         }
-        actions={<Button className="w-full sm:w-auto" onClick={handleNativeShare}><Share2 size={16} /> Share Tournament</Button>}
+        actions={<Button onClick={handleNativeShare}><Share2 size={16} aria-hidden="true" /> Share</Button>}
       />
 
-      {/* Tournament Info */}
-      <Card>
-        <div className="text-center mb-4">
-          <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100">{tournament.name}</h3>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            {tournament.venue} &middot; {formatDate(tournament.date)} &middot;{' '}
-            {formatTournamentStatus(tournament.status)}
-          </p>
-          <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
-            {pairs.length} teams &middot; {completedMatches.length}/{allMatches.length} matches played
-          </p>
-          {isCategoryChild && (
-            <p className="mt-2 text-xs text-primary-700 dark:text-primary-300">
-              Public links open the whole event ({tournaments[publicRootId]?.name || 'parent event'}) with all categories.
-            </p>
-          )}
-        </div>
-      </Card>
-
-      {/* Shareable Links */}
-      <div className="grid gap-4 sm:grid-cols-2">
-        {links.map((link) => {
-          const qr = generateQRCodeDataURL(link.url, 3);
-          return (
-            <Card key={link.label}>
-              <div className="flex items-start gap-3 sm:gap-4">
-                <img src={qr} alt={`QR for ${link.label}`} className="w-20 h-20 shrink-0 rounded-lg border border-slate-200 dark:border-slate-700" />
-                <div className="flex-1 min-w-0">
-                  <h3 className="font-semibold text-slate-900 dark:text-slate-100">
-                    {link.icon} {link.label}
-                  </h3>
-                  <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{link.desc}</p>
-                  <div className="mt-3 grid grid-cols-2 gap-2">
-                    <Button
-                      size="md"
-                      variant={copied === link.label ? 'success' : 'secondary'}
-                      onClick={() => handleCopy(link.url, link.label)}
-                    >
-                      {copied === link.label ? 'Copied!' : 'Copy Link'}
-                    </Button>
-                    <LinkButton href={link.url} target="_blank" variant="secondary" aria-label={`Open ${link.label}`}>
-                      Open
-                    </LinkButton>
-                  </div>
-                </div>
-              </div>
-            </Card>
-          );
-        })}
+      {/* Public links: anyone can open these, no login */}
+      <div className="grid gap-4 sm:gap-6 md:grid-cols-2">
+        <LinkCard
+          link={spectator}
+          icon={<Smartphone size={18} />}
+          qr={spectatorQr}
+          copied={copied === spectator.key}
+          onCopy={() => void handleCopy(spectator)}
+          badge={<Badge variant="success">Public</Badge>}
+        />
+        <LinkCard
+          link={registration}
+          icon={<ClipboardCheck size={18} />}
+          qr={registrationQr}
+          copied={copied === registration.key}
+          onCopy={() => void handleCopy(registration)}
+          badge={<Badge variant="success">Public</Badge>}
+        />
       </div>
 
-      {/* Full-size QR for printing */}
-      <Card>
-        <div className="text-center">
-          <h3 className="font-semibold text-slate-900 dark:text-slate-100 mb-3">
-            Full-Size QR Code for Printing
-          </h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
-            Print and pin this at the venue so spectators can follow along on their phones
-          </p>
-          <img
-            src={generateQRCodeDataURL(publicLinks.follow, 8)}
-            alt="Large QR code"
-            className="w-56 h-56 mx-auto rounded-lg border-2 border-slate-200 dark:border-slate-700"
-          />
-          <p className="text-xs text-slate-400 dark:text-slate-500 mt-3 max-w-xs mx-auto break-all">
-            {publicLinks.follow}
-          </p>
+      <AccordionSection
+        id="share-more-links"
+        title="More links"
+        summary="Print bracket, organizer dashboard, statistics"
+      >
+        <div className="space-y-4 p-4 pt-0">
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <h4 className="type-eyebrow">Public</h4>
+              <Badge variant="success">No login</Badge>
+            </div>
+            <LinkRow link={printLink} copied={copied === printLink.key} onCopy={() => void handleCopy(printLink)} />
+          </div>
+          <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50/60 p-3">
+            <div className="flex items-center gap-2">
+              <h4 className="type-eyebrow text-amber-800">Organizers only</h4>
+              <Badge variant="warning">Login required</Badge>
+            </div>
+            {organizerLinks.map((link) => (
+              <LinkRow key={link.key} link={link} copied={copied === link.key} onCopy={() => void handleCopy(link)} />
+            ))}
+          </div>
         </div>
-      </Card>
+      </AccordionSection>
+
+      <SectionCard id="share-print-export" title="Print & export" description="Paper copies and spreadsheets for the desk.">
+        <ActionRow columns={2}>
+          <LinkButton href={printLink.url} target="_blank" variant="secondary" size="lg">
+            <Printer size={16} aria-hidden="true" /> Print bracket
+          </LinkButton>
+          <Button variant="secondary" size="lg" onClick={handleExportSchedule}>
+            <CalendarClock size={16} aria-hidden="true" /> Export schedule
+          </Button>
+          <Button variant="secondary" size="lg" onClick={handleExportCSV}>
+            <Download size={16} aria-hidden="true" /> Export results CSV
+          </Button>
+          {!inlinePoster && (
+            <Button variant="secondary" size="lg" onClick={() => setPosterOpen(true)}>
+              <QrCode size={16} aria-hidden="true" /> Poster QR
+            </Button>
+          )}
+        </ActionRow>
+      </SectionCard>
+
+      {inlinePoster && (
+        <SectionCard id="share-poster" title="Poster QR" description="Full-size spectator QR code for printing.">
+          {posterBody}
+        </SectionCard>
+      )}
+
+      <Modal isOpen={posterOpen && !inlinePoster} onClose={() => setPosterOpen(false)} title="Poster QR" size="sm">
+        {posterBody}
+      </Modal>
+    </PageContainer>
+  );
+}
+
+function LinkRow({ link, copied, onCopy }: { link: ShareLink; copied: boolean; onCopy: () => void }) {
+  return (
+    <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3">
+      <div>
+        <p className="type-body font-semibold text-slate-900">{link.label}</p>
+        <p className="type-caption">{link.desc}</p>
+      </div>
+      <CopyOpenButtons link={link} copied={copied} onCopy={onCopy} size="md" />
     </div>
   );
 }

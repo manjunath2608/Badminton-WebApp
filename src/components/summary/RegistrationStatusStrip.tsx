@@ -58,12 +58,12 @@ export function RegistrationStatusStrip({ tournamentId, showCopyLink = false }: 
   const action = canEditSettings || showCopy ? (
     <>
       {showCopy && (
-        <IconButton aria-label="Copy registration link" title="Copy registration link" variant="outline" size="sm" onClick={() => { void copyRegistrationLink(); }}>
+        <IconButton aria-label="Copy registration link" title="Copy registration link" variant="outline" size="md" className="sm:h-10 sm:w-10" onClick={() => { void copyRegistrationLink(); }}>
           <Link2 size={16} aria-hidden="true" />
         </IconButton>
       )}
       {canEditSettings && (
-        <Link to={`/tournament/${rootId}/setup?section=registration`} className={buttonClasses('secondary', 'sm')}>
+        <Link to={`/tournament/${rootId}/setup?section=registration`} className={buttonClasses('secondary', 'sm', 'min-h-11 sm:min-h-10')}>
           Edit
         </Link>
       )}

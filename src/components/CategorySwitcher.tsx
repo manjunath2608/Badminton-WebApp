@@ -1,4 +1,4 @@
-import { useNavigate, useParams, useLocation } from 'react-router-dom';
+import { useNavigate, useParams, useLocation, useSearchParams } from 'react-router-dom';
 import { Clock, Layers, LayoutDashboard, UsersRound } from 'lucide-react';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { usePairStore } from '../stores/pairStore';
@@ -18,6 +18,7 @@ export function CategorySwitcher({ variant = 'sidebar' }: CategorySwitcherProps)
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
   const tournaments = useTournamentStore((s) => s.tournaments);
   const getChildTournaments = useTournamentStore((s) => s.getChildTournaments);
   const { getPairsByTournament } = usePairStore();
@@ -51,7 +52,27 @@ export function CategorySwitcher({ variant = 'sidebar' }: CategorySwitcherProps)
   const activeCategories = parent?.tournyStyleCategories?.filter(c => c.isActive) || [];
   const totalPairs = children.reduce((sum, child) => sum + getPairsByTournament(child.id).length, 0);
 
+  // The Teams page shows one category at a time and keeps it in `?cat=` (or a legacy `?category=`), so
+  // here the switcher reads and writes that query instead of the route id, and has no "Overview".
+  const onTeams = pageSuffix === 'registration';
+  const sortedChildren = onTeams
+    ? [...children].sort((a, b) => (a.categoryLabel || '').localeCompare(b.categoryLabel || ''))
+    : children;
+  const linkedCat = searchParams.get('cat') || '';
+  const linkedCategoryId = searchParams.get('category') || '';
+  const teamsSelectedId = onTeams
+    ? (sortedChildren.find((c) => c.id === linkedCat) ?? sortedChildren.find((c) => linkedCategoryId && c.categoryId === linkedCategoryId) ?? sortedChildren[0])?.id
+    : undefined;
+  const isSelected = (childId: string) => (onTeams ? teamsSelectedId === childId : id === childId);
+
   const handleSwitch = (targetId: string) => {
+    if (onTeams && targetId !== parentId) {
+      const next = new URLSearchParams(searchParams);
+      next.set('cat', targetId);
+      next.delete('category');
+      navigate(`/tournament/${parentId}/registration?${next.toString()}`, { replace: true });
+      return;
+    }
     navigate(`/tournament/${targetId}/${pageSuffix}`);
   };
 
@@ -59,7 +80,7 @@ export function CategorySwitcher({ variant = 'sidebar' }: CategorySwitcherProps)
     return (
       <div className="border-b border-slate-200 bg-white px-3 py-2 dark:border-slate-800 dark:bg-slate-950">
         <HorizontalScroller label="Categories" innerClassName="flex items-center gap-2 px-0.5 py-0.5" fadeFrom="from-white">
-          <button
+          {!onTeams && <button
             type="button"
             onClick={() => handleSwitch(parentId)}
             aria-pressed={id === parentId}
@@ -71,11 +92,11 @@ export function CategorySwitcher({ variant = 'sidebar' }: CategorySwitcherProps)
           >
             <LayoutDashboard size={16} aria-hidden="true" />
             Overview
-          </button>
+          </button>}
 
-          {children.map(child => {
+          {sortedChildren.map(child => {
             const pairCount = getPairsByTournament(child.id).length;
-            const isActive = id === child.id;
+            const isActive = isSelected(child.id);
 
             return (
               <button
@@ -121,7 +142,7 @@ export function CategorySwitcher({ variant = 'sidebar' }: CategorySwitcherProps)
       </div>
 
       <div className="max-h-56 space-y-1 overflow-y-auto pr-1">
-        <button
+        {!onTeams && <button
           type="button"
           onClick={() => handleSwitch(parentId)}
           aria-pressed={id === parentId}
@@ -133,12 +154,12 @@ export function CategorySwitcher({ variant = 'sidebar' }: CategorySwitcherProps)
         >
           <LayoutDashboard size={16} className="shrink-0" />
           <span className="min-w-0 flex-1 truncate">Overview</span>
-        </button>
+        </button>}
 
-        {children.map(child => {
+        {sortedChildren.map(child => {
           const cat = activeCategories.find(c => c.id === child.categoryId);
           const pairCount = getPairsByTournament(child.id).length;
-          const isActive = id === child.id;
+          const isActive = isSelected(child.id);
           const tierLabel = cat?.skillTier
             ? cat.skillTier === 'beginner_plus' ? 'Beginner+' : cat.skillTier[0].toUpperCase() + cat.skillTier.slice(1)
             : 'Category';

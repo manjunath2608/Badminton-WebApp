@@ -1,20 +1,31 @@
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { usePairStore } from '../stores/pairStore';
 import { useMatchStore } from '../stores/matchStore';
 import { useGroupStore } from '../stores/groupStore';
-import { Card, CardHeader } from './common/Card';
+import { useRegistrationRequestStore } from '../stores/registrationRequestStore';
+import { Card } from './common/Card';
+import { Badge } from './common/Badge';
 import { Button } from './common/Button';
+import { buttonClasses } from './common/buttonStyles';
+import { ActionRow } from './common/ActionRow';
 import { EmptyState } from './common/EmptyState';
 import { HeaderChip, PageHeader } from './common/PageHeader';
+import { PageContainer, SectionCard, StatTile } from './layout/index';
+import { PaymentsStrip, RegistrationStatusStrip } from './summary';
+import { AnnouncementBanner } from './AnnouncementBanner';
+import { statusBadgeVariant } from './today/shared';
+import { countPendingRequests } from './teams/requestCounts';
 import { Tournament } from '../types';
 import { formatTournamentStatus } from '../utils/formatters';
-import { Users, Grid3X3, Trophy, ArrowRight, LayoutDashboard } from 'lucide-react';
+import { LayoutDashboard, Megaphone, Monitor, Settings, Share2, Users } from 'lucide-react';
 import { WinnerPodium } from './WinnerPodium';
-import { PaymentsSummary } from './PaymentsSummary';
 import { getDisplayableTournamentMatches, getTournamentPlacementSummary } from '../utils/tournamentPlacements';
 import { deriveTournamentStatus } from '../utils/tournamentProgress';
 import { getKnockoutProgress } from '../utils/knockoutProgress';
+import { usePermissions } from '../hooks/usePermissions';
+import { useShareLinks } from '../hooks/useShareLinks';
+import { usePhase } from '../navigation/phase';
 
 interface Props {
   tournament: Tournament; // Parent tournament
@@ -26,8 +37,14 @@ export function ParentDashboardView({ tournament }: Props) {
   const { getPairsByTournament } = usePairStore();
   const { getMatchesByTournament } = useMatchStore();
   const { getGroupsByTournament } = useGroupStore();
+  const { canEditSettings, canManageTeams, canShareTournament, canPostAnnouncements } = usePermissions();
+  const { links: publicLinks } = useShareLinks(tournament.id);
+  // The parent has no groups or matches of its own: its phase is the most advanced of its categories.
+  const phase = usePhase(tournament.id);
 
   const children = getChildTournaments(tournament.id);
+  const childIds = children.map((child) => child.id);
+  const pendingRequests = useRegistrationRequestStore((s) => countPendingRequests(s.requests, new Set(childIds)));
   const categorySummaries = children.map((child) => {
     const childPairs = getPairsByTournament(child.id);
     const childMatches = getMatchesByTournament(child.id);
@@ -61,205 +78,203 @@ export function ParentDashboardView({ tournament }: Props) {
   const totalGroups = categorySummaries.reduce((sum, summary) => sum + summary.groups.length, 0);
   const pct = totalMatches > 0 ? Math.round((completedMatches / totalMatches) * 100) : 0;
 
+  const header = (
+    <PageHeader
+      title={tournament.name}
+      meta={
+        <>
+          {tournament.venue && <HeaderChip>{tournament.venue}</HeaderChip>}
+          <HeaderChip>{children.length} categor{children.length === 1 ? 'y' : 'ies'}</HeaderChip>
+          {children.length > 0 && <HeaderChip>{totalPairs} teams</HeaderChip>}
+        </>
+      }
+      actions={
+        <ActionRow align="end">
+          <a
+            href={publicLinks?.follow ?? `#/tournament/${tournament.id}/follow`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={buttonClasses('primary', 'md')}
+          >
+            <Monitor size={16} aria-hidden="true" /> Spectator view
+          </a>
+          {canShareTournament && (
+            <Link to={`/tournament/${tournament.id}/share`} className={buttonClasses('secondary', 'md')}>
+              <Share2 size={16} aria-hidden="true" /> Share
+            </Link>
+          )}
+        </ActionRow>
+      }
+    />
+  );
+
   if (children.length === 0) {
     return (
-      <div className="space-y-6">
-        <PageHeader
-          eyebrow="Tourny Style"
-          title={tournament.name}
-          description="Create categories in Settings to unlock category-specific registration, groups, and knockout management."
-          icon={LayoutDashboard}
-          meta={tournament.venue ? <HeaderChip>{tournament.venue}</HeaderChip> : undefined}
-        />
+      <PageContainer>
+        {header}
         <EmptyState
           icon={LayoutDashboard}
           title="No categories configured"
           description="Go to Settings and enable categories, then save to create category tournaments."
           action={<Button onClick={() => navigate(`/tournament/${tournament.id}/setup`)}>Go to Settings</Button>}
         />
-      </div>
+      </PageContainer>
     );
   }
 
-  const statusColorMap: Record<string, string> = {
-    setup: 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300',
-    registration: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-400',
-    group_stage: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400',
-    knockout: 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-400',
-    completed: 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400',
-  };
+  const registrationTo = `/tournament/${tournament.id}/registration`;
+  const requestCount = canManageTeams ? pendingRequests : 0;
+  const quickActions = [
+    canManageTeams
+      ? { key: 'teams', label: 'Register Teams', icon: Users, to: registrationTo }
+      : { key: 'teams', label: 'View Teams', icon: Users, to: registrationTo },
+    ...(canPostAnnouncements ? [{ key: 'announce', label: 'Announce', icon: Megaphone, to: `/tournament/${tournament.id}/announcements` }] : []),
+    ...(canEditSettings ? [{ key: 'settings', label: 'Settings', icon: Settings, to: `/tournament/${tournament.id}/setup` }] : []),
+  ];
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow="Tourny Style"
-        title={tournament.name}
-        description="A command center for all category lanes in this multi-category event."
-        icon={LayoutDashboard}
-        meta={
-          <>
-            {tournament.venue && <HeaderChip>{tournament.venue}</HeaderChip>}
-            <HeaderChip>{children.length} categor{children.length === 1 ? 'y' : 'ies'}</HeaderChip>
-            <HeaderChip>{totalPairs} teams</HeaderChip>
-          </>
-        }
-      />
+    <PageContainer>
+      {header}
+      <AnnouncementBanner tournamentId={tournament.id} />
 
-      <PaymentsSummary tournamentIds={children.map((child) => child.id)} subscribe />
+      {phase === 'prep' && (
+        <div className="space-y-4 sm:space-y-6">
+          <RegistrationStatusStrip tournamentId={tournament.id} />
+          <SectionCard id="today-registration" title="Teams">
+            <p className="type-body font-semibold text-slate-900">
+              {totalPairs} team{totalPairs === 1 ? '' : 's'} across {children.length} categor{children.length === 1 ? 'y' : 'ies'}
+              {requestCount > 0 && <> · {requestCount} request{requestCount === 1 ? '' : 's'} need{requestCount === 1 ? 's' : ''} review</>}
+            </p>
+            <div className="mt-4">
+              {canManageTeams ? (
+                <Link
+                  to={requestCount > 0 ? `${registrationTo}?view=requests` : registrationTo}
+                  className={buttonClasses('primary', 'md', 'w-full sm:w-auto')}
+                >
+                  {requestCount > 0 ? `Review requests (${requestCount})` : 'Add team'}
+                </Link>
+              ) : (
+                <Link to={registrationTo} className={buttonClasses('secondary', 'md', 'w-full sm:w-auto')}>View teams</Link>
+              )}
+            </div>
+          </SectionCard>
+          <PaymentsStrip tournamentIds={childIds} to={`${registrationTo}?view=teams&filter=unpaid`} subscribe />
+        </div>
+      )}
 
       {/* Aggregate progress */}
       {totalMatches > 0 && (
         <Card>
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Overall Progress</span>
-            <span className="text-sm text-slate-500 dark:text-slate-400">{pct}%</span>
+          <div className="mb-2 flex items-center justify-between">
+            <span className="type-body font-medium">Overall Progress</span>
+            <span className="type-caption">{pct}%</span>
           </div>
-          <div className="h-2.5 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
-            <div className="h-full bg-gradient-to-r from-primary-500 to-primary-400 rounded-full transition-all duration-700 ease-out" style={{ width: `${pct}%` }} />
+          <div className="h-2.5 overflow-hidden rounded-full bg-slate-100">
+            <div className="h-full rounded-full bg-gradient-to-r from-primary-500 to-primary-400 transition-all duration-700 motion-reduce:transition-none" style={{ width: `${pct}%` }} />
           </div>
         </Card>
       )}
 
       {/* Aggregate stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card>
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl flex items-center justify-center text-blue-600 bg-blue-100 dark:bg-blue-900/40 dark:text-blue-400"><Users size={20} /></div>
-            <div><div className="text-2xl font-bold text-slate-900 dark:text-slate-100">{totalPairs}</div><div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Total Teams</div></div>
-          </div>
-        </Card>
-        <Card>
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl flex items-center justify-center text-amber-600 bg-amber-100 dark:bg-amber-900/40 dark:text-amber-400"><Grid3X3 size={20} /></div>
-            <div><div className="text-2xl font-bold text-slate-900 dark:text-slate-100">{totalGroups}</div><div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Total Groups</div></div>
-          </div>
-        </Card>
-        <Card>
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl flex items-center justify-center text-purple-600 bg-purple-100 dark:bg-purple-900/40 dark:text-purple-400"><Trophy size={20} /></div>
-            <div><div className="text-2xl font-bold text-slate-900 dark:text-slate-100">{completedMatches}/{totalMatches}</div><div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Matches</div></div>
-          </div>
-        </Card>
-        <Card>
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl flex items-center justify-center text-green-600 bg-green-100 dark:bg-green-900/40 dark:text-green-400"><LayoutDashboard size={20} /></div>
-            <div><div className="text-2xl font-bold text-slate-900 dark:text-slate-100">{children.length}</div><div className="text-xs text-slate-500 dark:text-slate-400 font-medium">Categories</div></div>
-          </div>
-        </Card>
+      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+        <StatTile label="Total Teams" value={totalPairs} to={registrationTo} />
+        <StatTile label="Total Groups" value={totalGroups} />
+        <StatTile label="Matches" value={`${completedMatches}/${totalMatches}`} />
+        <StatTile label="Categories" value={children.length} />
       </div>
 
       {completedCategorySummaries.length > 0 && (
-        <div>
-          <div className="mb-3 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100">Category Winners</h3>
-              <p className="text-sm text-slate-500 dark:text-slate-400">
-                Completed categories are shown with their final podium.
-              </p>
+        <section aria-labelledby="parent-winners-title" className="space-y-3">
+          <div className="flex items-end justify-between gap-3">
+            <div className="min-w-0">
+              <h3 id="parent-winners-title" className="type-section-title">Category Winners</h3>
+              <p className="type-body text-slate-500">Completed categories are shown with their final podium.</p>
             </div>
-            <span className="text-xs font-semibold uppercase tracking-[0.16em] text-amber-700 dark:text-amber-300">
+            <span className="type-eyebrow shrink-0 text-amber-800">
               {completedCategorySummaries.length}/{children.length} complete
             </span>
           </div>
           <div className="grid gap-4 lg:grid-cols-2">
             {completedCategorySummaries.map(({ child, placementSummary }) => (
-              <button key={child.id} type="button" className="w-full text-left" onClick={() => navigate(`/tournament/${child.id}/dashboard`)}>
+              <Link key={child.id} to={`/tournament/${child.id}/dashboard`} className="block w-full rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
                 <WinnerPodium
                   placements={placementSummary.placements}
                   title={child.categoryLabel || child.name}
                   subtitle={child.categoryLabel || child.name}
                   compact
-                  className="cursor-pointer transition-transform hover:-translate-y-0.5"
+                  className="cursor-pointer transition-transform hover:-translate-y-0.5 motion-reduce:transition-none"
                 />
-              </button>
+              </Link>
             ))}
           </div>
-        </div>
+        </section>
       )}
 
-      {/* Category cards */}
-      <div>
-        <h3 className="text-lg font-semibold text-slate-900 dark:text-slate-100 mb-3">Category Overview</h3>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {/* Per-category rows */}
+      <section aria-labelledby="parent-categories-title" className="space-y-3">
+        <h3 id="parent-categories-title" className="type-section-title">Category Overview</h3>
+        <ul className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
           {categorySummaries.map(({ child, pairs, totalMatches: childTotal, completedMatches: childCompleted, groups, progress, placementSummary, displayStatus, knockoutProgress }) => {
             const champion = (placementSummary.mainPlacements ?? placementSummary.placements).find((entry) => entry.place === 1);
             const plateInfo = placementSummary.plate;
 
             return (
-              <div key={child.id} className="cursor-pointer group" onClick={() => navigate(`/tournament/${child.id}/dashboard`)}>
-              <Card className="transition-all hover:-translate-y-0.5 hover:border-primary-200">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-600 dark:bg-primary-900/25 dark:text-primary-300">
-                      <LayoutDashboard size={16} />
-                    </span>
-                    <span className="font-semibold text-sm text-slate-900 dark:text-slate-100 truncate">{child.categoryLabel}</span>
-                  </div>
-                  <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium ${statusColorMap[displayStatus] || ''}`}>
-                    {formatTournamentStatus(displayStatus)}
+              <li key={child.id}>
+                <Link
+                  to={`/tournament/${child.id}/dashboard`}
+                  className="block min-h-[72px] rounded-lg border border-slate-200 bg-white p-3 transition-colors hover:border-primary-200 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                >
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="type-body min-w-0 truncate font-semibold text-slate-900">{child.categoryLabel}</span>
+                    <Badge variant={statusBadgeVariant(displayStatus)}>{formatTournamentStatus(displayStatus)}</Badge>
                   </span>
-                </div>
 
-                <div className="grid grid-cols-3 gap-2 text-center mb-3">
-                  <div>
-                    <div className="text-lg font-bold text-slate-900 dark:text-slate-100">{pairs.length}</div>
-                    <div className="text-[10px] text-slate-400 dark:text-slate-500">Teams</div>
-                  </div>
-                  <div>
-                    <div className="text-lg font-bold text-slate-900 dark:text-slate-100">{groups.length}</div>
-                    <div className="text-[10px] text-slate-400 dark:text-slate-500">Groups</div>
-                  </div>
-                  <div>
-                    <div className="text-lg font-bold text-slate-900 dark:text-slate-100">{childCompleted}/{childTotal}</div>
-                    <div className="text-[10px] text-slate-400 dark:text-slate-500">Matches</div>
-                  </div>
-                </div>
+                  <span className="type-caption mt-1 block">
+                    {pairs.length} team{pairs.length === 1 ? '' : 's'} · {groups.length} group{groups.length === 1 ? '' : 's'} · {childCompleted}/{childTotal} matches
+                  </span>
 
-                {childTotal > 0 && (
-                  <div className="h-1.5 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
-                    <div className="h-full bg-gradient-to-r from-primary-500 to-primary-400 rounded-full transition-all duration-700" style={{ width: `${progress}%` }} />
-                  </div>
-                )}
+                  {childTotal > 0 && (
+                    <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-slate-100">
+                      <span className="block h-full rounded-full bg-gradient-to-r from-primary-500 to-primary-400" style={{ width: `${progress}%` }} />
+                    </span>
+                  )}
 
-                {knockoutProgress.plate && (
-                  <div className="mt-3 flex justify-between gap-2 text-xs text-slate-600 dark:text-slate-300" data-testid="child-knockout-progress">
-                    <span>Main bracket {knockoutProgress.main.done}/{knockoutProgress.main.total}</span>
-                    <span>{knockoutProgress.plate.label} {knockoutProgress.plate.done}/{knockoutProgress.plate.total}</span>
-                  </div>
-                )}
+                  {knockoutProgress.plate && (
+                    <span className="type-caption mt-2 flex justify-between gap-2" data-testid="child-knockout-progress">
+                      <span>Main bracket {knockoutProgress.main.done}/{knockoutProgress.main.total}</span>
+                      <span>{knockoutProgress.plate.label} {knockoutProgress.plate.done}/{knockoutProgress.plate.total}</span>
+                    </span>
+                  )}
 
-                {plateInfo?.winner && (
-                  <div className="mt-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-700 dark:bg-slate-900/30">
-                    <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-600 dark:text-slate-300">{plateInfo.label} winner</div>
-                    <div className="truncate text-sm font-extrabold text-slate-900 dark:text-slate-100">{plateInfo.winner.teamName}</div>
-                  </div>
-                )}
+                  {plateInfo?.winner && (
+                    <span className="mt-2 block rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2">
+                      <span className="type-eyebrow block">{plateInfo.label} winner</span>
+                      <span className="block truncate text-sm font-extrabold text-slate-900">{plateInfo.winner.teamName}</span>
+                    </span>
+                  )}
 
-                {champion && (
-                  <div className="mt-3 rounded-xl border border-amber-200/80 bg-amber-50/70 p-2.5 dark:border-amber-700/60 dark:bg-amber-900/20">
-                    <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-amber-700 dark:text-amber-300">Champion</div>
-                    <div className="truncate text-sm font-extrabold text-amber-950 dark:text-amber-100">{champion.teamName}</div>
-                  </div>
-                )}
-
-                <div className="flex items-center justify-end mt-3 text-xs text-primary-600 dark:text-primary-400 font-medium opacity-0 group-hover:opacity-100 transition-opacity">
-                  Open <ArrowRight size={12} className="ml-1" />
-                </div>
-              </Card>
-              </div>
+                  {champion && (
+                    <span className="mt-2 block rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2">
+                      <span className="type-eyebrow block text-amber-800">Champion</span>
+                      <span className="block truncate text-sm font-extrabold text-amber-950">{champion.teamName}</span>
+                    </span>
+                  )}
+                </Link>
+              </li>
             );
           })}
-        </div>
-      </div>
+        </ul>
+      </section>
 
-      {/* Quick Actions */}
-      <Card>
-        <CardHeader title="Quick Actions" />
-        <div className="flex flex-wrap gap-3">
-          <Button onClick={() => navigate(`/tournament/${tournament.id}/registration`)}><Users size={16} /> Register Teams</Button>
-          <Button variant="secondary" onClick={() => navigate(`/tournament/${tournament.id}/setup`)}>Settings</Button>
-        </div>
-      </Card>
-    </div>
+      <nav aria-label="Quick actions">
+        <ActionRow>
+          {quickActions.map(({ key, label, icon: Icon, to }) => (
+            <Link key={key} to={to} className={buttonClasses(key === 'teams' ? 'primary' : 'secondary', 'lg')}>
+              <Icon size={16} aria-hidden="true" /> {label}
+            </Link>
+          ))}
+        </ActionRow>
+      </nav>
+    </PageContainer>
   );
 }

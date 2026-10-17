@@ -46,7 +46,7 @@ interface Props {
 
 export function CategoryRegistrationView({ tournament }: Props) {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const presetCategoryId = searchParams.get('category') || '';
   const pairsRecord = usePairStore((s) => s.pairs);
   const addPair = usePairStore((s) => s.addPair);
@@ -83,6 +83,16 @@ export function CategoryRegistrationView({ tournament }: Props) {
     setAppliedLink(linkedChildId);
     setActiveTab(linkedChildId);
   }
+  // Picking a category writes `?cat=` so the shell's category switcher (phones/tablets) and this page agree.
+  const selectCategory = (childId: string) => {
+    setActiveTab(childId);
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.set('cat', childId);
+      next.delete('category');
+      return next;
+    }, { replace: true });
+  };
   // Teams | Inbox tab and "Unpaid only" can be preset by ?view= and ?filter=unpaid.
   const { tab, setTab, inboxView, unpaidOnly, setUnpaidOnly, unpaidPreset } = useTeamsRouteState(canManageTeams);
   const phase = usePhase(tournament.id);
@@ -426,7 +436,8 @@ export function CategoryRegistrationView({ tournament }: Props) {
 
           <PaymentsSection tournamentIds={children.map((child) => child.id)} defaultOpen={phase === 'prep' || unpaidPreset} />
 
-          {/* ═══ Category selector ═══ */}
+          {/* ═══ Category selector ═══ Below lg the shell's CategorySwitcher (under the top bar) is the one switcher. */}
+          <div className="hidden lg:block">
           <HorizontalScroller label="Categories" innerClassName="flex gap-2 pb-1 sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" fadeFrom="from-slate-50">
             {children.map(child => {
               const cat = activeCategories.find(c => c.id === child.categoryId);
@@ -438,7 +449,7 @@ export function CategoryRegistrationView({ tournament }: Props) {
                 <button
                   key={child.id}
                   type="button"
-                  onClick={() => setActiveTab(child.id)}
+                  onClick={() => selectCategory(child.id)}
                   aria-pressed={isActive}
                   className={`flex min-h-14 w-[72%] shrink-0 flex-col justify-center gap-1 rounded-lg border px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 sm:w-auto ${
                     isActive
@@ -473,6 +484,7 @@ export function CategoryRegistrationView({ tournament }: Props) {
               );
             })}
           </HorizontalScroller>
+          </div>
 
           {/* ═══ Pairs for the active category ═══ */}
           {activeChild && (pairs.length === 0 ? (

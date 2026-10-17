@@ -5,6 +5,7 @@ import { Button } from '../components/common/Button';
 import { IconButton } from '../components/common/IconButton';
 import { HorizontalScroller } from '../components/common/HorizontalScroller';
 import { Card } from '../components/common/Card';
+import { PageContainer } from '../components/layout/index';
 import { Badge } from '../components/common/Badge';
 import { Select } from '../components/common/Select';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
@@ -283,7 +284,8 @@ export function HomePage() {
   const sectionEyebrow = 'text-[11px] font-semibold uppercase tracking-[0.14em] text-primary-700 dark:text-primary-300';
   const createInputClass = 'w-full min-w-0 rounded-lg border border-slate-200 bg-white px-4 py-3.5 text-[15px] text-slate-950 shadow-sm shadow-slate-900/5 outline-none transition-all hover:border-slate-300 focus:border-primary-500 focus:ring-[3px] focus:ring-primary-500/20 dark:border-slate-700/70 dark:bg-slate-900/72 dark:text-slate-100 dark:hover:border-primary-700 dark:focus:ring-primary-900/40';
   const compactInfoPanel = 'surface-glass rounded-lg p-4';
-  const pageShellWidth = showCreate ? 'max-w-6xl xl:max-w-[88rem]' : 'max-w-5xl';
+  // Same column as every other full-width page (Layout's max-w-7xl); HomeHeader lines up with it.
+  const pageShellWidth = 'max-w-7xl';
   const selectedModeMeta = eventModes.find((option) => option.value === eventMode) ?? eventModes[0];
   const currentFormatMeta = FORMAT_META[format];
   const formatUsesGroups = doesFormatUseGroups(format);
@@ -320,9 +322,24 @@ export function HomePage() {
       )}
 
       {/* ═══ Main content (single light flow over photo bg) ═══ */}
-      <div className={`${pageShellWidth} mx-auto px-4 sm:px-6 py-6 sm:py-10 relative`}>
+      <PageContainer gutter width="full" className="relative">
+        {/* Phones: a compact header row (title + New tournament) and the list straight below; the hero is for sm and up. */}
         {!showCreate && (
-          <section className="surface-glass surface-glass-strong relative mb-6 overflow-hidden rounded-xl max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none sm:mb-10 sm:p-8">
+          <div className="flex items-center justify-between gap-3 sm:hidden">
+            <div className="min-w-0">
+              <h1 className="type-page-title">Tournaments</h1>
+              <p className="type-caption">{listSummary}</p>
+            </div>
+            {canCreateTournament && (
+              <Button onClick={() => setShowCreate(true)} className="shrink-0">
+                <Plus size={16} aria-hidden="true" /> New tournament
+              </Button>
+            )}
+          </div>
+        )}
+
+        {!showCreate && (
+          <section className="surface-glass surface-glass-strong relative hidden overflow-hidden rounded-xl sm:mb-10 sm:block sm:p-8">
             <div className="accent-bar absolute inset-x-0 top-0 max-sm:hidden" />
 
             <div className="relative grid gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(300px,0.9fr)] lg:items-end">
@@ -425,7 +442,7 @@ export function HomePage() {
               <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between xl:mb-8">
                 <div className="max-w-3xl">
                   <p className={sectionEyebrow}>Create Tournament</p>
-                  <h2 className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">Create an event</h2>
+                  <h3 className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">Create an event</h3>
                   <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
                     {eventMode === 'tourny_style'
                       ? 'Set the event basics and category lanes now, then tune each category after creation.'
@@ -863,13 +880,14 @@ export function HomePage() {
         )}
 
         {list.length > 0 && (
-          <section className="surface-glass surface-glass-strong rounded-lg p-4 sm:p-6">
-            <div className="flex flex-col gap-4 mb-5">
+          <section className="surface-glass surface-glass-strong rounded-lg p-4 max-sm:border-0 max-sm:bg-transparent max-sm:p-0 max-sm:shadow-none sm:p-6">
+            <div className="mb-4 flex flex-col gap-0 sm:mb-5 sm:gap-4">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
                 <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-slate-400 dark:text-slate-500">Tournament Library</p>
-                  <h2 className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">Your Tournaments</h2>
-                  <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{listSummary}</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-slate-400 dark:text-slate-500 max-sm:hidden">Tournament Library</p>
+                  {/* On phones the page header above already says "Tournaments"; keep the h2 for assistive tech. */}
+                  <h2 className="sr-only text-2xl font-bold text-slate-900 dark:text-slate-100 sm:not-sr-only sm:mt-2">Your Tournaments</h2>
+                  <p className="mt-1 text-sm text-slate-500 dark:text-slate-400 max-sm:hidden">{listSummary}</p>
                 </div>
               </div>
               <div className="surface-glass rounded-lg p-3">
@@ -890,7 +908,7 @@ export function HomePage() {
                         type="button"
                         aria-pressed={statusFilter === f.key}
                         onClick={() => setStatusFilter(f.key)}
-                        className={`inline-flex min-h-10 shrink-0 items-center rounded-lg px-4 text-sm font-semibold whitespace-nowrap transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+                        className={`inline-flex min-h-11 shrink-0 items-center rounded-lg px-4 text-sm font-semibold whitespace-nowrap sm:min-h-10 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
                           statusFilter === f.key
                             ? 'bg-primary-600 text-white shadow-sm'
                             : 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-700/70 dark:text-slate-300 dark:hover:bg-slate-600/90'
@@ -904,9 +922,11 @@ export function HomePage() {
               </div>
             </div>
 
-            <div className="space-y-3 animate-stagger">
+            <div className="grid gap-3 animate-stagger lg:grid-cols-2">
               {filtered.length === 0 ? (
-                <EmptyState icon={Search} title="No tournaments found" description="Try adjusting your search or filter criteria." />
+                <div className="lg:col-span-2">
+                  <EmptyState icon={Search} title="No tournaments found" description="Try adjusting your search or filter criteria." />
+                </div>
               ) : filtered.map((t) => (
                 <Card key={t.id} className="group surface-interactive" padding={false}>
                   {/* Clickable content and row actions are siblings — nesting buttons
@@ -976,14 +996,14 @@ export function HomePage() {
                       {(canCreateTournament || canDeleteTournament) && (
                         <div className="flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-700/70 pt-3 sm:border-0 sm:pt-0 sm:pl-3 shrink-0">
                           {canCreateTournament && (
-                            <IconButton size="sm" variant="outline" onClick={(e) => handleDuplicate(e, t.id)}
+                            <IconButton size="md" variant="outline" onClick={(e) => handleDuplicate(e, t.id)}
                               className="hover:text-primary-700 sm:border-transparent sm:bg-transparent"
                               title="Duplicate tournament" aria-label={`Duplicate ${t.name}`}>
                               <Copy size={18} aria-hidden="true" />
                             </IconButton>
                           )}
                           {canDeleteTournament && (
-                            <IconButton size="sm" variant="outline" onClick={(e) => { e.stopPropagation(); setDeleteId(t.id); }}
+                            <IconButton size="md" variant="outline" onClick={(e) => { e.stopPropagation(); setDeleteId(t.id); }}
                               className="hover:border-red-200 hover:bg-red-50 hover:text-red-600 sm:border-transparent sm:bg-transparent"
                               title="Delete tournament" aria-label={`Delete ${t.name}`}>
                               <Trash2 size={18} aria-hidden="true" />
@@ -1031,11 +1051,11 @@ export function HomePage() {
                   <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Manjunath K</p>
                   <p className="mb-1 text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400">Organizer</p>
                   <div className="flex flex-col">
-                    <a href="tel:+46735162181" className="flex min-h-10 items-center gap-2 text-sm text-slate-600 transition-colors hover:text-primary-600 dark:text-slate-400 dark:hover:text-primary-400">
+                    <a href="tel:+46735162181" className="flex min-h-11 sm:min-h-10 items-center gap-2 text-sm text-slate-600 transition-colors hover:text-primary-600 dark:text-slate-400 dark:hover:text-primary-400">
                       <Phone size={14} className="shrink-0" />
                       <span>+46 73 516 2181</span>
                     </a>
-                    <a href="mailto:manjunath2608@gmail.com" className="flex min-h-10 items-center gap-2 text-sm text-slate-600 transition-colors hover:text-primary-600 dark:text-slate-400 dark:hover:text-primary-400">
+                    <a href="mailto:manjunath2608@gmail.com" className="flex min-h-11 sm:min-h-10 items-center gap-2 text-sm text-slate-600 transition-colors hover:text-primary-600 dark:text-slate-400 dark:hover:text-primary-400">
                       <Mail size={14} className="shrink-0" />
                       <span className="truncate">manjunath2608@gmail.com</span>
                     </a>
@@ -1073,7 +1093,7 @@ export function HomePage() {
             </p>
           </div>
         </div>
-      </div>
+      </PageContainer>
 
       <ConfirmDialog
         isOpen={!!deleteId}

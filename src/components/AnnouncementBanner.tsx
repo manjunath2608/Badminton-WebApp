@@ -6,6 +6,7 @@ interface AnnouncementBannerProps {
   tournamentId: string;
 }
 
+/** Latest announcement as a compact amber strip (read-only; composing lives on the Announcements page). */
 export function AnnouncementBanner({ tournamentId }: AnnouncementBannerProps) {
   const { getLatestAnnouncement } = useAnnouncementStore();
   const latest = getLatestAnnouncement(tournamentId);
@@ -13,22 +14,20 @@ export function AnnouncementBanner({ tournamentId }: AnnouncementBannerProps) {
   if (!latest) return null;
 
   return (
-    <div className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-900/20 p-3 sm:p-4">
+    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3" role="status">
       <div className="flex items-start gap-3">
-        <div className="w-8 h-8 rounded-lg bg-amber-100 dark:bg-amber-900/40 flex items-center justify-center shrink-0">
-          <Megaphone size={16} className="text-amber-600 dark:text-amber-400" />
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-0.5">
-            <span className="text-xs font-medium text-amber-700 dark:text-amber-300 inline-flex items-center gap-1">
-              {latest.isPinned ? (<><Pin size={11} /> Pinned</>) : 'Announcement'}
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-100" aria-hidden="true">
+          <Megaphone size={16} className="text-amber-700" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="type-caption flex flex-wrap items-center gap-x-2 text-amber-800">
+            <span className="inline-flex items-center gap-1 font-semibold">
+              {latest.isPinned ? (<><Pin size={12} aria-hidden="true" /> Pinned</>) : 'Announcement'}
             </span>
-            <span className="text-xs text-amber-500 dark:text-amber-500">
-              {formatDistanceToNow(new Date(latest.createdAt), { addSuffix: true })}
-            </span>
-          </div>
-          <p className="text-sm text-amber-900 dark:text-amber-100 leading-relaxed">{latest.message}</p>
-          <p className="text-xs text-amber-500 dark:text-amber-500 mt-1">— {latest.authorName}</p>
+            <span>{formatDistanceToNow(new Date(latest.createdAt), { addSuffix: true })}</span>
+            <span>from {latest.authorName}</span>
+          </p>
+          <p className="type-body mt-0.5 line-clamp-2 break-words text-amber-950">{latest.message}</p>
         </div>
       </div>
     </div>

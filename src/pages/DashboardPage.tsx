@@ -1,49 +1,77 @@
-import { useParams, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { useMatchStore } from '../stores/matchStore';
 import { usePairStore } from '../stores/pairStore';
 import { useGroupStore } from '../stores/groupStore';
 import { useCourtStore } from '../stores/courtStore';
-import { Card, CardHeader } from '../components/common/Card';
+import { useRegistrationRequestStore } from '../stores/registrationRequestStore';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
-import { LinkButton } from '../components/common/LinkButton';
-import { HeaderChip, PageHeader } from '../components/common/PageHeader';
+import { buttonClasses } from '../components/common/buttonStyles';
+import { PageHeader } from '../components/common/PageHeader';
 import { ActionRow } from '../components/common/ActionRow';
-import { Users, Trophy, Grid3X3, Timer, ArrowRight, Monitor, Printer, Share2, History, Download, Link as LinkIcon, Megaphone, LayoutDashboard, CalendarClock, CheckCircle2, AlertTriangle, Wrench, ClipboardCheck } from 'lucide-react';
+import { PageContainer, SectionCard, StatTile } from '../components/layout/index';
+import { PaymentsStrip, RegistrationStatusStrip } from '../components/summary';
+import {
+  CourtsStrip,
+  NeedsAttention,
+  NextUpList,
+  NowCard,
+  QuickActions,
+  RecentResultsList,
+  getActiveTournamentMatches,
+  matchRoute,
+  stagePathFor,
+  statusBadgeVariant,
+  type AttentionItem,
+  type QuickAction,
+  type TodayCourt,
+  type TodayMatch,
+} from '../components/today';
+import { countPendingRequests } from '../components/teams/requestCounts';
+import { Monitor, Share2, Megaphone, UserMinus, Timer, Trophy, ArrowRight } from 'lucide-react';
 import { useShareLinks } from '../hooks/useShareLinks';
-import { formatMatchSchedule, formatMatchScoreLine, formatTournamentStatus, formatCourtStatus, formatMatchStatus } from '../utils/formatters';
+import { formatMatchSchedule, formatMatchScoreLine, formatTournamentStatus } from '../utils/formatters';
 import { useConflictDetection } from '../hooks/useConflictDetection';
 import { ConflictBanner } from '../components/ConflictBanner';
 import { AnnouncementBanner } from '../components/AnnouncementBanner';
-import { exportTournamentSummaryText, exportResultsCSV, exportScheduleCSV, shareText } from '../utils/printExport';
+import { exportTournamentSummaryText, shareText } from '../utils/printExport';
 import { useToastStore } from '../stores/toastStore';
 import { ParentDashboardView } from '../components/ParentDashboardView';
 import { VenueMap } from '../components/VenueMap';
-import { PaymentsSummary } from '../components/PaymentsSummary';
 import { WinnerPodium } from '../components/WinnerPodium';
-import { getDisplayableTournamentMatches, getTournamentPlacementSummary } from '../utils/tournamentPlacements';
+import { getTournamentPlacementSummary } from '../utils/tournamentPlacements';
 import { getMatchStageLabel } from '../utils/matchStageLabel';
 import { getKnockoutProgress } from '../utils/knockoutProgress';
 import { deriveTournamentStatus } from '../utils/tournamentProgress';
 import { ensureArray } from '../utils/firebaseSanitize';
 import { usePermissions } from '../hooks/usePermissions';
 import { buildTournamentHealthReport, getTournamentHealthRepairPlan } from '../utils/tournamentHealth';
+import { phaseOf } from '../navigation/phase';
+import type { Match } from '../types';
+
+const COURT_RELATED_HEALTH = /^(court_|match_missing_court)/;
 
 export function DashboardPage() {
   const { id: tid } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const tournament = useTournamentStore((s) => tid ? s.tournaments[tid] : undefined);
-  const { getMatchesByTournament, getMatch } = useMatchStore();
+  const { getMatchesByTournament, getMatch, assignCourt, startMatch } = useMatchStore();
   const { getPairsByTournament, getPair } = usePairStore();
   const { getGroupsByTournament } = useGroupStore();
   const { getCourtsByTournament } = useCourtStore();
   const clearStaleCourtAssignment = useCourtStore((s) => s.clearStaleCourtAssignment);
+  // Reads only: Layout's registration subscription already keeps this store current. A number, so the page
+  // re-renders only when the count changes.
+  const pendingRequests = useRegistrationRequestStore((s) => countPendingRequests(s.requests, new Set([tid ?? ''])));
 
   const { conflicts, resolveConflict, dismissConflict } = useConflictDetection(tid || '');
   const addToast = useToastStore((s) => s.addToast);
-  const { links: publicLinks, copySpectatorLink, copyRegistrationLink, share: shareSpectatorLink } = useShareLinks(tid);
-  const { canManageTeams, canManageGroups, canManageKnockout, canManageCourts, canEditScores, canShareTournament, canCreateTournament } = usePermissions();
+  const { links: publicLinks } = useShareLinks(tid);
+  const {
+    canManageTeams, canManageGroups, canManageKnockout, canManageCourts, canEditScores,
+    canShareTournament, canPostAnnouncements,
+  } = usePermissions();
 
   if (!tid || !tournament) return null;
 
@@ -53,7 +81,7 @@ export function DashboardPage() {
   }
 
   const groups = getGroupsByTournament(tid);
-  const courts = getCourtsByTournament(tid);
+  const courts = [...getCourtsByTournament(tid)].sort((a, b) => a.name.localeCompare(b.name));
   const pairs = getPairsByTournament(tid);
   const allTournamentMatches = getMatchesByTournament(tid);
   const pairNames = new Map(pairs.map((pair) => [pair.id, pair.teamName]));
@@ -65,7 +93,6 @@ export function DashboardPage() {
     courts,
   });
   const healthRepairPlan = getTournamentHealthRepairPlan(healthReport);
-  const topHealthIssues = healthReport.issues.slice(0, 5);
 
   const handleRepairHealth = () => {
     if (healthRepairPlan.courtIdsToClear.length === 0) return;
@@ -76,56 +103,15 @@ export function DashboardPage() {
     });
   };
 
-  const groupIdSet = new Set(groups.map((g) => g.id));
-  const groupMatchIdSet = new Set<string>();
-  groups.forEach((g) => {
-    g.matchIds.forEach((mid) => groupMatchIdSet.add(mid));
-  });
-  allTournamentMatches.forEach((m) => {
-    if (m.groupId && groupIdSet.has(m.groupId)) groupMatchIdSet.add(m.id);
-  });
-
-  const bracketMatchIdSet = new Set(
-    // Main AND plate bracket matches belong to the active knockout stage.
-    [...(tournament.knockoutBracket?.slots || []), ...(tournament.plateBracket?.slots || [])]
-      .map((slot) => slot.matchId)
-      .filter((mid): mid is string => !!mid)
-  );
-  const knockoutRoundRobinMatchIdSet = new Set(
-    allTournamentMatches
-      .filter((m) => m.stage === 'knockout_round_robin')
-      .map((m) => m.id)
-  );
-  const knockoutFallbackMatchIdSet = new Set(
-    allTournamentMatches
-      .filter((m) => m.stage !== 'group')
-      .map((m) => m.id)
-  );
-
-  const activeKnockoutMatchIdSet =
-    bracketMatchIdSet.size > 0
-      ? bracketMatchIdSet
-      : knockoutRoundRobinMatchIdSet.size > 0
-      ? knockoutRoundRobinMatchIdSet
-      : knockoutFallbackMatchIdSet;
-
-  const activeMatchIdSet = new Set<string>([
-    ...Array.from(groupMatchIdSet),
-    ...Array.from(activeKnockoutMatchIdSet),
-  ]);
-
-  const allM = getDisplayableTournamentMatches(
-    tournament,
-    allTournamentMatches.filter((m) => activeMatchIdSet.has(m.id))
-  );
+  const allM = getActiveTournamentMatches(tournament, groups, allTournamentMatches);
   const placementSummary = getTournamentPlacementSummary(tournament, allTournamentMatches, pairNames);
   const knockoutProgress = getKnockoutProgress(tournament, allTournamentMatches);
   const displayStatus = deriveTournamentStatus(tournament, groups, allTournamentMatches, pairs);
+  const phase = phaseOf(displayStatus);
   const totalMatches = allM.length;
   const completedMatches = allM.filter((m) => m.status === 'completed' || m.status === 'forfeit').length;
   const checkedInCount = pairs.filter((pair) => pair.checkedIn).length;
   const unscheduledMatches = allM.filter((m) => m.status === 'scheduled' && (!m.scheduledTime || !m.courtId)).length;
-  const scheduledUpcomingCount = allM.filter((m) => m.status === 'scheduled' && m.scheduledTime && m.courtId).length;
   const shownCompletedMatches = displayStatus === 'completed' ? totalMatches : completedMatches;
   const pct = displayStatus === 'completed'
     ? 100
@@ -134,94 +120,115 @@ export function DashboardPage() {
   const liveMatches = displayStatus === 'completed'
     ? []
     : allM.filter((m) => m.status === 'in_progress');
-  const upcoming = displayStatus === 'completed'
+  const queued = displayStatus === 'completed'
     ? []
     : allM
-        .filter((m) => m.status === 'scheduled' || m.status === 'in_progress')
-        .sort((a, b) => (a.scheduledTime || '').localeCompare(b.scheduledTime || '') || (a.round || 0) - (b.round || 0))
-        .slice(0, 10);
-  const showWinnerSummary = upcoming.length === 0
-    && placementSummary.complete
-    && placementSummary.placements.length > 0;
+        .filter((m) => m.status === 'scheduled')
+        .sort((a, b) => (a.scheduledTime || '').localeCompare(b.scheduledTime || '') || (a.round || 0) - (b.round || 0));
+  const nextPlayable = queued.find((m) => m.pair1Id && m.pair2Id);
   const recent = allM
     .filter((m) => m.status === 'completed' || m.status === 'forfeit')
     .sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''))
     .slice(0, 5);
-  const commandMatch = liveMatches[0] || upcoming.find((m) => m.status === 'scheduled');
-  const commandMatchCourt = commandMatch?.courtId ? courts.find((court) => court.id === commandMatch.courtId)?.name : undefined;
-  const commandMatchSchedule = commandMatch ? formatMatchSchedule(commandMatch.scheduledTime, commandMatchCourt) : undefined;
-  const commandRoute = commandMatch
-    ? commandMatch.stage === 'group'
-      ? `/tournament/${tid}/groups`
-      : `/tournament/${tid}/knockout`
-    : displayStatus === 'setup' || displayStatus === 'registration'
-    ? `/tournament/${tid}/registration`
-    : displayStatus === 'group_stage'
-    ? `/tournament/${tid}/groups`
-    : displayStatus === 'knockout'
-    ? `/tournament/${tid}/knockout`
-    : `/tournament/${tid}/share`;
-  const commandActionLabel = commandMatch
-    ? commandMatch.status === 'in_progress'
-      ? 'Continue scoring'
-      : 'Open next match'
-    : displayStatus === 'completed'
-    ? canShareTournament ? 'Share results' : 'View results'
-    : displayStatus === 'setup' || displayStatus === 'registration'
-    ? canManageTeams ? 'Register teams' : 'View teams'
-    : displayStatus === 'group_stage'
-    ? canManageGroups ? 'Manage groups' : canEditScores ? 'Enter scores' : 'View groups'
-    : canManageKnockout ? 'Open knockout' : canEditScores ? 'Enter scores' : 'View knockout';
   const activeCourts = courts.filter((court) => court.status !== 'maintenance').length;
   const minimumTeams = tournament.format === 'single_elimination' ? 2 : 4;
-  const groupStageMatches = allM.filter((m) => m.stage === 'group');
-  const groupStageCompleted = groupStageMatches.filter((m) => m.status === 'completed' || m.status === 'forfeit').length;
-  const stageChecklist = [
-    {
-      label: 'Teams',
-      ready: pairs.length >= minimumTeams,
-      detail: pairs.length >= minimumTeams
-        ? `${pairs.length} teams registered`
-        : `${Math.max(0, minimumTeams - pairs.length)} more team${minimumTeams - pairs.length === 1 ? '' : 's'} recommended`,
-    },
-    {
-      label: 'Courts',
-      ready: activeCourts > 0,
-      detail: courts.length === 0
-        ? 'No courts configured'
-        : `${activeCourts}/${courts.length} courts usable`,
-    },
-    {
-      label: 'Schedule',
-      ready: allM.length === 0 || unscheduledMatches === 0,
-      detail: allM.length === 0
-        ? 'No matches generated yet'
-        : unscheduledMatches === 0
-        ? 'Upcoming matches have court and time'
-        : `${unscheduledMatches} upcoming match${unscheduledMatches === 1 ? '' : 'es'} need court or time`,
-    },
-    {
-      label: displayStatus === 'group_stage' ? 'Group Stage' : displayStatus === 'knockout' ? 'Knockout' : 'Stage',
-      ready: displayStatus === 'completed'
-        || (displayStatus === 'registration' && pairs.length >= minimumTeams)
-        || (displayStatus === 'group_stage' && groupStageMatches.length > 0)
-        || (displayStatus === 'knockout' && allM.some((m) => m.stage !== 'group')),
-      detail: displayStatus === 'group_stage'
-        ? `${groupStageCompleted}/${groupStageMatches.length} group matches complete`
-        : displayStatus === 'knockout'
-        ? 'Final stage is open'
-        : displayStatus === 'completed'
-        ? 'Tournament complete'
-        : 'Ready when registration is closed',
-    },
-  ];
 
-  const stats = [
-    { label: 'Teams', value: pairs.length, icon: Users, color: 'text-primary-600 bg-primary-50 dark:bg-primary-900/30 dark:text-primary-400' },
-    { label: 'Groups', value: groups.length, icon: Grid3X3, color: 'text-slate-600 bg-slate-100 dark:bg-slate-700/50 dark:text-slate-300' },
-    { label: 'Matches', value: `${shownCompletedMatches}/${totalMatches}`, icon: Trophy, color: 'text-primary-600 bg-primary-50 dark:bg-primary-900/30 dark:text-primary-400' },
-    { label: 'Courts', value: courts.length, icon: Timer, color: 'text-slate-600 bg-slate-100 dark:bg-slate-700/50 dark:text-slate-300' },
-  ];
+  const name1 = (m: Match) => getPair(m.pair1Id)?.teamName || '?';
+  const name2 = (m: Match) => getPair(m.pair2Id)?.teamName || '?';
+  const courtName = (courtId?: string) => (courtId ? courts.find((court) => court.id === courtId)?.name : undefined);
+  const toTodayMatch = (m: Match): TodayMatch => {
+    const line = formatMatchScoreLine(ensureArray(m.score.sets));
+    return {
+      id: m.id,
+      team1: name1(m),
+      team2: name2(m),
+      courtName: courtName(m.courtId),
+      scoreLine: line === 'vs' ? undefined : line,
+      meta: [getMatchStageLabel(m, tournament), formatMatchSchedule(m.scheduledTime, courtName(m.courtId))].filter(Boolean).join(' · '),
+      to: m.status === 'in_progress' ? matchRoute(tid, m) : stagePathFor(tid, m),
+    };
+  };
+
+  const stageKey = displayStatus === 'knockout' || tournament.format === 'single_elimination' ? 'knockout' : 'groups';
+  const stageTo = `/tournament/${tid}/${stageKey}`;
+  const stageLabel = stageKey === 'knockout' ? 'Knockout' : 'Groups';
+  const liveTo = `/tournament/${tid}/operations`;
+  const registrationTo = `/tournament/${tid}/registration`;
+
+  // "Start on Court n": the match's own court when it is free, otherwise the first free court (same
+  // commands Live uses; only for roles that may score).
+  const startCourt = nextPlayable
+    ? courts.find((court) => court.id === nextPlayable.courtId && court.status === 'available')
+      ?? courts.find((court) => court.status === 'available')
+    : undefined;
+  const handleStartNext = () => {
+    if (!nextPlayable || !startCourt || !canEditScores) return;
+    if (nextPlayable.courtId !== startCourt.id) assignCourt(nextPlayable.id, startCourt.id);
+    const result = startMatch(nextPlayable.id);
+    if (!result.ok) {
+      addToast({ type: 'error', message: result.message });
+      return;
+    }
+    addToast({ type: 'success', message: `Match started on ${startCourt.name}` });
+    navigate(matchRoute(tid, nextPlayable));
+  };
+
+  const courtRows: TodayCourt[] = courts.map((court) => {
+    const current = court.currentMatchId ? getMatch(court.currentMatchId) : allM.find((m) => m.courtId === court.id && m.status === 'in_progress');
+    const playing = !!current && current.status === 'in_progress';
+    return {
+      id: court.id,
+      name: court.name,
+      state: court.status === 'maintenance' ? 'maintenance' : playing || court.status === 'in_use' ? 'in_use' : 'free',
+      matchLine: playing && current ? `${name1(current)} vs ${name2(current)}` : undefined,
+    };
+  });
+
+  // ── Needs attention: only what is failing (blocker checklist + readiness + health), critical first ──
+  const attention: AttentionItem[] = [];
+  healthReport.issues
+    .filter((issue) => issue.severity !== 'info')
+    .slice(0, 5)
+    .forEach((issue) => attention.push({
+      id: `health-${issue.id}`,
+      severity: issue.severity === 'critical' ? 'critical' : 'warning',
+      title: issue.title,
+      detail: issue.detail,
+      repairable: !!issue.repairAction,
+      to: canManageCourts && COURT_RELATED_HEALTH.test(issue.type) ? liveTo : undefined,
+    }));
+  if (phase === 'prep' && pairs.length < minimumTeams) {
+    const missing = minimumTeams - pairs.length;
+    attention.push({
+      id: 'teams',
+      severity: 'warning',
+      title: `${missing} more team${missing === 1 ? '' : 's'} recommended`,
+      detail: `${pairs.length} registered, ${minimumTeams} needed to start`,
+      to: registrationTo,
+    });
+  }
+  if (phase !== 'done' && courts.length > 0 && activeCourts === 0) {
+    attention.push({ id: 'courts', severity: 'critical', title: 'No usable courts', detail: 'Every court is in maintenance', to: `/tournament/${tid}/courts` });
+  } else if (phase !== 'done' && courts.length === 0) {
+    attention.push({ id: 'courts', severity: 'warning', title: 'No courts configured', to: `/tournament/${tid}/courts` });
+  }
+  if (phase !== 'done' && unscheduledMatches > 0) {
+    attention.push({
+      id: 'schedule',
+      severity: 'warning',
+      title: `${unscheduledMatches} match${unscheduledMatches === 1 ? '' : 'es'} need a court or time`,
+      to: `/tournament/${tid}/courts`,
+    });
+  }
+  if (phase !== 'done' && pairs.length > 0 && checkedInCount < pairs.length) {
+    const missing = pairs.length - checkedInCount;
+    attention.push({
+      id: 'check-in',
+      severity: 'warning',
+      title: `${missing} unconfirmed check-in${missing === 1 ? '' : 's'}`,
+      to: registrationTo,
+    });
+  }
 
   const handleShareSummary = async () => {
     const statsMap = new Map<string, { teamName: string; won: number; lost: number; winRate: number; ptsFor: number }>();
@@ -241,505 +248,244 @@ export function DashboardPage() {
     else addToast({ type: 'error', message: 'Failed to share' });
   };
 
-  const handleCopyLink = () => { void copySpectatorLink(); };
+  const quickActions: QuickAction[] = [
+    ...(canPostAnnouncements ? [{ key: 'announce', label: 'Announce', icon: Megaphone, to: `/tournament/${tid}/announcements` }] : []),
+    ...(canManageTeams ? [{ key: 'withdraw', label: 'Walkover / withdraw', icon: UserMinus, to: `${liveTo}?action=withdraw` }] : []),
+    { key: 'courts', label: 'Courts', icon: Timer, to: `/tournament/${tid}/courts` },
+    { key: 'stats', label: 'Stats', icon: Trophy, to: `/tournament/${tid}/stats` },
+  ];
 
-  const handleExportCSV = () => {
-    const completed = allM.filter(m => m.status === 'completed' || m.status === 'forfeit');
-    const rows = completed.map(m => ({
-      pair1Name: getPair(m.pair1Id)?.teamName || '?',
-      pair2Name: getPair(m.pair2Id)?.teamName || '?',
-      winnerName: m.score.winnerId ? (getPair(m.score.winnerId)?.teamName || '?') : 'Draw',
-      stage: getMatchStageLabel(m, tournament),
-      scoreLine: formatMatchScoreLine(m.score.sets),
-    }));
-    exportResultsCSV(rows, `${tournament.name.replace(/\s+/g, '-')}-results.csv`);
-    addToast({ type: 'success', message: 'Match results exported to CSV' });
-  };
+  const canProceed = tournament.format === 'single_elimination' ? canManageKnockout : canManageGroups;
+  const readyToProceed = phase === 'prep' && pairs.length >= minimumTeams && canProceed;
+  const showPodium = placementSummary.complete && placementSummary.placements.length > 0;
 
-  const handleExportSchedule = () => {
-    const rows = allM
-      .filter(m => m.status === 'scheduled' || m.status === 'in_progress')
-      .sort((a, b) => (a.scheduledTime || '').localeCompare(b.scheduledTime || '') || (a.round || 0) - (b.round || 0))
-      .map(m => ({
-        scheduledTime: formatMatchSchedule(m.scheduledTime),
-        courtName: m.courtId ? courts.find(c => c.id === m.courtId)?.name || '' : '',
-        pair1Name: getPair(m.pair1Id)?.teamName || '?',
-        pair2Name: getPair(m.pair2Id)?.teamName || '?',
-        stage: getMatchStageLabel(m, tournament),
-        status: formatMatchStatus(m.status),
-      }));
-    exportScheduleCSV(rows, `${tournament.name.replace(/\s+/g, '-')}-schedule.csv`);
-    addToast({ type: 'success', message: 'Match schedule exported to CSV' });
-  };
-
-  return (
-    <div className="space-y-6">
-      {/* Conflict Banner */}
-      <ConflictBanner conflicts={conflicts} onResolve={resolveConflict} onDismiss={dismissConflict} />
-
-      {/* Announcement Banner */}
-      <AnnouncementBanner tournamentId={tid} />
-
-      <PageHeader
-        eyebrow="Tournament Dashboard"
-        title={tournament.name}
-        description="Monitor registrations, courts, matches, and next actions from one place."
-        icon={LayoutDashboard}
-        meta={
-          <>
-            {tournament.venue && <HeaderChip>{tournament.venue}</HeaderChip>}
-            <HeaderChip>{formatTournamentStatus(displayStatus)}</HeaderChip>
-          </>
-        }
-        actions={
-          <ActionRow align="end" data-testid="dashboard-share-actions">
-            <LinkButton href={publicLinks?.follow ?? `#/tournament/${tid}/follow`} target="_blank" variant="primary">
-              <Monitor size={16} className="shrink-0" aria-hidden="true" /> <span className="min-w-0 text-center leading-tight"><span className="sm:hidden">Spectator view</span><span className="hidden sm:inline">Open spectator view</span></span>
-            </LinkButton>
-            {canShareTournament && (
-              <>
-                <Button variant="secondary" onClick={() => void copySpectatorLink()}>
-                  <LinkIcon size={16} className="shrink-0" aria-hidden="true" /> <span className="min-w-0 text-center leading-tight"><span className="sm:hidden">Spectator link</span><span className="hidden sm:inline">Copy spectator link</span></span>
-                </Button>
-                <Button variant="secondary" onClick={() => void copyRegistrationLink()}>
-                  <ClipboardCheck size={16} className="shrink-0" aria-hidden="true" /> <span className="min-w-0 text-center leading-tight"><span className="sm:hidden">Sign-up link</span><span className="hidden sm:inline">Copy registration link</span></span>
-                </Button>
-                <Button variant="secondary" onClick={() => void shareSpectatorLink()}>
-                  <Share2 size={16} className="shrink-0" aria-hidden="true" /> Share
-                </Button>
-              </>
-            )}
-          </ActionRow>
-        }
-      />
-
-      {tournament.venueLat !== undefined && tournament.venueLon !== undefined && (
-        <VenueMap lat={tournament.venueLat} lon={tournament.venueLon} name={tournament.venue} />
-      )}
-
-      {/* Registration progress banner */}
-      {(displayStatus === 'setup' || displayStatus === 'registration') && (
-        <Card className="border-primary-200 bg-primary-50/40 dark:border-primary-800/50 dark:bg-primary-900/15">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-primary-100 dark:bg-primary-900/40 text-primary-600 dark:text-primary-400 flex items-center justify-center shrink-0">
-              <Users size={20} />
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-primary-700 dark:text-primary-300">
-                {pairs.length} team{pairs.length === 1 ? '' : 's'} registered
-              </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                {pairs.length < 4 ? `${4 - pairs.length} more recommended before starting groups.` : 'Ready to start the group stage when you are.'}
-              </p>
-            </div>
-            <Button size="sm" onClick={() => navigate(`/tournament/${tid}/registration`)}>
-              Manage <ArrowRight size={14} />
-            </Button>
-          </div>
-        </Card>
-      )}
-
-      <PaymentsSummary tournamentIds={[tid]} subscribe />
-
-      {allM.length > 0 && (
-        <Card>
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-sm font-medium text-slate-700 dark:text-slate-300">Tournament Progress</span>
-            <span className="text-sm text-slate-500 dark:text-slate-400">{pct}%</span>
-          </div>
-          <div className="h-2.5 bg-slate-100 dark:bg-slate-700 rounded-full overflow-hidden">
-            <div className="h-full bg-gradient-to-r from-primary-500 to-primary-400 rounded-full transition-all duration-700 ease-out" style={{ width: `${pct}%` }} />
-          </div>
-          {knockoutProgress.plate && (
-            <dl className="mt-3 grid grid-cols-2 gap-3 text-sm" data-testid="knockout-progress">
-              <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Main bracket</dt>
-                <dd className="font-bold text-slate-900">{knockoutProgress.main.done}/{knockoutProgress.main.total} matches</dd>
-              </div>
-              <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{knockoutProgress.plate.label}</dt>
-                <dd className="font-bold text-slate-900">{knockoutProgress.plate.done}/{knockoutProgress.plate.total} matches</dd>
-              </div>
-            </dl>
-          )}
-        </Card>
-      )}
-
-      <Card className="border-primary-100 dark:border-primary-900/40">
-        <div className="grid gap-5 lg:grid-cols-[1.1fr_0.9fr]">
-          <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4 dark:border-slate-700 dark:bg-slate-900/30">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary-600 dark:text-primary-400">
-              <LayoutDashboard size={14} />
-              Command Center
-            </div>
-            <h3 className="mt-3 text-xl font-bold text-slate-900 dark:text-slate-100">
-              {commandMatch ? (commandMatch.status === 'in_progress' ? 'Now playing' : 'Up next') : 'Next action'}
-            </h3>
-            {commandMatch ? (
-              <div className="mt-3">
-                <div className="text-lg font-semibold text-slate-900 dark:text-slate-100">
-                  {getPair(commandMatch.pair1Id)?.teamName || '?'} <span className="text-slate-400 dark:text-slate-500">vs</span> {getPair(commandMatch.pair2Id)?.teamName || '?'}
-                </div>
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <Badge variant={commandMatch.status === 'in_progress' ? 'live' : 'info'}>
-                    {commandMatch.status === 'in_progress' ? 'Live' : getMatchStageLabel(commandMatch, tournament)}
-                  </Badge>
-                  {commandMatchSchedule && <HeaderChip>{commandMatchSchedule}</HeaderChip>}
-                  {ensureArray(commandMatch.score.sets).length > 0 && <HeaderChip>{formatMatchScoreLine(commandMatch.score.sets)}</HeaderChip>}
-                </div>
-              </div>
-            ) : (
-              <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">
-                {displayStatus === 'completed'
-                  ? 'The tournament is complete. Publish the results and QR links.'
-                  : displayStatus === 'setup' || displayStatus === 'registration'
-                  ? 'Registration is the next useful place to continue.'
-                  : 'Open the current stage to continue tournament operations.'}
-              </p>
-            )}
-            <Button className="mt-4" onClick={() => navigate(commandRoute)}>
-              {commandActionLabel} <ArrowRight size={14} />
-            </Button>
-          </div>
-
-          <div>
-            <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">Blocker Checklist</div>
-            <div className="mt-3 space-y-2">
-              {stageChecklist.map((item) => (
-                <div key={item.label} className="flex items-start gap-3 rounded-xl border border-slate-100 bg-white/70 p-3 dark:border-slate-700 dark:bg-slate-900/30">
-                  {item.ready ? (
-                    <CheckCircle2 size={17} className="mt-0.5 shrink-0 text-green-600 dark:text-green-400" />
-                  ) : (
-                    <AlertTriangle size={17} className="mt-0.5 shrink-0 text-amber-500 dark:text-amber-400" />
-                  )}
-                  <div className="min-w-0">
-                    <div className="text-sm font-semibold text-slate-800 dark:text-slate-100">{item.label}</div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400">{item.detail}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </Card>
-
-      {(pairs.length > 0 || allM.length > 0 || courts.length > 0) && (
-        <Card>
-          <CardHeader title="Tournament Readiness" subtitle="Quick checks that prevent avoidable delays once matches start." />
-          <div className="grid gap-3 md:grid-cols-3">
-            <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4 dark:border-slate-700 dark:bg-slate-900/30">
-              <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
-                <Users size={16} className="text-primary-600 dark:text-primary-400" />
-                Check-ins
-              </div>
-              <div className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">{checkedInCount}/{pairs.length}</div>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                {pairs.length === 0 ? 'No teams registered yet' : checkedInCount === pairs.length ? 'All registered teams confirmed' : `${pairs.length - checkedInCount} team${pairs.length - checkedInCount === 1 ? '' : 's'} not confirmed`}
-              </p>
-            </div>
-            <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4 dark:border-slate-700 dark:bg-slate-900/30">
-              <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
-                <CalendarClock size={16} className="text-primary-600 dark:text-primary-400" />
-                Schedule
-              </div>
-              <div className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">{scheduledUpcomingCount}</div>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                {unscheduledMatches === 0 ? 'No unscheduled upcoming matches' : `${unscheduledMatches} upcoming match${unscheduledMatches === 1 ? '' : 'es'} need time or court`}
-              </p>
-            </div>
-            <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-4 dark:border-slate-700 dark:bg-slate-900/30">
-              <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-slate-100">
-                <Timer size={16} className="text-primary-600 dark:text-primary-400" />
-                Courts
-              </div>
-              <div className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">{courts.filter(c => c.status !== 'maintenance').length}/{courts.length}</div>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                {courts.some(c => c.status === 'maintenance') ? 'Maintenance courts are skipped by auto schedule' : 'All configured courts available for scheduling'}
-              </p>
-            </div>
-          </div>
-        </Card>
-      )}
-
-      <Card className={healthReport.isHealthy ? 'border-green-100 dark:border-green-900/50' : 'border-amber-200 dark:border-amber-800/60'}>
-        <CardHeader
-          title="Tournament Health"
-          subtitle={healthReport.isHealthy
-            ? 'No broken references or stale court locks detected.'
-            : 'Integrity checks for teams, matches, groups, courts, and bracket references.'}
-          action={healthRepairPlan.courtIdsToClear.length > 0 && canManageCourts ? (
-            <Button size="sm" variant="secondary" onClick={handleRepairHealth}>
-              <Wrench size={13} /> Repair safe issues
-            </Button>
-          ) : undefined}
-        />
-
-        <div className="grid gap-3 sm:grid-cols-4">
-          <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 dark:border-slate-700 dark:bg-slate-900/30">
-            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">Status</div>
-            <div className={`mt-1 text-sm font-bold ${healthReport.isHealthy ? 'text-green-700 dark:text-green-400' : 'text-amber-700 dark:text-amber-300'}`}>
-              {healthReport.isHealthy ? 'Healthy' : 'Needs attention'}
-            </div>
-          </div>
-          <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 dark:border-slate-700 dark:bg-slate-900/30">
-            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">Critical</div>
-            <div className="mt-1 text-sm font-bold text-red-600 dark:text-red-400">{healthReport.criticalCount}</div>
-          </div>
-          <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 dark:border-slate-700 dark:bg-slate-900/30">
-            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">Warnings</div>
-            <div className="mt-1 text-sm font-bold text-amber-600 dark:text-amber-300">{healthReport.warningCount}</div>
-          </div>
-          <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-3 dark:border-slate-700 dark:bg-slate-900/30">
-            <div className="text-xs font-semibold text-slate-500 dark:text-slate-400">Safe Repairs</div>
-            <div className="mt-1 text-sm font-bold text-primary-600 dark:text-primary-400">{healthReport.repairableCount}</div>
-          </div>
-        </div>
-
-        {topHealthIssues.length > 0 && (
-          <div className="mt-4 space-y-2">
-            {topHealthIssues.map((item) => (
-              <div key={item.id} className="flex items-start gap-3 rounded-xl border border-slate-100 bg-white/70 p-3 dark:border-slate-700 dark:bg-slate-900/30">
-                {item.severity === 'critical' ? (
-                  <AlertTriangle size={17} className="mt-0.5 shrink-0 text-red-500 dark:text-red-400" />
-                ) : (
-                  <AlertTriangle size={17} className="mt-0.5 shrink-0 text-amber-500 dark:text-amber-300" />
-                )}
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">{item.title}</span>
-                    {item.repairAction && <Badge variant="info" size="sm">Repairable</Badge>}
-                  </div>
-                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{item.detail}</p>
-                </div>
-              </div>
-            ))}
-            {healthReport.issues.length > topHealthIssues.length && (
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                +{healthReport.issues.length - topHealthIssues.length} more issue{healthReport.issues.length - topHealthIssues.length === 1 ? '' : 's'} detected.
-              </p>
-            )}
-          </div>
-        )}
-      </Card>
-
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 animate-stagger">
-        {stats.map(s => (
-          <Card key={s.label}>
-            <div className="flex items-center gap-3">
-              <div className={`w-11 h-11 rounded-xl flex items-center justify-center ${s.color}`}><s.icon size={20} /></div>
-              <div><div className="text-2xl font-bold text-slate-900 dark:text-slate-100">{s.value}</div><div className="text-xs text-slate-500 dark:text-slate-400 font-medium">{s.label}</div></div>
-            </div>
-          </Card>
-        ))}
-      </div>
-
-      {/* Court Status Control Center */}
-      {courts.length > 0 && (displayStatus === 'group_stage' || displayStatus === 'knockout') && (
-        <Card>
-          <CardHeader title="Court Status" />
-          <div className={`grid gap-4 ${courts.length >= 4 ? 'sm:grid-cols-2 lg:grid-cols-4' : courts.length === 3 ? 'sm:grid-cols-3' : courts.length === 2 ? 'sm:grid-cols-2' : ''}`}>
-            {courts.map(court => {
-              const currentMatch = court.currentMatchId ? getMatch(court.currentMatchId) : undefined;
-              const isPlaying = currentMatch && currentMatch.status === 'in_progress';
-              const courtMatches = allM.filter(m => m.courtId === court.id);
-              const nextMatch = courtMatches
-                .filter(m => m.status === 'scheduled')
-                .sort((a, b) => (a.round || 0) - (b.round || 0))[0];
-              const queueCount = courtMatches.filter(m => m.status === 'scheduled').length;
-
-              return (
-                <div key={court.id} className={`rounded-xl border-2 p-4 transition-all ${
-                  isPlaying
-                    ? 'border-green-300 dark:border-green-700 bg-green-50/50 dark:bg-green-900/20'
-                    : court.status === 'maintenance'
-                      ? 'border-amber-300 dark:border-amber-700 bg-amber-50/50 dark:bg-amber-900/20'
-                      : 'border-slate-200 dark:border-slate-700 bg-slate-50/30 dark:bg-slate-800/30'
-                }`}>
-                  <div className="flex items-center justify-between mb-3">
-                    <span className="font-semibold text-sm text-slate-900 dark:text-slate-100">{court.name}</span>
-                    <Badge variant={isPlaying ? 'success' : court.status === 'maintenance' ? 'warning' : 'default'} size="sm">
-                      {isPlaying ? 'In Use' : formatCourtStatus(court.status)}
-                    </Badge>
-                  </div>
-
-                  {isPlaying && currentMatch ? (
-                    <div className="space-y-1.5 mb-3">
-                      <div className="text-[11px] font-semibold uppercase tracking-wider text-green-600 dark:text-green-400">Now Playing</div>
-                      <div className="text-sm font-medium text-slate-900 dark:text-slate-100">
-                        {getPair(currentMatch.pair1Id)?.teamName || '?'} <span className="text-slate-400 dark:text-slate-500">vs</span> {getPair(currentMatch.pair2Id)?.teamName || '?'}
-                      </div>
-                      <div className="text-xs font-mono text-slate-500 dark:text-slate-400">{formatMatchScoreLine(currentMatch.score.sets)}</div>
-                    </div>
-                  ) : (
-                    <div className="text-xs text-slate-400 dark:text-slate-500 mb-3">No active match</div>
-                  )}
-
-                  {nextMatch && (
-                    <div className="pt-2 border-t border-slate-100 dark:border-slate-700">
-                      <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Up Next</div>
-                      <div className="text-xs font-medium text-slate-700 dark:text-slate-300 mt-1">
-                        {getPair(nextMatch.pair1Id)?.teamName || '?'} vs {getPair(nextMatch.pair2Id)?.teamName || '?'}
-                      </div>
-                      {queueCount > 1 && (
-                        <div className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">+{queueCount - 1} more in queue</div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </Card>
-      )}
-
-      {/* Live Matches Scoreboard */}
-      {liveMatches.length > 0 && (
-        <Card className="border-red-200 bg-red-50/20 dark:border-red-800/50 dark:bg-red-900/10">
-          <div className="flex items-center gap-2 mb-3">
-            <h3 className="font-semibold text-slate-900 dark:text-slate-100">Live Matches</h3>
-            <Badge variant="live">Live</Badge>
-          </div>
-          <div className="space-y-2">
-            {liveMatches.map(m => (
-              <div key={m.id} className="flex items-center justify-between p-3 rounded-lg bg-white dark:bg-slate-800 border border-red-100 dark:border-red-800/30">
-                <div className="min-w-0 flex-1 break-words text-sm">
-                  <span className="font-semibold text-slate-900 dark:text-slate-100">{getPair(m.pair1Id)?.teamName || '?'}</span>
-                  <span className="text-slate-400 dark:text-slate-500 mx-2">vs</span>
-                  <span className="font-semibold text-slate-900 dark:text-slate-100">{getPair(m.pair2Id)?.teamName || '?'}</span>
-                </div>
-                <div className="flex items-center gap-3 shrink-0">
-                  <span className="font-mono text-sm font-bold text-slate-700 dark:text-slate-300">{formatMatchScoreLine(m.score.sets)}</span>
-                  <span className="w-2 h-2 bg-red-500 rounded-full animate-pulse-live" />
-                </div>
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader
-            title={showWinnerSummary ? 'Winners' : 'Upcoming Matches'}
-            subtitle={showWinnerSummary ? `${tournament.categoryLabel || tournament.name} is complete` : undefined}
-            action={!showWinnerSummary && <Button variant="secondary" size="sm" onClick={() => navigate(`/tournament/${tid}/groups`)}>View All <ArrowRight size={16} /></Button>}
-          />
-          {showWinnerSummary ? (
-            <WinnerPodium
-              placements={placementSummary.placements}
-              compact
-              subtitle="Final podium"
-            />
-          ) : upcoming.length === 0 ? <p className="text-sm text-slate-500 dark:text-slate-400 py-4 text-center">No upcoming matches</p> : (
-            <div className="space-y-2">{upcoming.map(m => {
-              const when = formatMatchSchedule(m.scheduledTime, m.courtId ? courts.find(c => c.id === m.courtId)?.name : undefined);
-              return (
-              <div key={m.id} className="rounded-lg bg-slate-50 p-3 dark:bg-slate-700/30">
-                <div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <Badge variant={m.status === 'in_progress' ? 'live' : 'default'}>{m.status === 'in_progress' ? 'Live' : getMatchStageLabel(m, tournament)}</Badge>
-                  {when && <span className="text-xs text-slate-500 dark:text-slate-400">{when}</span>}
-                </div>
-                <div className="break-words text-sm"><span className="font-medium dark:text-slate-200">{getPair(m.pair1Id)?.teamName || '?'}</span><span className="mx-2 text-slate-400 dark:text-slate-500">vs</span><span className="font-medium dark:text-slate-200">{getPair(m.pair2Id)?.teamName || '?'}</span></div>
-              </div>
-              );
-            })}</div>
-          )}
-        </Card>
-        <Card>
-          <CardHeader title="Recent Results" />
-          {recent.length === 0 ? <p className="text-sm text-slate-500 dark:text-slate-400 py-4 text-center">No results yet</p> : (
-            <div className="space-y-2">{recent.map(m => (
-              <div key={m.id} className="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 dark:bg-slate-700/30">
-                <div className="min-w-0 break-words text-sm">
-                  <span className={`font-medium ${m.score.winnerId===m.pair1Id?'text-green-700 dark:text-green-400':'text-slate-600 dark:text-slate-400'}`}>{getPair(m.pair1Id)?.teamName||'?'}</span>
-                  <span className="text-slate-400 dark:text-slate-500 mx-1">vs</span>
-                  <span className={`font-medium ${m.score.winnerId===m.pair2Id?'text-green-700 dark:text-green-400':'text-slate-600 dark:text-slate-400'}`}>{getPair(m.pair2Id)?.teamName||'?'}</span>
-                </div>
-                <span className="text-xs font-mono text-slate-500 dark:text-slate-400 shrink-0 ml-2">{formatMatchScoreLine(m.score.sets)}</span>
-              </div>
-            ))}</div>
-          )}
-        </Card>
-      </div>
-
-      <Card>
-        <CardHeader title="Quick Actions" />
-
-        {/* Primary: stage-specific next action */}
-        <div className="mb-4">
-          {(displayStatus === 'setup' || displayStatus === 'registration') && (
-            <Button size="lg" className="w-full sm:w-auto" onClick={() => navigate(`/tournament/${tid}/registration`)}>
-              <Users size={16} /> {canManageTeams ? 'Register Teams' : 'View Teams'}
-            </Button>
-          )}
-          {displayStatus === 'group_stage' && (
-            <Button size="lg" className="w-full sm:w-auto" onClick={() => navigate(`/tournament/${tid}/groups`)}>
-              <Grid3X3 size={16} /> {canManageGroups ? 'Manage Group Stage' : canEditScores ? 'Enter Scores' : 'View Group Stage'}
-            </Button>
-          )}
-          {displayStatus === 'knockout' && (
-            <Button size="lg" className="w-full sm:w-auto" onClick={() => navigate(`/tournament/${tid}/knockout`)}>
-              <Trophy size={16} /> {canManageKnockout ? 'Knockout Bracket' : canEditScores ? 'Enter Scores' : 'View Knockout'}
-            </Button>
-          )}
-          {displayStatus === 'completed' && canShareTournament && (
-            <Button size="lg" variant="secondary" className="w-full sm:w-auto" onClick={handleShareSummary}>
-              <Share2 size={16} /> Share Results
-            </Button>
-          )}
-        </div>
-
-        {/* Secondary: frequently used tools */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
-          <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/courts`)}>
-            <Timer size={16} /> Courts
-          </Button>
-          <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/stats`)}>
-            <Trophy size={16} /> Stats
-          </Button>
-          <LinkButton href={publicLinks?.follow ?? `#/tournament/${tid}/follow`} target="_blank" variant="secondary">
-            <Monitor size={16} aria-hidden="true" /> Follow
-          </LinkButton>
-          {canCreateTournament && (
-            <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/announcements`)}>
-              <Megaphone size={16} /> Announce
-            </Button>
-          )}
-        </div>
-
-        {/* Tertiary: utility actions (compact) */}
-        <div className="grid grid-cols-2 gap-2 border-t border-slate-100 pt-3 sm:flex sm:flex-wrap dark:border-slate-700">
+  const header = (
+    <PageHeader
+      title={tournament.name}
+      status={
+        <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+          <Badge variant={statusBadgeVariant(displayStatus)}>{formatTournamentStatus(displayStatus)}</Badge>
+          {tournament.venue && <span className="type-body">{tournament.venue}</span>}
+        </span>
+      }
+      actions={
+        <ActionRow align="end" data-testid="dashboard-share-actions">
+          <a
+            href={publicLinks?.follow ?? `#/tournament/${tid}/follow`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={buttonClasses('primary', 'md')}
+          >
+            <Monitor size={16} aria-hidden="true" /> Spectator view
+          </a>
           {canShareTournament && (
-            <>
-              <Button variant="secondary" size="sm" onClick={handleCopyLink}>
-                <LinkIcon size={16} /> Copy Spectator Link
-              </Button>
-              <Button variant="secondary" size="sm" onClick={handleShareSummary}>
-                <Share2 size={16} /> Share Results
-              </Button>
-              <Button variant="secondary" size="sm" onClick={() => navigate(`/tournament/${tid}/share`)}>
-                <Share2 size={16} /> Share & QR
-              </Button>
-            </>
+            <Link to={`/tournament/${tid}/share`} className={buttonClasses('secondary', 'md')}>
+              <Share2 size={16} aria-hidden="true" /> Share
+            </Link>
           )}
-          <Button variant="secondary" size="sm" onClick={() => navigate(`/tournament/${tid}/print`)}>
-            <Printer size={16} /> Print Bracket
-          </Button>
-          {canShareTournament && (
-            <>
-              <Button variant="secondary" size="sm" onClick={handleExportSchedule}>
-                <CalendarClock size={16} /> Export Schedule
-              </Button>
-              <Button variant="secondary" size="sm" onClick={handleExportCSV}>
-                <Download size={16} /> Export CSV
-              </Button>
-            </>
-          )}
-          <Button variant="secondary" size="sm" onClick={() => navigate(`/tournament/${tid}/history`)}>
-            <History size={16} /> Score History
-          </Button>
-        </div>
-      </Card>
+        </ActionRow>
+      }
+    />
+  );
+
+  const statTiles = (
+    <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+      <StatTile label="Teams" value={pairs.length} to={registrationTo} data-testid="today-stat-teams" />
+      <StatTile label="Groups" value={groups.length} to={`/tournament/${tid}/groups`} data-testid="today-stat-groups" />
+      <StatTile label="Matches" value={`${shownCompletedMatches}/${totalMatches}`} to={stageTo} data-testid="today-stat-matches" />
+      <StatTile label="Courts" value={courts.length} to={`/tournament/${tid}/courts`} data-testid="today-stat-courts" />
     </div>
+  );
+
+  const progress = allM.length > 0 && (
+    <div className="space-y-2">
+      <div className="flex items-center gap-3">
+        <span className="type-caption shrink-0 font-semibold">Progress</span>
+        <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-label="Tournament progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+          <div className="h-full rounded-full bg-gradient-to-r from-primary-500 to-primary-400 transition-all duration-700 ease-out motion-reduce:transition-none" style={{ width: `${pct}%` }} />
+        </div>
+        <span className="type-caption w-9 shrink-0 text-right tabular-nums">{pct}%</span>
+      </div>
+      {knockoutProgress.plate && (
+        <dl className="grid grid-cols-2 gap-3 pt-1 text-sm" data-testid="knockout-progress">
+          <div>
+            <dt className="type-eyebrow">Main bracket</dt>
+            <dd className="font-bold text-slate-900">{knockoutProgress.main.done}/{knockoutProgress.main.total} matches</dd>
+          </div>
+          <div>
+            <dt className="type-eyebrow">{knockoutProgress.plate.label}</dt>
+            <dd className="font-bold text-slate-900">{knockoutProgress.plate.done}/{knockoutProgress.plate.total} matches</dd>
+          </div>
+        </dl>
+      )}
+    </div>
+  );
+
+  const banners = (
+    <>
+      <ConflictBanner conflicts={conflicts} onResolve={resolveConflict} onDismiss={dismissConflict} />
+      <AnnouncementBanner tournamentId={tid} />
+    </>
+  );
+
+  const attentionList = (hideWhenClean = false) => (
+    <NeedsAttention
+      items={attention}
+      hideWhenClean={hideWhenClean}
+      onRepair={healthRepairPlan.courtIdsToClear.length > 0 && canManageCourts ? handleRepairHealth : undefined}
+    />
+  );
+
+  // ── Phase: prep (setup / registration) ──
+  if (phase === 'prep') {
+    const requestCount = canManageTeams ? pendingRequests : 0;
+    return (
+      <PageContainer>
+        {header}
+        {banners}
+
+        <div className="grid gap-4 sm:gap-6 lg:grid-cols-12">
+          <div className="space-y-4 sm:space-y-6 lg:col-span-8">
+            <RegistrationStatusStrip tournamentId={tid} />
+            <SectionCard id="today-registration" title="Teams">
+              <p className="type-body font-semibold text-slate-900">
+                {pairs.length} team{pairs.length === 1 ? '' : 's'}
+                {requestCount > 0 && <> · {requestCount} request{requestCount === 1 ? '' : 's'} need{requestCount === 1 ? 's' : ''} review</>}
+              </p>
+              <p className="type-caption mt-1">
+                {pairs.length < minimumTeams
+                  ? `${minimumTeams - pairs.length} more recommended before starting ${tournament.format === 'single_elimination' ? 'the knockout' : 'groups'}.`
+                  : `Ready to start ${tournament.format === 'single_elimination' ? 'the knockout' : 'the group stage'} when you are.`}
+              </p>
+              <div className="mt-4">
+                {canManageTeams ? (
+                  requestCount > 0
+                    ? <Link to={`${registrationTo}?view=requests`} className={buttonClasses('primary', 'md', 'w-full sm:w-auto')}>Review requests ({requestCount})</Link>
+                    : <Link to={registrationTo} className={buttonClasses('primary', 'md', 'w-full sm:w-auto')}>Add team</Link>
+                ) : (
+                  <Link to={registrationTo} className={buttonClasses('secondary', 'md', 'w-full sm:w-auto')}>View teams</Link>
+                )}
+              </div>
+            </SectionCard>
+            <PaymentsStrip tournamentIds={[tid]} to={`${registrationTo}?view=teams&filter=unpaid`} subscribe />
+          </div>
+          <div className="lg:col-span-4">{attentionList()}</div>
+        </div>
+
+        {statTiles}
+
+        {readyToProceed && (
+          <Link to={registrationTo} className={buttonClasses('primary', 'lg', 'w-full sm:w-auto')}>
+            {tournament.format === 'single_elimination' ? 'Proceed to Knockout' : 'Proceed to Groups'} <ArrowRight size={16} aria-hidden="true" />
+          </Link>
+        )}
+
+        {tournament.venueLat !== undefined && tournament.venueLon !== undefined && (
+          <VenueMap lat={tournament.venueLat} lon={tournament.venueLon} name={tournament.venue} />
+        )}
+      </PageContainer>
+    );
+  }
+
+  // ── Phase: done ──
+  if (phase === 'done') {
+    return (
+      <PageContainer>
+        {header}
+        {banners}
+
+        <div className="grid gap-4 sm:gap-6 lg:grid-cols-12">
+          <div className="lg:col-span-7">
+            {showPodium ? (
+              <WinnerPodium placements={placementSummary.placements} compact subtitle="Final podium" />
+            ) : (
+              <SectionCard title="Tournament complete" tone="success">
+                <p className="type-body">All matches are finished.</p>
+              </SectionCard>
+            )}
+          </div>
+          <div className="lg:col-span-5">
+            <RecentResultsList
+              rows={recent.map((m) => ({ id: m.id, team1: name1(m), team2: name2(m), winner: m.score.winnerId === m.pair1Id ? 1 : m.score.winnerId === m.pair2Id ? 2 : null, scoreLine: formatMatchScoreLine(ensureArray(m.score.sets)), to: stagePathFor(tid, m) }))}
+              viewAllTo={stageTo}
+              title="Results"
+            />
+          </div>
+        </div>
+
+        {attention.length > 0 && attentionList(true)}
+        {progress}
+        {statTiles}
+
+        <ActionRow>
+          {canShareTournament && <Button size="lg" onClick={handleShareSummary}><Share2 size={16} aria-hidden="true" /> Share results</Button>}
+          <Link to={`/tournament/${tid}/stats`} className={buttonClasses('secondary', 'lg')}><Trophy size={16} aria-hidden="true" /> Stats</Link>
+        </ActionRow>
+      </PageContainer>
+    );
+  }
+
+  // ── Phase: play (group stage / knockout) ──
+  return (
+    <PageContainer>
+      {header}
+      {banners}
+
+      {/* Phone: one column in reading order. lg: 12-column grid, Now + lists left, courts + attention right. */}
+      <div className="flex flex-col gap-4 sm:gap-6 lg:grid lg:grid-cols-12">
+        <div className="lg:col-span-8 lg:col-start-1 lg:row-start-1">
+          <NowCard
+            live={liveMatches.slice(0, 2).map(toTodayMatch)}
+            moreLive={Math.max(0, liveMatches.length - 2)}
+            next={nextPlayable ? toTodayMatch(nextPlayable) : undefined}
+            startCourtName={startCourt?.name}
+            canScore={canEditScores}
+            onStartNext={handleStartNext}
+            liveTo={liveTo}
+            stageTo={stageTo}
+            stageLabel={stageLabel}
+          />
+        </div>
+
+        <div className="contents lg:col-span-4 lg:col-start-9 lg:row-span-2 lg:row-start-1 lg:flex lg:flex-col lg:gap-6">
+          {courtRows.length > 0 && <CourtsStrip courts={courtRows} to={liveTo} />}
+          {attentionList()}
+        </div>
+
+        <div className="space-y-4 sm:space-y-6 lg:col-span-12 lg:row-start-3">
+          {progress}
+          {statTiles}
+        </div>
+
+        <div className="grid gap-4 sm:gap-6 md:grid-cols-2 lg:col-span-8 lg:col-start-1 lg:row-start-2">
+          <NextUpList
+            rows={queued.slice(0, 3).map((m) => ({
+              id: m.id,
+              team1: name1(m),
+              team2: name2(m),
+              stage: getMatchStageLabel(m, tournament),
+              when: formatMatchSchedule(m.scheduledTime, courtName(m.courtId)) || undefined,
+              to: stagePathFor(tid, m),
+            }))}
+            viewAllTo={stageTo}
+          />
+          <RecentResultsList
+            rows={recent.slice(0, 3).map((m) => ({
+              id: m.id,
+              team1: name1(m),
+              team2: name2(m),
+              winner: m.score.winnerId === m.pair1Id ? 1 : m.score.winnerId === m.pair2Id ? 2 : null,
+              scoreLine: formatMatchScoreLine(ensureArray(m.score.sets)),
+              to: stagePathFor(tid, m),
+            }))}
+            viewAllTo={`/tournament/${tid}/history`}
+          />
+        </div>
+
+        <div className="lg:col-span-12 lg:row-start-4">
+          <QuickActions actions={quickActions} />
+        </div>
+      </div>
+    </PageContainer>
   );
 }
