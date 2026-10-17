@@ -69,7 +69,7 @@ function PersonFields({ idPrefix, draft, setDraft, errors, show }: PersonFieldsP
         icon={<MessageCircle size={18} />}
         hint={phone.ok
           ? `We will save this as ${formatSwedishMobile(phone.e164)}`
-          : 'Swedish mobile number. +46 is added for you, so 070 123 45 67 works.'}
+          : 'Swedish: 070 123 45 67. Other countries: start with + and the country code, e.g. +44 7911 123456.'}
       />
       <TextField
         id={`${idPrefix}-email`}

@@ -462,7 +462,7 @@ export function PublicRegistrationPage() {
             icon={<MessageCircle size={18} />}
             hint={phoneResult.ok
               ? `We will save this as ${formatSwedishMobile(phoneResult.e164)}`
-              : 'Swedish mobile number. +46 is added for you, so 070 123 45 67 works.'}
+              : 'Swedish: 070 123 45 67. Other countries: start with + and the country code, e.g. +44 7911 123456.'}
           />
           <TextField
             id={`reg-${key('Email')}`}

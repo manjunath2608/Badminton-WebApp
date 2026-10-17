@@ -80,7 +80,7 @@ describe('registrationRequestStore', () => {
       ['same player twice', p2({ name: 'alice   andersson' }), 'Player 2 must be a different player'],
       ['missing player 1 WhatsApp', p1({ whatsapp: '' }), 'Player 1: WhatsApp number is required'],
       ['missing player 2 WhatsApp', p2({ whatsapp: '' }), 'Player 2: WhatsApp number is required'],
-      ['player 1 landline', p1({ whatsapp: '08 123 456 78' }), 'Player 1: That looks like a landline. WhatsApp needs a Swedish mobile number (07X…)'],
+      ['player 1 landline', p1({ whatsapp: '08 123 456 78' }), 'Player 1: That looks like a landline. WhatsApp needs a mobile number (07X…), or use + and the country code for another country'],
       ['player 2 bad email', p2({ email: 'not-an-email' }), 'Player 2: Enter a valid email address, e.g. name@example.com'],
       ['missing player 1 email', p1({ email: '' }), 'Player 1: Email is required'],
       ['missing player 2 email', p2({ email: '' }), 'Player 2: Email is required'],

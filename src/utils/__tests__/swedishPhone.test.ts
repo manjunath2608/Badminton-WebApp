@@ -30,11 +30,11 @@ describe('normalizeSwedishMobile', () => {
   it.each([
     ['', 'required'],
     ['   ', 'required'],
-    ['abc', 'valid Swedish mobile'],
-    ['070 123 45 6a', 'valid Swedish mobile'],
-    ['070 123 45 67 ext 2', 'valid Swedish mobile'],
-    ['0701234+567', 'valid Swedish mobile'],
-    ['701234567', 'Start the number with 07 or +46'],
+    ['abc', 'valid WhatsApp number'],
+    ['070 123 45 6a', 'valid WhatsApp number'],
+    ['070 123 45 67 ext 2', 'valid WhatsApp number'],
+    ['0701234+567', 'valid WhatsApp number'],
+    ['701234567', 'Start a Swedish number with 07'],
     ['08 123 456 78', 'landline'],
     ['0812345678', 'landline'],
     ['031 123 456', 'landline'],
@@ -47,13 +47,31 @@ describe('normalizeSwedishMobile', () => {
     ['+46 70 123 45', 'too short'],
     ['07012345678', 'too long'],
     ['+46 70 123 45 678', 'too long'],
-    ['+47 912 34 567', 'Only Swedish numbers'],
-    ['+1 415 555 2671', 'Only Swedish numbers'],
-    ['0047 91234567', 'Only Swedish numbers'],
+    ['+44 123', 'too short'],
+    ['+44 7911 123456 789012', 'too long'],
+    ['+0 123 456 789', 'country code'],
   ])('rejects %j (%s)', (input, errorPart) => {
     const result = normalizeSwedishMobile(input);
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.toLowerCase()).toContain(errorPart.toLowerCase());
+  });
+
+  it.each([
+    ['+44 7911 123456', '+447911123456'],
+    ['0044 7911 123456', '+447911123456'],
+    ['+47 912 34 567', '+4791234567'],
+    ['0047 91234567', '+4791234567'],
+    ['+1 415 555 2671', '+14155552671'],
+    ['+91 98765 43210', '+919876543210'],
+    ['+358 40 123 4567', '+358401234567'],
+    ['+49 (0)151 2345 6789', '+4915123456789'],
+  ])('accepts international number %s', (input, expected) => {
+    expect(normalizeSwedishMobile(input)).toEqual({ ok: true, e164: expected });
+  });
+
+  it('keeps Swedish numbers strict even with the +46 prefix', () => {
+    expect(normalizeSwedishMobile('+46 8 123 456 78').ok).toBe(false);
+    expect(normalizeSwedishMobile('+46 74 123 45 67').ok).toBe(false);
   });
 
   it('handles null and undefined', () => {

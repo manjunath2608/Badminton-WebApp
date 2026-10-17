@@ -94,7 +94,7 @@ describe('solo registration and partner interest (store)', () => {
     it.each([
       ['missing name', { player: { ...validSolo.player, name: ' ' } }, 'Name is required'],
       ['missing WhatsApp', { player: { ...validSolo.player, whatsapp: '' } }, 'WhatsApp number is required'],
-      ['landline', { player: { ...validSolo.player, whatsapp: '08 123 456 78' } }, 'That looks like a landline. WhatsApp needs a Swedish mobile number (07X…)'],
+      ['landline', { player: { ...validSolo.player, whatsapp: '08 123 456 78' } }, 'That looks like a landline. WhatsApp needs a mobile number (07X…), or use + and the country code for another country'],
       ['bad email', { player: { ...validSolo.player, email: 'nope' } }, 'Enter a valid email address, e.g. name@example.com'],
       ['no payment answer', { paymentStatus: undefined }, 'Please tell us whether you have paid the registration fee'],
       ['no category', { tournamentId: ' ' }, 'Please choose a category'],
@@ -256,7 +256,7 @@ describe('solo registration and partner interest (store)', () => {
 
     it.each([
       ['no target', { targetSoloId: '' }, 'Choose the player you want to team up with'],
-      ['bad phone', { requester: { ...validInterest.requester, whatsapp: '123' } }, 'Start the number with 07'],
+      ['bad phone', { requester: { ...validInterest.requester, whatsapp: '123' } }, 'Start a Swedish number with 07'],
       ['no payment', { paymentStatus: undefined }, 'Please tell us whether you have paid the registration fee'],
     ])('rejects %s', async (_n, overrides, fragment) => {
       const result = await store().submitPartnerInterestRequest({ ...validInterest, ...overrides } as typeof validInterest);
