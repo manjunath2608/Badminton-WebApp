@@ -175,7 +175,7 @@ export function WithdrawalForfeitWizard({ pair, isOpen, onClose }: Props) {
             value={reason}
             onChange={(event) => setReason(event.target.value)}
             rows={3}
-            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-primary-900/40"
+            className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none sm:text-sm transition focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-primary-900/40"
             placeholder="Optional: injury, no-show, schedule conflict..."
           />
         </div>
@@ -225,7 +225,7 @@ export function WithdrawalForfeitWizard({ pair, isOpen, onClose }: Props) {
           </div>
         )}
 
-        <div className="flex flex-col gap-3 sm:flex-row">
+        <div className="flex flex-col-reverse gap-3 sm:flex-row">
           <Button variant="danger" size="lg" onClick={handleConfirm} loading={working} disabled={!canManageTeams}>
             <UserX size={16} /> Confirm Withdrawal
           </Button>

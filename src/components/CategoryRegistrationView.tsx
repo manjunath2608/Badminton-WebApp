@@ -3,22 +3,16 @@ import { usePairStore } from '../stores/pairStore';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { useGroupStore } from '../stores/groupStore';
 import { useMatchStore } from '../stores/matchStore';
-import { Card, CardHeader } from './common/Card';
 import { Button } from './common/Button';
 import { Input } from './common/Input';
 import { Modal } from './common/Modal';
 import { Select } from './common/Select';
-import { Badge } from './common/Badge';
-import { IconButton } from './common/IconButton';
 import { HorizontalScroller } from './common/HorizontalScroller';
 import { EmptyState } from './common/EmptyState';
 import { ConfirmDialog } from './common/ConfirmDialog';
-import { HeaderChip, PageHeader } from './common/PageHeader';
-import { ActionRow } from './common/ActionRow';
-import { Users, Plus, Trash2, Pencil, Check, X, Trophy, Sparkles, ArrowRight, UserX, FolderInput } from 'lucide-react';
+import { Users, Check, X, Trophy } from 'lucide-react';
 import { useToastStore } from '../stores/toastStore';
 import { Tournament, Pair, SkillLevel } from '../types';
-import { formatSkillLevel, skillLevelEmoji } from '../utils/formatters';
 import { formatSkillTier } from '../types/category';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { usePermissions } from '../hooks/usePermissions';
@@ -28,13 +22,23 @@ import { WithdrawalForfeitWizard } from './WithdrawalForfeitWizard';
 import { RegistrationRequestsPanel } from './RegistrationRequestsPanel';
 import { unpairedCountsByCategory, unpairedSolosIn } from '../utils/partnerPairing';
 import { useRegistrationRequestStore } from '../stores/registrationRequestStore';
-import { PairPaymentControl } from './PairPayment';
-import { PaymentsSummary } from './PaymentsSummary';
+import { PaymentsSection } from './PaymentsSummary';
 import { countUnpaid, pairPaymentState } from '../utils/payment';
-import { ContactAllActions, TeamContacts } from './TeamContacts';
 import { canMovePair, movePairPatch } from '../utils/pairMove';
 import { validateEmail } from '../utils/email';
 import { normalizeSwedishMobile } from '../utils/swedishPhone';
+import { PageContainer } from './layout/PageContainer';
+import { SectionCard } from './layout/SectionCard';
+import { SegmentedTabs } from './layout/SegmentedTabs';
+import { StickyActionBar } from './layout/StickyActionBar';
+import { RegistrationStatusStrip } from './summary/RegistrationStatusStrip';
+import { usePhase } from '../navigation/phase';
+import { TeamRow } from './teams/TeamRow';
+import { TeamsHeader } from './teams/TeamsHeader';
+import { TeamsListCard } from './teams/TeamsListCard';
+import { ContactsExportModal } from './teams/ContactsExportModal';
+import { countPendingRequests } from './teams/requestCounts';
+import { useTeamsRouteState } from './teams/useTeamsRouteState';
 
 interface Props {
   tournament: Tournament; // The PARENT tournament
@@ -68,22 +72,24 @@ export function CategoryRegistrationView({ tournament }: Props) {
   const unpairedByCategory = useMemo(() => unpairedCountsByCategory(requestsRecord), [requestsRecord]);
   const activeCategories = tournament.tournyStyleCategories?.filter(c => c.isActive) || [];
 
-  // Tab state — which category is selected (pre-select via ?category= query param if provided)
+  // Category selected (pre-select via ?category=<categoryId> or, from a notification, ?cat=<category tournament id>)
   const presetChild = presetCategoryId ? children.find(c => c.categoryId === presetCategoryId) : undefined;
   const [activeTab, setActiveTab] = useState<string>(presetChild?.id || children[0]?.id || '');
   const activeChild = children.find(c => c.id === activeTab) || children[0];
-  // Deep link from a registration notification: ?cat=<category tournament id>&view=partners
   const linkedCategory = searchParams.get('cat') || '';
-  const linkedView = searchParams.get('view') === 'partners' ? 'partners' : searchParams.get('view') === 'requests' ? 'requests' : undefined;
+  const linkedChildId = children.some((child) => child.id === linkedCategory) ? linkedCategory : (presetChild?.id || '');
   const [appliedLink, setAppliedLink] = useState('');
-  if (linkedCategory && linkedCategory !== appliedLink && children.some((child) => child.id === linkedCategory)) {
-    setAppliedLink(linkedCategory);
-    setActiveTab(linkedCategory);
+  if (linkedChildId && linkedChildId !== appliedLink) {
+    setAppliedLink(linkedChildId);
+    setActiveTab(linkedChildId);
   }
+  // Teams | Inbox tab and "Unpaid only" can be preset by ?view= and ?filter=unpaid.
+  const { tab, setTab, inboxView, unpaidOnly, setUnpaidOnly, unpaidPreset } = useTeamsRouteState(canManageTeams);
+  const phase = usePhase(tournament.id);
+  const [contactsOpen, setContactsOpen] = useState(false);
 
   // Add form state
   const [showForm, setShowForm] = useState(false);
-  const [unpaidOnly, setUnpaidOnly] = useState(false);
   const [teamName, setTeamName] = useState('');
   const [p1, setP1] = useState(''); const [p2, setP2] = useState('');
   const [ph1, setPh1] = useState(''); const [ph2, setPh2] = useState('');
@@ -280,41 +286,19 @@ export function CategoryRegistrationView({ tournament }: Props) {
     );
   };
 
-  /** Look up the parent category record for a given child's categoryId */
-  const findCategory = (categoryId?: string) => activeCategories.find(c => c.id === categoryId);
-
-  /** Map skill tier (or legacy category-id prefix) to a color theme */
-  const tierTheme = (categoryId?: string) => {
-    const cat = findCategory(categoryId);
-    const tier = cat?.skillTier
-      // Back-compat: old categoryIds were prefixed with their tier
-      || (categoryId?.startsWith('starter') ? 'starter'
-          : categoryId?.startsWith('beginner_plus') ? 'beginner_plus'
-          : categoryId?.startsWith('intermediate') ? 'intermediate' : undefined);
-    if (tier === 'starter') return { grad: 'from-emerald-400 to-green-600', ring: 'ring-emerald-400/50', chip: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300', border: 'border-emerald-200 dark:border-emerald-800', soft: 'bg-emerald-50/70 dark:bg-emerald-900/10' };
-    if (tier === 'beginner_plus') return { grad: 'from-sky-400 to-blue-600', ring: 'ring-sky-400/50', chip: 'bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300', border: 'border-sky-200 dark:border-sky-800', soft: 'bg-sky-50/70 dark:bg-sky-900/10' };
-    if (tier === 'intermediate') return { grad: 'from-amber-400 to-orange-500', ring: 'ring-amber-400/50', chip: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300', border: 'border-amber-200 dark:border-amber-800', soft: 'bg-amber-50/70 dark:bg-amber-900/10' };
-    if (tier === 'open') return { grad: 'from-purple-400 to-violet-600', ring: 'ring-purple-400/50', chip: 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300', border: 'border-purple-200 dark:border-purple-800', soft: 'bg-purple-50/70 dark:bg-purple-900/10' };
-    return { grad: 'from-slate-400 to-slate-500', ring: 'ring-slate-300 dark:ring-slate-600', chip: 'bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200', border: 'border-slate-200 dark:border-slate-700', soft: 'bg-slate-50 dark:bg-slate-800/50' };
-  };
-
-  const getInitials = (name: string) => name.split(' ').map(n => n[0]).filter(Boolean).slice(0, 2).join('').toUpperCase() || '?';
-
   if (children.length === 0) {
     return (
-      <div className="space-y-6">
+      <PageContainer>
         <EmptyState
           icon={Users}
           title="No categories configured"
           description="Go to Setup and enable Tourny Style with at least one active category, then save settings."
           action={<Button onClick={() => navigate(`/tournament/${tournament.id}/setup`)}>Go to Setup</Button>}
         />
-      </div>
+      </PageContainer>
     );
   }
 
-  const readyCategories = children.filter(c => getChildPairs(c.id).length >= getMinimumTeamsForFormat(c.format)).length;
-  const activeTheme = tierTheme(activeChild?.categoryId);
   const activeCanProceed = activeChild?.format === 'single_elimination' ? canManageKnockout : canManageGroups;
   const pairIsLocked = (pairId: string) => {
     const pair = pairs.find(candidate => candidate.id === pairId);
@@ -327,346 +311,269 @@ export function CategoryRegistrationView({ tournament }: Props) {
   const deleteCandidate = deleteConfirmId ? pairs.find((pair) => pair.id === deleteConfirmId) : undefined;
   const deleteCandidateLocked = deleteCandidate ? pairIsLocked(deleteCandidate.id) : false;
 
+  const pendingCount = countPendingRequests(requestsRecord, new Set(children.map((child) => child.id)));
+  const activeCheckedIn = pairs.filter((pair) => pair.checkedIn).length;
+  const readyToProceed = !!activeChild && pairs.length >= activeMinimumTeams && activeCanProceed;
+  const unpaidFilter = canManagePayments
+    ? { count: countUnpaid(pairs), active: unpaidOnly, onToggle: () => setUnpaidOnly((value) => !value) }
+    : undefined;
+  const openAddForm = () => {
+    setTab('teams');
+    if (activeChild) setSelectedCategoryIds([activeChild.id]);
+    setShowForm(true);
+  };
+  const skillOptions = [
+    { value: '', label: 'Not set (optional)' },
+    { value: 'beginner', label: 'Beginner' },
+    { value: 'intermediate', label: 'Intermediate' },
+    { value: 'advanced', label: 'Advanced' },
+  ];
+  const activeSummary = activeChild
+    ? [
+      activeChild.categoryLabel,
+      `${pairs.length} pair${pairs.length !== 1 ? 's' : ''}`,
+      pairs.length > 0 ? `${activeCheckedIn}/${pairs.length} checked in` : '',
+      pairs.length >= activeMinimumTeams
+        ? `Ready for ${activeChild.format === 'single_elimination' ? 'knockout' : 'groups'}`
+        : pairs.length > 0 ? `${activeMinimumTeams - pairs.length} more for minimum` : '',
+    ].filter(Boolean).join(' · ')
+    : '';
+
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow="Teams"
-        title={`${totalPairs} Pair${totalPairs !== 1 ? 's' : ''} Registered`}
-        description={`Manage team entries across ${children.length} categor${children.length === 1 ? 'y' : 'ies'} without losing the active category context.`}
-        icon={Sparkles}
-        meta={
-          <>
-            <HeaderChip>{children.length} categor{children.length === 1 ? 'y' : 'ies'}</HeaderChip>
-            {totalPairs > 0 && <HeaderChip>{totalCheckedIn}/{totalPairs} checked in</HeaderChip>}
-            {canManagePayments && totalPairs > 0 && <HeaderChip>{totalUnpaid} unpaid</HeaderChip>}
-            {readyCategories > 0 && <HeaderChip><Trophy size={13} /> {readyCategories} ready for groups</HeaderChip>}
-          </>
-        }
-        actions={canManageTeams ? (
-          <ActionRow align="end">
-            {activeChild && pairs.length > 0 && (
-              <Button variant="secondary" onClick={() => bulkSetCheckIn(activeChild.id, true)}>
-                <Check size={16} /> Check in all
-              </Button>
-            )}
-            <Button onClick={() => { if (activeChild) setSelectedCategoryIds([activeChild.id]); setShowForm(true); }}>
-              <Plus size={16} /> Add Pair
-            </Button>
-          </ActionRow>
-        ) : undefined}
+    <PageContainer>
+      <TeamsHeader
+        pairCount={totalPairs}
+        checkedInCount={totalCheckedIn}
+        unpaidCount={canManagePayments ? totalUnpaid : undefined}
+        canManageTeams={canManageTeams}
+        onAddPair={openAddForm}
+        onCheckInAll={() => { if (activeChild) bulkSetCheckIn(activeChild.id, true); }}
+        contactsAvailable={totalPairs > 0}
+        onOpenContacts={() => setContactsOpen(true)}
       />
 
-      {canManageTeams && totalPairs > 0 && (
-        <Card>
-          <CardHeader title="Contact everyone" subtitle={`All ${allPairs.length} team${allPairs.length === 1 ? '' : 's'} in ${tournament.name}`} />
-          <ContactAllActions
-            pairs={allPairs}
-            categoryLabelOf={categoryLabelOf}
-            scopeLabel="tournament"
-            eventName={tournament.name}
-            soloRequests={allSolos}
-          />
-        </Card>
-      )}
+      <RegistrationStatusStrip tournamentId={tournament.id} showCopyLink />
 
-      <PaymentsSummary tournamentIds={children.map((child) => child.id)} />
-
-      {activeChild && (
-        <RegistrationRequestsPanel
-          tournamentId={activeChild.id}
-          pairs={pairs}
-          categories={children.map((child) => ({ id: child.id, label: child.categoryLabel || child.name }))}
-          canManageTeams={canManageTeams}
-          title="Registration Requests"
-          publicRegistrationTournamentId={tournament.id}
-          initialView={linkedView}
+      {canManageTeams && (
+        <SegmentedTabs
+          label="Teams view"
+          value={tab}
+          onChange={setTab}
+          items={[
+            { key: 'teams', label: 'Teams' },
+            { key: 'inbox', label: 'Inbox', count: pendingCount > 0 ? pendingCount : undefined },
+          ]}
         />
       )}
 
-      {/* ═══ Add Pair Form (multi-category) ═══ */}
-      {showForm && (
-        <Card className="animate-fadeIn">
-          <CardHeader title="Register New Pair" subtitle="Select which categories to enter" />
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="sm:col-span-2">
-              <Input label="Team Name" value={teamName} onChange={(e) => { setTeamName(e.target.value); setFormErrors(prev => { const { teamName: _, ...rest } = prev; return rest; }); }} placeholder="e.g. Smash Bros" required autoFocus error={formErrors.teamName} />
-            </div>
-            <Input label="Player 1 Name" value={p1} onChange={(e) => { setP1(e.target.value); setFormErrors(prev => { const { p1: _, ...rest } = prev; return rest; }); }} required error={formErrors.p1} />
-            <Input label="Player 1 WhatsApp" value={ph1} onChange={(e) => setPh1(e.target.value)} placeholder="Optional, e.g. 070 123 45 67" />
-            <Input label="Player 1 Email" type="email" value={em1} onChange={(e) => { setEm1(e.target.value); setFormErrors(prev => { const { em1: _, ...rest } = prev; return rest; }); }} placeholder="Optional" error={formErrors.em1} />
-            <Input label="Player 2 Name" value={p2} onChange={(e) => { setP2(e.target.value); setFormErrors(prev => { const { p2: _, ...rest } = prev; return rest; }); }} required error={formErrors.p2} />
-            <Input label="Player 2 WhatsApp" value={ph2} onChange={(e) => setPh2(e.target.value)} placeholder="Optional, e.g. 070 123 45 67" />
-            <Input label="Player 2 Email" type="email" value={em2} onChange={(e) => { setEm2(e.target.value); setFormErrors(prev => { const { em2: _, ...rest } = prev; return rest; }); }} placeholder="Optional" error={formErrors.em2} />
-            <Select label="Skill Level" value={skillLevel} onChange={(e) => setSkillLevel(e.target.value as SkillLevel | '')}
-              options={[
-                { value: '', label: 'Not set (optional)' },
-                { value: 'beginner', label: '🟢 Beginner' },
-                { value: 'intermediate', label: '🟡 Intermediate' },
-                { value: 'advanced', label: '🔴 Advanced' },
-              ]} />
-          </div>
-
-          {/* Category selection */}
-          <div className="mt-4">
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
-              Register in categories *
-            </label>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {children.map(child => {
-                const cat = activeCategories.find(c => c.id === child.categoryId);
-                const isSelected = selectedCategoryIds.includes(child.id);
-                return (
-                  <button
-                    key={child.id}
-                    type="button"
-                    onClick={() => toggleCategory(child.id)}
-                    className={`flex min-h-11 items-center gap-2 p-2.5 rounded-lg border-2 transition-all text-left text-sm ${
-                      isSelected
-                        ? 'border-primary-400 dark:border-primary-600 bg-primary-50 dark:bg-primary-900/20'
-                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-slate-300'
-                    }`}
-                  >
-                    <span className="text-base">{cat?.emoji || '🏸'}</span>
-                    <span className="flex-1 font-medium text-slate-800 dark:text-slate-200 truncate">{child.categoryLabel}</span>
-                    {isSelected && <Check size={16} className="text-primary-500 shrink-0" />}
-                  </button>
-                );
-              })}
-            </div>
-            {formErrors.categories && (
-              <p className="text-xs text-red-500 mt-1">{formErrors.categories}</p>
-            )}
-          </div>
-
-          <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:gap-3">
-            <Button onClick={handleAdd} disabled={!teamName.trim() || !p1.trim() || !p2.trim() || selectedCategoryIds.length === 0}>
-              Register Pair
-            </Button>
-            <Button variant="ghost" onClick={() => { setShowForm(false); setFormErrors({}); setSelectedCategoryIds([]); }}>Cancel</Button>
-          </div>
-        </Card>
-      )}
-
-      {/* ═══ Category cards ═══ */}
-      <HorizontalScroller label="Categories" innerClassName="flex gap-3 pb-1 sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" fadeFrom="from-slate-50">
-        {children.map(child => {
-          const cat = activeCategories.find(c => c.id === child.categoryId);
-          const childPairCount = getChildPairs(child.id).length;
-          const isActive = activeChild?.id === child.id;
-          const theme = tierTheme(child.categoryId);
-          const ready = childPairCount >= getMinimumTeamsForFormat(child.format);
-          return (
-            <button
-              key={child.id}
-              onClick={() => setActiveTab(child.id)}
-              aria-pressed={isActive}
-              className={`group relative w-[72%] shrink-0 overflow-hidden rounded-lg border p-4 text-left transition-all sm:w-auto ${
-                isActive
-                  ? `${theme.border} bg-white shadow-md shadow-slate-950/10 ring-2 ring-primary-100 dark:bg-slate-800 dark:ring-primary-900/30`
-                  : 'border-slate-200 bg-white/78 hover:border-slate-300 hover:bg-white dark:border-slate-700 dark:bg-slate-800/70 dark:hover:border-slate-600'
-              }`}
-            >
-              {isActive && (
-                <div className="absolute inset-x-0 top-0 h-1 bg-primary-500" />
-              )}
-              <div className="mb-3 flex items-start justify-between gap-3">
-                <div className={`flex h-11 w-11 items-center justify-center rounded-lg border ${theme.border} ${theme.soft} text-primary-700 dark:text-primary-300`}>
-                  <Users size={19} />
+      {tab === 'teams' && (
+        <>
+          {/* ═══ Add Pair Form (multi-category) ═══ */}
+          {canManageTeams && showForm && (
+            <SectionCard id="add-pair" title="Register New Pair" description="Select which categories to enter" className="animate-fadeIn">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  <Input label="Team Name" value={teamName} onChange={(e) => { setTeamName(e.target.value); setFormErrors(prev => { const { teamName: _, ...rest } = prev; return rest; }); }} placeholder="e.g. Smash Bros" required autoFocus error={formErrors.teamName} />
                 </div>
-                {ready && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-semibold leading-none text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400">
-                    <Check size={12} /> Ready
-                  </span>
+                <Input label="Player 1 Name" value={p1} onChange={(e) => { setP1(e.target.value); setFormErrors(prev => { const { p1: _, ...rest } = prev; return rest; }); }} required error={formErrors.p1} />
+                <Input label="Player 1 WhatsApp" value={ph1} onChange={(e) => setPh1(e.target.value)} placeholder="Optional, e.g. 070 123 45 67" />
+                <Input label="Player 1 Email" type="email" value={em1} onChange={(e) => { setEm1(e.target.value); setFormErrors(prev => { const { em1: _, ...rest } = prev; return rest; }); }} placeholder="Optional" error={formErrors.em1} />
+                <Input label="Player 2 Name" value={p2} onChange={(e) => { setP2(e.target.value); setFormErrors(prev => { const { p2: _, ...rest } = prev; return rest; }); }} required error={formErrors.p2} />
+                <Input label="Player 2 WhatsApp" value={ph2} onChange={(e) => setPh2(e.target.value)} placeholder="Optional, e.g. 070 123 45 67" />
+                <Input label="Player 2 Email" type="email" value={em2} onChange={(e) => { setEm2(e.target.value); setFormErrors(prev => { const { em2: _, ...rest } = prev; return rest; }); }} placeholder="Optional" error={formErrors.em2} />
+                <Select label="Skill Level" value={skillLevel} onChange={(e) => setSkillLevel(e.target.value as SkillLevel | '')} options={skillOptions} />
+              </div>
+
+              {/* Category selection */}
+              <div className="mt-4">
+                <label className="mb-2 block text-sm font-medium text-slate-700">
+                  Register in categories *
+                </label>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {children.map(child => {
+                    const isSelected = selectedCategoryIds.includes(child.id);
+                    return (
+                      <button
+                        key={child.id}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => toggleCategory(child.id)}
+                        className={`flex min-h-11 items-center gap-2 rounded-lg border-2 p-2.5 text-left text-sm transition-all ${
+                          isSelected
+                            ? 'border-primary-400 bg-primary-50'
+                            : 'border-slate-200 bg-white hover:border-slate-300'
+                        }`}
+                      >
+                        <span className="min-w-0 flex-1 truncate font-medium text-slate-800">{child.categoryLabel}</span>
+                        {isSelected && <Check size={16} className="shrink-0 text-primary-500" aria-hidden="true" />}
+                      </button>
+                    );
+                  })}
+                </div>
+                {formErrors.categories && (
+                  <p className="mt-1 text-xs text-red-500">{formErrors.categories}</p>
                 )}
               </div>
-              <div title={child.categoryLabel} className={`mb-1 line-clamp-2 text-sm font-semibold ${isActive ? 'text-slate-900 dark:text-slate-100' : 'text-slate-700 dark:text-slate-300'}`}>
-                {child.categoryLabel}
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
-                <div className="flex items-baseline gap-1.5">
-                  <span className={`text-2xl font-bold ${isActive ? 'text-slate-900 dark:text-slate-100' : 'text-slate-600 dark:text-slate-400'}`}>{childPairCount}</span>
-                  <span className="text-xs text-slate-500 dark:text-slate-400">pair{childPairCount !== 1 ? 's' : ''}</span>
-                </div>
-                {canManageTeams && (unpairedByCategory.get(child.id) || 0) > 0 && (
-                  <span
-                    className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold leading-none text-amber-800"
-                    title="Players looking for a partner"
-                    data-testid="category-unpaired-badge"
-                  >
-                    {unpairedByCategory.get(child.id)} need{(unpairedByCategory.get(child.id) || 0) === 1 ? 's' : ''} a partner
-                  </span>
-                )}
-                {cat?.skillTier && <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold leading-none ${theme.chip}`}>{formatSkillTier(cat.skillTier)}</span>}
-              </div>
-            </button>
-          );
-        })}
-      </HorizontalScroller>
 
-      {/* ═══ Pairs for active category ═══ */}
-      {activeChild && (
-        <div className="space-y-4">
-          {/* Section header with category banner */}
-          <div className={`flex items-center gap-3 rounded-lg border ${activeTheme.border} ${activeTheme.soft} p-4 shadow-sm`}>
-            <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border ${activeTheme.border} bg-white text-primary-700 shadow-sm dark:bg-slate-800 dark:text-primary-300`}>
-              <Users size={21} />
-            </div>
-            <div className="flex-1 min-w-0">
-              <div title={activeChild.categoryLabel} className="line-clamp-2 break-words text-lg font-bold leading-snug text-slate-900 dark:text-slate-100">{activeChild.categoryLabel}</div>
-              <div className="text-xs text-slate-600 dark:text-slate-400">
-                {pairs.length} pair{pairs.length !== 1 ? 's' : ''} registered
-                {pairs.length > 0 ? ` · ${pairs.filter(pair => pair.checkedIn).length}/${pairs.length} checked in` : ''}
-                {pairs.length >= activeMinimumTeams ? ` · Ready for ${activeChild.format === 'single_elimination' ? 'knockout' : 'groups'}` : pairs.length > 0 ? ` · ${activeMinimumTeams - pairs.length} more for minimum` : ''}
+              <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:gap-3">
+                <Button variant="ghost" onClick={() => { setShowForm(false); setFormErrors({}); setSelectedCategoryIds([]); }}>Cancel</Button>
+                <Button onClick={handleAdd} disabled={!teamName.trim() || !p1.trim() || !p2.trim() || selectedCategoryIds.length === 0}>
+                  Register Pair
+                </Button>
               </div>
-            </div>
-          </div>
-
-          {canManageTeams && pairs.length > 0 && (
-            <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-white p-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-              <span className="text-sm font-semibold text-slate-700">Contact {activeChild.categoryLabel}</span>
-              <ContactAllActions
-                pairs={pairs}
-                categoryLabelOf={categoryLabelOf}
-                scopeLabel="category"
-                soloRequests={activeChild ? unpairedSolosIn(requestsRecord, new Set([activeChild.id])) : []}
-                eventName={`${tournament.name} ${activeChild.categoryLabel || ''}`}
-              />
-            </div>
+            </SectionCard>
           )}
 
-          {pairs.length === 0 ? (
+          <PaymentsSection tournamentIds={children.map((child) => child.id)} defaultOpen={phase === 'prep' || unpaidPreset} />
+
+          {/* ═══ Category selector ═══ */}
+          <HorizontalScroller label="Categories" innerClassName="flex gap-2 pb-1 sm:grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" fadeFrom="from-slate-50">
+            {children.map(child => {
+              const cat = activeCategories.find(c => c.id === child.categoryId);
+              const childPairCount = getChildPairs(child.id).length;
+              const isActive = activeChild?.id === child.id;
+              const ready = childPairCount >= getMinimumTeamsForFormat(child.format);
+              const waiting = unpairedByCategory.get(child.id) || 0;
+              return (
+                <button
+                  key={child.id}
+                  type="button"
+                  onClick={() => setActiveTab(child.id)}
+                  aria-pressed={isActive}
+                  className={`flex min-h-14 w-[72%] shrink-0 flex-col justify-center gap-1 rounded-lg border px-3 py-2 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 sm:w-auto ${
+                    isActive
+                      ? 'border-primary-500 bg-primary-50 ring-1 ring-primary-500'
+                      : 'border-slate-200 bg-white hover:border-slate-300'
+                  }`}
+                >
+                  <span title={child.categoryLabel} className="line-clamp-2 break-words text-sm font-semibold leading-snug text-slate-900">
+                    {child.categoryLabel}
+                  </span>
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="type-caption tabular-nums">{childPairCount} pair{childPairCount !== 1 ? 's' : ''}</span>
+                    {ready && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold leading-none text-emerald-800">
+                        <Check size={12} aria-hidden="true" /> Ready
+                      </span>
+                    )}
+                    {cat?.skillTier && (
+                      <span className="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold leading-none text-slate-700">{formatSkillTier(cat.skillTier)}</span>
+                    )}
+                    {canManageTeams && waiting > 0 && (
+                      <span
+                        className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold leading-none text-amber-800"
+                        title="Players looking for a partner"
+                        data-testid="category-unpaired-badge"
+                      >
+                        {waiting} need{waiting === 1 ? 's' : ''} a partner
+                      </span>
+                    )}
+                  </span>
+                </button>
+              );
+            })}
+          </HorizontalScroller>
+
+          {/* ═══ Pairs for the active category ═══ */}
+          {activeChild && (pairs.length === 0 ? (
             <EmptyState
               icon={Users}
               title={`No pairs in ${activeChild.categoryLabel}`}
               description="Add pairs using the button above and select this category"
             />
           ) : (
-            <>
-              {canManagePayments && (
-                <div className="flex sm:justify-end">
-                  <Button variant={unpaidOnly ? 'danger' : 'secondary'} className={`w-full sm:w-auto ${unpaidOnly ? '' : 'border-red-200 text-red-800 hover:border-red-300 hover:bg-red-50'}`} aria-pressed={unpaidOnly} onClick={() => setUnpaidOnly((value) => !value)}>
-                    Unpaid only ({countUnpaid(pairs)})
-                  </Button>
-                </div>
+            <TeamsListCard description={activeSummary} unpaidFilter={unpaidFilter}>
+              {visiblePairs.length === 0 && (
+                <p className="type-caption py-2">No teams match this filter.</p>
               )}
-              <div className="grid gap-3 grid-cols-1 xl:grid-cols-2">
-                {visiblePairs.map((pair, i) => (
-                  editingPairId === pair.id ? (
-                    <div key={pair.id} className={`xl:col-span-2 rounded-lg border-2 p-4 sm:p-5 ${activeTheme.border} ${activeTheme.soft} animate-fadeIn`}>
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <div className="sm:col-span-2">
-                          <Input label="Team Name" value={editTeamName} onChange={(e) => { setEditTeamName(e.target.value); setEditErrors(prev => { const { editTeamName: _, ...rest } = prev; return rest; }); }} required autoFocus error={editErrors.editTeamName} />
-                        </div>
-                        <Input label="Player 1 Name" value={editP1} onChange={(e) => { setEditP1(e.target.value); setEditErrors(prev => { const { editP1: _, ...rest } = prev; return rest; }); }} required error={editErrors.editP1} />
-                        <Input label="Player 1 WhatsApp" value={editPh1} onChange={(e) => setEditPh1(e.target.value)} placeholder="Optional" />
-                        <Input label="Player 1 Email" type="email" value={editEm1} onChange={(e) => { setEditEm1(e.target.value); setEditErrors(prev => { const { editEm1: _, ...rest } = prev; return rest; }); }} placeholder="Optional" error={editErrors.editEm1} />
-                        <Input label="Player 2 Name" value={editP2} onChange={(e) => { setEditP2(e.target.value); setEditErrors(prev => { const { editP2: _, ...rest } = prev; return rest; }); }} required error={editErrors.editP2} />
-                        <Input label="Player 2 WhatsApp" value={editPh2} onChange={(e) => setEditPh2(e.target.value)} placeholder="Optional" />
-                        <Input label="Player 2 Email" type="email" value={editEm2} onChange={(e) => { setEditEm2(e.target.value); setEditErrors(prev => { const { editEm2: _, ...rest } = prev; return rest; }); }} placeholder="Optional" error={editErrors.editEm2} />
-                        <Select label="Skill Level" value={editSkillLevel} onChange={(e) => setEditSkillLevel(e.target.value as SkillLevel | '')}
-                          options={[
-                            { value: '', label: 'Not set (optional)' },
-                            { value: 'beginner', label: '🟢 Beginner' },
-                            { value: 'intermediate', label: '🟡 Intermediate' },
-                            { value: 'advanced', label: '🔴 Advanced' },
-                          ]} />
+              {visiblePairs.map((pair, i) => (
+                canManageTeams && editingPairId === pair.id ? (
+                  <div key={pair.id} className="animate-fadeIn rounded-lg border-2 border-primary-300 bg-primary-50/50 p-4">
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="sm:col-span-2">
+                        <Input label="Team Name" value={editTeamName} onChange={(e) => { setEditTeamName(e.target.value); setEditErrors(prev => { const { editTeamName: _, ...rest } = prev; return rest; }); }} required autoFocus error={editErrors.editTeamName} />
                       </div>
-                      <div className="mt-4 grid grid-cols-2 gap-2 sm:flex">
-                        <Button onClick={handleSaveEdit}><Check size={16} /> Save</Button>
-                        <Button variant="ghost" onClick={() => setEditingPairId(null)}><X size={16} /> Cancel</Button>
-                      </div>
+                      <Input label="Player 1 Name" value={editP1} onChange={(e) => { setEditP1(e.target.value); setEditErrors(prev => { const { editP1: _, ...rest } = prev; return rest; }); }} required error={editErrors.editP1} />
+                      <Input label="Player 1 WhatsApp" value={editPh1} onChange={(e) => setEditPh1(e.target.value)} placeholder="Optional" />
+                      <Input label="Player 1 Email" type="email" value={editEm1} onChange={(e) => { setEditEm1(e.target.value); setEditErrors(prev => { const { editEm1: _, ...rest } = prev; return rest; }); }} placeholder="Optional" error={editErrors.editEm1} />
+                      <Input label="Player 2 Name" value={editP2} onChange={(e) => { setEditP2(e.target.value); setEditErrors(prev => { const { editP2: _, ...rest } = prev; return rest; }); }} required error={editErrors.editP2} />
+                      <Input label="Player 2 WhatsApp" value={editPh2} onChange={(e) => setEditPh2(e.target.value)} placeholder="Optional" />
+                      <Input label="Player 2 Email" type="email" value={editEm2} onChange={(e) => { setEditEm2(e.target.value); setEditErrors(prev => { const { editEm2: _, ...rest } = prev; return rest; }); }} placeholder="Optional" error={editErrors.editEm2} />
+                      <Select label="Skill Level" value={editSkillLevel} onChange={(e) => setEditSkillLevel(e.target.value as SkillLevel | '')} options={skillOptions} />
                     </div>
-                  ) : (
-                    <div
-                      key={pair.id}
-                      className={`group relative overflow-hidden rounded-lg border ${activeTheme.border} bg-white p-4 transition-all hover:-translate-y-0.5 hover:shadow-lg sm:p-5 dark:bg-slate-800`}
-                    >
-                      <div className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${activeTheme.grad}`} />
-                      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-4">
-                        <div className="min-w-0 flex-1 space-y-3">
-                          <div className="flex items-start gap-3">
-                            <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br ${activeTheme.grad} text-base font-bold text-white shadow-md sm:h-12 sm:w-12 sm:text-lg`}>
-                              #{pair.seeding || i + 1}
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <h3 title={pair.teamName} className="line-clamp-2 break-words text-base font-bold leading-snug text-slate-900 sm:text-lg dark:text-slate-100">{pair.teamName}</h3>
-                              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                                {pair.skillLevel && (
-                                  <Badge variant={pair.skillLevel === 'advanced' ? 'danger' : pair.skillLevel === 'intermediate' ? 'warning' : 'success'} size="sm">
-                                    {skillLevelEmoji(pair.skillLevel)} {formatSkillLevel(pair.skillLevel)}
-                                  </Badge>
-                                )}
-                                <Badge variant={pair.checkedIn ? 'success' : 'default'} size="sm">
-                                  {pair.checkedIn ? 'Checked in' : 'Not checked in'}
-                                </Badge>
-                                {pair.withdrawnAt && <Badge variant="danger" size="sm">Withdrawn</Badge>}
-                              </div>
-                            </div>
-                          </div>
-
-                          <PairPaymentControl pair={pair} />
-
-                          {/* Players */}
-                          {canManageTeams ? (
-                            <TeamContacts pair={pair} eventName={tournament.name} />
-                          ) : (
-                            <div className="space-y-1.5">
-                              {[pair.player1, pair.player2].map((player, idx) => (
-                                <div key={idx} className="flex items-center gap-2.5">
-                                  <div className={`flex items-center justify-center w-7 h-7 rounded-full bg-gradient-to-br ${activeTheme.grad} text-white text-[11px] font-bold shrink-0 shadow-sm`}>
-                                    {getInitials(player.name)}
-                                  </div>
-                                  <span title={player.name} className="truncate text-sm font-medium text-slate-800 dark:text-slate-200">{player.name}</span>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-
-                        {canManageTeams && (
-                          <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-slate-100 pt-3 transition-opacity sm:flex-col sm:items-stretch sm:gap-1 sm:border-0 sm:pt-0 lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 dark:border-slate-700">
-                            {!pair.withdrawnAt && (
-                              <IconButton size="sm" variant="outline" onClick={() => setPairCheckIn(pair.id, !pair.checkedIn)} className="hover:text-green-700 sm:border-transparent sm:bg-transparent" title={pair.checkedIn ? 'Undo check-in' : 'Check in pair'} aria-label={pair.checkedIn ? 'Undo check-in' : 'Check in pair'}>
-                                <Check size={18} aria-hidden="true" />
-                              </IconButton>
-                            )}
-                            <IconButton size="sm" variant="outline" onClick={() => handleStartEdit(pair)} className="hover:text-primary-700 sm:border-transparent sm:bg-transparent" title="Edit pair" aria-label="Edit pair">
-                              <Pencil size={18} aria-hidden="true" />
-                            </IconButton>
-                            {children.length > 1 && (
-                              <IconButton size="sm" variant="outline" onClick={() => { setMovePairId(pair.id); setMoveTargetId(''); }} className="hover:text-primary-700 sm:border-transparent sm:bg-transparent" title="Move to category…" aria-label={`Move ${pair.teamName} to category…`}>
-                                <FolderInput size={18} aria-hidden="true" />
-                              </IconButton>
-                            )}
-                            {!pair.withdrawnAt && (
-                              <IconButton size="sm" variant="outline" onClick={() => setWithdrawPairId(pair.id)} className="hover:text-amber-700 sm:border-transparent sm:bg-transparent" title="Withdraw pair" aria-label="Withdraw pair">
-                                <UserX size={18} aria-hidden="true" />
-                              </IconButton>
-                            )}
-                            <IconButton size="sm" variant="outline" onClick={() => setDeleteConfirmId(pair.id)} className="hover:border-red-200 hover:bg-red-50 hover:text-red-700 sm:border-transparent sm:bg-transparent" title="Remove pair" aria-label="Remove pair">
-                              <Trash2 size={18} aria-hidden="true" />
-                            </IconButton>
-                          </div>
-                        )}
-                      </div>
+                    <div className="mt-4 grid grid-cols-2 gap-2 sm:flex">
+                      <Button onClick={handleSaveEdit}><Check size={16} /> Save</Button>
+                      <Button variant="ghost" onClick={() => setEditingPairId(null)}><X size={16} /> Cancel</Button>
                     </div>
-                  )
-                ))}
-              </div>
-              {pairs.length >= activeMinimumTeams && activeCanProceed && (
-                <div className={`flex flex-col gap-3 rounded-lg bg-gradient-to-r p-4 text-white shadow-lg sm:flex-row sm:items-center ${activeTheme.grad}`}>
-                  <div className="flex-1">
-                    <div className="text-xs uppercase tracking-wider opacity-80 font-semibold">Ready to start</div>
-                    <div className="text-lg font-bold">{pairs.length} pairs registered in {activeChild.categoryLabel}</div>
                   </div>
-                  <button onClick={() => handleProceed(activeChild.id)} className="flex min-h-12 items-center justify-center gap-2 rounded-lg bg-white px-5 py-3 text-center font-semibold text-slate-900 shadow-md transition-all hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-slate-700 sm:whitespace-nowrap">
-                    Proceed to {activeChild.format === 'single_elimination' ? 'Knockout' : 'Groups'} <ArrowRight size={16} />
-                  </button>
-                </div>
-              )}
-            </>
-          )}
+                ) : (
+                  <TeamRow
+                    key={pair.id}
+                    pair={pair}
+                    position={i + 1}
+                    eventName={tournament.name}
+                    canManage={canManageTeams}
+                    onToggleCheckIn={() => setPairCheckIn(pair.id, !pair.checkedIn)}
+                    onEdit={() => handleStartEdit(pair)}
+                    onWithdraw={() => setWithdrawPairId(pair.id)}
+                    onRemove={() => setDeleteConfirmId(pair.id)}
+                    onMove={children.length > 1 ? () => { setMovePairId(pair.id); setMoveTargetId(''); } : undefined}
+                  />
+                )
+              ))}
+            </TeamsListCard>
+          ))}
+
+          <StickyActionBar visible={readyToProceed} note={activeChild ? `${pairs.length} pairs registered in ${activeChild.categoryLabel}` : undefined}>
+            {activeChild && (
+              <Button size="lg" onClick={() => handleProceed(activeChild.id)}>
+                <Trophy size={16} aria-hidden="true" /> Proceed to {activeChild.format === 'single_elimination' ? 'Knockout' : 'Groups'}
+              </Button>
+            )}
+          </StickyActionBar>
+        </>
+      )}
+
+      {/* Mounted even on the Teams tab: the panel loads live requests, and the Inbox count needs them. */}
+      {activeChild && (
+        <div hidden={tab !== 'inbox'}>
+          <RegistrationRequestsPanel
+            tournamentId={activeChild.id}
+            pairs={pairs}
+            categories={children.map((child) => ({ id: child.id, label: child.categoryLabel || child.name }))}
+            canManageTeams={canManageTeams}
+            initialView={inboxView}
+          />
         </div>
+      )}
+
+      {canManageTeams && (
+        <ContactsExportModal
+          isOpen={contactsOpen}
+          onClose={() => setContactsOpen(false)}
+          groups={[
+            {
+              key: 'tournament',
+              heading: 'All categories',
+              detail: `All ${allPairs.length} team${allPairs.length === 1 ? '' : 's'} in ${tournament.name}`,
+              pairs: allPairs,
+              categoryLabelOf,
+              scopeLabel: 'tournament',
+              eventName: tournament.name,
+              soloRequests: allSolos,
+            },
+            ...(activeChild ? [{
+              key: 'category',
+              heading: activeChild.categoryLabel || activeChild.name,
+              detail: `${pairs.length} team${pairs.length === 1 ? '' : 's'} in this category`,
+              pairs,
+              categoryLabelOf,
+              scopeLabel: 'category',
+              eventName: `${tournament.name} ${activeChild.categoryLabel || ''}`,
+              soloRequests: unpairedSolosIn(requestsRecord, new Set([activeChild.id])),
+            }] : []),
+          ]}
+        />
       )}
 
       <ConfirmDialog
@@ -730,6 +637,6 @@ export function CategoryRegistrationView({ tournament }: Props) {
         isOpen={!!withdrawPairId}
         onClose={() => setWithdrawPairId(null)}
       />
-    </div>
+    </PageContainer>
   );
 }

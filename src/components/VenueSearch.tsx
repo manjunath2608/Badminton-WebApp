@@ -233,7 +233,7 @@ export function VenueSearch({ value, onChange, onSelect, placeholder = 'e.g. Kis
         {loading ? (
           <Loader2 size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 animate-spin" aria-hidden="true" />
         ) : value ? (
-          <button type="button" onClick={handleClear} aria-label="Clear venue" className="absolute right-0.5 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:hover:text-slate-300">
+          <button type="button" onClick={handleClear} aria-label="Clear venue" className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:hover:text-slate-300">
             <X size={16} aria-hidden="true" />
           </button>
         ) : null}

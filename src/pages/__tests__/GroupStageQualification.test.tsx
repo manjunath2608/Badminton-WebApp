@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { useMatchStore } from '../../stores/matchStore';
 import { GroupStagePage } from '../GroupStagePage';
 import { resetPlateWorld, seedPlateWorld, TID } from './plateTestWorld';
@@ -14,6 +14,10 @@ function renderGroups() {
 }
 
 describe('GroupStagePage qualification badges', () => {
+  beforeAll(() => {
+    // Standings live in ScrollableTable, which observes its own size.
+    globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
+  });
   afterEach(() => { cleanup(); resetPlateWorld(); });
 
   it('labels main qualifiers, plate teams (with the plate label) and eliminated teams', () => {

@@ -64,11 +64,11 @@ function seed(extra: { pairs?: Record<string, Pair>; mdStatus?: Tournament['stat
   return root;
 }
 
-function renderView(role: UserRole) {
+function renderView(role: UserRole, entry = '/') {
   const root = seed();
   return render(
     <AuthContext.Provider value={auth(role)}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[entry]}>
         <CategoryRegistrationView tournament={root} />
       </MemoryRouter>
     </AuthContext.Provider>
@@ -90,6 +90,9 @@ describe('CategoryRegistrationView contacts and moving teams', () => {
 
   it('shows organizers both players\' contacts with WhatsApp and mailto links', () => {
     renderView('editor');
+    // Contacts are collapsed by default and open from the team row's "Contacts" disclosure.
+    expect(screen.queryByRole('link', { name: 'WhatsApp Alice' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Contacts' }));
     expect(screen.getByRole('link', { name: 'WhatsApp Alice' }).getAttribute('href')).toContain('https://wa.me/46701234567');
     expect(screen.getByRole('link', { name: 'WhatsApp Bob' }).getAttribute('href')).toContain('https://wa.me/46729876543');
     expect(screen.getByRole('link', { name: 'Email Alice' }).getAttribute('href')).toContain('mailto:alice@example.com');
@@ -112,6 +115,10 @@ describe('CategoryRegistrationView contacts and moving teams', () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     renderView('editor');
+
+    // Contacts and export live in the Teams header overflow sheet.
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Contacts & export' }));
 
     const category = screen.getByRole('group', { name: /Contact all teams in this category/ });
     fireEvent.click(within(category).getByRole('button', { name: /Copy all emails \(2\)/ }));

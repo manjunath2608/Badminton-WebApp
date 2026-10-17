@@ -297,13 +297,13 @@ export function ScoringModal({
             <p className="text-[11px] text-slate-500 dark:text-slate-400 text-center mt-3 lg:hidden">
               Swipe right = +1 left team &middot; Swipe left = +1 right team
             </p>
-            <p className="text-[10px] text-slate-400 dark:text-slate-500 text-center mt-1 hidden lg:block">
-              <span>⌨️ ← Team 1 +1 · → Team 2 +1 · ↑↓ Switch set · Enter Save · Shift+Arrow −1</span>
+            <p className="text-[11px] text-slate-500 text-center mt-1 hidden lg:block">
+              <span>Keys: ← Team 1 +1 · → Team 2 +1 · ↑↓ Switch set · Enter Save · Shift+Arrow −1</span>
             </p>
           </>
         ) : (
-          <p className="text-[10px] text-slate-400 dark:text-slate-500 text-center mt-3 hidden lg:block">
-            ⌨️ ← Team 1 +1 · → Team 2 +1 · ↑↓ Switch set · Enter Save · Shift+Arrow −1
+          <p className="text-[11px] text-slate-500 text-center mt-3 hidden lg:block">
+            Keys: ← Team 1 +1 · → Team 2 +1 · ↑↓ Switch set · Enter Save · Shift+Arrow −1
           </p>
         )}
 

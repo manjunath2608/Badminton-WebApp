@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AuthContext, type AuthContextValue } from '../../components/AuthContext';
@@ -141,10 +141,10 @@ function seedBaseState() {
   });
 }
 
-function renderOperations(role: UserRole = 'editor') {
+function renderOperations(role: UserRole = 'editor', search = '') {
   return render(
     <AuthContext.Provider value={authForRole(role)}>
-      <MemoryRouter initialEntries={['/tournament/tournament-1/operations']}>
+      <MemoryRouter initialEntries={[`/tournament/tournament-1/operations${search}`]}>
         <Routes>
           <Route path="/tournament/:id/operations" element={<LiveOperationsPage />} />
           <Route path="/tournament/:id/groups" element={<div>Groups Route</div>} />
@@ -186,10 +186,11 @@ describe('LiveOperationsPage', () => {
 
     renderOperations();
 
-    expect(screen.getByText('Live Event Operations')).toBeTruthy();
-    expect(screen.getByText('Command Center')).toBeTruthy();
-    expect(screen.getByText('Event Readiness')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'Live' })).toBeTruthy();
+    expect(screen.queryByText('Quick Scoring')).toBeNull();
+    expect(screen.queryByText('Tournament Status Summary')).toBeNull();
     expect(screen.getByText('Next on this court')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: /Continue scoring/i }).length).toBeGreaterThan(0);
     expect(screen.getAllByText('Alpha vs Bravo').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Charlie vs Delta').length).toBeGreaterThan(0);
     expect(screen.getByText('Court is stuck on a non-live match')).toBeTruthy();
@@ -238,6 +239,42 @@ describe('LiveOperationsPage', () => {
     expect(screen.getByText('Groups Route')).toBeTruthy();
   });
 
+  describe('walkover / withdraw', () => {
+    function seedTeamsOnly() {
+      seedBaseState();
+      useCourtStore.setState({ courts: { 'court-1': makeCourt({ id: 'court-1', name: 'Court 1' }) } });
+      useMatchStore.setState({ matches: { 'match-next': makeMatch({ id: 'match-next', pair1Id: 'pair-3', pair2Id: 'pair-4' }) } });
+    }
+
+    it('opens the team picker from ?action=withdraw and hands the chosen team to the wizard', () => {
+      seedTeamsOnly();
+      renderOperations('editor', '?action=withdraw');
+      const picker = screen.getByRole('dialog', { name: 'Walkover / withdraw' });
+      expect(picker).toBeTruthy();
+      fireEvent.click(within(picker).getByRole('button', { name: /Charlie/ }));
+      expect(screen.getByRole('dialog', { name: 'Withdrawal / Forfeit Wizard' })).toBeTruthy();
+      expect(screen.queryByRole('dialog', { name: 'Walkover / withdraw' })).toBeNull();
+    });
+
+    it('opens the picker from the header button', () => {
+      seedTeamsOnly();
+      renderOperations('editor');
+      expect(screen.queryByRole('dialog')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: /Walkover \/ withdraw/i }));
+      expect(screen.getByRole('dialog', { name: 'Walkover / withdraw' })).toBeTruthy();
+    });
+
+    it('does not offer withdrawal to scorekeepers or viewers, even with the deep link', () => {
+      seedTeamsOnly();
+      renderOperations('scorekeeper', '?action=withdraw');
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.queryByRole('button', { name: /Walkover \/ withdraw/i })).toBeNull();
+      cleanup();
+      renderOperations('viewer', '?action=withdraw');
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+  });
+
   describe('event-day role gating', () => {
     function seedQueuedMatchAndStaleCourt() {
       seedBaseState();
@@ -259,21 +296,21 @@ describe('LiveOperationsPage', () => {
       seedQueuedMatchAndStaleCourt();
       renderOperations(role);
       expect(screen.getAllByRole('button', { name: /Start on Court 1/i }).length).toBeGreaterThan(0);
-      expect(screen.getByRole('button', { name: /Repair court locks/i })).toBeTruthy();
+      expect(screen.getByRole('button', { name: /Repair stale courts/i })).toBeTruthy();
     });
 
     it('scorekeepers can start and score matches but not repair or assign courts', () => {
       seedQueuedMatchAndStaleCourt();
       renderOperations('scorekeeper');
       expect(screen.getAllByRole('button', { name: /Start on Court 1/i }).length).toBeGreaterThan(0);
-      expect(screen.queryByRole('button', { name: /Repair court locks/i })).toBeNull();
+      expect(screen.queryByRole('button', { name: /Repair stale courts/i })).toBeNull();
     });
 
     it('viewers get no scoring or court controls', () => {
       seedQueuedMatchAndStaleCourt();
       renderOperations('viewer');
       expect(screen.queryByRole('button', { name: /Start on Court 1/i })).toBeNull();
-      expect(screen.queryByRole('button', { name: /Repair court locks/i })).toBeNull();
+      expect(screen.queryByRole('button', { name: /Repair stale courts/i })).toBeNull();
     });
   });
 });

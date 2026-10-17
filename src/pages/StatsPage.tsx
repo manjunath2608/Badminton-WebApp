@@ -1,13 +1,12 @@
 import { useParams } from 'react-router-dom';
 import { useMatchStore } from '../stores/matchStore';
 import { usePairStore } from '../stores/pairStore';
-import { Card, CardHeader } from '../components/common/Card';
+import { Card } from '../components/common/Card';
+import { PageContainer, ResponsiveTable, SectionCard, SegmentedTabs, type ResponsiveColumn } from '../components/layout/index';
 import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
 import { EmptyState } from '../components/common/EmptyState';
-import { ScrollableTable } from '../components/common/ScrollableTable';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
-import { ActionRow } from '../components/common/ActionRow';
 import { BarChart3, Trophy, Download, Share2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { formatMatchScoreLine } from '../utils/formatters';
@@ -48,14 +47,13 @@ export function StatsPage() {
   if (!tid) return null;
   const done = allM.filter(m => m.status==='completed'||m.status==='forfeit');
   if (done.length === 0) return (
-    <div className="space-y-6">
+    <PageContainer>
       <PageHeader
-        eyebrow="Insights"
         title="Statistics"
         description="Performance tables and head-to-head comparisons will appear once matches are completed."
-        icon={BarChart3}
       />
-      <EmptyState icon={BarChart3} title="No stats yet" description="Statistics will appear once matches have been completed." /></div>
+      <EmptyState icon={BarChart3} title="No stats yet" description="Statistics will appear once matches have been completed." />
+    </PageContainer>
   );
 
   const handleExportCSV = () => {
@@ -76,33 +74,47 @@ export function StatsPage() {
     else addToast({ type: 'error', message: 'Failed to share results' });
   };
 
+  const rankOf = new Map(stats.map((s, i) => [s.pairId, i + 1]));
+  const winPct = (s: PS) => (s.played > 0 ? Math.round(s.winRate * 100) : 0);
+  const columns: ResponsiveColumn<PS>[] = [
+    { key: 'rank', header: '#', cell: (s) => <span className="text-slate-500">{rankOf.get(s.pairId)}</span> },
+    { key: 'team', header: 'Team', className: 'min-w-[8rem]', cell: (s) => <span title={s.teamName} className="line-clamp-2 break-words font-medium text-slate-900">{s.teamName}</span> },
+    { key: 'played', header: 'P', className: 'text-center', cell: (s) => <span className="text-slate-700">{s.played}</span> },
+    { key: 'won', header: 'W', className: 'text-center', cell: (s) => <span className="font-medium text-emerald-700">{s.won}</span> },
+    { key: 'lost', header: 'L', className: 'text-center', cell: (s) => <span className="text-red-600">{s.lost}</span> },
+    { key: 'winRate', header: 'Win%', className: 'text-center', cell: (s) => <span className="font-medium text-slate-700">{winPct(s)}%</span> },
+    { key: 'sets', header: 'Sets', className: 'text-center', cell: (s) => <span className="text-slate-700">{s.sw}-{s.sl}</span> },
+    { key: 'pts', header: 'Pts', className: 'text-center', cell: (s) => <span className="text-slate-700">{s.ptsFor}</span> },
+    { key: 'avg', header: 'Avg/M', className: 'text-center', cell: (s) => <span className="text-slate-700">{s.avg}</span> },
+  ];
+
+  const selectClass = 'min-h-11 w-full cursor-pointer rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-base text-slate-900 outline-none transition-colors hover:border-slate-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 sm:text-sm';
+
   return (
-    <div className="space-y-6">
+    <PageContainer>
       <PageHeader
-        eyebrow="Insights"
         title="Statistics"
         description="Compare form, points, sets, and head-to-head results across the tournament."
-        icon={BarChart3}
         meta={<HeaderChip>{done.length} matches completed across {pairs.length} pairs</HeaderChip>}
         actions={
-          <ActionRow align="end">
-            <Button variant="secondary" size="sm" onClick={handleShareResults}>
-              <Share2 size={16} /> Share
+          <>
+            <Button variant="secondary" onClick={handleShareResults}>
+              <Share2 size={16} aria-hidden="true" /> Share
             </Button>
-            <Button variant="secondary" size="sm" onClick={handleExportCSV}>
-              <Download size={16} /> CSV
+            <Button variant="secondary" onClick={handleExportCSV}>
+              <Download size={16} aria-hidden="true" /> CSV
             </Button>
-          </ActionRow>
+          </>
         }
       />
 
       {stats.length > 0 && stats[0].played > 0 && (
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-3 sm:gap-4">
           {stats.slice(0, 3).map((s, i) => (
-            <Card key={s.pairId} className={i===0?'border-amber-200 dark:border-amber-700 bg-gradient-to-br from-amber-50 dark:from-amber-900/30 to-white dark:to-slate-800':''}>
-              <div className="flex items-center gap-3 mb-2">{i===0&&<Trophy size={20} className="text-amber-500"/>}<Badge variant={i===0?'warning':'default'}>{i===0?'🥇':i===1?'🥈':'🥉'} #{i+1}</Badge></div>
-              <div className="font-semibold text-slate-900 dark:text-slate-100">{s.teamName}</div>
-              <div className="text-sm text-slate-500 dark:text-slate-400 mt-1">{s.won}W - {s.lost}L &middot; {Math.round(s.winRate*100)}% win rate</div>
+            <Card key={s.pairId} padding={false} className={`p-4 ${i===0?'border-amber-200 bg-amber-50/50':''}`}>
+              <div className="mb-2 flex items-center gap-2">{i===0&&<Trophy size={18} className="text-amber-600" aria-hidden="true"/>}<Badge variant={i===0?'warning':'default'}>#{i+1}</Badge></div>
+              <div className="break-words font-semibold text-slate-900">{s.teamName}</div>
+              <div className="type-body mt-1 text-slate-600">{s.won}W - {s.lost}L &middot; {Math.round(s.winRate*100)}% win rate</div>
             </Card>
           ))}
         </div>
@@ -110,26 +122,27 @@ export function StatsPage() {
 
       {/* Head-to-Head Comparison */}
       {pairs.length >= 2 && (
-        <Card>
-          <CardHeader title="⚔️ Head-to-Head" />
-          <div className="grid gap-3 sm:grid-cols-2 mb-4">
+        <SectionCard title="Head-to-Head" description="Pick two teams to compare their results.">
+          <div className="mb-4 grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Team A</label>
+              <label htmlFor="h2h-team-a" className="block text-sm font-semibold text-slate-700">Team A</label>
               <select
+                id="h2h-team-a"
                 value={h2hTeam1}
                 onChange={(e) => { setH2hTeam1(e.target.value); if (e.target.value === h2hTeam2) setH2hTeam2(''); }}
-                className="w-full px-3.5 py-2.5 rounded-xl border text-sm border-slate-200 dark:border-slate-600 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40 outline-none bg-white dark:bg-slate-900 dark:text-slate-100 hover:border-slate-300 dark:hover:border-slate-500 transition-all duration-200 cursor-pointer"
+                className={selectClass}
               >
                 <option value="">Select a team...</option>
                 {pairs.map(p => <option key={p.id} value={p.id}>{p.teamName}</option>)}
               </select>
             </div>
             <div className="space-y-1.5">
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">Team B</label>
+              <label htmlFor="h2h-team-b" className="block text-sm font-semibold text-slate-700">Team B</label>
               <select
+                id="h2h-team-b"
                 value={h2hTeam2}
                 onChange={(e) => setH2hTeam2(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border text-sm border-slate-200 dark:border-slate-600 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40 outline-none bg-white dark:bg-slate-900 dark:text-slate-100 hover:border-slate-300 dark:hover:border-slate-500 transition-all duration-200 cursor-pointer"
+                className={selectClass}
               >
                 <option value="">Select a team...</option>
                 {pairs.filter(p => p.id !== h2hTeam1).map(p => <option key={p.id} value={p.id}>{p.teamName}</option>)}
@@ -155,20 +168,20 @@ export function StatsPage() {
             });
 
             if (h2hMatches.length === 0) {
-              return <div className="text-center py-6 text-slate-400 dark:text-slate-500 text-sm">These teams haven't played each other yet</div>;
+              return <div className="py-6 text-center text-sm text-slate-500">These teams haven't played each other yet</div>;
             }
 
             return (
               <div className="space-y-4">
                 {/* Summary banner */}
-                <div className="rounded-xl bg-slate-50 dark:bg-slate-700/50 p-4">
-                  <div className="text-center mb-2">
-                    <span className="text-lg font-bold text-slate-900 dark:text-slate-100">
+                <div className="rounded-xl bg-slate-50 p-4">
+                  <div className="mb-2 text-center">
+                    <span className="break-words text-lg font-bold text-slate-900">
                       {t1Wins > t2Wins ? t1Name : t2Wins > t1Wins ? t2Name : 'Tied'}{' '}
                       {t1Wins !== t2Wins ? 'leads' : ''} {t1Wins}-{t2Wins}
                     </span>
                   </div>
-                  <div className="flex justify-center gap-6 text-sm text-slate-600 dark:text-slate-300">
+                  <div className="flex flex-wrap justify-center gap-x-6 gap-y-1 text-sm text-slate-600">
                     <span>Sets: {t1Sets}-{t2Sets}</span>
                     <span>Points: {t1Pts}-{t2Pts}</span>
                     <span>{h2hMatches.length} match{h2hMatches.length !== 1 ? 'es' : ''}</span>
@@ -181,18 +194,18 @@ export function StatsPage() {
                     const isT1Pair1 = m.pair1Id === h2hTeam1;
                     const winnerId = m.score.winnerId;
                     return (
-                      <div key={m.id} className="flex items-center gap-3 p-3 rounded-lg border border-slate-100 dark:border-slate-700">
+                      <div key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-slate-200 p-3">
                         <Badge variant="info" size="sm">{getMatchStageLabel(m, tournament)}</Badge>
-                        <div className="flex-1 min-w-0 text-sm">
-                          <span className={`font-medium ${winnerId === h2hTeam1 ? 'text-green-700 dark:text-green-400' : 'text-slate-700 dark:text-slate-300'}`}>
+                        <div className="min-w-0 flex-1 basis-40 text-sm">
+                          <span className={`font-medium ${winnerId === h2hTeam1 ? 'text-emerald-700' : 'text-slate-700'}`}>
                             {isT1Pair1 ? t1Name : t2Name}
                           </span>
-                          <span className="text-slate-400 dark:text-slate-500 mx-1">vs</span>
-                          <span className={`font-medium ${winnerId === h2hTeam2 ? 'text-green-700 dark:text-green-400' : 'text-slate-700 dark:text-slate-300'}`}>
+                          <span className="mx-1 text-slate-500">vs</span>
+                          <span className={`font-medium ${winnerId === h2hTeam2 ? 'text-emerald-700' : 'text-slate-700'}`}>
                             {isT1Pair1 ? t2Name : t1Name}
                           </span>
                         </div>
-                        <span className="text-xs font-mono text-slate-500 dark:text-slate-400 shrink-0">
+                        <span className="shrink-0 font-mono text-xs text-slate-600">
                           {formatMatchScoreLine(ensureArray(m.score.sets))}
                         </span>
                       </div>
@@ -202,50 +215,50 @@ export function StatsPage() {
               </div>
             );
           })()}
-        </Card>
+        </SectionCard>
       )}
 
-      <Card padding={false}>
-        <div className="p-5 pb-3">
-          <CardHeader title="All Teams" action={
-            <div className="flex w-full gap-1 rounded-lg bg-slate-100 p-1 sm:w-auto" role="group" aria-label="Sort teams by">
-              {(['winRate','won','ptsFor'] as const).map(k => (
-                <button key={k} type="button" aria-pressed={sortBy===k} onClick={() => setSortBy(k)} className={`min-h-10 flex-1 rounded-md px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 sm:flex-none ${sortBy===k?'bg-white text-primary-800 shadow-sm dark:bg-primary-900/40 dark:text-primary-300':'text-slate-600 hover:bg-white/60 dark:text-slate-400 dark:hover:bg-slate-700'}`}>
-                  {k==='winRate'?'Win Rate':k==='won'?'Wins':'Points'}
-                </button>
-              ))}
+      <SectionCard
+        title="All Teams"
+        actions={
+          <SegmentedTabs
+            label="Sort teams by"
+            value={sortBy}
+            onChange={setSortBy}
+            items={[
+              { key: 'winRate', label: 'Win Rate' },
+              { key: 'won', label: 'Wins' },
+              { key: 'ptsFor', label: 'Points' },
+            ]}
+          />
+        }
+      >
+        <ResponsiveTable
+          rows={stats}
+          columns={columns}
+          rowKey={(s) => s.pairId}
+          caption="All teams"
+          renderCard={(s) => (
+            <div className="rounded-lg border border-slate-200 bg-white p-3">
+              <div className="flex items-start gap-3">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-600">{rankOf.get(s.pairId)}</span>
+                <div className="min-w-0 flex-1">
+                  <p title={s.teamName} className="break-words text-sm font-semibold text-slate-900">{s.teamName}</p>
+                  <p className="type-caption mt-0.5">{s.played} played &middot; {winPct(s)}% win rate</p>
+                </div>
+                <p className="shrink-0 text-sm font-bold tabular-nums text-slate-900">
+                  <span className="text-emerald-700">{s.won}</span>-<span className="text-red-600">{s.lost}</span>
+                </p>
+              </div>
+              <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-slate-100 pt-3 text-center">
+                <div><dt className="type-caption">Sets</dt><dd className="text-sm font-semibold tabular-nums text-slate-800">{s.sw}-{s.sl}</dd></div>
+                <div><dt className="type-caption">Points</dt><dd className="text-sm font-semibold tabular-nums text-slate-800">{s.ptsFor}</dd></div>
+                <div><dt className="type-caption">Avg/M</dt><dd className="text-sm font-semibold tabular-nums text-slate-800">{s.avg}</dd></div>
+              </dl>
             </div>
-          } />
-        </div>
-        <ScrollableTable>
-          <table className="w-full text-sm">
-            <thead><tr className="border-y border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50">
-              <th className="px-3 py-3 text-left font-medium text-slate-500 sm:px-5 dark:text-slate-400">#</th>
-              <th className="text-left py-3 px-3 font-medium text-slate-500 dark:text-slate-400">Team</th>
-              <th className="text-center py-3 px-2 font-medium text-slate-500 dark:text-slate-400">P</th>
-              <th className="text-center py-3 px-2 font-medium text-slate-500 dark:text-slate-400">W</th>
-              <th className="text-center py-3 px-2 font-medium text-slate-500 dark:text-slate-400">L</th>
-              <th className="text-center py-3 px-2 font-medium text-slate-500 dark:text-slate-400">Win%</th>
-              <th className="text-center py-3 px-2 font-medium text-slate-500 dark:text-slate-400">Sets</th>
-              <th className="text-center py-3 px-2 font-medium text-slate-500 dark:text-slate-400">Pts</th>
-              <th className="text-center py-3 px-2 font-medium text-slate-500 dark:text-slate-400">Avg/M</th>
-            </tr></thead>
-            <tbody>{stats.map((s, i) => (
-              <tr key={s.pairId} className="border-b border-slate-50 dark:border-slate-700/50 hover:bg-slate-50/50 dark:hover:bg-slate-700/30">
-                <td className="px-3 py-3 text-slate-500 sm:px-5 dark:text-slate-400">{i+1}</td>
-                <td className="min-w-[8rem] px-2 py-3 font-medium text-slate-900 sm:px-3 dark:text-slate-100"><span title={s.teamName} className="line-clamp-2 break-words">{s.teamName}</span></td>
-                <td className="py-3 px-2 text-center text-slate-700 dark:text-slate-300">{s.played}</td>
-                <td className="py-3 px-2 text-center font-medium text-green-600 dark:text-green-400">{s.won}</td>
-                <td className="py-3 px-2 text-center text-red-500 dark:text-red-400">{s.lost}</td>
-                <td className="py-3 px-2 text-center font-medium text-slate-700 dark:text-slate-300">{s.played>0?Math.round(s.winRate*100):0}%</td>
-                <td className="py-3 px-2 text-center text-slate-700 dark:text-slate-300">{s.sw}-{s.sl}</td>
-                <td className="py-3 px-2 text-center text-slate-700 dark:text-slate-300">{s.ptsFor}</td>
-                <td className="py-3 px-2 text-center text-slate-700 dark:text-slate-300">{s.avg}</td>
-              </tr>
-            ))}</tbody>
-          </table>
-        </ScrollableTable>
-      </Card>
-    </div>
+          )}
+        />
+      </SectionCard>
+    </PageContainer>
   );
 }

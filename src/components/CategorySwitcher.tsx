@@ -4,6 +4,7 @@ import { useTournamentStore } from '../stores/tournamentStore';
 import { usePairStore } from '../stores/pairStore';
 import { Tournament } from '../types';
 import { HorizontalScroller } from './common/HorizontalScroller';
+import { HIDE_CATEGORY_SWITCHER_ON, KNOWN_SUFFIXES } from '../navigation/routes';
 
 interface CategorySwitcherProps {
   variant?: 'sidebar' | 'mobile';
@@ -41,15 +42,10 @@ export function CategorySwitcher({ variant = 'sidebar' }: CategorySwitcherProps)
 
   if (children.length === 0) return null;
 
-  const knownSuffixes = new Set([
-    'dashboard', 'registration', 'groups', 'knockout', 'courts',
-    'stats', 'announcements', 'share', 'history', 'setup',
-  ]);
-  const hiddenOn = new Set(['setup', 'share', 'history']);
   const pathParts = location.pathname.split('/');
   const lastPart = pathParts[pathParts.length - 1];
-  const pageSuffix = knownSuffixes.has(lastPart) ? lastPart : 'dashboard';
-  if (hiddenOn.has(pageSuffix)) return null;
+  const pageSuffix = KNOWN_SUFFIXES.has(lastPart) ? lastPart : 'dashboard';
+  if (HIDE_CATEGORY_SWITCHER_ON.has(pageSuffix)) return null;
 
   const parent = tournaments[parentId];
   const activeCategories = parent?.tournyStyleCategories?.filter(c => c.isActive) || [];

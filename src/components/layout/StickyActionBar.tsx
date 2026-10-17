@@ -21,7 +21,7 @@ export function StickyActionBar({ children, note, visible = true }: StickyAction
     <>
       <div
         data-testid="sticky-action-bar"
-        className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] z-40 border-t border-slate-200 bg-white px-4 pb-3 pt-3 lg:sticky lg:bottom-4 lg:inset-x-auto lg:rounded-xl lg:border lg:p-3 lg:shadow-lg"
+        className="m-0 fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom,0px))] z-40 border-t border-slate-200 bg-white px-4 pb-3 pt-3 lg:sticky lg:bottom-4 lg:inset-x-auto lg:rounded-xl lg:border lg:p-3 lg:shadow-lg"
       >
         {note && <div className="type-caption mb-2">{note}</div>}
         <ActionRow align="end">{children}</ActionRow>

@@ -140,7 +140,7 @@ const FALLBACK_SETTINGS: TournamentSettings = {
   knockoutFormat: 'bracket',
 };
 
-const controlClass = 'min-h-10 w-full rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 text-sm font-semibold text-slate-900 outline-none transition-all hover:border-slate-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-100 dark:hover:border-slate-500 dark:focus:ring-primary-900/40';
+const controlClass = 'min-h-11 sm:min-h-10 w-full rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 text-sm font-semibold text-slate-900 outline-none transition-all hover:border-slate-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-100 dark:hover:border-slate-500 dark:focus:ring-primary-900/40';
 const miniLabel = 'block text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400';
 
 function cloneSettings(settings: TournamentSettings): TournamentSettings {
@@ -608,7 +608,7 @@ export function CategoryEditor({
                       }}
                       title={cat.isActive ? 'Pause category' : 'Activate category'}
                       aria-label={cat.isActive ? `Pause ${name}` : `Activate ${name}`}
-                      className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-all focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-slate-900 ${
+                      className={`mt-0.5 flex h-11 w-11 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl border transition-all focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2 dark:focus:ring-offset-slate-900 ${
                         cat.isActive
                           ? 'border-emerald-500 bg-emerald-500 text-white shadow-sm shadow-emerald-900/20'
                           : 'border-slate-300 bg-white text-slate-400 hover:border-emerald-300 hover:text-emerald-600 dark:border-slate-700 dark:bg-slate-800'
@@ -671,7 +671,7 @@ export function CategoryEditor({
                         disabled={index === 0}
                         title="Move up"
                         aria-label={`Move ${name} up`}
-                        className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-30 sm:h-9 sm:w-9 sm:border-transparent dark:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                        className="flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-30 sm:h-9 sm:w-9 sm:border-transparent dark:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                       >
                         <ArrowUp size={18} aria-hidden="true" />
                       </button>
@@ -681,7 +681,7 @@ export function CategoryEditor({
                         disabled={index === categories.length - 1}
                         title="Move down"
                         aria-label={`Move ${name} down`}
-                        className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-30 sm:h-9 sm:w-9 sm:border-transparent dark:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                        className="flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:cursor-not-allowed disabled:opacity-30 sm:h-9 sm:w-9 sm:border-transparent dark:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                       >
                         <ArrowDown size={18} aria-hidden="true" />
                       </button>
@@ -690,7 +690,7 @@ export function CategoryEditor({
                         onClick={() => handleRemove(cat.id)}
                         title="Remove category"
                         aria-label={`Remove ${name}`}
-                        className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition-colors hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 sm:h-9 sm:w-9 sm:border-transparent dark:border-slate-700 dark:hover:bg-red-900/20 dark:hover:text-red-300"
+                        className="flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 text-slate-500 transition-colors hover:bg-red-50 hover:text-red-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 sm:h-9 sm:w-9 sm:border-transparent dark:border-slate-700 dark:hover:bg-red-900/20 dark:hover:text-red-300"
                       >
                         <Trash2 size={18} aria-hidden="true" />
                       </button>
@@ -706,7 +706,7 @@ export function CategoryEditor({
                           key={option.value || 'none'}
                           type="button"
                           onClick={() => handleTier(cat.id, option.value)}
-                          className={`flex min-h-10 items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-bold transition-all ${
+                          className={`flex min-h-11 sm:min-h-10 items-center justify-center gap-1.5 rounded-xl border px-2.5 py-2 text-xs font-bold transition-all ${
                             selected ? option.selectedClass : option.buttonClass
                           }`}
                         >
@@ -1138,7 +1138,7 @@ export function CategoryEditor({
                 key={q.name}
                 type="button"
                 onClick={() => handleAdd(q.name, q.skillTier ?? '')}
-                className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition-all hover:-translate-y-0.5 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${tier.chipClass}`}
+                className={`inline-flex min-h-11 sm:min-h-10 items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold transition-all hover:-translate-y-0.5 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${tier.chipClass}`}
               >
                 <Plus size={14} aria-hidden="true" />
                 {q.name}

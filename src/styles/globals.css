@@ -313,7 +313,8 @@ html.dark body {
 }
 
 .animate-fadeIn {
-  animation: fadeIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  /* backwards (not forwards): a lingering transform would become the containing block for position:fixed children such as StickyActionBar */
+  animation: fadeIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 
 .animate-slideIn {

@@ -1,18 +1,17 @@
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { useGroupStore } from '../stores/groupStore';
 import { useMatchStore } from '../stores/matchStore';
 import { usePairStore } from '../stores/pairStore';
 import { useCourtStore } from '../stores/courtStore';
-import { Card, CardHeader } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
 import { EmptyState } from '../components/common/EmptyState';
 import { ScrollableTable } from '../components/common/ScrollableTable';
-import { HorizontalScroller } from '../components/common/HorizontalScroller';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
 import { Grid3X3, Play, CheckCircle, Users, Eye, Clock, AlertTriangle } from 'lucide-react';
+import { PageContainer, SectionCard, SegmentedTabs } from '../components/layout/index';
 import { ScoringModal } from '../components/ScoringModal';
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import { useKeyboardScoring } from '../hooks/useKeyboardScoring';
@@ -73,6 +72,7 @@ const compareScheduledMatches = (a: Match, b: Match, groupOrder: Map<string, num
 export function GroupStagePage() {
   const { id: tid } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const tournament = useTournamentStore((s) => tid ? s.tournaments[tid] : undefined);
   const setStatus = useTournamentStore((s) => s.setTournamentStatus);
   const { getGroupsByTournament, createGroups, updateGroupCourt } = useGroupStore();
@@ -355,8 +355,7 @@ export function GroupStagePage() {
         value={selectedCourtId || ''}
         onChange={(e) => handleGroupCourtChange(groupId, e.target.value)}
         aria-label="Court for this group"
-        className="min-h-10 w-full cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 sm:w-auto sm:text-sm dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100 dark:focus:ring-primary-900/40"
-      >
+        className="min-h-11 w-full cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 sm:w-auto sm:text-sm">
         <option value="" disabled>Select court</option>
         {courts.map((court) => (
           <option key={court.id} value={court.id}>{court.name}</option>
@@ -460,6 +459,23 @@ export function GroupStagePage() {
     saveScoreRef.current = () => saveScore();
   });
 
+  // `?match=<id>` (Live "Continue scoring", Today "Now playing"): open the score entry of a live match once, then drop the param.
+  const openScoringRef = useRef<(matchId: string) => void>(() => {});
+  useEffect(() => {
+    openScoringRef.current = openScoring;
+  });
+  const linkedMatchId = searchParams.get('match');
+  useEffect(() => {
+    if (!linkedMatchId) return;
+    const linked = getMatch(linkedMatchId);
+    const next = new URLSearchParams(searchParams);
+    next.delete('match');
+    setSearchParams(next, { replace: true });
+    if (linked && linked.tournamentId === tid && linked.stage === 'group' && linked.status === 'in_progress' && canEditScores) {
+      openScoringRef.current(linkedMatchId);
+    }
+  }, [linkedMatchId, getMatch, tid, canEditScores, searchParams, setSearchParams]);
+
   if (!tid || !tournament) return null;
 
   const allDone = groups.length > 0 && groups.every(g => {
@@ -499,11 +515,52 @@ export function GroupStagePage() {
     .filter(isPlayableGroupMatch)
     .sort((a, b) => compareScheduledMatches(a, b, groupOrder))[0]?.id;
 
+  const renderMatchAction = (match: Match, size: 'overview' | 'row') => {
+    const pair1 = getPair(match.pair1Id);
+    const pair2 = getPair(match.pair2Id);
+    const isLive = match.status === 'in_progress';
+    const isDone = match.status === 'completed';
+    if (!canEditScores || groupResultsLocked) {
+      return (
+        <Badge variant="info" size="sm" className="self-start">
+          <Eye size={12} aria-hidden="true" /> {groupResultsLocked ? 'Locked' : isDone ? 'Final' : isLive ? 'In Progress' : 'Pending'}
+        </Badge>
+      );
+    }
+    return (
+      <Button
+        size="lg"
+        variant={isLive ? 'success' : 'secondary'}
+        className="w-full sm:w-auto sm:min-w-[9rem]"
+        aria-label={size === 'overview'
+          ? `${isLive ? 'Continue scoring' : 'Score'} ${pair1?.teamName || 'Team 1'} vs ${pair2?.teamName || 'Team 2'}`
+          : undefined}
+        onClick={() => openScoring(match.id)}
+      >
+        {isDone ? 'Edit Score' : <><Play size={16} aria-hidden="true" /> {isLive ? 'Continue' : 'Score'}</>}
+      </Button>
+    );
+  };
+
+  const renderTeamsBlock = (match: Match) => {
+    const pair1 = getPair(match.pair1Id);
+    const pair2 = getPair(match.pair2Id);
+    return (
+      <div className="min-w-0 text-sm font-semibold text-slate-900">
+        <div title={pair1?.teamName} className={`line-clamp-2 break-words ${match.score.winnerId === match.pair1Id ? 'text-emerald-700' : ''}`}>
+          {pair1?.teamName || 'Team 1'}
+        </div>
+        <div className="my-0.5 text-[11px] font-bold uppercase tracking-wider text-slate-500" aria-hidden="true">vs</div>
+        <div title={pair2?.teamName} className={`line-clamp-2 break-words ${match.score.winnerId === match.pair2Id ? 'text-emerald-700' : ''}`}>
+          {pair2?.teamName || 'Team 2'}
+        </div>
+      </div>
+    );
+  };
+
   const renderOverviewNextMatch = (match: Match | undefined) => {
     if (!match) return null;
 
-    const pair1 = getPair(match.pair1Id);
-    const pair2 = getPair(match.pair2Id);
     const courtName = match.courtId ? courts.find(court => court.id === match.courtId)?.name : undefined;
     const scheduleLabel = formatMatchSchedule(match.scheduledTime, courtName);
     const scoreLine = formatMatchScoreLine(match.score.sets);
@@ -512,58 +569,17 @@ export function GroupStagePage() {
     const isLive = match.status === 'in_progress';
 
     return (
-      <div className={`mt-4 rounded-xl border p-3 ${
-        isStageNext
-          ? 'border-primary-300 bg-primary-50/80 shadow-sm ring-1 ring-primary-200 dark:border-primary-700/70 dark:bg-primary-900/20 dark:ring-primary-800/70'
-          : 'border-slate-100 bg-slate-50/70 dark:border-slate-700/70 dark:bg-slate-900/30'
-      }`}>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="flex min-w-0 flex-1 gap-3">
-            <div className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
-              isStageNext
-                ? 'bg-primary-100 text-primary-700 dark:bg-primary-900/50 dark:text-primary-300'
-                : 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400'
-            }`}>
-              <Clock size={18} />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge variant={isLive ? 'live' : isStageNext ? 'info' : 'default'} size="sm">
-                  {isLive ? 'Live' : isStageNext ? 'Up next' : 'Next'}
-                </Badge>
-                {scheduleLabel && (
-                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400">{scheduleLabel}</span>
-                )}
-              </div>
-              <div className="mt-2 min-w-0 text-sm font-semibold text-slate-900 dark:text-slate-100">
-                <div title={pair1?.teamName} className={`line-clamp-2 break-words ${match.score.winnerId === match.pair1Id ? 'text-green-700 dark:text-green-400' : ''}`}>
-                  {pair1?.teamName || 'Team 1'}
-                </div>
-                <div className="my-0.5 text-[11px] font-bold uppercase tracking-wider text-slate-400" aria-hidden="true">vs</div>
-                <div title={pair2?.teamName} className={`line-clamp-2 break-words ${match.score.winnerId === match.pair2Id ? 'text-green-700 dark:text-green-400' : ''}`}>
-                  {pair2?.teamName || 'Team 2'}
-                </div>
-              </div>
-              {hasScoreLine && (
-                <div className="mt-2 text-xs font-mono text-slate-500 dark:text-slate-400">{scoreLine}</div>
-              )}
-            </div>
-          </div>
-          {canEditScores && !groupResultsLocked ? (
-            <Button
-              variant={isLive ? 'success' : 'secondary'}
-              className="w-full sm:w-auto"
-              aria-label={`${isLive ? 'Continue scoring' : 'Score'} ${pair1?.teamName || 'Team 1'} vs ${pair2?.teamName || 'Team 2'}`}
-              onClick={() => openScoring(match.id)}
-            >
-              <Play size={16} /> {isLive ? 'Continue' : 'Score'}
-            </Button>
-          ) : (
-            <Badge variant="info" size="sm" className="self-start sm:self-center">
-              <Eye size={12} /> {groupResultsLocked ? 'Locked' : isLive ? 'In Progress' : 'Pending'}
-            </Badge>
-          )}
+      <div className={`mt-4 rounded-xl border p-3 ${isStageNext ? 'border-primary-300 bg-primary-50/70 ring-1 ring-primary-200' : 'border-slate-200 bg-slate-50/70'}`}>
+        <div className="flex flex-wrap items-center gap-2">
+          <Clock size={16} className={isStageNext ? 'text-primary-700' : 'text-slate-500'} aria-hidden="true" />
+          <Badge variant={isLive ? 'live' : isStageNext ? 'info' : 'default'} size="sm">
+            {isLive ? 'Live' : isStageNext ? 'Up next' : 'Next'}
+          </Badge>
+          {scheduleLabel && <span className="type-caption font-medium">{scheduleLabel}</span>}
         </div>
+        <div className="mt-2">{renderTeamsBlock(match)}</div>
+        {hasScoreLine && <div className="mt-2 font-mono text-xs text-slate-600">{scoreLine}</div>}
+        <div className="mt-3">{renderMatchAction(match, 'overview')}</div>
       </div>
     );
   };
@@ -580,12 +596,10 @@ export function GroupStagePage() {
   if (groups.length === 0) {
     if (!canManageGroups) {
       return (
-        <div className="space-y-6">
+        <PageContainer>
           <PageHeader
-            eyebrow="Group Stage"
             title="Groups Not Ready"
             description="An owner, admin, or editor needs to generate groups before scorekeepers can enter match results."
-            icon={Grid3X3}
             meta={<HeaderChip>{competingPairs.length} pairs ready</HeaderChip>}
           />
           <EmptyState
@@ -593,33 +607,31 @@ export function GroupStagePage() {
             title="Waiting for groups"
             description="Once groups and matches are generated, score entry will be available here."
           />
-        </div>
+        </PageContainer>
       );
     }
 
     // Check if we're in manual assignment mode
     if (assignMode === 'manual' && manualGroups.length > 0) {
       return (
-        <div className="space-y-6">
+        <PageContainer>
           <PageHeader
-            eyebrow="Group Stage"
             title="Manual Group Assignment"
             description="Assign each team to a group and court before generating round-robin matches."
-            icon={Grid3X3}
             meta={<HeaderChip>{Object.keys(assignments).length}/{competingPairs.length} teams assigned</HeaderChip>}
           />
 
-          <Card>
-            <CardHeader title="Assign Teams to Groups" subtitle={`${Object.keys(assignments).length}/${competingPairs.length} teams assigned`} />
+          <SectionCard title="Assign Teams to Groups" description={`${Object.keys(assignments).length}/${competingPairs.length} teams assigned`}>
             {courts.length > 0 && (
-              <div className="grid gap-2 sm:grid-cols-2 mb-4">
+              <div className="mb-4 grid gap-2 sm:grid-cols-2">
                 {manualGroups.map((g) => (
-                  <div key={g.id} className="flex items-center gap-2 p-2 rounded-lg border border-slate-100 dark:border-slate-700">
-                    <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 min-w-[56px]">Group {g.name}</span>
+                  <div key={g.id} className="flex items-center gap-2 rounded-lg border border-slate-200 p-2">
+                    <span className="min-w-[56px] text-xs font-semibold text-slate-700">Group {g.name}</span>
                     <select
                       value={g.courtId || ''}
                       onChange={(e) => handleManualGroupCourtChange(g.id, e.target.value)}
-                      className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-600 text-xs bg-white dark:bg-slate-800 dark:text-slate-100 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40 outline-none"
+                      aria-label={`Court for Group ${g.name}`}
+                      className="min-h-11 flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-base outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 sm:text-sm"
                     >
                       <option value="" disabled>Select court</option>
                       {courts.map((court) => (
@@ -632,17 +644,18 @@ export function GroupStagePage() {
             )}
             <div className="space-y-2">
               {competingPairs.map(pair => (
-                <div key={pair.id} className="flex items-center gap-3 p-3 rounded-lg border border-slate-100 dark:border-slate-700">
-                  <div className="flex-1 min-w-0">
-                    <div className="text-sm font-medium text-slate-900 dark:text-slate-100">{pair.teamName}</div>
-                    <div className="text-xs text-slate-500 dark:text-slate-400">
+                <div key={pair.id} className="flex flex-col gap-2 rounded-lg border border-slate-200 p-3 sm:flex-row sm:items-center sm:gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-medium text-slate-900">{pair.teamName}</div>
+                    <div className="type-caption">
                       {pair.player1.name} & {pair.player2.name}
                     </div>
                   </div>
                   <select
                     value={assignments[pair.id] || ''}
                     onChange={(e) => handleAssign(pair.id, e.target.value)}
-                    className="min-h-11 rounded-lg border border-slate-200 dark:border-slate-600 px-3 py-2 text-base sm:text-sm bg-white dark:bg-slate-800 dark:text-slate-100 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 dark:focus:ring-primary-900/40 outline-none"
+                    aria-label={`Group for ${pair.teamName}`}
+                    className="min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-base outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 sm:w-auto sm:text-sm"
                   >
                     <option value="">Select group...</option>
                     {manualGroups.map(g => (
@@ -656,36 +669,33 @@ export function GroupStagePage() {
               <Button onClick={handleConfirmManual} disabled={!allAssigned} size="lg">
                 <CheckCircle size={16} /> Confirm & Generate Matches
               </Button>
-              <Button variant="ghost" onClick={() => { setAssignMode('auto'); setManualGroups([]); }}>Cancel</Button>
+              <Button variant="ghost" size="lg" onClick={() => { setAssignMode('auto'); setManualGroups([]); }}>Cancel</Button>
             </div>
             {!allAssigned && (
-              <p className="text-xs text-amber-600 dark:text-amber-400 mt-2">
+              <p className="mt-2 text-xs text-amber-700">
                 Assign all teams before generating matches
               </p>
             )}
-          </Card>
-        </div>
+          </SectionCard>
+        </PageContainer>
       );
     }
 
     return (
-      <div className="space-y-6">
+      <PageContainer>
         <PageHeader
-          eyebrow="Group Stage"
           title="Generate Groups"
           description="Create balanced group-stage matches once enough pairs are registered."
-          icon={Grid3X3}
           meta={<HeaderChip>{competingPairs.length} pairs ready</HeaderChip>}
         />
         {competingPairs.length < minimumTeams ? (
           <EmptyState icon={Grid3X3} title="Not enough pairs" description={`You need at least ${minimumTeams} pairs to generate this stage.`} />
         ) : (
-          <Card className="text-center py-10">
-            <p className="text-slate-600 dark:text-slate-400 mb-2">{competingPairs.length} pairs ready to be divided into groups</p>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
-              Using {getDesiredGroupCount(competingPairs.length)} balanced group{getDesiredGroupCount(competingPairs.length) === 1 ? '' : 's'} with no 2-team groups where possible
-            </p>
-            <div className="flex flex-col sm:flex-row gap-3 justify-center">
+          <SectionCard
+            title={`${competingPairs.length} pairs ready to be divided into groups`}
+            description={`Using ${getDesiredGroupCount(competingPairs.length)} balanced group${getDesiredGroupCount(competingPairs.length) === 1 ? '' : 's'} with no 2-team groups where possible`}
+          >
+            <div className="flex flex-col gap-3 sm:flex-row">
               <Button onClick={() => setConfirmAction({
                 action: handleAutoGenerate,
                 title: 'Auto Generate Groups',
@@ -693,7 +703,7 @@ export function GroupStagePage() {
               })} size="lg"><Grid3X3 size={18} /> Auto Generate Groups</Button>
               <Button onClick={handleStartManual} size="lg" variant="secondary"><Users size={18} /> Manual Assignment</Button>
             </div>
-          </Card>
+          </SectionCard>
         )}
 
         {/* ConfirmDialog must render here — otherwise it's unreachable due to early return */}
@@ -706,7 +716,7 @@ export function GroupStagePage() {
           onConfirm={() => { confirmAction?.action(); setConfirmAction(null); }}
           onCancel={() => setConfirmAction(null)}
         />
-      </div>
+      </PageContainer>
     );
   }
 
@@ -716,22 +726,24 @@ export function GroupStagePage() {
     : undefined;
   const nextScoringMatchId = scoringId ? getNextPlayableMatchId(scoringId) : undefined;
 
+  const groupTabItems = [{ key: 'overview', label: 'Overview' }, ...groups.map(g => ({ key: g.id, label: `Group ${g.name}` }))];
+  const showAdvance = hasKnockoutStage && canManageKnockout && allDone;
+
   return (
-    <div className="space-y-6">
+    <PageContainer>
       {/* Conflict Banner */}
       <ConflictBanner conflicts={conflicts} onResolve={resolveConflict} onDismiss={dismissConflict} />
 
       <PageHeader
-        eyebrow="Group Stage"
         title="Group Stage"
-        description="Manage group standings, match scoring, and court assignments."
-        icon={Grid3X3}
+        description={showAdvance && qualifiedPairCount < 2
+          ? 'Need at least 2 qualified teams. Increase teams advancing in Settings.'
+          : 'Standings, match scoring and court assignments.'}
         meta={<HeaderChip>{completedGroupMatches}/{totalGroupMatches} matches completed</HeaderChip>}
-        actions={hasKnockoutStage && canManageKnockout ? (
-          <div className="w-full sm:w-auto sm:text-right">
+        actions={showAdvance ? (
           <Button
-            className="w-full sm:w-auto"
             variant="success"
+            size="lg"
             onClick={() => setConfirmAction({
               action: () => {
                 setStatus(tid, 'knockout');
@@ -744,28 +756,10 @@ export function GroupStagePage() {
           >
             Advance to Knockout →
           </Button>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            {qualifiedPairCount < 2
-              ? 'Need at least 2 qualified teams. Increase teams advancing in Setup.'
-              : `${completedGroupMatches}/${totalGroupMatches} matches completed`}
-          </p>
-          </div>
         ) : undefined}
       />
 
-      <HorizontalScroller label="Group tabs" innerClassName="flex gap-2 py-0.5" fadeFrom="from-slate-50">
-        {[{ id: 'overview', label: 'Overview' }, ...groups.map(g => ({ id: g.id, label: `Group ${g.name}` }))].map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            aria-pressed={activeTab === tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={`inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-lg border px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${activeTab === tab.id ? 'border-primary-300 bg-primary-50 text-primary-800 dark:border-primary-700 dark:bg-primary-900/40 dark:text-primary-300' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'}`}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </HorizontalScroller>
+      <SegmentedTabs items={groupTabItems} value={activeTab} onChange={setActiveTab} label="Group tabs" />
 
       {qualification && qualification.cutTies.length > 0 && (
         <div role="alert" className="flex gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900" data-testid="cut-line-tie-warning">
@@ -784,7 +778,7 @@ export function GroupStagePage() {
       )}
 
       {activeTab === 'overview' ? (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid gap-4 sm:gap-6 lg:grid-cols-2">
           {groups.map(group => {
             const ms = getMatchesByGroup(group.id);
             const st = groupStandingsCache.get(group.id) ?? [];
@@ -792,37 +786,43 @@ export function GroupStagePage() {
               .filter(isPlayableGroupMatch)
               .sort((a, b) => compareScheduledMatches(a, b, groupOrder))[0];
             return (
-              <Card key={group.id}>
-                <CardHeader
-                  title={`Group ${group.name}`}
-                  subtitle={`${ms.filter(m=>m.status==='completed').length}/${ms.length} matches`}
-                  action={canManageCourts ? renderCourtSelector(group.id, group.courtId) : undefined}
-                />
-                <table className="w-full text-sm">
-                  <thead><tr className="border-b border-slate-100 dark:border-slate-700">
-                    <th className="text-left py-2 px-2 font-medium text-slate-500 dark:text-slate-400">#</th>
-                    <th className="text-left py-2 px-2 font-medium text-slate-500 dark:text-slate-400">Team</th>
-                    <th className="text-center py-2 px-1 font-medium text-slate-500 dark:text-slate-400">W</th>
-                    {showDrawColumn && <th className="text-center py-2 px-1 font-medium text-slate-500 dark:text-slate-400">D</th>}
-                    <th className="text-center py-2 px-1 font-medium text-slate-500 dark:text-slate-400">L</th>
-                    <th className="text-center py-2 px-1 font-medium text-slate-500 dark:text-slate-400">PD</th>
-                  </tr></thead>
-                  <tbody>{st.map(s => (
-                    <tr key={s.pairId} className={`border-b border-slate-50 transition-colors hover:bg-slate-50/70 dark:border-slate-700/50 dark:hover:bg-slate-800/40 ${s.qualified ? 'bg-green-50/50 dark:bg-green-900/20' : ''}`}>
-                      <td className="py-2 px-2 text-slate-700 dark:text-slate-300">{s.rank}</td>
-                      <td className="max-w-0 px-2 py-2.5 font-medium text-slate-900 dark:text-slate-100">
-                        <span title={s.teamName} className="block truncate">{s.teamName}</span>
-                        {renderStatusBadges(s, group.name)}
-                      </td>
-                      <td className="py-2 px-1 text-center text-green-600 dark:text-green-400 font-medium">{s.wins}</td>
-                      {showDrawColumn && <td className="py-2 px-1 text-center text-amber-600 dark:text-amber-400">{s.draws || 0}</td>}
-                      <td className="py-2 px-1 text-center text-red-500 dark:text-red-400">{s.losses}</td>
-                      <td className="py-2 px-1 text-center text-slate-700 dark:text-slate-300">{s.pointDifference > 0 ? '+' : ''}{s.pointDifference}</td>
-                    </tr>
-                  ))}</tbody>
-                </table>
+              <SectionCard
+                key={group.id}
+                title={`Group ${group.name}`}
+                description={`${ms.filter(m=>m.status==='completed').length}/${ms.length} matches`}
+                actions={canManageCourts ? renderCourtSelector(group.id, group.courtId) : undefined}
+              >
+                <ScrollableTable>
+                  <table className="w-full text-sm">
+                    <thead><tr className="border-b border-slate-200">
+                      <th className="type-eyebrow px-2 py-2 text-left">#</th>
+                      <th className="type-eyebrow px-2 py-2 text-left">Team</th>
+                      <th className="type-eyebrow px-1 py-2 text-center">W</th>
+                      {showDrawColumn && <th className="type-eyebrow px-1 py-2 text-center">D</th>}
+                      <th className="type-eyebrow px-1 py-2 text-center">L</th>
+                      <th className="type-eyebrow px-1 py-2 text-center">PD</th>
+                    </tr></thead>
+                    <tbody>{st.map(s => (
+                      <tr
+                        key={s.pairId}
+                        aria-label={[s.rank, s.teamName, s.wins, ...(showDrawColumn ? [s.draws || 0] : []), s.losses, `${s.pointDifference > 0 ? '+' : ''}${s.pointDifference}`, qualification?.badges.get(s.pairId)?.label].filter((part) => part !== undefined && part !== '').join(' ')}
+                        className={`border-b border-slate-100 ${s.qualified ? 'bg-emerald-50/60' : ''}`}
+                      >
+                        <td className="px-2 py-2.5 text-slate-700">{s.rank}</td>
+                        <td className="max-w-0 px-2 py-2.5 font-medium text-slate-900">
+                          <span title={s.teamName} className="block truncate">{s.teamName}</span>
+                          {renderStatusBadges(s, group.name)}
+                        </td>
+                        <td className="px-1 py-2.5 text-center font-medium text-emerald-700">{s.wins}</td>
+                        {showDrawColumn && <td className="px-1 py-2.5 text-center text-amber-700">{s.draws || 0}</td>}
+                        <td className="px-1 py-2.5 text-center text-red-600">{s.losses}</td>
+                        <td className="px-1 py-2.5 text-center text-slate-700">{s.pointDifference > 0 ? '+' : ''}{s.pointDifference}</td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </ScrollableTable>
                 {renderOverviewNextMatch(groupNextMatch)}
-              </Card>
+              </SectionCard>
             );
           })}
         </div>
@@ -833,89 +833,72 @@ export function GroupStagePage() {
         const st = groupStandingsCache.get(group.id) ?? [];
         const rounds = [...new Set(ms.map(m => m.round || 1))].sort((a, b) => a - b);
         return (
-          <div className="space-y-6">
-            <Card padding={false}>
-              <div className="p-5 pb-3">
-                <CardHeader title={`Group ${group.name} Standings`} action={canManageCourts ? renderCourtSelector(group.id, group.courtId) : undefined} />
-              </div>
-              <ScrollableTable>
-                <table className="w-full text-sm">
-                  <thead><tr className="border-y border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/50">
-                    <th className="text-left py-2.5 px-2 sm:px-3 font-medium text-slate-500 dark:text-slate-400">#</th>
-                    <th className="text-left py-2.5 px-2 sm:px-3 font-medium text-slate-500 dark:text-slate-400">Team</th>
-                    <th className="text-center py-2.5 px-1 sm:px-2 font-medium text-slate-500 dark:text-slate-400">P</th>
-                    <th className="text-center py-2.5 px-1 sm:px-2 font-medium text-slate-500 dark:text-slate-400">W</th>
-                    {showDrawColumn && <th className="text-center py-2.5 px-1 sm:px-2 font-medium text-slate-500 dark:text-slate-400">D</th>}
-                    <th className="text-center py-2.5 px-1 sm:px-2 font-medium text-slate-500 dark:text-slate-400">L</th>
-                    <th className="text-center py-2.5 px-1 sm:px-2 font-medium text-slate-500 dark:text-slate-400">Sets</th>
-                    <th className="text-center py-2.5 px-1 sm:px-2 font-medium text-slate-500 dark:text-slate-400">PD</th>
-                  </tr></thead>
-                  <tbody>{st.map(s => (
-                    <tr key={s.pairId} className={`border-b border-slate-50 transition-colors hover:bg-slate-50/70 dark:border-slate-700/50 dark:hover:bg-slate-800/40 ${s.qualified ? 'bg-green-50/50 dark:bg-green-900/20' : ''}`}>
-                      <td className="py-2.5 px-3"><span className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold ${s.qualified ? 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400' : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-400'}`}>{s.rank}</span></td>
-                      <td className="min-w-[7.5rem] px-2 py-2.5 sm:px-3 font-medium text-slate-900 dark:text-slate-100">
-                        <span title={s.teamName} className="line-clamp-2 break-words">{s.teamName}</span>
-                        {renderStatusBadges(s, group.name)}
-                      </td>
-                      <td className="py-2.5 px-1 sm:px-2 text-center text-slate-700 dark:text-slate-300">{s.played}</td>
-                      <td className="py-2.5 px-1 sm:px-2 text-center font-medium text-green-600 dark:text-green-400">{s.wins}</td>
-                      {showDrawColumn && <td className="py-2.5 px-1 sm:px-2 text-center text-amber-600 dark:text-amber-400">{s.draws || 0}</td>}
-                      <td className="py-2.5 px-1 sm:px-2 text-center text-red-500 dark:text-red-400">{s.losses}</td>
-                      <td className="py-2.5 px-1 sm:px-2 text-center text-slate-700 dark:text-slate-300">{s.setsWon}-{s.setsLost}</td>
-                      <td className="py-2.5 px-1 sm:px-2 text-center text-slate-700 dark:text-slate-300">{s.pointDifference > 0 ? '+' : ''}{s.pointDifference}</td>
-                    </tr>
-                  ))}</tbody>
-                </table>
-              </ScrollableTable>
-            </Card>
-            <Card>
-              <CardHeader title="Matches" />
-              {rounds.map(round => (
-                <div key={round} className="mb-4">
-                  <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Round {round}</h4>
-                  <div className="space-y-2">
-                    {ms.filter(m => (m.round || 1) === round).map(match => {
-                      const a = getPair(match.pair1Id); const b = getPair(match.pair2Id);
-                      const scheduleLabel = formatMatchSchedule(match.scheduledTime, match.courtId ? courts.find(court => court.id === match.courtId)?.name : undefined);
-                      return (
-                        <div key={match.id} className="flex items-stretch gap-3 rounded-lg border border-slate-200 p-3 hover:border-slate-300 dark:border-slate-700 dark:hover:border-slate-600">
-                          <div className="flex min-w-0 flex-1 flex-col justify-center">
-                            <div title={a?.teamName} className={`line-clamp-2 break-words text-sm font-semibold ${match.score.winnerId === match.pair1Id ? 'text-green-700 dark:text-green-400' : 'text-slate-900 dark:text-slate-100'}`}>{a?.teamName || '?'}</div>
-                            <div className="my-0.5 text-[11px] font-bold uppercase tracking-wider text-slate-400" aria-hidden="true">vs</div>
-                            <div title={b?.teamName} className={`line-clamp-2 break-words text-sm font-semibold ${match.score.winnerId === match.pair2Id ? 'text-green-700 dark:text-green-400' : 'text-slate-900 dark:text-slate-100'}`}>{b?.teamName || '?'}</div>
-                            {scheduleLabel && <div className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">{scheduleLabel}</div>}
+          <div className="grid gap-4 sm:gap-6 lg:grid-cols-12 lg:items-start">
+            <div className="lg:col-span-5">
+              <SectionCard
+                title={`Group ${group.name} Standings`}
+                actions={canManageCourts ? renderCourtSelector(group.id, group.courtId) : undefined}
+              >
+                <ScrollableTable>
+                  <table className="w-full text-sm">
+                    <thead><tr className="border-b border-slate-200">
+                      <th className="type-eyebrow px-2 py-2.5 text-left sm:px-3">#</th>
+                      <th className="type-eyebrow px-2 py-2.5 text-left sm:px-3">Team</th>
+                      <th className="type-eyebrow px-1 py-2.5 text-center sm:px-2">P</th>
+                      <th className="type-eyebrow px-1 py-2.5 text-center sm:px-2">W</th>
+                      {showDrawColumn && <th className="type-eyebrow px-1 py-2.5 text-center sm:px-2">D</th>}
+                      <th className="type-eyebrow px-1 py-2.5 text-center sm:px-2">L</th>
+                      <th className="type-eyebrow px-1 py-2.5 text-center sm:px-2">Sets</th>
+                      <th className="type-eyebrow px-1 py-2.5 text-center sm:px-2">PD</th>
+                    </tr></thead>
+                    <tbody>{st.map(s => (
+                      <tr key={s.pairId} className={`border-b border-slate-100 ${s.qualified ? 'bg-emerald-50/60' : ''}`}>
+                        <td className="px-2 py-2.5 sm:px-3"><span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${s.qualified ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>{s.rank}</span></td>
+                        <td className="min-w-[7.5rem] px-2 py-2.5 font-medium text-slate-900 sm:px-3">
+                          <span title={s.teamName} className="line-clamp-2 break-words">{s.teamName}</span>
+                          {renderStatusBadges(s, group.name)}
+                        </td>
+                        <td className="px-1 py-2.5 text-center text-slate-700 sm:px-2">{s.played}</td>
+                        <td className="px-1 py-2.5 text-center font-medium text-emerald-700 sm:px-2">{s.wins}</td>
+                        {showDrawColumn && <td className="px-1 py-2.5 text-center text-amber-700 sm:px-2">{s.draws || 0}</td>}
+                        <td className="px-1 py-2.5 text-center text-red-600 sm:px-2">{s.losses}</td>
+                        <td className="px-1 py-2.5 text-center text-slate-700 sm:px-2">{s.setsWon}-{s.setsLost}</td>
+                        <td className="px-1 py-2.5 text-center text-slate-700 sm:px-2">{s.pointDifference > 0 ? '+' : ''}{s.pointDifference}</td>
+                      </tr>
+                    ))}</tbody>
+                  </table>
+                </ScrollableTable>
+              </SectionCard>
+            </div>
+            <div className="lg:col-span-7">
+              <SectionCard title="Matches">
+                {rounds.map(round => (
+                  <div key={round} className="mb-4 last:mb-0">
+                    <h4 className="type-eyebrow mb-2">Round {round}</h4>
+                    <div className="space-y-2">
+                      {ms.filter(m => (m.round || 1) === round).map(match => {
+                        const scheduleLabel = formatMatchSchedule(match.scheduledTime, match.courtId ? courts.find(court => court.id === match.courtId)?.name : undefined);
+                        const isDone = match.status === 'completed';
+                        const hasSets = ensureArray(match.score.sets).length > 0;
+                        return (
+                          <div key={match.id} className="rounded-lg border border-slate-200 bg-white p-3">
+                            {renderTeamsBlock(match)}
+                            {scheduleLabel && <div className="type-caption mt-1.5">{scheduleLabel}</div>}
+                            <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                                {hasSets && <span className="font-mono text-sm font-semibold text-slate-800">{formatMatchScoreLine(match.score.sets)}</span>}
+                                {isDone && <Badge variant="success" size="sm"><CheckCircle size={12} aria-hidden="true" /> Done</Badge>}
+                              </div>
+                              {(!isDone || (canEditScores && !groupResultsLocked)) && renderMatchAction(match, 'row')}
+                            </div>
                           </div>
-                          {match.status === 'completed' ? (
-                            <div className="flex w-28 shrink-0 flex-col items-end justify-center gap-1.5 text-right">
-                              <div className="font-mono text-sm font-semibold text-slate-800 dark:text-slate-200">{formatMatchScoreLine(match.score.sets)}</div>
-                              <Badge variant="success" size="sm"><CheckCircle size={12} /> Done</Badge>
-                              {canEditScores && !groupResultsLocked && (
-                                <Button size="sm" variant="secondary" className="w-full" onClick={() => openScoring(match.id)}>
-                                  Edit Score
-                                </Button>
-                              )}
-                            </div>
-                          ) : (
-                            <div className="flex w-28 shrink-0 flex-col items-end justify-center gap-1.5 text-right">
-                              {ensureArray(match.score.sets).length > 0 && (
-                                <div className="font-mono text-sm font-semibold text-slate-700 dark:text-slate-300">{formatMatchScoreLine(match.score.sets)}</div>
-                              )}
-                              {canEditScores && !groupResultsLocked ? (
-                                <Button variant={match.status === 'in_progress' ? 'success' : 'secondary'} className="w-full" onClick={() => openScoring(match.id)}>
-                                  <Play size={16} /> {match.status === 'in_progress' ? 'Continue' : 'Score'}
-                                </Button>
-                              ) : (
-                                <Badge variant="info" size="sm"><Eye size={12} /> {groupResultsLocked ? 'Locked' : match.status === 'in_progress' ? 'In Progress' : 'Pending'}</Badge>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-              ))}
-            </Card>
+                ))}
+              </SectionCard>
+            </div>
           </div>
         );
       })()}
@@ -963,6 +946,6 @@ export function GroupStagePage() {
         onConfirm={() => { confirmAction?.action(); setConfirmAction(null); }}
         onCancel={() => setConfirmAction(null)}
       />
-    </div>
+    </PageContainer>
   );
 }

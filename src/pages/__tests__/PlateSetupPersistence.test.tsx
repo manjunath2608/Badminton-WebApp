@@ -21,8 +21,9 @@ function seed(overrides: Partial<Tournament> = {}) {
 }
 
 function renderSetup() {
+  // Plate settings live in the Format & rules accordion section, collapsed unless ?section=format names it.
   return render(
-    <MemoryRouter initialEntries={['/tournament/t1/setup']}>
+    <MemoryRouter initialEntries={['/tournament/t1/setup?section=format']}>
       <Routes><Route path="/tournament/:id/setup" element={<TournamentSetupPage />} /></Routes>
     </MemoryRouter>
   );

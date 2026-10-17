@@ -6,16 +6,15 @@ import { Badge } from '../components/common/Badge';
 import { Button } from '../components/common/Button';
 import { EmptyState } from '../components/common/EmptyState';
 import { Skeleton } from '../components/common/Skeleton';
-import { ToastContainer } from '../components/common/Toast';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
-import { ActionRow } from '../components/common/ActionRow';
+import { PageContainer } from '../components/layout/PageContainer';
+import { AccountPageFrame } from '../components/AccountPageFrame';
 import { AppUser, AdminRequest, UserRole, ROLE_ORDER, ROLE_PERMISSIONS } from '../types/auth';
 import { getAllUsers, subscribeToUsers, updateUserRole } from '../stores/authStore';
 import { subscribeToPendingRequests, approveAdminRequest, denyAdminRequest } from '../stores/adminRequestStore';
 import { useToastStore } from '../stores/toastStore';
 import { formatDistanceToNow } from 'date-fns';
 import { AlertTriangle, Shield, Users, Crown, ChevronLeft, Mail, Phone, Copy, RefreshCw, ShieldCheck, CalendarDays, Clock3, X as XIcon } from 'lucide-react';
-import { AppBackground } from '../components/AppBackground';
 import { formatDate, formatDateTime } from '../utils/formatters';
 
 function parseIsoDate(value?: string | null): Date | null {
@@ -204,7 +203,7 @@ export function UserManagementPage() {
 
   if (!appUser || appUser.role !== 'owner') {
     return (
-      <div className={isStandalone ? 'min-h-screen bg-slate-50 dark:bg-slate-900 flex items-center justify-center' : ''}>
+      <div className={isStandalone ? 'min-h-screen bg-slate-50 flex items-center justify-center' : ''}>
         <Card className="mx-auto max-w-md">
           <EmptyState
             icon={Shield}
@@ -229,22 +228,10 @@ export function UserManagementPage() {
   }).length;
 
   const content = (
-    <div className="mx-auto max-w-5xl space-y-6">
-      {/* Back button (standalone only) */}
-      {isStandalone && (
-        <button
-          onClick={() => navigate('/')}
-          className="flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 transition-colors mb-2"
-        >
-          <ChevronLeft size={16} /> Back to Home
-        </button>
-      )}
-
+    <>
       <PageHeader
-        eyebrow="Owner"
         title="User Management"
         description="Review access, contact details, and recent activity for everyone using the tournament app."
-        icon={Users}
         meta={
           loadError ? (
             <HeaderChip>User load failed</HeaderChip>
@@ -257,17 +244,15 @@ export function UserManagementPage() {
           )
         }
         actions={
-          <ActionRow align="end">
-            <Button variant="secondary" size="sm" onClick={loadUsers} disabled={loading}>
-              <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
-            </Button>
-          </ActionRow>
+          <Button variant="secondary" onClick={loadUsers} disabled={loading}>
+            <RefreshCw size={16} className={loading ? 'animate-spin' : ''} /> Refresh
+          </Button>
         }
       />
 
       {/* Pending Admin Requests */}
       {pendingRequests.length > 0 && (
-        <Card className="border-amber-200 bg-amber-50/50 dark:border-amber-800/60 dark:bg-amber-900/15">
+        <Card className="border-amber-200 bg-amber-50/50">
           <CardHeader
             title="Pending Admin Requests"
             subtitle={`${pendingRequests.length} user${pendingRequests.length === 1 ? '' : 's'} requesting admin access`}
@@ -275,19 +260,19 @@ export function UserManagementPage() {
           />
           <div className="space-y-3">
             {pendingRequests.map((r) => (
-              <div key={r.uid} className="flex flex-col gap-3 rounded-lg border border-amber-100 bg-white p-3 transition-colors hover:border-amber-200 hover:bg-amber-50/60 dark:border-amber-800/50 dark:bg-slate-900/70 dark:hover:border-amber-700/70 dark:hover:bg-amber-900/20 sm:flex-row sm:items-center">
+              <div key={r.uid} className="flex flex-col gap-3 rounded-lg border border-amber-100 bg-white p-3 transition-colors hover:border-amber-200 hover:bg-amber-50/60 sm:flex-row sm:items-center">
                 <div className="flex min-w-0 flex-1 items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-sm font-bold text-amber-600 dark:bg-amber-900/40 dark:text-amber-400">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-sm font-bold text-amber-600">
                     {(r.displayName || r.email || '?')[0].toUpperCase()}
                   </div>
                   <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    <div className="truncate text-sm font-semibold text-slate-900">
                       {r.displayName || 'No Name'}
                     </div>
                     {r.email && (
-                      <div className="truncate text-xs text-slate-500 dark:text-slate-400">{r.email}</div>
+                      <div className="truncate text-xs text-slate-500">{r.email}</div>
                     )}
-                    <div className="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">
+                    <div className="mt-0.5 text-[11px] text-slate-500">
                       Requested {new Date(r.requestedAt).toLocaleDateString()}
                     </div>
                   </div>
@@ -295,21 +280,19 @@ export function UserManagementPage() {
                 <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
                   <Button
                     variant="primary"
-                    size="sm"
                     onClick={() => handleApproveRequest(r.uid)}
                     loading={processingReqUid === r.uid}
                     disabled={processingReqUid === r.uid}
                   >
-                    <ShieldCheck size={14} /> Approve
+                    <ShieldCheck size={16} /> Approve
                   </Button>
                   <Button
                     variant="danger"
-                    size="sm"
                     onClick={() => handleDenyRequest(r.uid)}
                     loading={processingReqUid === r.uid}
                     disabled={processingReqUid === r.uid}
                   >
-                    <XIcon size={14} /> Deny
+                    <XIcon size={16} /> Deny
                   </Button>
                 </div>
               </div>
@@ -327,13 +310,13 @@ export function UserManagementPage() {
         />
 
         {/* Role Legend */}
-        <div className="mb-5 grid gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/50 sm:grid-cols-2">
+        <div className="mb-5 grid gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-2">
           {ROLE_ORDER.map((key) => {
             const val = ROLE_PERMISSIONS[key];
             return (
-              <div key={key} className="flex min-w-0 items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+              <div key={key} className="flex min-w-0 items-center gap-2 text-xs text-slate-600">
                 <Badge variant={key} className="shrink-0">{val.label}</Badge>
-                <span className="min-w-0 truncate text-slate-500 dark:text-slate-400">{val.description}</span>
+                <span className="min-w-0 truncate text-slate-500">{val.description}</span>
               </div>
             );
           })}
@@ -342,7 +325,7 @@ export function UserManagementPage() {
         {loading ? (
           <div className="space-y-3" aria-label="Loading users">
             {Array.from({ length: 4 }).map((_, index) => (
-              <div key={index} className="rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-800 sm:p-4">
+              <div key={index} className="rounded-lg border border-slate-200 bg-white p-3 sm:p-4">
                 <div className="flex items-center gap-3">
                   <Skeleton className="h-10 w-10 rounded-full" />
                   <div className="min-w-0 flex-1">
@@ -361,17 +344,17 @@ export function UserManagementPage() {
         ) : (
           <>
             {loadError && (
-              <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50/80 p-4 text-slate-600 dark:border-amber-800/40 dark:bg-amber-900/20 dark:text-slate-300">
+              <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50/80 p-4 text-slate-600">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="flex min-w-0 gap-3">
                     <AlertTriangle size={24} className="mt-0.5 shrink-0 text-amber-500" />
                     <div className="min-w-0">
-                      <p className="font-semibold text-slate-800 dark:text-slate-100">Full user list could not be loaded</p>
+                      <p className="font-semibold text-slate-800">Full user list could not be loaded</p>
                       <p className="mt-1 text-sm leading-relaxed">{loadError}</p>
                     </div>
                   </div>
-                  <Button variant="secondary" size="sm" onClick={loadUsers} className="shrink-0">
-                    <RefreshCw size={14} /> Try again
+                  <Button variant="secondary" onClick={loadUsers} className="shrink-0">
+                    <RefreshCw size={16} /> Try again
                   </Button>
                 </div>
               </div>
@@ -392,36 +375,36 @@ export function UserManagementPage() {
                       key={u.uid}
                       className={`rounded-lg border p-3 transition-colors sm:p-4 ${
                         isMe
-                          ? 'border-primary-200 bg-primary-50/50 hover:border-primary-300 dark:border-primary-800 dark:bg-primary-900/20 dark:hover:border-primary-700'
-                          : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70 dark:border-slate-700 dark:bg-slate-800 dark:hover:border-slate-600 dark:hover:bg-slate-800/80'
+                          ? 'border-primary-200 bg-primary-50/50 hover:border-primary-300'
+                          : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70'
                       }`}
                     >
                       <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
                         <div className="flex min-w-0 flex-1 items-start gap-3">
                           {u.photoURL ? (
-                            <img src={u.photoURL} alt={u.displayName || ''} className="h-10 w-10 shrink-0 rounded-full border border-slate-200 object-cover dark:border-slate-700" referrerPolicy="no-referrer" />
+                            <img src={u.photoURL} alt={u.displayName || ''} className="h-10 w-10 shrink-0 rounded-full border border-slate-200 object-cover" referrerPolicy="no-referrer" />
                           ) : (
-                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-sm font-bold text-slate-500 dark:bg-slate-700 dark:text-slate-400">
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 text-sm font-bold text-slate-500">
                               {(u.displayName || u.email || '?')[0].toUpperCase()}
                             </div>
                           )}
 
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="min-w-0 truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                              <span className="min-w-0 truncate text-sm font-semibold text-slate-900">
                                 {u.displayName || 'No Name'}
                               </span>
                               {isMe && <Badge variant="info" size="sm">You</Badge>}
                             </div>
 
-                            <div className="mt-2 grid gap-1.5 text-xs text-slate-500 dark:text-slate-400 sm:grid-cols-2">
+                            <div className="mt-2 grid gap-1.5 text-xs text-slate-500 sm:grid-cols-2">
                               {u.email ? (
                                 <div className="flex min-w-0 items-center gap-1.5">
                                   <Mail size={12} className="shrink-0 text-primary-400" />
                                   <span className="min-w-0 truncate">{u.email}</span>
                                 </div>
                               ) : (
-                                <div className="flex items-center gap-1.5 italic text-slate-400 dark:text-slate-500">
+                                <div className="flex items-center gap-1.5 italic text-slate-500">
                                   <Mail size={12} className="shrink-0" />
                                   <span>No email added</span>
                                 </div>
@@ -432,7 +415,7 @@ export function UserManagementPage() {
                                   <span className="min-w-0 truncate">{u.phoneNumber}</span>
                                 </div>
                               ) : (
-                                <div className="flex items-center gap-1.5 italic text-slate-400 dark:text-slate-500">
+                                <div className="flex items-center gap-1.5 italic text-slate-500">
                                   <Phone size={12} className="shrink-0" />
                                   <span>No phone added</span>
                                 </div>
@@ -441,7 +424,7 @@ export function UserManagementPage() {
                           </div>
                         </div>
 
-                        <div className="flex shrink-0 items-center gap-2 md:justify-end">
+                        <div className="flex shrink-0 items-center gap-2 md:justify-end md:w-40">
                           {isMe ? (
                             <Badge variant="purple">
                               <Crown size={12} /> {roleInfo.label}
@@ -451,7 +434,7 @@ export function UserManagementPage() {
                               value={u.role}
                               onChange={(e) => handleRoleChange(u.uid, e.target.value as UserRole)}
                               disabled={updatingId === u.uid}
-                              className="min-h-9 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 outline-none transition-colors hover:border-slate-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 disabled:opacity-60 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-slate-500 dark:focus:ring-primary-900/40"
+                              className="min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-base font-medium sm:w-auto sm:min-h-10 sm:text-sm text-slate-700 outline-none transition-colors hover:border-slate-300 focus:border-primary-500 focus:ring-2 focus:ring-primary-100 disabled:opacity-60"
                             >
                               {ROLE_ORDER.map((roleKey) => {
                                 const option = ROLE_PERMISSIONS[roleKey];
@@ -467,11 +450,11 @@ export function UserManagementPage() {
                       </div>
 
                       <div className="mt-3 flex flex-wrap gap-2 md:pl-[52px]">
-                        <div className="flex max-w-full items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] text-slate-600 dark:bg-slate-700/70 dark:text-slate-300">
+                        <div className="flex max-w-full items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] text-slate-600">
                           <CalendarDays size={12} className="shrink-0 text-primary-500" />
                           <span className="min-w-0 break-words">Joined {memberSince || 'Unknown'}</span>
                         </div>
-                        <div className="flex max-w-full items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] text-slate-600 dark:bg-slate-700/70 dark:text-slate-300">
+                        <div className="flex max-w-full items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] text-slate-600">
                           <Clock3 size={12} className="shrink-0 text-primary-500" />
                           <span className="min-w-0 break-words">
                             Last login {lastLogin || 'Unknown'}
@@ -500,46 +483,46 @@ export function UserManagementPage() {
             <button
               type="button"
               onClick={handleCopyAllEmails}
-              className="group flex items-center gap-3 rounded-lg border border-slate-200 bg-white p-3 text-left transition-all hover:border-blue-200 hover:bg-blue-50 hover:shadow-sm dark:border-slate-700 dark:bg-slate-800 dark:hover:border-blue-800 dark:hover:bg-blue-900/20"
+              className="group flex items-center gap-3 rounded-lg border border-slate-200 bg-white p-3 text-left transition-all hover:border-blue-200 hover:bg-blue-50 hover:shadow-sm"
             >
-              <div className="w-9 h-9 rounded-lg bg-blue-100 dark:bg-blue-900/40 flex items-center justify-center shrink-0">
-                <Mail size={16} className="text-blue-600 dark:text-blue-400" />
+              <div className="w-9 h-9 rounded-lg bg-blue-100 flex items-center justify-center shrink-0">
+                <Mail size={16} className="text-blue-600" />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-slate-800 dark:text-slate-200">Copy All Emails</p>
-                <p className="text-xs text-slate-400 dark:text-slate-500">{emailCount} email{emailCount === 1 ? '' : 's'}</p>
+                <p className="text-sm font-medium text-slate-800">Copy All Emails</p>
+                <p className="text-xs text-slate-500">{emailCount} email{emailCount === 1 ? '' : 's'}</p>
               </div>
-              <Copy size={14} className="text-slate-300 dark:text-slate-600 group-hover:text-blue-400 transition-colors shrink-0" />
+              <Copy size={14} className="text-slate-400 group-hover:text-blue-400 transition-colors shrink-0" />
             </button>
 
             <button
               type="button"
               onClick={handleCopyAllPhones}
-              className="group flex items-center gap-3 rounded-lg border border-slate-200 bg-white p-3 text-left transition-all hover:border-green-200 hover:bg-green-50 hover:shadow-sm dark:border-slate-700 dark:bg-slate-800 dark:hover:border-green-800 dark:hover:bg-green-900/20"
+              className="group flex items-center gap-3 rounded-lg border border-slate-200 bg-white p-3 text-left transition-all hover:border-green-200 hover:bg-green-50 hover:shadow-sm"
             >
-              <div className="w-9 h-9 rounded-lg bg-green-100 dark:bg-green-900/40 flex items-center justify-center shrink-0">
-                <Phone size={16} className="text-green-600 dark:text-green-400" />
+              <div className="w-9 h-9 rounded-lg bg-green-100 flex items-center justify-center shrink-0">
+                <Phone size={16} className="text-green-600" />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-slate-800 dark:text-slate-200">Copy All Phones</p>
-                <p className="text-xs text-slate-400 dark:text-slate-500">{phoneCount} phone{phoneCount === 1 ? '' : 's'}</p>
+                <p className="text-sm font-medium text-slate-800">Copy All Phones</p>
+                <p className="text-xs text-slate-500">{phoneCount} phone{phoneCount === 1 ? '' : 's'}</p>
               </div>
-              <Copy size={14} className="text-slate-300 dark:text-slate-600 group-hover:text-green-400 transition-colors shrink-0" />
+              <Copy size={14} className="text-slate-400 group-hover:text-green-400 transition-colors shrink-0" />
             </button>
 
             <button
               type="button"
               onClick={handleCopyAllContacts}
-              className="group flex items-center gap-3 rounded-lg border border-slate-200 bg-white p-3 text-left transition-all hover:border-purple-200 hover:bg-purple-50 hover:shadow-sm dark:border-slate-700 dark:bg-slate-800 dark:hover:border-purple-800 dark:hover:bg-purple-900/20"
+              className="group flex items-center gap-3 rounded-lg border border-slate-200 bg-white p-3 text-left transition-all hover:border-purple-200 hover:bg-purple-50 hover:shadow-sm"
             >
-              <div className="w-9 h-9 rounded-lg bg-purple-100 dark:bg-purple-900/40 flex items-center justify-center shrink-0">
-                <Users size={16} className="text-purple-600 dark:text-purple-400" />
+              <div className="w-9 h-9 rounded-lg bg-purple-100 flex items-center justify-center shrink-0">
+                <Users size={16} className="text-purple-600" />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-slate-800 dark:text-slate-200">Copy All Contacts</p>
-                <p className="text-xs text-slate-400 dark:text-slate-500">Name | Email | Phone</p>
+                <p className="text-sm font-medium text-slate-800">Copy All Contacts</p>
+                <p className="text-xs text-slate-500">Name | Email | Phone</p>
               </div>
-              <Copy size={14} className="text-slate-300 dark:text-slate-600 group-hover:text-purple-400 transition-colors shrink-0" />
+              <Copy size={14} className="text-slate-400 group-hover:text-purple-400 transition-colors shrink-0" />
             </button>
           </div>
         </Card>
@@ -547,32 +530,24 @@ export function UserManagementPage() {
 
       {/* Info */}
       <div className="text-center space-y-1">
-        <p className="text-xs text-slate-400 dark:text-slate-500">
+        <p className="text-xs text-slate-500">
           <Users size={14} className="inline mr-1" />
           Users can request admin access from their Profile page. The first owner must be assigned via Firebase Console.
           <br />
           Owners can promote or demote any other user.
         </p>
-        <p className="text-xs text-slate-400 dark:text-slate-500">
+        <p className="text-xs text-slate-500">
           Users can add their phone number from their Profile page.
         </p>
       </div>
-    </div>
+    </>
   );
 
-  // Standalone: wrap with full page layout
+  // Standalone page: background, gutter and back link from the shared account frame
   if (isStandalone) {
-    return (
-      <div className="min-h-screen relative safe-area-pt">
-        <AppBackground />
-        <div className="p-4 sm:p-6 lg:p-8">
-          {content}
-        </div>
-        <ToastContainer />
-      </div>
-    );
+    return <AccountPageFrame width="medium">{content}</AccountPageFrame>;
   }
 
-  // Inside tournament layout: just return content
-  return content;
+  // Inside the tournament layout the Layout supplies the gutter
+  return <PageContainer width="medium">{content}</PageContainer>;
 }

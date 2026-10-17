@@ -1,4 +1,4 @@
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { useGroupStore } from '../stores/groupStore';
 import { useMatchStore } from '../stores/matchStore';
@@ -10,9 +10,10 @@ import { Button } from '../components/common/Button';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
 import { ActionRow } from '../components/common/ActionRow';
+import { PageContainer } from '../components/layout/index';
 import { ScoringModal } from '../components/ScoringModal';
-import { Trophy, Play, Crown, Printer, Eye, Lock, GitBranch, RotateCcw, Medal } from 'lucide-react';
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { Trophy, Play, Crown, Printer, Eye, Lock, RotateCcw, Medal } from 'lucide-react';
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useKeyboardScoring } from '../hooks/useKeyboardScoring';
 import { getBracketPlacementStatus } from '../utils/algorithms/bracketGenerator';
 import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
@@ -107,12 +108,10 @@ function BlockedKnockoutStage({
     : 'Finish groups first';
 
   return (
-    <div className="space-y-6 animate-fadeIn">
+    <PageContainer className="animate-fadeIn">
       <PageHeader
-        eyebrow="Locked"
         title="Knockout Stage"
         description="The knockout stage opens only after the required previous stage is complete."
-        icon={Trophy}
         meta={<HeaderChip>{gate.progress.completedMatches}/{gate.progress.totalMatches} group matches completed</HeaderChip>}
       />
       <Card className="text-center py-12">
@@ -127,7 +126,7 @@ function BlockedKnockoutStage({
           {gate.actionLabel || 'Go to Group Stage'}
         </Button>
       </Card>
-    </div>
+    </PageContainer>
   );
 }
 
@@ -684,6 +683,24 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     onSave: saveScore,
   });
 
+  // `?match=<id>` (Live "Continue scoring", Today "Now playing"): open the score entry of a live match once, then drop the param.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const openScoringRef = useRef<(matchId: string) => void>(() => {});
+  useEffect(() => {
+    openScoringRef.current = openScoring;
+  });
+  const linkedMatchId = searchParams.get('match');
+  useEffect(() => {
+    if (!linkedMatchId) return;
+    const linked = getMatch(linkedMatchId);
+    const next = new URLSearchParams(searchParams);
+    next.delete('match');
+    setSearchParams(next, { replace: true });
+    if (linked && linked.tournamentId === tournamentId && linked.stage !== 'group' && linked.status === 'in_progress' && canEditScores) {
+      openScoringRef.current(linkedMatchId);
+    }
+  }, [linkedMatchId, getMatch, tournamentId, canEditScores, searchParams, setSearchParams]);
+
   if (!tournament) return null;
 
   const getShowKillGame = () => {
@@ -718,14 +735,12 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
       : null;
 
     return (
-      <div className="space-y-6 animate-fadeIn">
+      <PageContainer className="animate-fadeIn">
         <PageHeader
-          eyebrow="Finals"
           title="Knockout Stage"
           description={tournament.format === 'single_elimination'
             ? 'Generate the elimination bracket directly from registered teams when the field is ready.'
             : 'Generate the elimination bracket from group standings when the field is ready.'}
-          icon={Trophy}
         />
         <Card className="text-center py-12">
           <div className="w-16 h-16 bg-purple-100 dark:bg-purple-900/40 rounded-2xl flex items-center justify-center mx-auto mb-5">
@@ -826,7 +841,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
           onConfirm={() => { confirmAction?.action(); setConfirmAction(null); }}
           onCancel={() => setConfirmAction(null)}
         />
-      </div>
+      </PageContainer>
     );
   }
 
@@ -840,12 +855,10 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   const nameOf = (pairId?: string) => (pairId ? pairNames.get(pairId) || 'TBD' : 'TBD');
 
   return (
-    <div className="space-y-6 animate-fadeIn">
+    <PageContainer className="animate-fadeIn">
       <PageHeader
-        eyebrow="Finals"
         title="Knockout Stage"
         description="Score elimination matches and follow teams through each round."
-        icon={Trophy}
         meta={(
           <>
             <HeaderChip>{mainStages.length} active round{mainStages.length === 1 ? '' : 's'}</HeaderChip>
@@ -855,11 +868,11 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
         actions={
           <ActionRow align="end" data-print-hide>
             {canManageKnockout && (
-              <Button variant="secondary" size="sm" onClick={requestResetKnockoutStage}>
-                <RotateCcw size={14} /> Reset Finals
+              <Button variant="secondary" onClick={requestResetKnockoutStage}>
+                <RotateCcw size={14} aria-hidden="true" /> Reset Finals
               </Button>
             )}
-            <Button variant="secondary" size="sm" onClick={() => window.print()}>
+            <Button variant="secondary" onClick={() => window.print()}>
               <Printer size={16} /> Print
             </Button>
           </ActionRow>
@@ -1101,7 +1114,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
         onConfirm={() => { confirmAction?.action(); setConfirmAction(null); }}
         onCancel={() => setConfirmAction(null)}
       />
-    </div>
+    </PageContainer>
   );
 }
 
@@ -1145,17 +1158,12 @@ function BracketBoard({
       <Card padding={false} className="overflow-hidden">
         <div className="border-b border-slate-200 bg-white p-4 sm:p-5 dark:border-slate-700/70 dark:bg-slate-900/40">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-primary-100 text-primary-700 dark:bg-primary-900/35 dark:text-primary-300">
-                <GitBranch size={20} />
-              </span>
-              <div>
-                <div className="text-[11px] font-semibold uppercase tracking-[0.24em] text-slate-400 dark:text-slate-500">
-                  {kind === 'plate' ? `${title} bracket` : 'Bracket Map'}
-                </div>
-                <h3 className="mt-1 text-xl font-black text-slate-950 dark:text-slate-100">{title}</h3>
-                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{subtitle}</p>
+            <div className="min-w-0">
+              <div className="type-eyebrow">
+                {kind === 'plate' ? `${title} bracket` : 'Bracket Map'}
               </div>
+              <h3 className="type-section-title mt-1">{title}</h3>
+              <p className="type-body mt-1 text-slate-500">{subtitle}</p>
             </div>
             <div className="flex sm:block"><HeaderChip>{status.complete ? 'Placements resolved' : `${doneCount}/${matches.length} matches complete`}</HeaderChip></div>
           </div>
@@ -1338,7 +1346,7 @@ function MatchCard({
               <button
                 type="button"
                 onClick={() => onScore(match.id)}
-                className="min-h-10 w-full rounded-lg bg-slate-200/60 px-2 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:bg-slate-600/40 dark:text-slate-200 dark:hover:bg-slate-600"
+                className="min-h-11 w-full rounded-lg bg-slate-200/60 px-2 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:bg-slate-600/40 dark:text-slate-200 dark:hover:bg-slate-600"
               >
                 Edit Score
               </button>
@@ -1346,7 +1354,7 @@ function MatchCard({
                 <button
                   type="button"
                   onClick={() => onReset(slot)}
-                  className="min-h-10 w-full rounded-lg bg-amber-100/80 px-2 py-1 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:bg-amber-900/30 dark:text-amber-200 dark:hover:bg-amber-900/50"
+                  className="min-h-11 w-full rounded-lg bg-amber-100/80 px-2 py-1 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:bg-amber-900/30 dark:text-amber-200 dark:hover:bg-amber-900/50"
                 >
                   Correct Path
                 </button>
@@ -1359,7 +1367,7 @@ function MatchCard({
           <button
             type="button"
             onClick={() => onScore(match.id)}
-            className="flex min-h-11 w-full items-center justify-center gap-1.5 bg-primary-50 px-3 py-2 text-sm font-semibold text-primary-700 transition-colors hover:bg-primary-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 dark:bg-primary-900/30 dark:text-primary-400 dark:hover:bg-primary-900/50"
+            className="flex min-h-12 w-full items-center justify-center gap-1.5 bg-primary-50 px-3 py-2 text-sm font-semibold text-primary-700 transition-colors hover:bg-primary-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-500 dark:bg-primary-900/30 dark:text-primary-400 dark:hover:bg-primary-900/50"
           >
             <Play size={14} aria-hidden="true" /> {isLive ? 'Continue Scoring' : 'Enter Score'}
           </button>
@@ -1367,7 +1375,7 @@ function MatchCard({
             <button
               type="button"
               onClick={() => onReset(slot)}
-              className="min-h-10 w-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-500 dark:bg-amber-900/20 dark:text-amber-200 dark:hover:bg-amber-900/40"
+              className="min-h-11 w-full bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 transition-colors hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-500 dark:bg-amber-900/20 dark:text-amber-200 dark:hover:bg-amber-900/40"
             >
               Reset Live Match
             </button>

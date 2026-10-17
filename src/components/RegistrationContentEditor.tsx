@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { ExternalLink, FileText, RotateCcw } from 'lucide-react';
 import { Button } from './common/Button';
 import { RulesSections } from './EventBriefingPanel';
@@ -20,7 +20,7 @@ import type { RegistrationInfo } from '../types';
 
 const defaultRulesText = rulesToText(DEFAULT_RULES_SECTIONS);
 
-const FIELD = 'min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-950 outline-none placeholder:text-slate-400 hover:border-slate-300 focus:border-primary-500 focus:ring-[3px] focus:ring-primary-500/20';
+const FIELD = 'min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-base sm:text-sm text-slate-950 outline-none placeholder:text-slate-400 hover:border-slate-300 focus:border-primary-500 focus:ring-[3px] focus:ring-primary-500/20';
 
 function parseFee(text: string): number | undefined | null {
   const trimmed = text.trim().replace(',', '.').replace(/\s/g, '');
@@ -42,10 +42,12 @@ function Field({ label, hint, children, htmlFor }: { label: string; hint?: strin
 interface Props {
   /** The root (event) tournament; category tournaments inherit its content. */
   tournamentId: string;
+  /** Reports whether any field differs from the last saved state (drives the Settings section state). */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 /** Organizer editor for the public registration page content (stored as tournament.registrationInfo). */
-export function RegistrationContentEditor({ tournamentId }: Props) {
+export function RegistrationContentEditor({ tournamentId, onDirtyChange }: Props) {
   const uid = useId();
   const tournament = useTournamentStore((s) => s.tournaments[tournamentId]);
   const tournaments = useTournamentStore((s) => s.tournaments);
@@ -65,6 +67,13 @@ export function RegistrationContentEditor({ tournamentId }: Props) {
   const [rulesText, setRulesText] = useState(() => rulesToText(sanitizeRulesSections(info?.rulesSections) ?? DEFAULT_RULES_SECTIONS));
   const [notesText, setNotesText] = useState((info?.extraRules ?? []).filter(Boolean).join('\n'));
   const [error, setError] = useState<string | null>(null);
+  const snapshot = JSON.stringify({ title, welcomeText, venue, dateText, fee, catFees, howToPay, rulesText, notesText });
+  // The last saved (or initially loaded) form state; typing is "dirty" until Save content is pressed.
+  const [savedSnapshot, setSavedSnapshot] = useState(snapshot);
+  const dirty = snapshot !== savedSnapshot;
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
 
   if (!tournament) return null;
   const categories = getRegistrationCategories(tournament, tournaments);
@@ -96,6 +105,7 @@ export function RegistrationContentEditor({ tournamentId }: Props) {
     const notes = notesText.split('\n').map((line) => line.replace(/^\s*[-*\u2022]\s*/, '').trim()).filter(Boolean);
     if (notes.length > 0) next.extraRules = notes;
     updateTournament(tournament.id, { registrationInfo: next });
+    setSavedSnapshot(snapshot);
     addToast({ type: 'success', message: 'Registration page content saved' });
   };
 
@@ -173,7 +183,7 @@ export function RegistrationContentEditor({ tournamentId }: Props) {
             <textarea id={id('rules')} rows={16} className={`${FIELD} font-mono text-xs leading-relaxed`} value={rulesText} onChange={(e) => setRulesText(e.target.value)} />
           </Field>
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" variant="secondary" onClick={() => setRulesText(defaultRulesText)}>
+            <Button variant="secondary" onClick={() => setRulesText(defaultRulesText)}>
               <RotateCcw size={14} aria-hidden="true" /> Reset to default
             </Button>
             <span className="text-xs text-slate-500">
@@ -195,17 +205,21 @@ export function RegistrationContentEditor({ tournamentId }: Props) {
 
       {error && <p role="alert" className="mt-2 text-xs font-medium text-red-600">{error}</p>}
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <Button size="sm" onClick={save}>Save content</Button>
+        <Button onClick={save}>Save content</Button>
         <a
           href={previewHref}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex min-h-10 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-primary-700 hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+          className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold text-primary-700 hover:bg-primary-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
         >
           <ExternalLink size={14} aria-hidden="true" /> Preview public page
         </a>
       </div>
-      <p className="mt-1 text-xs text-slate-500">The preview shows saved content. Save first, then refresh the preview.</p>
+      <p className={`mt-1 text-xs ${dirty ? 'font-semibold text-amber-700' : 'text-slate-500'}`}>
+        {dirty
+          ? 'Unsaved changes: press Save content. This does not use the Save settings button.'
+          : 'The page content saves with this button. The preview shows saved content: save first, then refresh the preview.'}
+      </p>
     </div>
   );
 }

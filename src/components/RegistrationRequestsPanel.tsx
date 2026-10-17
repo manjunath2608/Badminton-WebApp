@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Banknote, CalendarClock, Check, ClipboardCheck, Copy, ExternalLink, FolderInput, Handshake, Inbox, UserPlus, X } from 'lucide-react';
+import { AlertTriangle, Banknote, Check, ClipboardCheck, FolderInput, Handshake, Inbox, UserPlus, X } from 'lucide-react';
 import { useAuth } from './AuthContext';
 import { Badge } from './common/Badge';
 import { Button } from './common/Button';
-import { Card, CardHeader } from './common/Card';
-import { EmptyState } from './common/EmptyState';
 import { HorizontalScroller } from './common/HorizontalScroller';
 import { usePairStore } from '../stores/pairStore';
 import {
@@ -12,10 +10,7 @@ import {
   useRegistrationRequestStore,
 } from '../stores/registrationRequestStore';
 import { useToastStore } from '../stores/toastStore';
-import { RegistrationWindowEditor } from './RegistrationWindowEditor';
-import { RegistrationContentEditor } from './RegistrationContentEditor';
 import { useTournamentStore } from '../stores/tournamentStore';
-import { formatStockholmDateTime } from '../utils/registrationWindow';
 import type { Pair, RegistrationRequest } from '../types';
 import { formatSkillLevel } from '../utils/formatters';
 import { acceptTeamRequest, checkTeamPlacement, claimRequest, evaluateAutoAccept, releaseRequest } from '../utils/registrationAutoAccept';
@@ -24,8 +19,10 @@ import { PlayerContact } from './TeamContacts';
 import { RequestPaymentControl } from './PairPayment';
 import { requestPaymentStateOf, visibleRequestNote } from '../utils/payment';
 import { formatSwedishMobile } from '../utils/swedishPhone';
-import { requestIsTeamRegistration, soloCategoryId } from '../utils/registrationContacts';
+import { requestIsTeamRegistration } from '../utils/registrationContacts';
 import { PartnerMatchingPanel } from './PartnerMatchingPanel';
+import { SectionCard } from './layout/SectionCard';
+import { requestCategoryId } from './teams/requestCounts';
 import { usePermissions } from '../hooks/usePermissions';
 import { unpairedCountsByCategory, unpairedSolosIn } from '../utils/partnerPairing';
 
@@ -44,6 +41,7 @@ interface RegistrationRequestsPanelProps {
   categories?: RegistrationRequestCategory[];
   canManageTeams: boolean;
   title?: string;
+  /** @deprecated Unused: the registration link now lives in the Teams status strip and on Share. */
   publicRegistrationTournamentId?: string;
   /** Open on this view (deep link from a notification). */
   initialView?: 'requests' | 'partners';
@@ -51,11 +49,6 @@ interface RegistrationRequestsPanelProps {
 
 function requestSort(a: RegistrationRequest, b: RegistrationRequest) {
   return a.createdAt.localeCompare(b.createdAt);
-}
-
-/** Category a request belongs to right now (a solo player an organizer moved follows the move). */
-function requestCategoryId(request: RegistrationRequest) {
-  return request.type === 'solo_registration' ? soloCategoryId(request) : request.tournamentId;
 }
 
 function requesterLabel(request: RegistrationRequest) {
@@ -74,14 +67,12 @@ export function RegistrationRequestsPanel({
   categories,
   canManageTeams,
   title = 'Pending Requests',
-  publicRegistrationTournamentId,
   initialView,
 }: RegistrationRequestsPanelProps) {
   const { appUser, user } = useAuth();
   const addPair = usePairStore((s) => s.addPair);
   const pairsRecord = usePairStore((s) => s.pairs);
   const tournamentsRecord = useTournamentStore((s) => s.tournaments);
-  const rootTournament = useTournamentStore((s) => s.tournaments[publicRegistrationTournamentId || tournamentId]);
   const setPairCheckIn = usePairStore((s) => s.setPairCheckIn);
   const requestsRecord = useRegistrationRequestStore((s) => s.requests);
   const approveRegistrationRequest = useRegistrationRequestStore((s) => s.approveRegistrationRequest);
@@ -92,7 +83,6 @@ export function RegistrationRequestsPanel({
   const [filterChoice, setFilterChoice] = useState<{ forTournament: string; value: string } | null>(null);
   const chosenFilter = filterChoice?.forTournament === tournamentId ? filterChoice.value : null;
   const setCategoryFilter = (value: string) => setFilterChoice({ forTournament: tournamentId, value });
-  const [showWindow, setShowWindow] = useState(false);
   // Organizer filter: only people / teams that have not paid (also applies to the partner view).
   const [unpaidOnlyChoice, setUnpaidOnly] = useState(false);
   // Payment is admin / owner only: for everyone else the filter is off and its button is not rendered.
@@ -108,12 +98,6 @@ export function RegistrationRequestsPanel({
   // Category the organizer wants a pending team request approved into (defaults to the registrant's pick).
   const [targetByRequest, setTargetByRequest] = useState<Record<string, string>>({});
   const categoryKey = categories?.map((category) => category.id).join('|') || '';
-  const publicTargetId = publicRegistrationTournamentId || tournamentId;
-  const publicRegistrationUrl = useMemo(() => {
-    const route = `#/tournament/${publicTargetId}/join`;
-    if (typeof window === 'undefined') return route;
-    return `${window.location.origin}${window.location.pathname}${route}`;
-  }, [publicTargetId]);
 
   // Requests live under each category tournament, so subscribe to all of them.
   const subscribedIds = useMemo(
@@ -278,61 +262,14 @@ export function RegistrationRequestsPanel({
     addToast({ type: 'success', message: `"${request.teamName}" request rejected` });
   };
 
-  const copyPublicRegistrationLink = async () => {
-    try {
-      await navigator.clipboard.writeText(publicRegistrationUrl);
-      addToast({ type: 'success', message: 'Public registration link copied' });
-    } catch {
-      addToast({ type: 'error', message: 'Failed to copy public registration link' });
-    }
-  };
-
-  const openPublicRegistrationLink = () => {
-    window.open(publicRegistrationUrl, '_blank', 'noopener,noreferrer');
-  };
-
   return (
-    <Card>
-      <CardHeader
-        title={title}
-        subtitle={view === 'partners'
-          ? `${partnerTotal} player${partnerTotal === 1 ? '' : 's'} looking for a partner`
-          : `${requests.length} pending request${requests.length === 1 ? '' : 's'}`}
-        action={
-          <>
-            <Button size="sm" variant="secondary" className="flex-1 sm:flex-none" onClick={copyPublicRegistrationLink}>
-              <Copy size={16} /> Copy public form
-            </Button>
-            <Button size="sm" variant="secondary" className="flex-1 sm:flex-none" onClick={openPublicRegistrationLink}>
-              <ExternalLink size={16} /> Open form
-            </Button>
-          </>
-        }
-      />
-      {rootTournament && (
-        <div className="mb-4">
-          <button
-            type="button"
-            aria-expanded={showWindow}
-            onClick={() => setShowWindow((open) => !open)}
-            className="inline-flex min-h-10 w-full items-center justify-start gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-sm font-semibold text-slate-700 hover:border-primary-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 sm:w-auto"
-          >
-            <CalendarClock size={16} className="shrink-0" aria-hidden="true" />
-            {rootTournament.registrationDeadlineAt
-              ? `Registration closes ${formatStockholmDateTime(rootTournament.registrationDeadlineAt)}`
-              : 'Set registration window'}
-          </button>
-          {showWindow && (
-            <div className="mt-3">
-              <RegistrationWindowEditor tournamentId={rootTournament.id} />
-              <div className="mt-4">
-                <RegistrationContentEditor tournamentId={rootTournament.id} />
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
+    <SectionCard
+      id="inbox"
+      title={title}
+      description={view === 'partners'
+        ? `${partnerTotal} player${partnerTotal === 1 ? '' : 's'} looking for a partner`
+        : `${requests.length} pending request${requests.length === 1 ? '' : 's'}`}
+    >
       <div className="mb-4 grid grid-cols-2 gap-1 rounded-lg bg-slate-100 p-1 sm:inline-grid sm:grid-cols-[auto_auto]" role="group" aria-label="Request type">
         <button
           type="button"
@@ -385,7 +322,7 @@ export function RegistrationRequestsPanel({
                 type="button"
                 aria-pressed={active}
                 onClick={() => setCategoryFilter(option.id)}
-                className={`inline-flex min-h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border px-3 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
+                className={`inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border px-3 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 ${
                   active
                     ? 'border-primary-600 bg-primary-600 text-white'
                     : 'border-slate-200 bg-white text-slate-700 hover:border-primary-300'
@@ -412,11 +349,13 @@ export function RegistrationRequestsPanel({
           unpaidOnly={unpaidOnly}
         />
       ) : requests.length === 0 ? (
-        <EmptyState
-          icon={Inbox}
-          title="No pending requests"
-          description="Share the public form above. New registrations, players looking for a partner and check-ins appear here."
-        />
+        <div className="flex items-start gap-3 rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-3" data-testid="inbox-empty">
+          <Inbox size={18} className="mt-0.5 shrink-0 text-slate-400" aria-hidden="true" />
+          <p className="type-body min-w-0">
+            <span className="font-semibold text-slate-900">No pending requests</span>
+            <span className="type-caption block">New registrations, players looking for a partner and check-ins appear here.</span>
+          </p>
+        </div>
       ) : (
         <div className="space-y-3">
           {requests.map((request) => {
@@ -573,6 +512,6 @@ export function RegistrationRequestsPanel({
           })}
         </div>
       )}
-    </Card>
+    </SectionCard>
   );
 }

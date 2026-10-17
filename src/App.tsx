@@ -1,5 +1,5 @@
 import { Suspense, useEffect } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
@@ -38,6 +38,12 @@ function PageLoadingFallback() {
   );
 }
 
+/** An unknown page under a tournament (old bookmark, typo) lands on Today instead of a blank screen. */
+function TournamentHomeRedirect() {
+  const { id } = useParams<{ id: string }>();
+  return <Navigate to={id ? `/tournament/${id}/dashboard` : '/'} replace />;
+}
+
 export default function App() {
   // Once we've successfully rendered, clear the reload flag so a future
   // deploy in this same browser session can recover again.
@@ -73,7 +79,11 @@ export default function App() {
           <Route path="history" element={<ScoreHistoryPage />} />
           <Route path="share" element={<SharePage />} />
           <Route path="announcements" element={<AnnouncementsPage />} />
+          <Route path="*" element={<TournamentHomeRedirect />} />
         </Route>
+
+        {/* Anything else goes home */}
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Suspense>
   );

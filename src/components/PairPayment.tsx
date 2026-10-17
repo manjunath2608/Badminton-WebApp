@@ -118,12 +118,12 @@ export function PaymentControl({ state, name, pending = false, disabled = false,
 }
 
 /** Payment control for a team (a pair). Admin / owner only; renders nothing for anyone else. */
-export function PairPaymentControl({ pair }: { pair: Pair }) {
+export function PairPaymentControl({ pair, className = '' }: { pair: Pair; className?: string }) {
   const { canManagePayments } = usePermissions();
   const setPairPayment = usePairStore((s) => s.setPairPayment);
   if (!canManagePayments) return null;
   return (
-    <div className="mt-2 w-full sm:basis-full">
+    <div className={`w-full ${className}`.trim()}>
       <PaymentControl
         state={pairPaymentState(pair)}
         name={pair.teamName}

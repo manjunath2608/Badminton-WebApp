@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CalendarClock } from 'lucide-react';
 import { Button } from './common/Button';
 import { Input } from './common/Input';
@@ -16,13 +16,15 @@ import {
 interface RegistrationWindowEditorProps {
   /** The root tournament; category tournaments inherit its window. */
   tournamentId: string;
+  /** Reports whether the opens/closes fields differ from what is saved (drives the Settings section state). */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 /**
  * Organizer control for the public registration window. Values are entered and
  * shown in Europe/Stockholm time and stored as absolute ISO instants.
  */
-export function RegistrationWindowEditor({ tournamentId }: RegistrationWindowEditorProps) {
+export function RegistrationWindowEditor({ tournamentId, onDirtyChange }: RegistrationWindowEditorProps) {
   const tournament = useTournamentStore((s) => s.tournaments[tournamentId]);
   const updateTournament = useTournamentStore((s) => s.updateTournament);
   const addToast = useToastStore((s) => s.addToast);
@@ -32,10 +34,14 @@ export function RegistrationWindowEditor({ tournamentId }: RegistrationWindowEdi
   const [deadline, setDeadline] = useState(savedDeadline);
   const [error, setError] = useState<string | null>(null);
 
+  const dirty = opens !== savedOpens || deadline !== savedDeadline;
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+
   if (!tournament) return null;
   const editable = isRegistrationStatus(tournament.status);
   const autoAccept = isAutoAcceptEnabled(tournament, {});
-  const dirty = opens !== savedOpens || deadline !== savedDeadline;
 
   const save = () => {
     const opensAt = opens ? stockholmLocalToInstant(opens) : null;
@@ -85,7 +91,7 @@ export function RegistrationWindowEditor({ tournamentId }: RegistrationWindowEdi
           disabled={!editable}
         />
       </div>
-      <label className="mt-4 flex cursor-pointer items-start gap-3">
+      <label className="mt-4 flex min-h-11 cursor-pointer items-start gap-3">
         <input
           type="checkbox"
           checked={!autoAccept}
@@ -101,7 +107,7 @@ export function RegistrationWindowEditor({ tournamentId }: RegistrationWindowEdi
                 : 'New registrations will be added automatically',
             });
           }}
-          className="mt-0.5 h-4 w-4 accent-primary-600"
+          className="mt-0.5 h-5 w-5 shrink-0 accent-primary-600"
         />
         <span>
           <span className="block text-sm font-semibold text-slate-900">
@@ -110,6 +116,7 @@ export function RegistrationWindowEditor({ tournamentId }: RegistrationWindowEdi
           <span id={`review-hint-${tournament.id}`} className="block text-xs text-slate-500">
             Off: new teams are added to their category automatically while an organizer has the app open.
             On: every request waits in the list so you can check it and choose the category when you approve.
+            This switch saves as soon as you change it.
           </span>
         </span>
       </label>
@@ -123,13 +130,16 @@ export function RegistrationWindowEditor({ tournamentId }: RegistrationWindowEdi
         <p className="mt-2 text-xs text-slate-500">The window is locked once the event has started.</p>
       )}
       {editable && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Button size="sm" onClick={save} disabled={!dirty}>Save window</Button>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Button onClick={save} disabled={!dirty}>Save window</Button>
           {(opens || deadline) && (
-            <Button size="sm" variant="ghost" onClick={() => { setOpens(''); setDeadline(''); setError(null); }}>
+            <Button variant="ghost" onClick={() => { setOpens(''); setDeadline(''); setError(null); }}>
               Clear
             </Button>
           )}
+          <span className={dirty ? 'text-xs font-semibold text-amber-700' : 'type-caption'}>
+            {dirty ? 'Unsaved changes: press Save window. This does not use the Save settings button.' : 'The opening and closing times save with this button.'}
+          </span>
         </div>
       )}
     </div>

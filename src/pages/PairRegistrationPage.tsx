@@ -1,40 +1,44 @@
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { useEffect, useMemo, useState } from 'react';
 import { usePairStore } from '../stores/pairStore';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { useGroupStore } from '../stores/groupStore';
 import { useMatchStore } from '../stores/matchStore';
-import { Card, CardHeader } from '../components/common/Card';
 import { Button } from '../components/common/Button';
 import { Input } from '../components/common/Input';
 import { EmptyState } from '../components/common/EmptyState';
-import { Badge } from '../components/common/Badge';
 import { Select } from '../components/common/Select';
-import { HeaderChip, PageHeader } from '../components/common/PageHeader';
-import { Users, Plus, Trash2, ArrowUpDown, Pencil, Check, X, UserX } from 'lucide-react';
+import { Users, Plus, Check, X } from 'lucide-react';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { useToastStore } from '../stores/toastStore';
 import { Pair, SkillLevel } from '../types';
-import { formatSkillLevel, skillLevelEmoji } from '../utils/formatters';
 import { CategoryRegistrationView } from '../components/CategoryRegistrationView';
 import { getActivePairsForTournament, hasDuplicatePlayerInPairs, normalizePlayerName } from '../utils/pairs';
 import { getMinimumTeamsForFormat } from '../utils/tournamentFormats';
 import { usePermissions } from '../hooks/usePermissions';
 import { WithdrawalForfeitWizard } from '../components/WithdrawalForfeitWizard';
 import { RegistrationRequestsPanel } from '../components/RegistrationRequestsPanel';
-import { PairPaymentControl } from '../components/PairPayment';
-import { PaymentsSummary } from '../components/PaymentsSummary';
+import { PaymentsSection } from '../components/PaymentsSummary';
 import { useRegistrationRequestStore } from '../stores/registrationRequestStore';
 import { unpairedSolosIn } from '../utils/partnerPairing';
 import { countUnpaid, pairPaymentState } from '../utils/payment';
-import { ContactAllActions, TeamContacts } from '../components/TeamContacts';
 import { validateEmail } from '../utils/email';
 import { normalizeSwedishMobile } from '../utils/swedishPhone';
+import { PageContainer } from '../components/layout/PageContainer';
+import { SectionCard } from '../components/layout/SectionCard';
+import { SegmentedTabs } from '../components/layout/SegmentedTabs';
+import { StickyActionBar } from '../components/layout/StickyActionBar';
+import { RegistrationStatusStrip } from '../components/summary/RegistrationStatusStrip';
+import { usePhase } from '../navigation/phase';
+import { TeamRow } from '../components/teams/TeamRow';
+import { TeamsHeader } from '../components/teams/TeamsHeader';
+import { TeamsListCard } from '../components/teams/TeamsListCard';
+import { ContactsExportModal } from '../components/teams/ContactsExportModal';
+import { countPendingRequests } from '../components/teams/requestCounts';
+import { useTeamsRouteState } from '../components/teams/useTeamsRouteState';
 
 export function PairRegistrationPage() {
   const { id: tid } = useParams<{ id: string }>();
-  const [searchParams] = useSearchParams();
-  const linkedView = searchParams.get('view') === 'partners' ? 'partners' : searchParams.get('view') === 'requests' ? 'requests' : undefined;
   const navigate = useNavigate();
   const pairsRecord = usePairStore((s) => s.pairs);
   const addPair = usePairStore((s) => s.addPair);
@@ -53,7 +57,9 @@ export function PairRegistrationPage() {
   const addToast = useToastStore((s) => s.addToast);
   const { canManageTeams, canManageGroups, canManageKnockout, canEditSettings, canManagePayments } = usePermissions();
   const [showForm, setShowForm] = useState(false);
-  const [unpaidOnly, setUnpaidOnly] = useState(false);
+  const [contactsOpen, setContactsOpen] = useState(false);
+  const { tab, setTab, inboxView, unpaidOnly, setUnpaidOnly, unpaidPreset } = useTeamsRouteState(canManageTeams);
+  const phase = usePhase(tid);
   const [teamName, setTeamName] = useState('');
   const [p1, setP1] = useState(''); const [p2, setP2] = useState('');
   const [ph1, setPh1] = useState(''); const [ph2, setPh2] = useState('');
@@ -237,29 +243,32 @@ export function PairRegistrationPage() {
     navigate(`/tournament/${tid}/groups`);
   };
 
+  const pendingCount = countPendingRequests(requestsRecord, new Set([tid]));
+  const readyToProceed = pairs.length >= minimumTeams && canProceed;
+  const unpaidFilter = canManagePayments
+    ? { count: unpaidCount, active: unpaidOnly, onToggle: () => setUnpaidOnly((value) => !value) }
+    : undefined;
+  const openAddForm = () => { setTab('teams'); setShowForm(true); };
+
+  const skillOptions = [
+    { value: '', label: 'Not set (optional)' },
+    { value: 'beginner', label: 'Beginner' },
+    { value: 'intermediate', label: 'Intermediate' },
+    { value: 'advanced', label: 'Advanced' },
+  ];
+
   return (
-    <div className="space-y-6">
-      <PageHeader
-        eyebrow="Teams"
-        title="Team Registration"
-        description="Add teams, manage contact details, confirm arrivals, and keep seeding tidy before group creation."
-        icon={Users}
-        meta={
-          <>
-            <HeaderChip>{pairs.length} pair{pairs.length !== 1 ? 's' : ''} registered</HeaderChip>
-            {pairs.length > 0 && <HeaderChip>{checkedInCount}/{pairs.length} checked in</HeaderChip>}
-          </>
-        }
-        actions={!needsCategorySetup && canManageTeams ? (
-          <div className="flex flex-wrap gap-2">
-            {pairs.length > 0 && (
-              <Button variant="secondary" onClick={() => bulkSetCheckIn(tid, true)}>
-                <Check size={16} /> Check in all
-              </Button>
-            )}
-            <Button onClick={() => setShowForm(true)}><Plus size={16} /> Add Pair</Button>
-          </div>
-        ) : undefined}
+    <PageContainer>
+      <TeamsHeader
+        pairCount={pairs.length}
+        checkedInCount={checkedInCount}
+        unpaidCount={canManagePayments ? unpaidCount : undefined}
+        canManageTeams={canManageTeams}
+        actionsEnabled={!needsCategorySetup}
+        onAddPair={openAddForm}
+        onCheckInAll={() => bulkSetCheckIn(tid, true)}
+        contactsAvailable={pairs.length > 0}
+        onOpenContacts={() => setContactsOpen(true)}
       />
 
       {needsCategorySetup ? (
@@ -271,81 +280,64 @@ export function PairRegistrationPage() {
         />
       ) : (
         <>
-          <PaymentsSummary tournamentIds={[tid]} />
-          <RegistrationRequestsPanel
-            tournamentId={tid}
-            pairs={pairs}
-            canManageTeams={canManageTeams}
-            initialView={linkedView}
-          />
+          <RegistrationStatusStrip tournamentId={tid} showCopyLink />
 
-          {canManageTeams && showForm && (
-            <Card className="animate-fadeIn">
-              <CardHeader title="Register New Pair" />
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="sm:col-span-2"><Input label="Team Name" value={teamName} onChange={(e) => { setTeamName(e.target.value); setFormErrors(prev => { const { teamName: _, ...rest } = prev; return rest; }); }} placeholder="e.g. Smash Bros" required autoFocus error={formErrors.teamName} /></div>
-                <Input label="Player 1 Name" value={p1} onChange={(e) => { setP1(e.target.value); setFormErrors(prev => { const { p1: _, ...rest } = prev; return rest; }); }} required error={formErrors.p1} />
-                <Input label="Player 1 WhatsApp" value={ph1} onChange={(e) => setPh1(e.target.value)} placeholder="Optional, e.g. 070 123 45 67" />
-                <Input label="Player 1 Email" type="email" value={em1} onChange={(e) => { setEm1(e.target.value); setFormErrors(prev => { const { em1: _, ...rest } = prev; return rest; }); }} placeholder="Optional" error={formErrors.em1} />
-                <Input label="Player 2 Name" value={p2} onChange={(e) => { setP2(e.target.value); setFormErrors(prev => { const { p2: _, ...rest } = prev; return rest; }); }} required error={formErrors.p2} />
-                <Input label="Player 2 WhatsApp" value={ph2} onChange={(e) => setPh2(e.target.value)} placeholder="Optional, e.g. 070 123 45 67" />
-                <Input label="Player 2 Email" type="email" value={em2} onChange={(e) => { setEm2(e.target.value); setFormErrors(prev => { const { em2: _, ...rest } = prev; return rest; }); }} placeholder="Optional" error={formErrors.em2} />
-                <Select label="Skill Level" value={skillLevel} onChange={(e) => setSkillLevel(e.target.value as SkillLevel | '')}
-                  options={[
-                    { value: '', label: 'Not set (optional)' },
-                    { value: 'beginner', label: '🟢 Beginner' },
-                    { value: 'intermediate', label: '🟡 Intermediate' },
-                    { value: 'advanced', label: '🔴 Advanced' },
-                  ]} />
-              </div>
-              <div className="flex gap-3 mt-5">
-                <Button onClick={handleAdd} disabled={!teamName.trim() || !p1.trim() || !p2.trim()}>Register Pair</Button>
-                <Button variant="ghost" onClick={() => setShowForm(false)}>Cancel</Button>
-              </div>
-            </Card>
+          {canManageTeams && (
+            <SegmentedTabs
+              label="Teams view"
+              value={tab}
+              onChange={setTab}
+              items={[
+                { key: 'teams', label: 'Teams' },
+                { key: 'inbox', label: 'Inbox', count: pendingCount > 0 ? pendingCount : undefined },
+              ]}
+            />
           )}
 
-          {pairs.length === 0 ? (
-            <EmptyState
-              icon={Users}
-              title="No pairs registered"
-              description={canManageTeams ? 'Start by adding pairs to your tournament' : 'An owner, admin, or editor needs to add teams before this event can start.'}
-              action={canManageTeams && !showForm ? <Button onClick={() => setShowForm(true)}><Plus size={16} /> Add First Pair</Button> : undefined}
-            />
-          ) : (
+          {tab === 'teams' && (
             <>
-              {canManageTeams && (
-                <Card>
-                  <CardHeader title="Contact everyone" subtitle={`All ${pairs.length} team${pairs.length === 1 ? '' : 's'} in ${tournament.name}`} />
-                  <ContactAllActions
-                    pairs={pairs}
-                    categoryLabelOf={() => tournament.name}
-                    scopeLabel="tournament"
-                    eventName={tournament.name}
-                    soloRequests={waitingSolos}
-                  />
-                </Card>
+              {canManageTeams && showForm && (
+                <SectionCard id="add-pair" title="Register New Pair" className="animate-fadeIn">
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="sm:col-span-2"><Input label="Team Name" value={teamName} onChange={(e) => { setTeamName(e.target.value); setFormErrors(prev => { const { teamName: _, ...rest } = prev; return rest; }); }} placeholder="e.g. Smash Bros" required autoFocus error={formErrors.teamName} /></div>
+                    <Input label="Player 1 Name" value={p1} onChange={(e) => { setP1(e.target.value); setFormErrors(prev => { const { p1: _, ...rest } = prev; return rest; }); }} required error={formErrors.p1} />
+                    <Input label="Player 1 WhatsApp" value={ph1} onChange={(e) => setPh1(e.target.value)} placeholder="Optional, e.g. 070 123 45 67" />
+                    <Input label="Player 1 Email" type="email" value={em1} onChange={(e) => { setEm1(e.target.value); setFormErrors(prev => { const { em1: _, ...rest } = prev; return rest; }); }} placeholder="Optional" error={formErrors.em1} />
+                    <Input label="Player 2 Name" value={p2} onChange={(e) => { setP2(e.target.value); setFormErrors(prev => { const { p2: _, ...rest } = prev; return rest; }); }} required error={formErrors.p2} />
+                    <Input label="Player 2 WhatsApp" value={ph2} onChange={(e) => setPh2(e.target.value)} placeholder="Optional, e.g. 070 123 45 67" />
+                    <Input label="Player 2 Email" type="email" value={em2} onChange={(e) => { setEm2(e.target.value); setFormErrors(prev => { const { em2: _, ...rest } = prev; return rest; }); }} placeholder="Optional" error={formErrors.em2} />
+                    <Select label="Skill Level" value={skillLevel} onChange={(e) => setSkillLevel(e.target.value as SkillLevel | '')} options={skillOptions} />
+                  </div>
+                  <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:gap-3">
+                    <Button variant="ghost" onClick={() => setShowForm(false)}>Cancel</Button>
+                    <Button onClick={handleAdd} disabled={!teamName.trim() || !p1.trim() || !p2.trim()}>Register Pair</Button>
+                  </div>
+                </SectionCard>
               )}
-              <Card>
-                <div className="flex items-center justify-between mb-4">
-                  <CardHeader title="Registered Pairs" subtitle="Seeding order determines group placement" />
-                  {canManageTeams && (
-                    <div className="flex gap-2">
-                      {canManagePayments && (
-                        <Button variant={unpaidOnly ? 'primary' : 'ghost'} size="sm" aria-pressed={unpaidOnly} onClick={() => setUnpaidOnly((value) => !value)}>
-                          Unpaid only ({unpaidCount})
-                        </Button>
-                      )}
-                      <Button variant="ghost" size="sm" onClick={handleAutoSeed}><ArrowUpDown size={14} /> Auto Seed</Button>
-                      <Button variant="ghost" size="sm" onClick={handleShuffle}>Shuffle</Button>
-                    </div>
+
+              <PaymentsSection tournamentIds={[tid]} defaultOpen={phase === 'prep' || unpaidPreset} />
+
+              {pairs.length === 0 ? (
+                <EmptyState
+                  icon={Users}
+                  title="No pairs registered"
+                  description={canManageTeams ? 'Start by adding pairs to your tournament' : 'An owner, admin, or editor needs to add teams before this event can start.'}
+                  action={canManageTeams && !showForm ? <Button onClick={openAddForm}><Plus size={16} /> Add First Pair</Button> : undefined}
+                />
+              ) : (
+                <TeamsListCard
+                  description="Seeding order determines group placement"
+                  onAutoSeed={canManageTeams ? handleAutoSeed : undefined}
+                  onShuffle={canManageTeams ? handleShuffle : undefined}
+                  unpaidFilter={unpaidFilter}
+                >
+                  {visiblePairs.length === 0 && (
+                    <p className="type-caption py-2">No teams match this filter.</p>
                   )}
-                </div>
-                <div className="space-y-2">
                   {visiblePairs.map((pair, i) => (
                     canManageTeams && editingPairId === pair.id ? (
                       /* ── Inline Edit Form ── */
-                      <div key={pair.id} className="p-4 rounded-lg border-2 border-primary-300 dark:border-primary-600 bg-primary-50/50 dark:bg-primary-900/20 animate-fadeIn">
+                      <div key={pair.id} className="animate-fadeIn rounded-lg border-2 border-primary-300 bg-primary-50/50 p-4">
                         <div className="grid gap-3 sm:grid-cols-2">
                           <div className="sm:col-span-2">
                             <Input label="Team Name" value={editTeamName} onChange={(e) => { setEditTeamName(e.target.value); setEditErrors(prev => { const { editTeamName: _, ...rest } = prev; return rest; }); }} required autoFocus error={editErrors.editTeamName} />
@@ -356,89 +348,65 @@ export function PairRegistrationPage() {
                           <Input label="Player 2 Name" value={editP2} onChange={(e) => { setEditP2(e.target.value); setEditErrors(prev => { const { editP2: _, ...rest } = prev; return rest; }); }} required error={editErrors.editP2} />
                           <Input label="Player 2 WhatsApp" value={editPh2} onChange={(e) => setEditPh2(e.target.value)} placeholder="Optional" />
                           <Input label="Player 2 Email" type="email" value={editEm2} onChange={(e) => { setEditEm2(e.target.value); setEditErrors(prev => { const { editEm2: _, ...rest } = prev; return rest; }); }} placeholder="Optional" error={editErrors.editEm2} />
-                          <Select label="Skill Level" value={editSkillLevel} onChange={(e) => setEditSkillLevel(e.target.value as SkillLevel | '')}
-                            options={[
-                              { value: '', label: 'Not set (optional)' },
-                              { value: 'beginner', label: '🟢 Beginner' },
-                              { value: 'intermediate', label: '🟡 Intermediate' },
-                              { value: 'advanced', label: '🔴 Advanced' },
-                            ]} />
+                          <Select label="Skill Level" value={editSkillLevel} onChange={(e) => setEditSkillLevel(e.target.value as SkillLevel | '')} options={skillOptions} />
                         </div>
-                        <div className="flex gap-2 mt-4">
-                          <Button size="sm" onClick={handleSaveEdit}><Check size={14} /> Save</Button>
-                          <Button variant="ghost" size="sm" onClick={handleCancelEdit}><X size={14} /> Cancel</Button>
+                        <div className="mt-4 grid grid-cols-2 gap-2 sm:flex">
+                          <Button onClick={handleSaveEdit}><Check size={16} /> Save</Button>
+                          <Button variant="ghost" onClick={handleCancelEdit}><X size={16} /> Cancel</Button>
                         </div>
                       </div>
                     ) : (
-                      /* ── Normal Display Row ── */
-                      <div key={pair.id} className="flex flex-col gap-3 p-3 rounded-lg border border-slate-100 dark:border-slate-700 hover:border-slate-200 dark:hover:border-slate-600 transition-colors sm:flex-row sm:flex-wrap sm:items-center">
-                        <div className="w-8 h-8 rounded-full bg-primary-100 dark:bg-primary-900/40 text-primary-700 dark:text-primary-400 flex items-center justify-center text-sm font-bold shrink-0">
-                          {pair.seeding || i + 1}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="font-medium text-slate-900 dark:text-slate-100 truncate">{pair.teamName}</div>
-                          <div className="text-xs text-slate-500 dark:text-slate-400">{pair.player1.name} & {pair.player2.name}</div>
-                        </div>
-                        {pair.skillLevel && (
-                          <Badge variant={pair.skillLevel === 'advanced' ? 'danger' : pair.skillLevel === 'intermediate' ? 'warning' : 'success'}>
-                            {skillLevelEmoji(pair.skillLevel)} {formatSkillLevel(pair.skillLevel)}
-                          </Badge>
-                        )}
-                        {pair.withdrawnAt && <Badge variant="danger">Withdrawn</Badge>}
-                        {canManageTeams && !pair.withdrawnAt && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant={pair.checkedIn ? 'success' : 'secondary'}
-                            onClick={() => setPairCheckIn(pair.id, !pair.checkedIn)}
-                          >
-                            <Check size={13} /> {pair.checkedIn ? 'Checked in' : 'Check in'}
-                          </Button>
-                        )}
-                        {pair.seeding && pair.seeding <= 4 && <Badge variant="warning">Seed {pair.seeding}</Badge>}
-                        {canManageTeams && (
-                          <>
-                            <button type="button" onClick={() => handleStartEdit(pair)}
-                              className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-primary-500 dark:hover:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-900/20 rounded-lg transition-colors shrink-0"
-                              title="Edit pair" aria-label={`Edit pair ${pair.teamName}`}>
-                              <Pencil size={15} />
-                            </button>
-                            {!pair.withdrawnAt && (
-                              <button type="button" onClick={() => setWithdrawPairId(pair.id)}
-                                className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-amber-600 dark:hover:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded-lg transition-colors shrink-0"
-                                title="Withdraw pair" aria-label={`Withdraw pair ${pair.teamName}`}>
-                                <UserX size={15} />
-                              </button>
-                            )}
-                            <button type="button" onClick={() => setDeleteConfirmId(pair.id)}
-                              className="p-1.5 text-slate-400 dark:text-slate-500 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors shrink-0"
-                              title="Remove pair" aria-label={`Remove pair ${pair.teamName}`}>
-                              <Trash2 size={15} />
-                            </button>
-                          </>
-                        )}
-                        <PairPaymentControl pair={pair} />
-                        {canManageTeams && (
-                          <div className="w-full sm:basis-full">
-                            <TeamContacts pair={pair} eventName={tournament.name} />
-                          </div>
-                        )}
-                      </div>
+                      <TeamRow
+                        key={pair.id}
+                        pair={pair}
+                        position={i + 1}
+                        eventName={tournament.name}
+                        canManage={canManageTeams}
+                        onToggleCheckIn={() => setPairCheckIn(pair.id, !pair.checkedIn)}
+                        onEdit={() => handleStartEdit(pair)}
+                        onWithdraw={() => setWithdrawPairId(pair.id)}
+                        onRemove={() => setDeleteConfirmId(pair.id)}
+                      />
                     )
                   ))}
-                </div>
-              </Card>
-              {pairs.length >= minimumTeams && canProceed && (
-                <div className="flex items-center gap-4">
-                  <Button onClick={handleProceed} size="lg">
-                    {tournament.format === 'single_elimination' ? 'Proceed to Knockout →' : 'Proceed to Group Stage →'}
-                  </Button>
-                  <span className="text-sm text-slate-500 dark:text-slate-400">{checkedInCount}/{pairs.length} teams checked in</span>
-                </div>
+                </TeamsListCard>
               )}
+
+              <StickyActionBar visible={readyToProceed} note={`${checkedInCount}/${pairs.length} teams checked in`}>
+                <Button onClick={handleProceed} size="lg">
+                  {tournament.format === 'single_elimination' ? 'Proceed to Knockout →' : 'Proceed to Group Stage →'}
+                </Button>
+              </StickyActionBar>
             </>
           )}
+
+          {/* Mounted even on the Teams tab: the panel loads live requests, and the Inbox count needs them. */}
+          <div hidden={tab !== 'inbox'}>
+            <RegistrationRequestsPanel
+              tournamentId={tid}
+              pairs={pairs}
+              canManageTeams={canManageTeams}
+              initialView={inboxView}
+            />
+          </div>
         </>
+      )}
+
+      {canManageTeams && (
+        <ContactsExportModal
+          isOpen={contactsOpen}
+          onClose={() => setContactsOpen(false)}
+          groups={[{
+            key: 'tournament',
+            heading: tournament.name,
+            detail: `All ${pairs.length} team${pairs.length === 1 ? '' : 's'}`,
+            pairs,
+            categoryLabelOf: () => tournament.name,
+            scopeLabel: 'tournament',
+            eventName: tournament.name,
+            soloRequests: waitingSolos,
+          }]}
+        />
       )}
 
       <ConfirmDialog
@@ -468,6 +436,6 @@ export function PairRegistrationPage() {
         isOpen={!!withdrawPairId}
         onClose={() => setWithdrawPairId(null)}
       />
-    </div>
+    </PageContainer>
   );
 }
