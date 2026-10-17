@@ -242,6 +242,29 @@ html.dark body {
   }
 }
 
+/*
+ * UI restructure: shared layout tokens (additive).
+ * --bottom-nav-offset = height of the phone bottom nav + the home-indicator safe area; anything that
+ * sits directly above the nav (StickyActionBar) uses it.
+ */
+:root {
+  --bottom-nav-offset: calc(4rem + env(safe-area-inset-bottom, 0px));
+}
+
+/*
+ * Typography tokens. Use these instead of ad-hoc sizes. They live in the components layer so a
+ * utility on the same element (e.g. `text-slate-500`) still wins when a tone needs overriding.
+ * Inputs on phones are 16px (`text-base sm:text-sm`) to avoid iOS zoom; that stays on the input itself.
+ */
+@layer components {
+  .type-page-title { @apply text-xl font-extrabold tracking-[-0.025em] text-slate-950 sm:text-2xl; }
+  .type-section-title { @apply text-base font-bold tracking-[-0.015em] text-slate-950; }
+  .type-body { @apply text-sm leading-relaxed text-slate-700; }
+  .type-caption { @apply text-xs text-slate-500; }
+  .type-eyebrow { @apply text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500; }
+  .type-stat { @apply text-2xl font-bold tabular-nums leading-none; }
+}
+
 /* Unlayered on purpose: card radius is central, so it wins over per-page rounded-* utilities */
 .surface-glass {
   border-radius: var(--radius-xl);
