@@ -893,7 +893,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
                 </div>
                 <h3 className="text-2xl font-black text-amber-900 dark:text-amber-200">Winners Podium</h3>
               </div>
-              <Button variant="ghost" size="sm" onClick={() => setShowCelebration(false)} data-print-hide>
+              <Button variant="ghost" size="sm" className="min-h-11 sm:min-h-9" onClick={() => setShowCelebration(false)} data-print-hide>
                 Hide
               </Button>
             </div>

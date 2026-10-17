@@ -157,7 +157,7 @@ export function ContactAllActions({ pairs, categoryLabelOf, scopeLabel, eventNam
       <Button
         size="sm"
         variant="secondary"
-        className="w-full sm:w-auto"
+        className="min-h-11 w-full sm:min-h-9 sm:w-auto"
         disabled={emailCount === 0}
         onClick={() => copy(emailsForBcc(pairs), `${emailCount} email${emailCount === 1 ? '' : 's'}`)}
         title="Comma-separated, ready for the BCC field"
@@ -167,7 +167,7 @@ export function ContactAllActions({ pairs, categoryLabelOf, scopeLabel, eventNam
       <Button
         size="sm"
         variant="secondary"
-        className="w-full sm:w-auto"
+        className="min-h-11 w-full sm:min-h-9 sm:w-auto"
         disabled={phoneCount === 0}
         onClick={() => copy(phonesForClipboard(pairs), `${phoneCount} WhatsApp number${phoneCount === 1 ? '' : 's'}`)}
         title="One number per line"
@@ -177,7 +177,7 @@ export function ContactAllActions({ pairs, categoryLabelOf, scopeLabel, eventNam
       <Button
         size="sm"
         variant="secondary"
-        className="w-full sm:w-auto"
+        className="min-h-11 w-full sm:min-h-9 sm:w-auto"
         disabled={disabled}
         onClick={() => {
           downloadTextFile(contactsCsvFilename(eventName), buildContactsCsv([...buildContactRows(pairs, categoryLabelOf), ...buildSoloContactRows(soloRequests, categoryLabelOf)], { includePayment: canManagePayments }));

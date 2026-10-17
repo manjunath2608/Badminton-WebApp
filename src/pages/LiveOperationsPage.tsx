@@ -335,8 +335,8 @@ export function LiveOperationsPage() {
                         <p className="break-words text-sm font-semibold text-slate-950">{matchLabel(match, pairById)}</p>
                         {line && <p className="mt-1 font-mono text-xs text-slate-600">{line}</p>}
                       </div>
-                      <Button size="lg" variant="success" className="mt-3 w-full" onClick={() => navigate(matchRoute(tid, match))}>
-                        <Trophy size={16} aria-hidden="true" /> Continue scoring
+                      <Button size="lg" variant={canEditScores ? 'success' : 'secondary'} className="mt-3 w-full" onClick={() => navigate(matchRoute(tid, match))}>
+                        <Trophy size={16} aria-hidden="true" /> {canEditScores ? 'Continue scoring' : 'View match'}
                       </Button>
                     </div>
                   );
@@ -371,8 +371,8 @@ export function LiveOperationsPage() {
                               <p className="mt-1.5 break-words text-sm font-semibold text-slate-950">{matchLabel(liveMatch, pairById)}</p>
                               {liveScoreLine && <p className="mt-1 font-mono text-xs text-slate-600">{liveScoreLine}</p>}
                             </div>
-                            <Button size="lg" variant="success" className="mt-3 w-full" onClick={() => navigate(matchRoute(tid, liveMatch))}>
-                              <Trophy size={16} aria-hidden="true" /> Continue scoring
+                            <Button size="lg" variant={canEditScores ? 'success' : 'secondary'} className="mt-3 w-full" onClick={() => navigate(matchRoute(tid, liveMatch))}>
+                              <Trophy size={16} aria-hidden="true" /> {canEditScores ? 'Continue scoring' : 'View match'}
                             </Button>
                           </>
                         ) : recommendedMatch && court.status === 'available' ? (
