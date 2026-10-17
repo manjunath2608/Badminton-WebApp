@@ -17,6 +17,8 @@ import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { reconcileChildTournaments, disableTournyStyleCascade } from '../utils/tournamentActions';
 import { CategoryEditor } from '../components/CategoryEditor';
 import { FormatPickerModal } from '../components/FormatPickerModal';
+import { RegistrationWindowEditor } from '../components/RegistrationWindowEditor';
+import { RegistrationContentEditor } from '../components/RegistrationContentEditor';
 import { VenueSearch } from '../components/VenueSearch';
 import { VenueMap } from '../components/VenueMap';
 import { formatUsesGroups as doesFormatUseGroups, formatUsesGroupQualifiers as doesFormatUseGroupQualifiers, formatUsesKnockoutSettings, getDefaultKnockoutFormatForCourts, normalizeFormatForSetup } from '../utils/tournamentFormats';
@@ -565,6 +567,26 @@ export function TournamentSetupPage() {
                 <VenueMap lat={venueLat} lon={venueLon} name={venue} className="bg-white/80 dark:bg-slate-950/35" />
               </div>
             )}
+          </div>
+
+          <div className={`${insetPanel} p-4 sm:p-5`} id="registration-settings">
+            <p className={sectionEyebrow}>Registration</p>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+              When public registration opens and closes (Stockholm time), whether new sign-ups are added
+              automatically, and the text visitors see on the registration page. These save on their own
+              buttons, separate from the page Save.
+            </p>
+            <div className="mt-3 space-y-3">
+              <RegistrationWindowEditor tournamentId={tournament.parentTournamentId || tournament.id} />
+              <details className="rounded-lg border border-slate-200 bg-white">
+                <summary className="cursor-pointer select-none px-4 py-3 text-sm font-semibold text-slate-800">
+                  Registration page content (welcome text, fees, payment, rules)
+                </summary>
+                <div className="border-t border-slate-200 p-4">
+                  <RegistrationContentEditor tournamentId={tournament.parentTournamentId || tournament.id} />
+                </div>
+              </details>
+            </div>
           </div>
 
           <div className={insetPanel}>
