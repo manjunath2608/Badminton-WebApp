@@ -20,6 +20,8 @@ interface ScoringModalProps {
   incrementScore: (setIdx: number, side: 'pair1' | 'pair2', delta: number) => void;
   onSave: () => void;
   onSaveAndNext?: () => void;
+  /** Saves the sets played so far and keeps the match live (no result, no stats). */
+  onSaveProgress?: () => void;
   hasNextMatch?: boolean;
   scoreErrors: string[];
   conflictWarning?: string;
@@ -99,6 +101,7 @@ export function ScoringModal({
   incrementScore,
   onSave,
   onSaveAndNext,
+  onSaveProgress,
   hasNextMatch,
   scoreErrors,
   conflictWarning,
@@ -114,15 +117,29 @@ export function ScoringModal({
       title="Enter Match Score"
       size="lg"
       footer={(
-        <div className="flex gap-2 sm:gap-3">
-          <Button onClick={onSave} size="lg" className="min-w-0 flex-1" disabled={saveDisabled}>Save Score</Button>
-          {onSaveAndNext && hasNextMatch && (
-            <Button onClick={onSaveAndNext} variant="secondary" size="lg" className="min-w-0 flex-1" disabled={saveDisabled}>
-              Save & Next
+        <div className="space-y-2 sm:space-y-3">
+          {onSaveProgress && (
+            <Button
+              onClick={onSaveProgress}
+              variant="secondary"
+              size="lg"
+              className="w-full"
+              disabled={saveDisabled}
+              data-testid="save-progress"
+            >
+              Save progress (play next set later)
             </Button>
           )}
-          {/* On phones the sticky header close button is the Cancel; keep the text button from sm up. */}
-          <Button variant="ghost" size="lg" onClick={onClose} className="max-sm:hidden">Cancel</Button>
+          <div className="flex gap-2 sm:gap-3">
+            <Button onClick={onSave} size="lg" className="min-w-0 flex-1" disabled={saveDisabled}>Save Score</Button>
+            {onSaveAndNext && hasNextMatch && (
+              <Button onClick={onSaveAndNext} variant="secondary" size="lg" className="min-w-0 flex-1" disabled={saveDisabled}>
+                Save & Next
+              </Button>
+            )}
+            {/* On phones the sticky header close button is the Cancel; keep the text button from sm up. */}
+            <Button variant="ghost" size="lg" onClick={onClose} className="max-sm:hidden">Cancel</Button>
+          </div>
         </div>
       )}
     >

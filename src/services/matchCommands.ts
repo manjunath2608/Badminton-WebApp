@@ -1,7 +1,7 @@
 import type { Court, Match, MatchScore, MatchStatus, ScoreChangeEvent, SetScore } from '../types';
 import { getMatchScoreRevision } from '../utils/scoreRevision';
 
-type MatchCommandType = 'start' | 'complete' | 'forfeit' | 'release-court';
+type MatchCommandType = 'start' | 'progress' | 'complete' | 'forfeit' | 'release-court';
 
 export type MatchCommandErrorCode =
   | 'match_not_found'
@@ -35,6 +35,14 @@ export interface MatchStartCommand extends MatchCommandBase {
   expectedRevision?: string | null;
 }
 
+/** Saves the sets played so far on a live match. The match stays in progress and does not count as a result. */
+export interface MatchProgressCommand extends MatchCommandBase {
+  type: 'progress';
+  matchId: string;
+  score: MatchScore;
+  expectedRevision?: string | null;
+}
+
 export interface MatchCompleteCommand extends MatchCommandBase {
   type: 'complete';
   matchId: string;
@@ -62,6 +70,7 @@ export interface ReleaseCourtCommand extends MatchCommandBase {
 
 export type MatchCommand =
   | MatchStartCommand
+  | MatchProgressCommand
   | MatchCompleteCommand
   | MatchForfeitCommand
   | ReleaseCourtCommand;
@@ -120,6 +129,8 @@ export function buildMatchCommand(
   switch (command.type) {
     case 'start':
       return buildStartCommand(context, command);
+    case 'progress':
+      return buildProgressCommand(context, command);
     case 'complete':
       return buildCompleteCommand(context, command);
     case 'forfeit':
@@ -303,6 +314,56 @@ function buildStartCommand(
   patch.scoreHistoryEvents[event.id] = event;
 
   return success(command.type, patch, nextMatch, nextCourt);
+}
+
+function buildProgressCommand(
+  context: MatchCommandContext,
+  command: MatchProgressCommand
+): MatchCommandResult {
+  const matchOrError = getMatchOrError(context, command.type, command.matchId);
+  if (isCommandError(matchOrError)) return matchOrError;
+
+  const match = matchOrError;
+  const stale = staleMatchResult(command.type, match, command.expectedRevision);
+  if (stale) return stale;
+
+  // Only a live match can hold partial sets: a finished match must never be pulled back to in-progress here.
+  if (match.status !== 'in_progress') {
+    return {
+      ok: false,
+      command: command.type,
+      code: 'invalid_status',
+      message: 'Progress can only be saved while the match is in progress.',
+    };
+  }
+
+  if (command.score.isComplete || command.score.winnerId) {
+    return {
+      ok: false,
+      command: command.type,
+      code: 'invalid_status',
+      message: 'The match is already decided. Use Save Score to finish it.',
+    };
+  }
+
+  const score: MatchScore = { ...command.score, isComplete: false };
+  delete score.winnerId;
+
+  const patch = emptyPatch();
+  const nextMatch = { ...match, score };
+  const event = buildScoreEvent(
+    context,
+    match,
+    score,
+    'in_progress',
+    'score_update',
+    'Set score saved (match in progress)'
+  );
+
+  patch.matches[match.id] = nextMatch;
+  patch.scoreHistoryEvents[event.id] = event;
+
+  return success(command.type, patch, nextMatch, undefined);
 }
 
 function buildCompleteCommand(

@@ -203,7 +203,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   const setTournamentStatus = useTournamentStore((s) => s.setTournamentStatus);
   const updateTournament = useTournamentStore((s) => s.updateTournament);
   const { getGroupsByTournament } = useGroupStore();
-  const { addMatches, getMatch, startMatch, completeMatch, getMatchesByGroup, getMatchesByTournament, deleteMatchesByIds } = useMatchStore();
+  const { addMatches, getMatch, startMatch, completeMatch, saveMatchProgress, getMatchesByGroup, getMatchesByTournament, deleteMatchesByIds } = useMatchStore();
   const { getPairsByTournament, getPair } = usePairStore();
   const getCourtsByTournament = useCourtStore((s) => s.getCourtsByTournament);
   const clearStaleCourtAssignment = useCourtStore((s) => s.clearStaleCourtAssignment);
@@ -536,7 +536,9 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     }
     setScoringBaseRevision(currentMatch ? getMatchScoreRevision(currentMatch) : null);
     setScoreErrors([]);
-    setActiveSetIndex(0);
+    // Resume on the first set that has not been finished (a match saved between sets).
+    const firstOpenSet = nextSets.findIndex((set) => !set.isComplete);
+    setActiveSetIndex(m?.status === 'in_progress' && firstOpenSet > 0 ? firstOpenSet : 0);
     setScoringId(mid);
   };
 
@@ -671,6 +673,39 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     setScoringId(null);
     setScoringBaseRevision(null);
     setInitialScoringSets([]);
+  };
+
+  // Between sets: store the sets played so far. The match stays live; nothing advances in the bracket
+  // and nothing counts as a result until the final score is saved.
+  const saveProgress = () => {
+    if (!scoringId || !bracket || !tournament) return;
+    const m = getMatch(scoringId);
+    if (!m) return;
+    if (scoringBaseRevision && getMatchScoreRevision(m) !== scoringBaseRevision) {
+      setScoreErrors(['This match changed on another device. Close and reopen the score entry before saving.']);
+      return;
+    }
+    const validation = validateMatchSets(sets, knockoutScoringSettings);
+    if (!validation.valid) {
+      setScoreErrors(validation.errors);
+      return;
+    }
+    const handle = findBracketForMatch(tournament, scoringId);
+    const pair1Id = handle?.slot?.pair1Id || m.pair1Id;
+    const pair2Id = handle?.slot?.pair2Id || m.pair2Id;
+    const score = calculateMatchScore(sets, pair1Id, pair2Id, knockoutScoringSettings);
+    if (score.isComplete) {
+      setScoreErrors(['The match is already decided. Use Save Score to finish it.']);
+      return;
+    }
+    const result = saveMatchProgress(scoringId, score, { expectedRevision: scoringBaseRevision });
+    if (!result.ok) {
+      setScoreErrors([result.message]);
+      addToast({ type: 'error', message: result.message });
+      return;
+    }
+    addToast({ type: 'success', message: 'Progress saved. The match stays live until you enter the final score.' });
+    closeScoring(true);
   };
 
   // Keyboard shortcuts for desktop scoring
@@ -1087,6 +1122,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
             setActiveSetIndex={setActiveSetIndex}
             incrementScore={incrementScore}
             onSave={saveScore}
+            onSaveProgress={configuredSetCount > 1 ? saveProgress : undefined}
             scoreErrors={scoreErrors}
             conflictWarning={scoreConflictWarning}
             saveDisabled={!!scoreConflictWarning}

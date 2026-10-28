@@ -49,6 +49,8 @@ interface MatchState {
   setMatchStatus: (id: string, status: Match['status']) => void;
   assignCourt: (matchId: string, courtId: string) => void;
   startMatch: (id: string, options?: MatchCommandOptions) => MatchCommandResult;
+  /** Saves the sets played so far; the match stays in progress and is not a result yet. */
+  saveMatchProgress: (id: string, score: MatchScore, options?: MatchCommandOptions) => MatchCommandResult;
   completeMatch: (id: string, score: MatchScore, options?: MatchCommandOptions) => MatchCommandResult;
   forfeitMatch: (id: string, winnerId: string, setsToWin?: number, pointsPerSet?: number, options?: MatchCommandOptions) => MatchCommandResult;
   scheduleMatches: (updates: Array<{ matchId: string; courtId: string; scheduledTime: string }>) => void;
@@ -140,6 +142,23 @@ export const useMatchStore = create<MatchState>()(
         }, {
           type: 'start',
           matchId: id,
+          expectedRevision: options.expectedRevision,
+        });
+        logCommandFailure(result);
+        if (result.ok) applyCommandPatch(set, result.patch);
+        return result;
+      },
+
+      saveMatchProgress: (id, score, options = {}) => {
+        const result = buildMatchCommand({
+          matches: get().matches,
+          courts: useCourtStore.getState().courts,
+          now: options.now || new Date().toISOString(),
+          createEventId: () => options.eventId || uuidv4(),
+        }, {
+          type: 'progress',
+          matchId: id,
+          score,
           expectedRevision: options.expectedRevision,
         });
         logCommandFailure(result);

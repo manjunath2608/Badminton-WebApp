@@ -133,4 +133,21 @@ describe('ScoringModal', () => {
     expect(screen.getByRole('button', { name: 'Save Score' }).hasAttribute('disabled')).toBe(true);
     expect(screen.getByRole('button', { name: 'Save & Next' }).hasAttribute('disabled')).toBe(true);
   });
+
+  it('offers "Save progress" only when the page supports it, and calls it without finishing the match', () => {
+    const onSave = vi.fn();
+    const onSaveProgress = vi.fn();
+    const { rerender } = render(<ScoringModal {...makeProps({ onSave })} />);
+    expect(screen.queryByTestId('save-progress')).toBeNull();
+
+    rerender(<ScoringModal {...makeProps({ onSave, onSaveProgress })} />);
+    fireEvent.click(screen.getByTestId('save-progress'));
+    expect(onSaveProgress).toHaveBeenCalledTimes(1);
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('disables Save progress while a score conflict warning is active', () => {
+    render(<ScoringModal {...makeProps({ onSaveProgress: vi.fn(), saveDisabled: true })} />);
+    expect(screen.getByTestId('save-progress').hasAttribute('disabled')).toBe(true);
+  });
 });

@@ -77,7 +77,7 @@ export function GroupStagePage() {
   const setStatus = useTournamentStore((s) => s.setTournamentStatus);
   const { getGroupsByTournament, createGroups, updateGroupCourt } = useGroupStore();
   const addGroups = useGroupStore((s) => s.addGroups);
-  const { addMatches, getMatchesByGroup, getMatchesByTournament, startMatch, completeMatch, getMatch, assignCourt } = useMatchStore();
+  const { addMatches, getMatchesByGroup, getMatchesByTournament, startMatch, completeMatch, saveMatchProgress, getMatch, assignCourt } = useMatchStore();
   const { getPairsByTournament, getPair } = usePairStore();
   const getCourtsByTournament = useCourtStore((s) => s.getCourtsByTournament);
   const groups = getGroupsByTournament(tid || '');
@@ -395,7 +395,9 @@ export function GroupStagePage() {
     }
     setScoringBaseRevision(currentMatch ? getMatchScoreRevision(currentMatch) : null);
     markEditing(mid);
-    setActiveSetIndex(0);
+    // Resume on the first set that has not been finished (a match saved between sets).
+    const firstOpenSet = nextSets.findIndex((set) => !set.isComplete);
+    setActiveSetIndex(m?.status === 'in_progress' && firstOpenSet > 0 ? firstOpenSet : 0);
     setScoreErrors([]);
     setScoringId(mid);
   };
@@ -454,6 +456,37 @@ export function GroupStagePage() {
     if (nextMatchId) {
       setTimeout(() => openScoring(nextMatchId), 0);
     }
+  };
+  // Between sets: store the sets played so far. The match stays live and is not a result (no standings, no stats).
+  const saveProgress = () => {
+    if (!scoringId || !tournament) return;
+    const m = getMatch(scoringId);
+    if (!m) return;
+    if (scoringBaseRevision && getMatchScoreRevision(m) !== scoringBaseRevision) {
+      setScoreErrors(['This match changed on another device. Close and reopen the score entry before saving.']);
+      return;
+    }
+    const validation = validateMatchSets(sets, groupScoringSettings);
+    if (!validation.valid) {
+      setScoreErrors(validation.errors);
+      return;
+    }
+    const score = calculateMatchScore(sets, m.pair1Id, m.pair2Id, groupScoringSettings);
+    if (score.isComplete) {
+      setScoreErrors(['The match is already decided. Use Save Score to finish it.']);
+      return;
+    }
+    // Clear editing BEFORE the store update so the conflict detector doesn't flag our own save.
+    clearEditing(scoringId);
+    const result = saveMatchProgress(scoringId, score, { expectedRevision: scoringBaseRevision });
+    if (!result.ok) {
+      markEditing(scoringId);
+      setScoreErrors([result.message]);
+      addToast({ type: 'error', message: result.message });
+      return;
+    }
+    addToast({ type: 'success', message: 'Progress saved. The match stays live until you enter the final score.' });
+    closeScoring(true);
   };
   useEffect(() => {
     saveScoreRef.current = () => saveScore();
@@ -919,6 +952,7 @@ export function GroupStagePage() {
         incrementScore={incrementScore}
         onSave={() => saveScore()}
         onSaveAndNext={nextScoringMatchId ? () => saveScore({ openNext: true }) : undefined}
+        onSaveProgress={configuredSetCount > 1 ? saveProgress : undefined}
         hasNextMatch={!!nextScoringMatchId}
         scoreErrors={scoreErrors}
         conflictWarning={scoreConflictWarning}
