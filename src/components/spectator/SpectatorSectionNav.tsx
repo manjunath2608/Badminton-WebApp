@@ -25,11 +25,14 @@ const prefersReducedMotion = () => (
 export function SpectatorSectionNav({ items }: { items: SpectatorNavItem[] }) {
   const [active, setActive] = useState<string | null>(null);
   const barRef = useRef<HTMLDivElement>(null);
+  const navRef = useRef<HTMLElement>(null);
   const keys = items.map((i) => i.key).join('|');
 
   const measure = useCallback(() => {
     const list = keys ? keys.split('|') : [];
-    const threshold = 96; // sticky bar + breathing room
+    // sticky bar + breathing room, plus the safe-area inset the bar sticks below on notched phones
+    const stickyTop = navRef.current ? parseFloat(window.getComputedStyle(navRef.current).top) || 0 : 0;
+    const threshold = 96 + stickyTop;
     let current: string | null = list[0] ?? null;
     let best = -Infinity;
     list.forEach((key) => {
@@ -85,7 +88,7 @@ export function SpectatorSectionNav({ items }: { items: SpectatorNavItem[] }) {
   };
 
   return (
-    <nav aria-label="Sections" className="sticky top-0 z-30 border-b border-slate-200 bg-white 2xl:hidden dark:border-slate-800 dark:bg-slate-950">
+    <nav ref={navRef} aria-label="Sections" className="sp-sticky-top sticky z-30 border-b border-slate-200 bg-white 2xl:hidden dark:border-slate-800 dark:bg-slate-950">
       <div className="mx-auto max-w-7xl px-3 sm:px-4">
         <div ref={barRef} className="sp-scroll-x flex gap-1.5 py-2">
           {items.map((item) => {

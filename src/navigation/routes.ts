@@ -98,7 +98,7 @@ export interface MobileTabsInput {
 export interface MobileTabs {
   /** Exactly 4 keys, in display order. The 5th slot is always "More". */
   tabs: RouteKey[];
-  /** Everything else that is visible, in the More sheet's fixed order. Locked pages stay here (shown disabled with their reason). */
+  /** Everything else that is visible, in the More sheet's fixed order with locked pages last (shown disabled with their reason). */
   more: RouteKey[];
 }
 
@@ -136,17 +136,28 @@ function candidatesFor(phase: Phase, caps: NavCaps): RouteKey[] {
   return ['dashboard', 'groups', 'knockout', 'stats', 'registration', 'history'];
 }
 
-/** Pure: 4 phase-aware tabs plus the More list. Share is never a tab; no tab is ever disabled. */
+/**
+ * Backfill when locks empty the candidate list: on a category Overview every per-category page is locked,
+ * so the tabs fall back to the pages the Overview does have.
+ */
+const FILL_ORDER: RouteKey[] = ['announcements', 'registration', 'setup'];
+
+/**
+ * Pure: up to 4 phase-aware tabs plus the More list. Share is never a tab; no tab is ever disabled.
+ * Always 4 tabs except on a category Overview for a role without Settings (Today, Teams, Announce).
+ */
 export function getMobileTabs({ phase, caps, format, isLocked }: MobileTabsInput): MobileTabs {
   const tabs: RouteKey[] = [];
-  for (const key of candidatesFor(phase, caps)) {
+  for (const key of [...candidatesFor(phase, caps), ...FILL_ORDER]) {
     if (tabs.length === 4) break;
     if (!NAV[key].visible(caps)) continue;
     if (isLocked(key)) continue;
     if (phase === 'play' && missingStage(key, format)) continue;
     if (!tabs.includes(key)) tabs.push(key);
   }
-  const more = MORE_ORDER.filter((key) => !tabs.includes(key) && NAV[key].visible(caps));
+  // Open pages first, locked ones (shown disabled with their reason) at the bottom, each in the fixed order.
+  const rest = MORE_ORDER.filter((key) => !tabs.includes(key) && NAV[key].visible(caps));
+  const more = [...rest.filter((key) => !isLocked(key)), ...rest.filter((key) => isLocked(key))];
   return { tabs, more };
 }
 

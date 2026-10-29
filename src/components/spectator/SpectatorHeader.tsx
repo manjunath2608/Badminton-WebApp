@@ -39,7 +39,7 @@ export function SpectatorHeader({
   const isHub = variant === 'hub';
   return (
     <header className="border-b border-primary-100 bg-primary-50 dark:border-slate-800 dark:bg-slate-950" data-testid="spectator-header">
-      <div className="h-1 bg-primary-600" aria-hidden="true" />
+      <div className="sp-safe-band bg-primary-600" aria-hidden="true" />
       <div className="mx-auto max-w-7xl px-3 sm:px-4 2xl:max-w-[96rem]">
         <div className="flex h-14 items-center gap-2">
           <img src={logoSrc} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-primary-200" />

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, renderHook } from '@testing-library/react';
-import { deriveNavContext, phaseOf, usePhase, useTournamentNavContext } from '../phase';
+import { CATEGORY_OVERVIEW_LOCK_REASON, deriveNavContext, phaseOf, usePhase, useTournamentNavContext } from '../phase';
 import { useTournamentStore } from '../../stores/tournamentStore';
 import { useGroupStore } from '../../stores/groupStore';
 import { useMatchStore } from '../../stores/matchStore';
@@ -191,6 +191,22 @@ describe('deriveNavContext', () => {
     it('a parent without children behaves like a normal tournament', () => {
       const w = world({ tournaments: [tournament('solo', { tournyStyleEnabled: true, childTournamentIds: [] })] });
       expect(derive(w, 'solo').phase).toBe('prep');
+      expect(derive(w, 'solo').isCategoryOverview).toBe(false);
+    });
+
+    it('the Overview locks every per-category page and keeps its own pages open', () => {
+      const w = base([match('m1', 'c2')], [group('g-c2', 'c2')], [pair('a', 'c2'), pair('b', 'c2')]);
+      const ctx = derive(w, 'parent');
+      expect(ctx.isCategoryOverview).toBe(true);
+      for (const key of ['operations', 'groups', 'knockout', 'courts', 'stats', 'history']) {
+        expect(ctx.lockReason(key)).toBe(CATEGORY_OVERVIEW_LOCK_REASON);
+      }
+      for (const key of ['dashboard', 'registration', 'setup', 'share', 'announcements']) {
+        expect(ctx.lockReason(key)).toBeUndefined();
+      }
+      // a category itself is never an Overview
+      expect(derive(w, 'c2').isCategoryOverview).toBe(false);
+      expect(derive(w, 'c2').lockReason('groups')).toBeUndefined();
     });
   });
 });

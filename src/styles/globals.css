@@ -399,6 +399,20 @@ html.dark ::-webkit-scrollbar-thumb:hover {
   padding-top: env(safe-area-inset-top, 0px);
 }
 
+/*
+ * Spectator pages (viewport-fit=cover): the teal accent band grows to fill the status-bar / notch area so
+ * the header row is never drawn under it, and the sticky bars stop below it instead of sliding under it.
+ */
+.sp-safe-band {
+  height: calc(0.25rem + env(safe-area-inset-top, 0px));
+}
+.sp-sticky-top {
+  top: env(safe-area-inset-top, 0px);
+}
+.sp-tv .scroll-mt-20 {
+  scroll-margin-top: calc(5rem + env(safe-area-inset-top, 0px));
+}
+
 /* Mobile top bar: accounts for iOS safe area above the fixed header */
 .safe-top-bar {
   padding-top: env(safe-area-inset-top, 0px);

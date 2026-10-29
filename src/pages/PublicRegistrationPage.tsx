@@ -566,8 +566,8 @@ export function PublicRegistrationPage() {
   );
 
   return (
-    <div className="min-h-screen bg-slate-50 px-4 py-6 text-slate-950 sm:py-10">
-      <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 sm:gap-5">
+    <div className="safe-area-pt min-h-screen bg-slate-50 px-4 pb-6 text-slate-950 sm:pb-10">
+      <main className="mx-auto flex w-full max-w-3xl flex-col gap-4 pt-6 sm:gap-5 sm:pt-10">
         <header className={`${SURFACE} p-5`}>
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
@@ -586,7 +586,7 @@ export function PublicRegistrationPage() {
 
         <RegistrationBanner tournament={bannerTarget} variant="compact" />
 
-        <nav aria-label="Page sections" className="sticky top-0 z-20 -mx-4 flex items-center gap-2 border-b border-slate-200 bg-slate-50/95 px-4 py-2 backdrop-blur sm:mx-0 sm:rounded-lg sm:border">
+        <nav aria-label="Page sections" className="sp-sticky-top sticky z-20 -mx-4 flex items-center gap-2 border-b border-slate-200 bg-slate-50/95 px-4 py-2 backdrop-blur sm:mx-0 sm:rounded-lg sm:border">
           <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
             {([
               ['Choose category', BRIEFING_SECTION_IDS.categories],

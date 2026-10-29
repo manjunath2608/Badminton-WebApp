@@ -30,9 +30,16 @@ export interface TournamentNavContext {
   displayStatus?: TournamentStatus;
   phase?: Phase;
   knockoutGate: { allowed: boolean; reason?: string };
-  /** The reason a nav target is locked (only `'knockout'` can be), or `undefined` when it is open. */
+  /** `true` on a Tourny-Style parent with categories: the "Overview", which has no groups, matches or courts of its own. */
+  isCategoryOverview: boolean;
+  /** The reason a nav target is locked (`'knockout'` behind its gate; per-category pages on the Overview), or `undefined` when it is open. */
   lockReason(k: 'knockout' | string): string | undefined;
 }
+
+/** Pages that only show one category's data, so they are empty (and locked) on the Overview. */
+export const CATEGORY_ONLY_PAGES: ReadonlySet<string> = new Set(['operations', 'groups', 'knockout', 'courts', 'stats', 'history']);
+
+export const CATEGORY_OVERVIEW_LOCK_REASON = 'Pick a category above to open this page';
 
 const STATUS_RANK: Record<TournamentStatus, number> = { setup: 0, registration: 1, group_stage: 2, knockout: 3, completed: 4 };
 
@@ -75,7 +82,7 @@ export function deriveNavContext(
   const tournament = id ? tournaments[id] : undefined;
   const unavailable = { allowed: false, reason: 'Tournament unavailable' };
   if (!tournament) {
-    return { tournament, knockoutGate: unavailable, lockReason: () => undefined };
+    return { tournament, knockoutGate: unavailable, isCategoryOverview: false, lockReason: () => undefined };
   }
 
   let displayStatus: TournamentStatus;
@@ -104,12 +111,17 @@ export function deriveNavContext(
   }
 
   const knockoutGate = gate.allowed ? { allowed: true } : { allowed: false, reason: gate.reason };
+  const isCategoryOverview = children.length > 0;
   return {
     tournament,
     displayStatus,
     phase,
     knockoutGate,
-    lockReason: (k) => (k === 'knockout' && !knockoutGate.allowed ? knockoutGate.reason ?? 'Locked' : undefined),
+    isCategoryOverview,
+    lockReason: (k) => {
+      if (isCategoryOverview && CATEGORY_ONLY_PAGES.has(k)) return CATEGORY_OVERVIEW_LOCK_REASON;
+      return k === 'knockout' && !knockoutGate.allowed ? knockoutGate.reason ?? 'Locked' : undefined;
+    },
   };
 }
 

@@ -1,4 +1,4 @@
-import { Outlet, NavLink, useParams, useNavigate } from 'react-router-dom';
+import { Navigate, Outlet, NavLink, useLocation, useParams, useNavigate } from 'react-router-dom';
 import { useEffect } from 'react';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { ChevronLeft, ExternalLink, LogOut, Monitor, UserCircle } from 'lucide-react';
@@ -23,8 +23,8 @@ import { useShareLinks } from '../hooks/useShareLinks';
 import { AppBackground } from './AppBackground';
 import { shouldSyncDerivedTournamentStatus } from '../utils/tournamentProgress';
 import { getSyncStatusLabel } from '../utils/syncStatus';
-import { useTournamentNavContext } from '../navigation/phase';
-import { NAV, currentStageKey, getSidebarSections, type NavCaps, type RouteKey } from '../navigation/routes';
+import { CATEGORY_ONLY_PAGES, CATEGORY_OVERVIEW_LOCK_REASON, useTournamentNavContext } from '../navigation/phase';
+import { NAV, currentPathOf, currentStageKey, getSidebarSections, type NavCaps, type RouteKey } from '../navigation/routes';
 import type { TournamentStatus } from '../types';
 
 const NAV_ITEM_BASE = 'group relative flex min-h-9 w-full items-center gap-3 rounded-lg px-3 py-1.5 text-left text-sm font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white';
@@ -44,8 +44,9 @@ const STATUS_BADGE: Record<TournamentStatus, string> = {
 export function Layout() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   const setTournamentStatus = useTournamentStore((s) => s.setTournamentStatus);
-  const { tournament, displayStatus, knockoutGate, lockReason } = useTournamentNavContext(id);
+  const { tournament, displayStatus, knockoutGate, isCategoryOverview, lockReason } = useTournamentNavContext(id);
   const syncStatus = useSyncStatus();
   const syncStatusLabel = getSyncStatusLabel(syncStatus);
   const { user, appUser, signOut, isConfigured } = useAuth();
@@ -75,6 +76,11 @@ export function Layout() {
     );
   }
 
+  // A per-category page opened on the Overview (bookmark, back button) would be empty: show Today instead.
+  if (id && isCategoryOverview && CATEGORY_ONLY_PAGES.has(currentPathOf(location.pathname, id).slice(1))) {
+    return <Navigate to={`/tournament/${id}/dashboard`} replace />;
+  }
+
   const shownStatus: TournamentStatus = displayStatus || tournament.status;
   const handleSignOut = async () => {
     await signOut();
@@ -87,6 +93,7 @@ export function Layout() {
   const nowKey = currentStageKey(shownStatus);
   const lockedStepReasons: Partial<Record<TournamentStatus, string>> = {
     ...(!knockoutGate.allowed ? { knockout: knockoutGate.reason || 'Finish group stage first' } : {}),
+    ...(isCategoryOverview ? { group_stage: CATEGORY_OVERVIEW_LOCK_REASON, knockout: CATEGORY_OVERVIEW_LOCK_REASON } : {}),
     ...(shownStatus !== 'completed' ? { completed: 'Complete the tournament first' } : {}),
   };
 

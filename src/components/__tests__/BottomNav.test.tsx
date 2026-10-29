@@ -171,14 +171,14 @@ describe('BottomNav', () => {
     }
   });
 
-  it('More lists remaining pages with More-sheet labels, then the unchanged share group', () => {
+  it('More lists remaining pages with More-sheet labels (locked Knockout last), then the unchanged share group', () => {
     seedPlay();
     renderNav('owner');
     fireEvent.click(more());
     const pages = screen.getByRole('group', { name: 'Pages' });
     const labels = within(pages).getAllByRole('button').map((b) => b.textContent ?? '');
     expect(labels.map((l) => l.replace(/Finish all.*$/i, ''))).toEqual([
-      'Teams', 'Courts', 'Knockout', 'Stats', 'Share & QR codes', 'History', 'Settings',
+      'Teams', 'Courts', 'Stats', 'Share & QR codes', 'History', 'Settings', 'Knockout',
     ]);
     expect(screen.getByRole('group', { name: 'Share and spectator view' })).toBeTruthy();
   });

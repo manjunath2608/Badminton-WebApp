@@ -5,6 +5,7 @@ import { usePairStore } from '../stores/pairStore';
 import { Tournament } from '../types';
 import { HorizontalScroller } from './common/HorizontalScroller';
 import { HIDE_CATEGORY_SWITCHER_ON, KNOWN_SUFFIXES } from '../navigation/routes';
+import { CATEGORY_ONLY_PAGES } from '../navigation/phase';
 
 interface CategorySwitcherProps {
   variant?: 'sidebar' | 'mobile';
@@ -73,7 +74,9 @@ export function CategorySwitcher({ variant = 'sidebar' }: CategorySwitcherProps)
       navigate(`/tournament/${parentId}/registration?${next.toString()}`, { replace: true });
       return;
     }
-    navigate(`/tournament/${targetId}/${pageSuffix}`);
+    // The Overview has no groups, matches or courts of its own: from a per-category page it opens Today.
+    const suffix = targetId === parentId && CATEGORY_ONLY_PAGES.has(pageSuffix) ? 'dashboard' : pageSuffix;
+    navigate(`/tournament/${targetId}/${suffix}`);
   };
 
   if (variant === 'mobile') {
