@@ -40,7 +40,7 @@ describe('buildEventBriefing', () => {
     expect(out).toContain('Top Tier Knockout: Single elimination. Lose once and you\u2019re out.');
     expect(out).toContain('Bottom Tier Knockout: Single elimination. The winner takes 3rd place. \u{1F949}');
     expect(out).toContain('Group Stage: Best of 3 games to 15 points, rally point, no deuce.');
-    expect(out).toContain('Knockouts (both tiers): Best of 3 games to 21 points, Deuce at 20\u201320, win by 2, max 25.');
+    expect(out).toContain('Knockouts (both tiers): Best of 3 games to 21 points, rally point, no deuce: the first team to 21 wins the game.');
     expect(out).toContain('* \u{1F3F8} Shuttles: Games are played with Yonex Mavis 350, provided by the organizer.');
   });
 
