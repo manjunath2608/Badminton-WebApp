@@ -41,6 +41,11 @@ export const DEFAULT_PLATE_LABEL = 'Plate';
 // ─── settings helpers ──────────────────────────────────────────────────────────
 
 /** True when the event is configured to run a Plate bracket (format/knockout-type aware). */
+/** The Plate winner is the event's 3rd place (no third-place match in either bracket). */
+export function plateWinnerTakesThird(tournament: Pick<Tournament, 'format' | 'settings'> | undefined | null): boolean {
+  return isPlateEnabled(tournament) && tournament?.settings.knockoutSettings?.plateWinnerTakesThird === true;
+}
+
 export function isPlateEnabled(tournament: Pick<Tournament, 'format' | 'settings'> | undefined | null): boolean {
   if (!tournament) return false;
   if (tournament.settings?.knockoutSettings?.plateEnabled !== true) return false;
@@ -76,7 +81,7 @@ export function getPlateGenerationSettings(tournament: Pick<Tournament, 'format'
   return {
     enabled: isPlateEnabled(tournament),
     ...(ks?.plateMaxRank && ks.plateMaxRank > 0 ? { maxRank: Math.floor(ks.plateMaxRank) } : {}),
-    thirdPlacePlayoff: ks?.plateThirdPlacePlayoff !== false,
+    thirdPlacePlayoff: ks?.plateThirdPlacePlayoff !== false && !plateWinnerTakesThird(tournament),
   };
 }
 

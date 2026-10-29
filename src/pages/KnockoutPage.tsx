@@ -42,6 +42,7 @@ import {
   getPlateLabel,
   isPlateEnabled,
   isPlateViable,
+  plateWinnerTakesThird,
   resetBracketFromMatch,
   splitKnockoutQualifiers,
 } from '../utils/plateBracket';
@@ -420,7 +421,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     setTimeout(() => {
       try {
         const { sbg, gn, advancersPerGroup } = buildStageInputs();
-        const { bracket: nb, matches, plateBracket: np, allMatches } = generateKnockoutStage(tournamentId, sbg, gn, baseSettings.thirdPlacePlayoff ?? true, advancersPerGroup, {
+        const { bracket: nb, matches, plateBracket: np, allMatches } = generateKnockoutStage(tournamentId, sbg, gn, (baseSettings.thirdPlacePlayoff ?? true) && !plateWinnerTakesThird(tournament), advancersPerGroup, {
           wildcardAdvancers: baseSettings.wildcardAdvancers,
           qualifiedTeamsCount: baseSettings.qualifiedTeamsCount,
           placementPlayoffType: baseSettings.placementPlayoffType,
@@ -968,9 +969,11 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   const mainStages = stageOrder.filter(s => bracket.slots.some(sl => sl.stage === s));
   const champion = placementStatus.championId;
   const runnerUp = placementStatus.runnerUpId;
-  const thirdPlaceWinner = placementStatus.thirdPlaceId;
-  const showThirdPlacePodium = !!thirdPlaceWinner;
   const plateSummary = placementSummary.plate;
+  // With "Plate winner takes 3rd place" the third step of the podium is the Plate winner.
+  const plateIsThird = plateWinnerTakesThird(tournament);
+  const thirdPlaceWinner = plateIsThird ? plateSummary?.winner?.pairId : placementStatus.thirdPlaceId;
+  const showThirdPlacePodium = plateIsThird || !!thirdPlaceWinner;
   const nameOf = (pairId?: string) => (pairId ? pairNames.get(pairId) || 'TBD' : 'TBD');
 
   return (
@@ -1031,7 +1034,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
               </div>
               {showThirdPlacePodium && (
                 <div className="rounded-xl border border-orange-300/70 dark:border-orange-700/70 bg-white/60 dark:bg-slate-900/30 p-4">
-                  <div className="text-xs uppercase tracking-wider text-orange-700 dark:text-orange-300 font-semibold">3rd Place</div>
+                  <div className="text-xs uppercase tracking-wider text-orange-700 dark:text-orange-300 font-semibold">3rd Place{plateIsThird ? ` (${plateLabel} winner)` : ''}</div>
                   <div className="mt-1 text-xl font-extrabold text-orange-900 dark:text-orange-100">{thirdPlaceWinner ? pairNames.get(thirdPlaceWinner) || 'TBD' : 'TBD'}</div>
                 </div>
               )}

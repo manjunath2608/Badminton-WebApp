@@ -175,6 +175,8 @@ function resolveCategorySettings(category: CategoryConfig, fallback: TournamentS
         ? { plateMaxRank: pickPlate(knockout.plateMaxRank, fallback.knockoutSettings?.plateMaxRank) } : {}),
       ...(pickPlate(knockout.plateThirdPlacePlayoff, fallback.knockoutSettings?.plateThirdPlacePlayoff) !== undefined
         ? { plateThirdPlacePlayoff: pickPlate(knockout.plateThirdPlacePlayoff, fallback.knockoutSettings?.plateThirdPlacePlayoff) } : {}),
+      ...(pickPlate(knockout.plateWinnerTakesThird, fallback.knockoutSettings?.plateWinnerTakesThird) !== undefined
+        ? { plateWinnerTakesThird: pickPlate(knockout.plateWinnerTakesThird, fallback.knockoutSettings?.plateWinnerTakesThird) } : {}),
     } : undefined,
   };
 }
@@ -346,10 +348,10 @@ export function CategoryEditor({
       deuceRule: settings.deuceRule,
     };
     const {
-      plateEnabled: _enabled, plateLabel: _label, plateMaxRank: _maxRank, plateThirdPlacePlayoff: _third,
+      plateEnabled: _enabled, plateLabel: _label, plateMaxRank: _maxRank, plateThirdPlacePlayoff: _third, plateWinnerTakesThird: _takesThird,
       ...scoring
     } = base;
-    void _enabled; void _label; void _maxRank; void _third;
+    void _enabled; void _label; void _maxRank; void _third; void _takesThird;
     const fields = plateFieldsFromForm(form, advancing);
     return {
       ...category,

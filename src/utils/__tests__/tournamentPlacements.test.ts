@@ -121,6 +121,35 @@ describe('tournament placement helpers', () => {
     ]);
   });
 
+  it('with "plate winner takes 3rd place" the podium is final winner, final loser, plate winner', () => {
+    const at = '2026-04-30T00:00:00.000Z';
+    const knockoutBracket: KnockoutBracket = {
+      id: 'main', tournamentId: 't1', createdAt: at,
+      slots: [{ id: 'f', stage: 'final', position: 0, matchId: 'final', pair1Id: 'a', pair2Id: 'b', winnerId: 'b' }],
+    };
+    const plateBracket: KnockoutBracket = {
+      id: 'plate', tournamentId: 't1', createdAt: at,
+      slots: [{ id: 'pf', stage: 'final', position: 0, matchId: 'plate-final', pair1Id: 'c', pair2Id: 'd', winnerId: 'd' }],
+    };
+    const settings = {
+      ...tournament().settings,
+      knockoutFormat: 'bracket' as const,
+      knockoutSettings: { pointsPerSet: 21, numberOfSets: 3, deuceRule: 'no_deuce' as const, plateEnabled: true, plateWinnerTakesThird: true },
+    };
+    const t = tournament({ format: 'pool_to_bracket', settings, knockoutBracket, plateBracket });
+    const final = match({ id: 'final', pair1Id: 'a', pair2Id: 'b', score: score('b', false) });
+    const plateFinal = match({ id: 'plate-final', pair1Id: 'c', pair2Id: 'd', bracket: 'plate', score: score('d', false) });
+
+    const plateOpen = { ...plateBracket, slots: [{ ...plateBracket.slots[0], winnerId: undefined }] };
+    const mainOnly = getTournamentPlacementSummary({ ...t, plateBracket: plateOpen }, [final, { ...plateFinal, status: 'scheduled' }], pairNames);
+    expect(mainOnly.complete).toBe(false);
+    expect(mainOnly.mainPlacements?.map((e) => [e.place, e.teamName])).toEqual([[1, 'Bravo'], [2, 'Alpha']]);
+
+    const done = getTournamentPlacementSummary(t, [final, plateFinal], pairNames);
+    expect(done.complete).toBe(true);
+    expect(done.placements.map((e) => [e.place, e.teamName])).toEqual([[1, 'Bravo'], [2, 'Alpha'], [3, 'Delta']]);
+  });
+
   it('returns knockout round-robin placements when every final-stage match is complete', () => {
     const summary = getTournamentPlacementSummary(
       tournament({ knockoutBracket: undefined }),

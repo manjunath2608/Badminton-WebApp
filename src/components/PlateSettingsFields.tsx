@@ -122,11 +122,20 @@ export function PlateSettingsFields({
           </fieldset>
 
           <Switch
-            checked={value.thirdPlace}
-            onChange={(thirdPlace) => set({ thirdPlace })}
-            label={`Third-place match in the ${label}`}
-            description="Losing semi-finalists play for third place."
+            checked={!!value.winnerTakesThird}
+            onChange={(winnerTakesThird) => set({ winnerTakesThird })}
+            label={`${label} winner takes 3rd place`}
+            description={`Podium: final winner, final loser, ${label} winner. No third-place match in either bracket.`}
           />
+
+          {!value.winnerTakesThird && (
+            <Switch
+              checked={value.thirdPlace}
+              onChange={(thirdPlace) => set({ thirdPlace })}
+              label={`Third-place match in the ${label}`}
+              description="Losing semi-finalists play for third place."
+            />
+          )}
 
           <div
             className="rounded-lg bg-slate-50 p-3 text-sm text-slate-700 dark:bg-slate-800/50 dark:text-slate-300"

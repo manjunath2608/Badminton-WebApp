@@ -81,3 +81,19 @@ describe('plate preview', () => {
     expect(estimateGroupSizes(8, 0)).toEqual([]);
   });
 });
+
+describe('plate winner takes 3rd place', () => {
+  it('round-trips through the form and drops the plate third-place match', async () => {
+    const { plateWinnerTakesThird } = await import('../plateBracket');
+    const { DEFAULT_PLATE_FORM, plateFieldsFromForm, plateFormFromKnockout } = await import('../plateSettings');
+    const form = { ...DEFAULT_PLATE_FORM, enabled: true, winnerTakesThird: true };
+    const fields = plateFieldsFromForm(form, 2);
+    expect(fields).toMatchObject({ plateEnabled: true, plateWinnerTakesThird: true });
+    expect(plateFormFromKnockout({ pointsPerSet: 21, numberOfSets: 3, deuceRule: 'no_deuce', ...fields }).winnerTakesThird).toBe(true);
+    const t = { format: 'pool_to_bracket' as const, settings: { pointsPerSet: 15, numberOfSets: 3, deuceRule: 'no_deuce' as const, pairsAdvancingPerGroup: 2, thirdPlacePlayoff: true, knockoutFormat: 'bracket' as const, knockoutSettings: { pointsPerSet: 21, numberOfSets: 3, deuceRule: 'no_deuce' as const, ...fields } } };
+    expect(plateWinnerTakesThird(t)).toBe(true);
+    expect(getPlateGenerationSettings(t).thirdPlacePlayoff).toBe(false);
+    // switched off: no key stored, plate keeps its own third-place match
+    expect(plateFieldsFromForm({ ...form, winnerTakesThird: false }, 2)).not.toHaveProperty('plateWinnerTakesThird');
+  });
+});

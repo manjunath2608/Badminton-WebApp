@@ -1,7 +1,7 @@
 import { Match, Tournament } from '../types';
 import { getBracketPlacementStatus } from './algorithms/bracketGenerator';
 import { calculateGroupStandings, calculateKnockoutRRStandings } from './algorithms/standingsCalculator';
-import { getBracketMatches, getPlateLabel } from './plateBracket';
+import { getBracketMatches, getPlateLabel, plateWinnerTakesThird } from './plateBracket';
 
 export interface TournamentPlacement {
   place: 1 | 2 | 3;
@@ -150,6 +150,27 @@ export function getTournamentPlacementSummary(
     }
 
     const complete = status.complete && (!plate || plate.complete);
+    if (plate && plateWinnerTakesThird(tournament)) {
+      // Podium: final winner, final loser, Plate winner (neither bracket plays a third-place match).
+      const podium = status.complete
+        ? compactPlacements([
+            placement(1, status.championId, pairNames),
+            placement(2, status.runnerUpId, pairNames),
+            plate.winner ? { ...plate.winner, place: 3 } : null,
+          ])
+        : [];
+      return {
+        complete,
+        finalComplete: status.finalComplete,
+        pendingThirdPlace: !plate.complete,
+        source: 'bracket',
+        placements: complete ? podium : [],
+        mainComplete: status.complete,
+        mainPlacements: podium,
+        plate,
+        ...(plate.winner ? { plateWinner: plate.winner } : {}),
+      };
+    }
     return {
       complete,
       finalComplete: status.finalComplete,

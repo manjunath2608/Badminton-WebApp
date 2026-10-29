@@ -106,6 +106,11 @@ export interface TournamentSettings {
     plateMaxRank?: number;
     /** Play a third-place match inside the Plate. Default true (mirrors the main bracket). */
     plateThirdPlacePlayoff?: boolean;
+    /**
+     * The Plate winner is the event's 3rd place: the podium is final winner, final loser, Plate winner,
+     * and neither bracket plays a third-place match. Default false.
+     */
+    plateWinnerTakesThird?: boolean;
   };
 }
 

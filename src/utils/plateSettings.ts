@@ -18,6 +18,8 @@ export interface PlateFormState {
   label: string;
   scope: PlateScope;
   thirdPlace: boolean;
+  /** The plate winner is the event's 3rd place (no third-place match in either bracket). */
+  winnerTakesThird?: boolean;
 }
 
 export const DEFAULT_PLATE_FORM: PlateFormState = {
@@ -48,6 +50,7 @@ export function plateFormFromKnockout(knockout: Partial<KnockoutSettings> | unde
     label: knockout?.plateLabel?.trim() || DEFAULT_PLATE_LABEL,
     scope: knockout?.plateMaxRank && knockout.plateMaxRank > 0 ? 'next' : 'all',
     thirdPlace: knockout?.plateThirdPlacePlayoff !== false,
+    ...(knockout?.plateWinnerTakesThird === true ? { winnerTakesThird: true } : {}),
   };
 }
 
@@ -55,7 +58,7 @@ export function plateFormFromKnockout(knockout: Partial<KnockoutSettings> | unde
 export function plateFieldsFromForm(
   form: PlateFormState,
   advancingPerGroup: number
-): Pick<KnockoutSettings, 'plateEnabled' | 'plateLabel' | 'plateMaxRank' | 'plateThirdPlacePlayoff'> | Record<string, never> {
+): Pick<KnockoutSettings, 'plateEnabled' | 'plateLabel' | 'plateMaxRank' | 'plateThirdPlacePlayoff' | 'plateWinnerTakesThird'> | Record<string, never> {
   if (!form.enabled) return {};
   const label = form.label.trim();
   const maxRank = plateMaxRankForScope(form.scope, advancingPerGroup);
@@ -64,6 +67,7 @@ export function plateFieldsFromForm(
     ...(label && label !== DEFAULT_PLATE_LABEL ? { plateLabel: label } : {}),
     ...(maxRank ? { plateMaxRank: maxRank } : {}),
     plateThirdPlacePlayoff: form.thirdPlace,
+    ...(form.winnerTakesThird ? { plateWinnerTakesThird: true } : {}),
   };
 }
 
@@ -75,7 +79,7 @@ export function plateFieldsFromForm(
  * - Returns undefined when there is neither finals scoring nor a plate.
  */
 export function buildKnockoutSettings(
-  finals: Omit<KnockoutSettings, 'plateEnabled' | 'plateLabel' | 'plateMaxRank' | 'plateThirdPlacePlayoff'> | undefined,
+  finals: Omit<KnockoutSettings, 'plateEnabled' | 'plateLabel' | 'plateMaxRank' | 'plateThirdPlacePlayoff' | 'plateWinnerTakesThird'> | undefined,
   plate: PlateFormState | undefined,
   groupSettings: Pick<TournamentSettings, 'pointsPerSet' | 'numberOfSets' | 'deuceRule' | 'deuceCap' | 'killGamePoints'>,
   advancingPerGroup: number

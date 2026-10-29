@@ -90,6 +90,9 @@ function categorySettings(parent: Tournament, category?: CategoryConfig): Tourna
         ...((categoryKnockout?.plateThirdPlacePlayoff ?? parentKnockout?.plateThirdPlacePlayoff) !== undefined
           ? { plateThirdPlacePlayoff: categoryKnockout?.plateThirdPlacePlayoff ?? parentKnockout?.plateThirdPlacePlayoff }
           : {}),
+        ...((categoryKnockout?.plateWinnerTakesThird ?? parentKnockout?.plateWinnerTakesThird) !== undefined
+          ? { plateWinnerTakesThird: categoryKnockout?.plateWinnerTakesThird ?? parentKnockout?.plateWinnerTakesThird }
+          : {}),
       },
     } : {}),
   };

@@ -54,7 +54,7 @@ import { getTournamentPlacementSummary } from '../utils/tournamentPlacements';
 import { getQualificationBadges, plateBracketName, type QualificationBadge } from '../utils/groupQualification';
 import { eventStartMs, isEventUnderway } from '../utils/eventStart';
 import { deriveNavContext } from '../navigation/phase';
-import { getBracketMatches, getPlateLabel, getTournamentBrackets } from '../utils/plateBracket';
+import { getBracketMatches, getPlateLabel, getTournamentBrackets, plateWinnerTakesThird } from '../utils/plateBracket';
 import { getBracketPlacementStatus } from '../utils/algorithms/bracketGenerator';
 import { RegistrationLanding } from '../components/spectator/RegistrationLanding';
 import { getSpectatorPhase } from '../utils/spectatorPhase';
@@ -392,6 +392,8 @@ export function ScoreboardPage() {
   const completedPodiums = categorySummaries.filter((summary) => podiumPlacements(summary).length > 0);
   const platePodium = (summary: (typeof categorySummaries)[number]) => {
     const plate = summary.placementSummary.plate;
+    // When the Plate winner is 3rd place it already stands on the main podium.
+    if (plateWinnerTakesThird(summary.tournament)) return undefined;
     return plate?.complete && plate.placements.length > 0 ? plate : undefined;
   };
 
@@ -661,7 +663,7 @@ export function ScoreboardPage() {
                   <div key={summary.tournament.id} className="grid gap-3 lg:grid-cols-2">
                     <SpectatorPodium
                       placements={podiumPlacements(summary)}
-                      title={summary.placementSummary.plate ? 'Main bracket podium' : completedPodiums.length === 1 ? 'Final podium' : 'Podium'}
+                      title={summary.placementSummary.plate && !plateWinnerTakesThird(summary.tournament) ? 'Main bracket podium' : completedPodiums.length === 1 ? 'Final podium' : 'Podium'}
                       subtitle={completedPodiums.length === 1 && !isMultiCategoryView ? undefined : tournamentDisplayLabel(summary.tournament)}
                     />
                     {platePodium(summary) && (
