@@ -29,7 +29,7 @@ export const DEFAULT_RULES_SECTIONS: readonly RulesSection[] = [
         'Teams are drawn into groups once registration closes. Group size depends on entries.',
         'Round robin: every team plays every other team in its group once.',
         'Top 2 advance to the Top Tier Knockout.',
-        'Bottom 2 advance to the Bottom Tier Knockout.',
+        'The 3rd-placed team in each group goes to the Bottom Tier Knockout.',
       ),
       p('Top Tier Knockout: Single elimination. Lose once and you\u2019re out.'),
       p('Bottom Tier Knockout: Single elimination. The winner takes 3rd place. \u{1F949}'),
@@ -38,8 +38,8 @@ export const DEFAULT_RULES_SECTIONS: readonly RulesSection[] = [
   {
     heading: 'Scoring',
     blocks: [
-      p('Group Stage: Best of 3 games to 15 points, rally point, no deuce.'),
-      p('Knockouts (both tiers): Best of 3 games to 21 points, Deuce at 20\u201320, win by 2, max 25.'),
+      p('Group Stage: Best of 3 games to 15 points, rally point, no deuce: the first team to 15 wins the game.'),
+      p('Knockouts (both tiers): Best of 3 games to 21 points, rally point, no deuce: the first team to 21 wins the game.'),
     ],
   },
   {
