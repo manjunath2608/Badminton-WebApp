@@ -6,6 +6,7 @@ import { Card } from '../components/common/Card';
 import { PageContainer, ResponsiveTable, SegmentedTabs, type ResponsiveColumn } from '../components/layout/index';
 import { Button } from '../components/common/Button';
 import { Badge } from '../components/common/Badge';
+import { ConfirmDialog } from '../components/common/ConfirmDialog';
 import { HeaderChip, PageHeader } from '../components/common/PageHeader';
 import { formatMatchScoreLine } from '../utils/formatters';
 import { useState, useMemo } from 'react';
@@ -14,16 +15,31 @@ import { History, RotateCcw } from 'lucide-react';
 import type { ScoreChangeEvent as ScoreEvent } from '../types/scoreHistory';
 import { v4 as uuidv4 } from 'uuid';
 import { usePermissions } from '../hooks/usePermissions';
+import { useTournamentStore } from '../stores/tournamentStore';
+import { findBracketForMatch, getLockedDependentForMatch } from '../utils/plateBracket';
+import { getMatchStageLabel } from '../utils/matchStageLabel';
+import { ensureArray } from '../utils/firebaseSanitize';
+
+/** Order-independent score identity (the sync can reorder keys and drops empty arrays). */
+function scoreKey(score: ScoreEvent['newScore'] | undefined) {
+  return JSON.stringify([
+    !!score?.isComplete,
+    score?.winnerId || null,
+    ensureArray(score?.sets).map((set) => [set.pair1Points ?? 0, set.pair2Points ?? 0]),
+  ]);
+}
 
 export function ScoreHistoryPage() {
   const { id: tid } = useParams<{ id: string }>();
   const { getEventsByTournament } = useScoreHistoryStore();
   const addHistoryEvent = useScoreHistoryStore((s) => s.addEvent);
-  const { getMatch, updateMatchScore, setMatchStatus } = useMatchStore();
+  const { getMatch, updateMatchScore, setMatchStatus, unstartMatch, getMatchesByTournament } = useMatchStore();
+  const tournament = useTournamentStore((s) => (tid ? s.tournaments[tid] : undefined));
   const { getPair } = usePairStore();
   const addToast = useToastStore((s) => s.addToast);
   const { canEditScores } = usePermissions();
   const [filterMatch, setFilterMatch] = useState<string>('all');
+  const [pendingUndo, setPendingUndo] = useState<ScoreEvent | null>(null);
 
   const events = getEventsByTournament(tid || '');
 
@@ -34,11 +50,58 @@ export function ScoreHistoryPage() {
 
   const filteredEvents = filterMatch === 'all' ? events : events.filter((e) => e.matchId === filterMatch);
 
+  /** Why this entry cannot be undone (undefined = it can). */
+  const getUndoBlocker = (event: ScoreEvent): string | undefined => {
+    const match = getMatch(event.matchId);
+    if (!match) return 'This match no longer exists.';
+    // Only the match's latest state can be undone; anything older would overwrite newer changes.
+    if (match.status !== event.newStatus || scoreKey(match.score) !== scoreKey(event.newScore)) {
+      return 'This match changed after this entry. Undo the most recent change first.';
+    }
+    if (event.type === 'score_undo' && event.previousStatus === 'in_progress' && event.newStatus === 'scheduled') {
+      return 'This match was put back to not started. Tap Score on the match to start it again.';
+    }
+    const isResult = event.newStatus === 'completed' || event.newStatus === 'forfeit';
+    if (isResult && tournament && findBracketForMatch(tournament, match.id)) {
+      const locked = getLockedDependentForMatch(tournament, match.id, getMatchesByTournament(match.tournamentId));
+      if (locked) {
+        return `The winner already plays in the ${getMatchStageLabel({ stage: locked.stage, bracket: match.bracket }, tournament)}, which has started or has a result. Reopen that match first (Correct Path on the Knockout page).`;
+      }
+      // Undo cannot pull the winner back out of the next round; the Knockout page keeps the bracket in step.
+      return 'Knockout results are corrected on the Knockout page (Edit Score, or Correct Path) so the bracket stays in step.';
+    }
+    return undefined;
+  };
+
+  const requestUndo = (event: ScoreEvent) => {
+    const blocker = getUndoBlocker(event);
+    if (blocker) {
+      addToast({ type: 'error', message: blocker });
+      return;
+    }
+    setPendingUndo(event);
+  };
+
   const handleUndo = (eventId: string) => {
     const event = events.find((e) => e.id === eventId);
     if (!event) return;
     const match = getMatch(event.matchId);
     if (!match) return;
+    // Re-check: the match may have changed while the confirmation was open.
+    const blocker = getUndoBlocker(event);
+    if (blocker) {
+      addToast({ type: 'error', message: blocker });
+      return;
+    }
+
+    if (event.type === 'match_start') {
+      // Undoing a start goes through the command: back to scheduled, startedAt cleared, court freed.
+      const result = unstartMatch(event.matchId);
+      addToast(result.ok
+        ? { type: 'success', message: 'Match put back to not started' }
+        : { type: 'error', message: result.message });
+      return;
+    }
 
     // Revert to previous score
     updateMatchScore(event.matchId, event.previousScore);
@@ -91,7 +154,7 @@ export function ScoreHistoryPage() {
   });
 
   const undoButton = (event: ScoreEvent, className = '') => (canEditScores ? (
-    <Button variant="ghost" onClick={() => handleUndo(event.id)} className={className}>
+    <Button variant="ghost" onClick={() => requestUndo(event)} className={className}>
       <RotateCcw size={14} aria-hidden="true" /> Undo
     </Button>
   ) : null);
@@ -176,6 +239,23 @@ export function ScoreHistoryPage() {
           />
         </Card>
       )}
+
+      <ConfirmDialog
+        isOpen={!!pendingUndo}
+        title="Undo this change?"
+        message={pendingUndo
+          ? `${getMatchLabel(pendingUndo.matchId)}: ${pendingUndo.type === 'match_start'
+            ? 'the match goes back to not started and its court is freed.'
+            : `the score goes back to ${scoreText(pendingUndo.previousScore)} (${pendingUndo.previousStatus.replace('_', ' ')}).`}`
+          : ''}
+        confirmLabel="Undo"
+        variant="warning"
+        onConfirm={() => {
+          if (pendingUndo) handleUndo(pendingUndo.id);
+          setPendingUndo(null);
+        }}
+        onCancel={() => setPendingUndo(null)}
+      />
     </PageContainer>
   );
 }

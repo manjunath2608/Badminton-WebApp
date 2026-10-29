@@ -48,6 +48,12 @@ const DEFAULT_GROUP_SETTINGS: TournamentSettings = {
 
 const isPlayableGroupMatch = (match: Match) => match.status === 'scheduled' || match.status === 'in_progress';
 
+/** Every real (non-bye) match of the group has a result: only then are qualification badges final. */
+const isGroupPlayedOut = (matches: Match[]) => {
+  const playable = matches.filter((match) => !match.isBye);
+  return playable.length > 0 && playable.every((match) => match.status === 'completed' || match.status === 'forfeit');
+};
+
 const compareScheduledMatches = (a: Match, b: Match, groupOrder: Map<string, number>) => {
   const statusDelta = (a.status === 'in_progress' ? 0 : 1) - (b.status === 'in_progress' ? 0 : 1);
   if (statusDelta !== 0) return statusDelta;
@@ -77,7 +83,7 @@ export function GroupStagePage() {
   const setStatus = useTournamentStore((s) => s.setTournamentStatus);
   const { getGroupsByTournament, createGroups, updateGroupCourt } = useGroupStore();
   const addGroups = useGroupStore((s) => s.addGroups);
-  const { addMatches, getMatchesByGroup, getMatchesByTournament, startMatch, completeMatch, saveMatchProgress, getMatch, assignCourt } = useMatchStore();
+  const { addMatches, getMatchesByGroup, getMatchesByTournament, startMatch, unstartMatch, completeMatch, saveMatchProgress, getMatch, assignCourt } = useMatchStore();
   const { getPairsByTournament, getPair } = usePairStore();
   const getCourtsByTournament = useCourtStore((s) => s.getCourtsByTournament);
   const groups = getGroupsByTournament(tid || '');
@@ -94,6 +100,8 @@ export function GroupStagePage() {
   const [initialScoringSets, setInitialScoringSets] = useState<SetScore[]>([]);
   const [scoringBaseRevision, setScoringBaseRevision] = useState<string | null>(null);
   const [showDiscardScoreConfirm, setShowDiscardScoreConfirm] = useState(false);
+  // The match this score entry started itself (tapping Score on a scheduled match starts it).
+  const autoStartedMatchId = useRef<string | null>(null);
 
   // Validation & confirm dialog state
   const [scoreErrors, setScoreErrors] = useState<string[]>([]);
@@ -233,15 +241,15 @@ export function GroupStagePage() {
     const plate = getPlateGenerationSettings(tournament);
     const completeGroupNames = new Set(
       groups
-        .filter(group => {
-          const ms = getMatchesByGroup(group.id);
-          return ms.length > 0 && ms.every(m => m.status === 'completed' || m.status === 'forfeit');
-        })
+        .filter(group => isGroupPlayedOut(getMatchesByGroup(group.id)))
         .map(group => group.name)
     );
     const cutTies = getCutLineTies(byName, knockoutAdvancersPerGroup, plate.enabled ? plate.maxRank : undefined)
       .filter(tie => completeGroupNames.has(tie.groupName));
-    return { badges, cutTies, completeGroupNames };
+    // Wildcards / a fixed qualified count compare teams across groups, so those badges wait for every group.
+    const crossGroupCut = !!(effectiveSettings.wildcardAdvancers || effectiveSettings.qualifiedTeamsCount);
+    const badgeGroupNames = crossGroupCut && completeGroupNames.size < groups.length ? new Set<string>() : completeGroupNames;
+    return { badges, cutTies, completeGroupNames, badgeGroupNames };
   }, [tournament, groups, groupStandingsCache, knockoutAdvancersPerGroup, effectiveSettings.wildcardAdvancers, effectiveSettings.qualifiedTeamsCount, effectiveSettings.placementPlayoffType, pairs, getMatchesByGroup]);
 
   const handleAutoGenerate = () => {
@@ -368,11 +376,15 @@ export function GroupStagePage() {
   const allAssigned = competingPairs.every(p => assignments[p.id]);
   const groupOrder = new Map(groups.map((group, index) => [group.id, index]));
 
-  const getNextPlayableMatchId = (excludeId?: string) => groups
-    .flatMap(group => getMatchesByGroup(group.id))
-    .filter(match => match.id !== excludeId)
-    .filter(isPlayableGroupMatch)
-    .sort((a, b) => compareScheduledMatches(a, b, groupOrder))[0]?.id;
+  // Save & Next stays on the same group (its court) and only opens a match nobody has started:
+  // a live match elsewhere is being scored on another device and must not be opened from here.
+  const getNextPlayableMatchId = (currentId: string) => {
+    const current = getMatch(currentId);
+    if (!current?.groupId) return undefined;
+    return getMatchesByGroup(current.groupId)
+      .filter(match => match.id !== currentId && match.status === 'scheduled' && !match.isBye)
+      .sort((a, b) => compareScheduledMatches(a, b, groupOrder))[0]?.id;
+  };
 
   const openScoring = (mid: string) => {
     const m = getMatch(mid);
@@ -385,6 +397,7 @@ export function GroupStagePage() {
     setSets(nextSets);
     setInitialScoringSets(nextSets.map(set => ({ ...set })));
     let currentMatch = m;
+    autoStartedMatchId.current = null;
     if (m?.status === 'scheduled') {
       const result = startMatch(mid);
       if (!result.ok) {
@@ -393,6 +406,7 @@ export function GroupStagePage() {
         return;
       }
       currentMatch = result.nextMatch || getMatch(mid) || m;
+      autoStartedMatchId.current = mid;
     }
     setScoringBaseRevision(currentMatch ? getMatchScoreRevision(currentMatch) : null);
     markEditing(mid);
@@ -404,11 +418,19 @@ export function GroupStagePage() {
   };
 
   const closeScoring = (force = false) => {
-    if (!force && scoringId && JSON.stringify(sets) !== JSON.stringify(initialScoringSets)) {
+    const untouched = JSON.stringify(sets) === JSON.stringify(initialScoringSets);
+    if (!force && scoringId && !untouched) {
       setShowDiscardScoreConfirm(true);
       return;
     }
+    // Clear editing BEFORE any store update so the conflict detector doesn't flag our own put-back.
     clearEditing(scoringId || '');
+    // Score was tapped and the entry closed with nothing entered: the match never started, so
+    // don't leave it Live. The revision check skips this when anything was saved meanwhile.
+    if (scoringId && untouched && autoStartedMatchId.current === scoringId) {
+      unstartMatch(scoringId, { expectedRevision: scoringBaseRevision });
+    }
+    autoStartedMatchId.current = null;
     setScoreErrors([]);
     setScoringId(null);
     setScoringBaseRevision(null);
@@ -449,6 +471,7 @@ export function GroupStagePage() {
       addToast({ type: 'error', message: result.message });
       return;
     }
+    autoStartedMatchId.current = null;
     addToast({ type: 'success', message: 'Match completed' });
     // Notification handled by useMatchNotifications hook (avoids duplicates)
     setScoringId(null);
@@ -486,8 +509,39 @@ export function GroupStagePage() {
       addToast({ type: 'error', message: result.message });
       return;
     }
+    autoStartedMatchId.current = null;
     addToast({ type: 'success', message: 'Progress saved. The match stays live until you enter the final score.' });
     closeScoring(true);
+  };
+
+  // "Not started — put back": the match was started by mistake (or the players are not on court yet).
+  const putBackMatch = () => {
+    if (!scoringId) return;
+    // Clear editing BEFORE the store update so the conflict detector doesn't flag our own put-back.
+    clearEditing(scoringId);
+    const result = unstartMatch(scoringId, { expectedRevision: scoringBaseRevision });
+    if (!result.ok) {
+      markEditing(scoringId);
+      setScoreErrors([result.message]);
+      addToast({ type: 'error', message: result.message });
+      return;
+    }
+    autoStartedMatchId.current = null;
+    addToast({ type: 'info', message: 'Match put back to not started. Its court is free again.' });
+    closeScoring(true);
+  };
+
+  const requestPutBackMatch = () => {
+    const m = scoringId ? getMatch(scoringId) : undefined;
+    if (!m) return;
+    const hasSavedSets = ensureArray(m.score.sets).some((set) => set.pair1Points > 0 || set.pair2Points > 0);
+    setConfirmAction({
+      action: putBackMatch,
+      title: 'Put match back to not started?',
+      message: hasSavedSets
+        ? 'The saved set scores for this match are cleared, its court is freed and it shows as not started again.'
+        : 'The match shows as not started again and its court is freed. Use this when Score was tapped by mistake.',
+    });
   };
   useEffect(() => {
     saveScoreRef.current = () => saveScore();
@@ -518,7 +572,10 @@ export function GroupStagePage() {
   });
   const showDrawColumn = !!groupScoringSettings.allowMatchDraws;
   const renderStatusBadges = (standing: { pairId: string; tieUnresolved?: boolean }, groupName: string) => {
-    const badge: QualificationBadge | undefined = qualification?.badges.get(standing.pairId);
+    // Until the group is played out the table is provisional (everyone is "top 2" at 0-0): no badge yet.
+    const badge: QualificationBadge | undefined = qualification?.badgeGroupNames.has(groupName)
+      ? qualification.badges.get(standing.pairId)
+      : undefined;
     const showTie = !!standing.tieUnresolved && !!qualification?.completeGroupNames.has(groupName);
     if (!badge && !showTie) return null;
     return (
@@ -839,7 +896,7 @@ export function GroupStagePage() {
                     <tbody>{st.map(s => (
                       <tr
                         key={s.pairId}
-                        aria-label={[s.rank, s.teamName, s.wins, ...(showDrawColumn ? [s.draws || 0] : []), s.losses, `${s.pointDifference > 0 ? '+' : ''}${s.pointDifference}`, qualification?.badges.get(s.pairId)?.label].filter((part) => part !== undefined && part !== '').join(' ')}
+                        aria-label={[s.rank, s.teamName, s.wins, ...(showDrawColumn ? [s.draws || 0] : []), s.losses, `${s.pointDifference > 0 ? '+' : ''}${s.pointDifference}`, qualification?.badgeGroupNames.has(group.name) ? qualification.badges.get(s.pairId)?.label : undefined].filter((part) => part !== undefined && part !== '').join(' ')}
                         className={`border-b border-slate-100 ${s.qualified ? 'bg-emerald-50/60' : ''}`}
                       >
                         <td className="px-2 py-2.5 text-slate-700">{s.rank}</td>
@@ -954,6 +1011,7 @@ export function GroupStagePage() {
         onSave={() => saveScore()}
         onSaveAndNext={nextScoringMatchId ? () => saveScore({ openNext: true }) : undefined}
         onSaveProgress={configuredSetCount > 1 ? saveProgress : undefined}
+        onPutBack={scoringMatch?.status === 'in_progress' && !scoringMatch.score.isComplete && !scoringMatch.score.winnerId ? requestPutBackMatch : undefined}
         hasNextMatch={!!nextScoringMatchId}
         scoreErrors={scoreErrors}
         conflictWarning={scoreConflictWarning}

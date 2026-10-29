@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { BracketSlot, KnockoutBracket, Match } from '../../types';
+import { BracketSlot, Court, KnockoutBracket, Match } from '../../types';
 import {
+  findWithdrawnWalkover,
   getAffectedBracketSlots,
+  getCourtIdsHeldByMatches,
   getKnockoutMatchIds,
   hasManualKnockoutResults,
   resetBracketProgressFromSlot,
+  resolveWithdrawnWalkovers,
 } from '../knockoutMaintenance';
 
 function match(id: string, stage: Match['stage'], overrides: Partial<Match> = {}): Match {
@@ -134,5 +137,99 @@ describe('knockout maintenance helpers', () => {
     expect(reset.matches.find((m) => m.id === 'm-final')?.courtId).toBeUndefined();
     expect(reset.matches.find((m) => m.id === 'm-final')?.scheduledTime).toBeUndefined();
     expect(reset.matches.find((m) => m.id === 'm-sfb')?.status).toBe('completed');
+  });
+
+  it('frees only courts a reset match still holds (read from the courts, not the cleared match.courtId)', () => {
+    const courts: Court[] = [
+      { id: 'c1', tournamentId: 't1', name: 'Court 1', status: 'in_use', currentMatchId: 'm-final', matchesPlayed: 0 },
+      { id: 'c2', tournamentId: 't1', name: 'Court 2', status: 'in_use', currentMatchId: 'group-live', matchesPlayed: 0 },
+      { id: 'c3', tournamentId: 't1', name: 'Court 3', status: 'available', matchesPlayed: 0 },
+    ];
+    const reset = resetBracketProgressFromSlot(bracket(), bracket().slots[0], [
+      match('m-sfa', 'semifinal', { courtId: 'c2' }),
+      match('m-final', 'final', { courtId: 'c1', status: 'in_progress' }),
+    ]);
+    expect(reset.matches.every((m) => !m.courtId)).toBe(true);
+    expect(getCourtIdsHeldByMatches(courts, reset.affectedMatchIds)).toEqual(['c1']);
+  });
+});
+
+describe('withdrawn-team walkovers', () => {
+  const settled = (winnerId: string) => ({ ...match('x', 'final').score, winnerId, isComplete: true });
+
+  // SF A: x vs a (a withdrew while waiting), SF B: c vs w2 already played (c won), final x/c TBD.
+  function walkoverBracket(): KnockoutBracket {
+    const base = bracket();
+    return {
+      ...base,
+      slots: [
+        { id: 'sfa', stage: 'semifinal', position: 0, pair1Id: 'x', pair2Id: 'a', matchId: 'm-sfa' },
+        { id: 'sfb', stage: 'semifinal', position: 1, pair1Id: 'c', pair2Id: 'w2', matchId: 'm-sfb', winnerId: 'c' },
+        { ...base.slots[2], pair1Id: undefined, pair2Id: 'c', winnerId: undefined },
+        { ...base.slots[3], pair1Id: undefined, pair2Id: 'w2' },
+      ],
+    };
+  }
+
+  function world() {
+    const matches = new Map<string, Match>([
+      ['m-sfa', match('m-sfa', 'semifinal', { pair1Id: 'x', pair2Id: 'a' })],
+      ['m-sfb', match('m-sfb', 'semifinal', { pair1Id: 'c', pair2Id: 'w2', status: 'completed', score: settled('c') })],
+      ['m-final', match('m-final', 'final', { pair1Id: '', pair2Id: 'c' })],
+      ['m-third', match('m-third', 'third_place', { pair1Id: '', pair2Id: 'w2' })],
+    ]);
+    const forfeits: string[] = [];
+    const ops = {
+      getMatches: () => Array.from(matches.values()),
+      forfeit: (m: Match, winnerId: string) => {
+        const stored = matches.get(m.id)!;
+        if (winnerId !== stored.pair1Id && winnerId !== stored.pair2Id) return false;
+        matches.set(m.id, { ...stored, status: 'forfeit', score: settled(winnerId) });
+        forfeits.push(`${m.id}:${winnerId}`);
+        return true;
+      },
+      saveMatches: (list: Match[]) => list.forEach((m) => matches.set(m.id, m)),
+    };
+    return { matches, forfeits, ops };
+  }
+
+  it('finds a ready, unstarted match where exactly one team withdrew', () => {
+    const { ops } = world();
+    expect(findWithdrawnWalkover(walkoverBracket(), ops.getMatches(), new Set(['a']))).toEqual({ matchId: 'm-sfa', winnerId: 'x', loserId: 'a' });
+    // Both teams withdrawn: a manual decision, not an automatic walkover.
+    expect(findWithdrawnWalkover(walkoverBracket(), ops.getMatches(), new Set(['a', 'x']))).toBeUndefined();
+    // Opponent still TBD: nothing to do yet.
+    expect(findWithdrawnWalkover(walkoverBracket(), ops.getMatches(), new Set(['c']))).toBeUndefined();
+  });
+
+  it('forfeits and advances repeatedly until no withdrawn team is left waiting', () => {
+    const { matches, forfeits, ops } = world();
+    const result = resolveWithdrawnWalkovers({ knockoutBracket: walkoverBracket() }, new Set(['a', 'w2']), ops);
+
+    // SF A walks x through; the withdrawn loser lands in the 3rd-place match against w2 (both out: left alone).
+    expect(forfeits).toEqual(['m-sfa:x']);
+    expect(result.walkovers).toEqual([{ matchId: 'm-sfa', winnerId: 'x', loserId: 'a' }]);
+    const finalSlot = result.knockoutBracket!.slots.find((slot) => slot.stage === 'final')!;
+    expect(finalSlot).toMatchObject({ pair1Id: 'x', pair2Id: 'c' });
+    expect(matches.get('m-final')).toMatchObject({ pair1Id: 'x', pair2Id: 'c', status: 'scheduled' });
+    expect(matches.get('m-third')).toMatchObject({ pair1Id: 'a', pair2Id: 'w2', status: 'scheduled' });
+  });
+
+  it('chains walkovers: the advanced winner meets another withdrawn team', () => {
+    const { matches, forfeits, ops } = world();
+    const result = resolveWithdrawnWalkovers({ knockoutBracket: walkoverBracket() }, new Set(['a', 'c']), ops);
+    // Final x vs withdrawn c -> x is champion; 3rd place withdrawn a vs w2 (still in) -> w2 walks through.
+    expect(forfeits).toEqual(['m-sfa:x', 'm-final:x', 'm-third:w2']);
+    expect(matches.get('m-final')).toMatchObject({ status: 'forfeit' });
+    expect(result.knockoutBracket!.slots.find((slot) => slot.stage === 'final')?.winnerId).toBe('x');
+    expect(matches.get('m-third')).toMatchObject({ pair1Id: 'a', pair2Id: 'w2', status: 'forfeit' });
+  });
+
+  it('does nothing when no team has withdrawn', () => {
+    const { forfeits, ops } = world();
+    const brackets = { knockoutBracket: walkoverBracket() };
+    const result = resolveWithdrawnWalkovers(brackets, new Set(), ops);
+    expect(forfeits).toEqual([]);
+    expect(result.knockoutBracket).toBe(brackets.knockoutBracket);
   });
 });

@@ -29,7 +29,7 @@ import { Match, SetScore } from '../types';
 import { ensureArray } from '../utils/firebaseSanitize';
 import { getKnockoutStageGate } from '../utils/tournamentStageGates';
 import { getMatchScoreRevision } from '../utils/scoreRevision';
-import { getKnockoutMatchIds, hasManualKnockoutResults } from '../utils/knockoutMaintenance';
+import { getCourtIdsHeldByMatches, getKnockoutMatchIds, hasManualKnockoutResults } from '../utils/knockoutMaintenance';
 import { getWithdrawnPairIds, removeWithdrawnFromStandings } from '../utils/tournamentEligibility';
 import { markWildcardQualification } from '../utils/qualification';
 
@@ -300,9 +300,8 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
   const resetKnockoutRoundRobin = () => {
     if (!canManageKnockout) return;
     const knockoutMatchIds = getKnockoutMatchIds(allTournamentMatches);
-    allTournamentMatches
-      .filter((match) => knockoutMatchIds.includes(match.id) && match.courtId)
-      .forEach((match) => clearStaleCourtAssignment(match.courtId!));
+    // Free only courts a final-pool match holds; a court now running another match stays as it is.
+    getCourtIdsHeldByMatches(courts, knockoutMatchIds).forEach(clearStaleCourtAssignment);
     deleteMatchesByIds(knockoutMatchIds);
     updateTournament(tournamentId, { knockoutBracket: undefined });
     if (tournament.status === 'completed') setTournamentStatus(tournamentId, 'knockout');

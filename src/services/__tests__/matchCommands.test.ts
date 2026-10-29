@@ -136,6 +136,67 @@ describe('match command builder', () => {
     expect(result.patch.courts.c1).toMatchObject({ status: 'in_use', currentMatchId: 'm1' });
   });
 
+  it('puts a match started by mistake back to scheduled and frees the court it holds', () => {
+    const m1 = match({ status: 'in_progress', startedAt: now });
+    const c1 = court({ status: 'in_use', currentMatchId: 'm1', matchesPlayed: 3 });
+    const result = buildMatchCommand(context({ m1 }, { c1 }), {
+      type: 'unstart',
+      matchId: 'm1',
+      expectedRevision: getMatchScoreRevision(m1),
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.patch.matches.m1.status).toBe('scheduled');
+    expect(result.patch.matches.m1.startedAt).toBeUndefined();
+    expect('startedAt' in result.patch.matches.m1).toBe(false);
+    // No match was played on the court, so its count stays.
+    expect(result.patch.courts.c1).toMatchObject({ status: 'available', currentMatchId: undefined, matchesPlayed: 3 });
+    expect(result.patch.scoreHistoryEvents['event-1']).toMatchObject({
+      type: 'score_undo',
+      previousStatus: 'in_progress',
+      newStatus: 'scheduled',
+    });
+  });
+
+  it('puts a match back without touching a court another match holds', () => {
+    const m1 = match({ status: 'in_progress', startedAt: now });
+    const m2 = match({ id: 'm2', status: 'in_progress' });
+    const c1 = court({ status: 'in_use', currentMatchId: 'm2' });
+    const result = buildMatchCommand(context({ m1, m2 }, { c1 }), { type: 'unstart', matchId: 'm1' });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.patch.matches.m1.status).toBe('scheduled');
+    expect(result.patch.courts).toEqual({});
+  });
+
+  it('clears saved (unfinished) sets when a live match is put back', () => {
+    const partial = score({ sets: [{ pair1Points: 21, pair2Points: 15, isComplete: true, winnerId: 'p1' }], setsWonByPair1: 1, totalPointsPair1: 21, totalPointsPair2: 15 });
+    const m1 = match({ status: 'in_progress', startedAt: now, score: partial });
+    const result = buildMatchCommand(context({ m1 }, {}), { type: 'unstart', matchId: 'm1' });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.patch.matches.m1.score).toEqual(score());
+  });
+
+  it('refuses to put back a match that is not live, has a result, or changed elsewhere', () => {
+    const scheduled = buildMatchCommand(context({ m1: match() }, {}), { type: 'unstart', matchId: 'm1' });
+    expect(scheduled).toMatchObject({ ok: false, code: 'invalid_status' });
+
+    const done = buildMatchCommand(context({ m1: match({ status: 'completed', score: completedScore() }) }, {}), { type: 'unstart', matchId: 'm1' });
+    expect(done).toMatchObject({ ok: false, code: 'invalid_status' });
+
+    const decided = buildMatchCommand(context({ m1: match({ status: 'in_progress', score: completedScore() }) }, {}), { type: 'unstart', matchId: 'm1' });
+    expect(decided).toMatchObject({ ok: false, code: 'invalid_status' });
+
+    const live = match({ status: 'in_progress', startedAt: now });
+    const stale = buildMatchCommand(context({ m1: live }, {}), {
+      type: 'unstart',
+      matchId: 'm1',
+      expectedRevision: getMatchScoreRevision(match()),
+    });
+    expect(stale).toMatchObject({ ok: false, code: 'stale_match' });
+  });
+
   it('rejects stale complete commands before producing any patch', () => {
     const m1 = match({ status: 'in_progress', startedAt: now });
     const changed = { ...m1, score: completedScore('p1') };

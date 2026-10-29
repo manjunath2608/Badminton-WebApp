@@ -422,6 +422,26 @@ describe('Realtime Database tournament data rules', () => {
     await assertSucceeds(update(ref(dbAs('editor'), 'matches/m1'), { pair1Id: 'p9' }));
   });
 
+  it('lets scorekeepers re-advance a corrected winner into an unplayed knockout slot only', async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await set(ref(context.database(), 'pairs/p2'), {
+        id: 'p2', tournamentId: 't1', teamName: 'Team Two', isActive: true, createdAt: '2026-05-01T00:00:00.000Z',
+        player1: { id: 'u3', name: 'P3' }, player2: { id: 'u4', name: 'P4' },
+      });
+      await set(ref(context.database(), 'matches/sf1'), {
+        id: 'sf1', tournamentId: 't1', pair1Id: 'p1', pair2Id: '', status: 'scheduled', stage: 'semifinal',
+        round: 2, createdAt: '2026-05-01T00:00:00.000Z',
+        score: { sets: [], setsWonByPair1: 0, setsWonByPair2: 0, totalPointsPair1: 0, totalPointsPair2: 0, isComplete: false },
+      });
+    });
+    // Corrected quarter-final winner replaces the slot team: a real pair of the same tournament.
+    await assertSucceeds(update(ref(dbAs('scorekeeper'), 'matches/sf1'), { pair1Id: 'p2' }));
+    await assertFails(update(ref(dbAs('scorekeeper'), 'matches/sf1'), { pair1Id: 'p9' }));
+    // Once the match has started it is locked again.
+    await assertSucceeds(update(ref(dbAs('scorekeeper'), 'matches/sf1'), { status: 'in_progress' }));
+    await assertFails(update(ref(dbAs('scorekeeper'), 'matches/sf1'), { pair1Id: 'p1' }));
+  });
+
   it('accepts plate-bracket matches (new `bracket` field) and lets scorekeepers fill empty plate slots', async () => {
     const plateMatch = {
       id: 'pm1', tournamentId: 't1', pair1Id: '', pair2Id: '', status: 'scheduled', stage: 'final',

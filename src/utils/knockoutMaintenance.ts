@@ -1,4 +1,5 @@
-import { BracketSlot, KnockoutBracket, Match, MatchScore } from '../types';
+import { BracketSlot, Court, KnockoutBracket, Match, MatchScore } from '../types';
+import { advanceWinner } from './algorithms/bracketGenerator';
 
 export function emptyMatchScore(): MatchScore {
   return {
@@ -114,4 +115,117 @@ export function resetBracketProgressFromSlot(
     matches: resetMatches,
     affectedMatchIds,
   };
+}
+
+/**
+ * Courts that are held by one of these matches (court.currentMatchId). Use the court records,
+ * not match.courtId: a reset clears match.courtId, and a court now held by another match must stay.
+ */
+export function getCourtIdsHeldByMatches(courts: Court[], matchIds: string[]): string[] {
+  const ids = new Set(matchIds);
+  return courts
+    .filter((court) => !!court.currentMatchId && ids.has(court.currentMatchId))
+    .map((court) => court.id);
+}
+
+export interface WithdrawnWalkover {
+  matchId: string;
+  winnerId: string;
+  loserId: string;
+}
+
+/** Slot teams overlaid on the bracket's matches (the slot is the source of truth for who plays). */
+function overlayBracketMatches(bracket: KnockoutBracket, matches: Match[]): Match[] {
+  const byId = new Map(matches.map((match) => [match.id, match]));
+  return bracket.slots
+    .map((slot) => {
+      const match = slot.matchId ? byId.get(slot.matchId) : undefined;
+      if (!match) return null;
+      return { ...match, pair1Id: slot.pair1Id || match.pair1Id, pair2Id: slot.pair2Id || match.pair2Id };
+    })
+    .filter((match): match is Match => !!match);
+}
+
+/**
+ * A bracket match whose teams are both known, that has not started, and where exactly one team has
+ * withdrawn: it is a walkover for the other team. Both teams withdrawn is left for a manual decision.
+ */
+export function findWithdrawnWalkover(
+  bracket: KnockoutBracket,
+  matches: Match[],
+  withdrawnPairIds: ReadonlySet<string>,
+  skipMatchIds: ReadonlySet<string> = new Set()
+): WithdrawnWalkover | undefined {
+  const byId = new Map(overlayBracketMatches(bracket, matches).map((match) => [match.id, match]));
+  for (const slot of bracket.slots) {
+    if (!slot.matchId || slot.winnerId || skipMatchIds.has(slot.matchId)) continue;
+    const match = byId.get(slot.matchId);
+    if (!match || match.status !== 'scheduled' || match.isBye) continue;
+    if (!match.pair1Id || !match.pair2Id) continue;
+    const pair1Out = withdrawnPairIds.has(match.pair1Id);
+    const pair2Out = withdrawnPairIds.has(match.pair2Id);
+    if (pair1Out === pair2Out) continue;
+    return pair1Out
+      ? { matchId: match.id, winnerId: match.pair2Id, loserId: match.pair1Id }
+      : { matchId: match.id, winnerId: match.pair1Id, loserId: match.pair2Id };
+  }
+  return undefined;
+}
+
+export interface WalkoverBrackets {
+  knockoutBracket?: KnockoutBracket;
+  plateBracket?: KnockoutBracket;
+}
+
+export interface WalkoverOps {
+  /** Current match list (read again after every write). */
+  getMatches: () => Match[];
+  /** Records the walkover through the forfeit command; false when the command refused it. */
+  forfeit: (match: Match, winnerId: string) => boolean;
+  /** Persists matches whose teams changed (slot teams written onto the match records). */
+  saveMatches: (matches: Match[]) => void;
+}
+
+/**
+ * After a result fills a later slot, a team that withdrew while waiting for an opponent (TBD) is
+ * still in the bracket. Forfeit each such match to the remaining team and advance it, repeating
+ * until no walkover is left (a walkover can fill the next slot against another withdrawn team).
+ * Returns the updated brackets (persist them) and the walkovers that were recorded.
+ */
+export function resolveWithdrawnWalkovers(
+  brackets: WalkoverBrackets,
+  withdrawnPairIds: ReadonlySet<string>,
+  ops: WalkoverOps
+): WalkoverBrackets & { walkovers: WithdrawnWalkover[] } {
+  const result: WalkoverBrackets = { ...brackets };
+  const walkovers: WithdrawnWalkover[] = [];
+  if (withdrawnPairIds.size === 0) return { ...result, walkovers };
+
+  (['knockoutBracket', 'plateBracket'] as const).forEach((key) => {
+    let bracket = result[key];
+    if (!bracket || !Array.isArray(bracket.slots)) return;
+    const refused = new Set<string>();
+    // Each walkover resolves one slot, so the slot count bounds the loop.
+    for (let i = 0; i < bracket.slots.length; i++) {
+      const next = findWithdrawnWalkover(bracket, ops.getMatches(), withdrawnPairIds, refused);
+      if (!next) break;
+      const current = ops.getMatches().find((match) => match.id === next.matchId);
+      const overlaid = overlayBracketMatches(bracket, ops.getMatches()).find((match) => match.id === next.matchId);
+      if (!current || !overlaid) break;
+      if (current.pair1Id !== overlaid.pair1Id || current.pair2Id !== overlaid.pair2Id) {
+        ops.saveMatches([overlaid]);
+      }
+      if (!ops.forfeit(overlaid, next.winnerId)) {
+        refused.add(next.matchId);
+        continue;
+      }
+      const advanced = advanceWinner(bracket, next.matchId, next.winnerId, next.loserId, overlayBracketMatches(bracket, ops.getMatches()));
+      bracket = advanced.updatedBracket;
+      ops.saveMatches(advanced.updatedMatches.filter((match) => match.id !== next.matchId));
+      walkovers.push(next);
+    }
+    result[key] = bracket;
+  });
+
+  return { ...result, walkovers };
 }

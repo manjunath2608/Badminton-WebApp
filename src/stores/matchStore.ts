@@ -49,6 +49,8 @@ interface MatchState {
   setMatchStatus: (id: string, status: Match['status']) => void;
   assignCourt: (matchId: string, courtId: string) => void;
   startMatch: (id: string, options?: MatchCommandOptions) => MatchCommandResult;
+  /** Puts a live match with no result back to scheduled (started by mistake) and frees its court. */
+  unstartMatch: (id: string, options?: MatchCommandOptions) => MatchCommandResult;
   /** Saves the sets played so far; the match stays in progress and is not a result yet. */
   saveMatchProgress: (id: string, score: MatchScore, options?: MatchCommandOptions) => MatchCommandResult;
   completeMatch: (id: string, score: MatchScore, options?: MatchCommandOptions) => MatchCommandResult;
@@ -141,6 +143,22 @@ export const useMatchStore = create<MatchState>()(
           createEventId: () => options.eventId || uuidv4(),
         }, {
           type: 'start',
+          matchId: id,
+          expectedRevision: options.expectedRevision,
+        });
+        logCommandFailure(result);
+        if (result.ok) applyCommandPatch(set, result.patch);
+        return result;
+      },
+
+      unstartMatch: (id, options = {}) => {
+        const result = buildMatchCommand({
+          matches: get().matches,
+          courts: useCourtStore.getState().courts,
+          now: options.now || new Date().toISOString(),
+          createEventId: () => options.eventId || uuidv4(),
+        }, {
+          type: 'unstart',
           matchId: id,
           expectedRevision: options.expectedRevision,
         });

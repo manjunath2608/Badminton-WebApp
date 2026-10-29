@@ -29,7 +29,8 @@ import { usePermissions } from '../hooks/usePermissions';
 import { shouldUseRoundRobinKnockout } from '../utils/tournamentFormats';
 import { getKnockoutStageGate } from '../utils/tournamentStageGates';
 import { getMatchScoreRevision } from '../utils/scoreRevision';
-import { getKnockoutMatchIds, hasManualKnockoutResults } from '../utils/knockoutMaintenance';
+import { getCourtIdsHeldByMatches, getKnockoutMatchIds, hasManualKnockoutResults, resolveWithdrawnWalkovers, type WalkoverBrackets } from '../utils/knockoutMaintenance';
+import { getForfeitScoring } from '../utils/scoring/forfeitScoring';
 import {
   advanceMatchWinner,
   findBracketForMatch,
@@ -203,7 +204,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   const setTournamentStatus = useTournamentStore((s) => s.setTournamentStatus);
   const updateTournament = useTournamentStore((s) => s.updateTournament);
   const { getGroupsByTournament } = useGroupStore();
-  const { addMatches, getMatch, startMatch, completeMatch, saveMatchProgress, getMatchesByGroup, getMatchesByTournament, deleteMatchesByIds } = useMatchStore();
+  const { addMatches, getMatch, startMatch, unstartMatch, completeMatch, forfeitMatch, saveMatchProgress, getMatchesByGroup, getMatchesByTournament, deleteMatchesByIds } = useMatchStore();
   const { getPairsByTournament, getPair } = usePairStore();
   const getCourtsByTournament = useCourtStore((s) => s.getCourtsByTournament);
   const clearStaleCourtAssignment = useCourtStore((s) => s.clearStaleCourtAssignment);
@@ -228,6 +229,8 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   const [scoringBaseRevision, setScoringBaseRevision] = useState<string | null>(null);
   const [showDiscardScoreConfirm, setShowDiscardScoreConfirm] = useState(false);
   const [activeSetIndex, setActiveSetIndex] = useState(0);
+  // The match this score entry started itself (tapping Score on a scheduled match starts it).
+  const autoStartedMatchId = useRef<string | null>(null);
   const baseSettings = tournament.settings;
   const configuredAdvancersPerGroup = baseSettings.pairsAdvancingPerGroup || 1;
   const knockoutAdvancersPerGroup = groups.length === 1
@@ -417,7 +420,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     setTimeout(() => {
       try {
         const { sbg, gn, advancersPerGroup } = buildStageInputs();
-        const { bracket: nb, matches, plateBracket: np, allMatches } = generateKnockoutStage(tournamentId, sbg, gn, true, advancersPerGroup, {
+        const { bracket: nb, matches, plateBracket: np, allMatches } = generateKnockoutStage(tournamentId, sbg, gn, baseSettings.thirdPlacePlayoff ?? true, advancersPerGroup, {
           wildcardAdvancers: baseSettings.wildcardAdvancers,
           qualifiedTeamsCount: baseSettings.qualifiedTeamsCount,
           placementPlayoffType: baseSettings.placementPlayoffType,
@@ -458,14 +461,14 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     baseSettings.wildcardAdvancers,
     baseSettings.qualifiedTeamsCount,
     baseSettings.placementPlayoffType,
+    baseSettings.thirdPlacePlayoff,
   ]);
 
   const resetKnockoutStage = () => {
     if (!canManageKnockout) return;
     const knockoutMatchIds = getKnockoutMatchIds(allTournamentMatches);
-    allTournamentMatches
-      .filter((match) => knockoutMatchIds.includes(match.id) && match.courtId)
-      .forEach((match) => clearStaleCourtAssignment(match.courtId!));
+    // Free only courts a knockout match holds; a court now running a group match stays as it is.
+    getCourtIdsHeldByMatches(courts, knockoutMatchIds).forEach(clearStaleCourtAssignment);
     deleteMatchesByIds(knockoutMatchIds);
     setBracket(null);
     setScoringId(null);
@@ -494,9 +497,9 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     // Bracket-isolated: only the bracket that owns this match is reset, the other is untouched.
     const result = resetBracketFromMatch(tournament, slot.matchId, allTournamentMatches);
     if (!result) return;
-    result.matches
-      .filter((match) => result.affectedMatchIds.includes(match.id) && match.courtId)
-      .forEach((match) => clearStaleCourtAssignment(match.courtId!));
+    // result.matches already have courtId cleared, so read the court records: free a court only
+    // while one of the reset matches holds it.
+    getCourtIdsHeldByMatches(courts, result.affectedMatchIds).forEach(clearStaleCourtAssignment);
     addMatches(result.matches);
     if (result.kind === 'plate' && result.plateBracket) {
       updateTournament(tournamentId, { plateBracket: result.plateBracket });
@@ -525,6 +528,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     setSets(nextSets);
     setInitialScoringSets(nextSets.map((set) => ({ ...set })));
     let currentMatch = m;
+    autoStartedMatchId.current = null;
     if (m?.status === 'scheduled') {
       const result = startMatch(mid);
       if (!result.ok) {
@@ -533,6 +537,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
         return;
       }
       currentMatch = result.nextMatch || getMatch(mid) || m;
+      autoStartedMatchId.current = mid;
     }
     setScoringBaseRevision(currentMatch ? getMatchScoreRevision(currentMatch) : null);
     setScoreErrors([]);
@@ -543,15 +548,68 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   };
 
   const closeScoring = (force = false) => {
-    if (!force && scoringId && JSON.stringify(sets) !== JSON.stringify(initialScoringSets)) {
+    const untouched = JSON.stringify(sets) === JSON.stringify(initialScoringSets);
+    if (!force && scoringId && !untouched) {
       setShowDiscardScoreConfirm(true);
       return;
     }
+    // Score was tapped and the entry closed with nothing entered: the match never started, so
+    // don't leave it Live. The revision check skips this when anything was saved meanwhile.
+    if (scoringId && untouched && autoStartedMatchId.current === scoringId) {
+      unstartMatch(scoringId, { expectedRevision: scoringBaseRevision });
+    }
+    autoStartedMatchId.current = null;
     setScoreErrors([]);
     setScoringId(null);
     setScoringBaseRevision(null);
     setInitialScoringSets([]);
     setShowDiscardScoreConfirm(false);
+  };
+
+  // Forfeits (and advances) bracket matches where one team withdrew while its opponent was still TBD.
+  const resolveWalkovers = (brackets: WalkoverBrackets): WalkoverBrackets => {
+    const walked = resolveWithdrawnWalkovers(brackets, withdrawnPairIds, {
+      getMatches: () => useMatchStore.getState().getMatchesByTournament(tournamentId),
+      forfeit: (match, winnerId) => {
+        const { setsToWin, pointsPerSet } = getForfeitScoring(match, tournament.settings);
+        return forfeitMatch(match.id, winnerId, setsToWin, pointsPerSet).ok;
+      },
+      saveMatches: (matches) => addMatches(matches),
+    });
+    walked.walkovers.forEach((walkover) => {
+      addToast({
+        type: 'info',
+        message: `${pairNames.get(walkover.loserId) || 'A team'} has withdrawn: walkover to ${pairNames.get(walkover.winnerId) || 'the opponent'}.`,
+      });
+    });
+    return walked;
+  };
+
+  // "Not started — put back": the match was started by mistake (or the players are not on court yet).
+  const putBackMatch = () => {
+    if (!scoringId) return;
+    const result = unstartMatch(scoringId, { expectedRevision: scoringBaseRevision });
+    if (!result.ok) {
+      setScoreErrors([result.message]);
+      addToast({ type: 'error', message: result.message });
+      return;
+    }
+    autoStartedMatchId.current = null;
+    addToast({ type: 'info', message: 'Match put back to not started. Its court is free again.' });
+    closeScoring(true);
+  };
+
+  const requestPutBackMatch = () => {
+    const m = scoringId ? getMatch(scoringId) : undefined;
+    if (!m) return;
+    const hasSavedSets = ensureArray(m.score.sets).some((set) => set.pair1Points > 0 || set.pair2Points > 0);
+    setConfirmAction({
+      action: putBackMatch,
+      title: 'Put match back to not started?',
+      message: hasSavedSets
+        ? 'The saved set scores for this match are cleared, its court is freed and it shows as not started again.'
+        : 'The match shows as not started again and its court is freed. Use this when Score was tapped by mistake.',
+    });
   };
 
   const saveScore = () => {
@@ -617,9 +675,13 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
       setInitialScoringSets([]);
       return;
     }
-    if (pair1Id !== m.pair1Id || pair2Id !== m.pair2Id) {
+    const pairsChanged = pair1Id !== m.pair1Id || pair2Id !== m.pair2Id;
+    if (pairsChanged) {
+      // The bracket slot is the source of truth for who plays; bring the match record in line first.
       addMatches([{ ...m, pair1Id, pair2Id }]);
     }
+    // The revision includes the pair ids, so after that patch compare against the patched match.
+    const expectedRevision = pairsChanged ? getMatchScoreRevision({ ...m, pair1Id, pair2Id }) : scoringBaseRevision;
     const completedMatchForStatus: Match = {
       ...m,
       pair1Id,
@@ -629,12 +691,13 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
       completedAt: new Date().toISOString(),
     };
 
-    const completeResult = completeMatch(scoringId, finalScore, { expectedRevision: scoringBaseRevision });
+    const completeResult = completeMatch(scoringId, finalScore, { expectedRevision });
     if (!completeResult.ok) {
       setScoreErrors([completeResult.message]);
       addToast({ type: 'error', message: completeResult.message });
       return;
     }
+    autoStartedMatchId.current = null;
 
     if (finalScore.winnerId && handle) {
       const loserId = finalScore.winnerId === pair1Id ? pair2Id : pair1Id;
@@ -642,26 +705,30 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
         .map((match) => (match.id === scoringId ? completedMatchForStatus : match));
       const routed = advanceMatchWinner(tournament, scoringId, finalScore.winnerId, loserId, ownerMatches);
       if (routed) {
-        const nextTournament = {
-          ...tournament,
-          ...(routed.knockoutBracket ? { knockoutBracket: routed.knockoutBracket } : {}),
-          ...(routed.plateBracket ? { plateBracket: routed.plateBracket } : {}),
-        };
-        if (routed.kind === 'plate' && routed.plateBracket) {
-          updateTournament(tournamentId, { plateBracket: routed.plateBracket });
-        } else if (routed.knockoutBracket) {
-          setBracket(routed.knockoutBracket);
-          updateTournament(tournamentId, { knockoutBracket: routed.knockoutBracket });
-          try { localStorage.setItem(`badminton-bracket-${tournamentId}`, JSON.stringify(routed.knockoutBracket)); } catch (e) { console.warn('localStorage full, bracket already in tournament record', e); }
-        }
-
         const matchesToSync = routed.matches.filter(um => um.id !== scoringId);
         if (matchesToSync.length > 0) {
           addMatches(matchesToSync);
         }
 
+        // A team that withdrew while waiting for this winner gets no match: walk the winner through.
+        const walked = resolveWalkovers(routed.kind === 'plate'
+          ? { plateBracket: routed.plateBracket }
+          : { knockoutBracket: routed.knockoutBracket });
+        const nextTournament = {
+          ...tournament,
+          ...(walked.knockoutBracket ? { knockoutBracket: walked.knockoutBracket } : {}),
+          ...(walked.plateBracket ? { plateBracket: walked.plateBracket } : {}),
+        };
+        if (routed.kind === 'plate' && walked.plateBracket) {
+          updateTournament(tournamentId, { plateBracket: walked.plateBracket });
+        } else if (walked.knockoutBracket) {
+          setBracket(walked.knockoutBracket);
+          updateTournament(tournamentId, { knockoutBracket: walked.knockoutBracket });
+          try { localStorage.setItem(`badminton-bracket-${tournamentId}`, JSON.stringify(walked.knockoutBracket)); } catch (e) { console.warn('localStorage full, bracket already in tournament record', e); }
+        }
+
         // The event completes only when the main bracket AND the plate (if any) are finished.
-        const mergedMatches = allTournamentMatches.map((match) => routed.matches.find((um) => um.id === match.id) ?? match);
+        const mergedMatches = useMatchStore.getState().getMatchesByTournament(tournamentId);
         if (getKnockoutStageStatus(nextTournament, mergedMatches).complete) {
           setTournamentStatus(tournamentId, 'completed');
         } else if (tournament.status === 'completed') {
@@ -704,6 +771,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
       addToast({ type: 'error', message: result.message });
       return;
     }
+    autoStartedMatchId.current = null;
     addToast({ type: 'success', message: 'Progress saved. The match stays live until you enter the final score.' });
     closeScoring(true);
   };
@@ -751,6 +819,22 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     const staleKnockoutMatchCount = getKnockoutMatchIds(allTournamentMatches).length;
     const hasStaleKnockoutMatches = staleKnockoutMatchCount > 0;
 
+    // Name the real first round (R16 with 12 qualifiers, semi-finals with 4, ...), not a fixed "quarter-finals".
+    const firstRoundPath = (() => {
+      if (baseSettings.placementPlayoffType === 'direct_rank_matches') return undefined;
+      const { sbg, gn, advancersPerGroup } = buildStageInputs();
+      const qualifierCount = tournament.format === 'single_elimination'
+        ? competingPairs.length
+        : splitKnockoutQualifiers(sbg, gn, advancersPerGroup, {
+            wildcardAdvancers: baseSettings.wildcardAdvancers,
+            qualifiedTeamsCount: baseSettings.qualifiedTeamsCount,
+          }).mainQualifiers.length;
+      if (qualifierCount < 2) return undefined;
+      const rounds = ['final', 'semi-finals', 'quarter-finals', 'round of 16', 'round of 32', 'round of 64'];
+      const roundCount = Math.min(rounds.length, Math.ceil(Math.log2(qualifierCount)));
+      return rounds.slice(0, roundCount).reverse();
+    })();
+
     // Pre-generation preview of who goes to the main bracket vs the Plate.
     const preview = !hasStaleKnockoutMatches && isPlateEnabled(tournament) && tournament.format !== 'single_elimination'
       ? (() => {
@@ -793,7 +877,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
                 <>
                   Generate the knockout bracket from group stage results.
                   {knockoutAdvancersPerGroup >= 2
-                    ? ` Top ${knockoutAdvancersPerGroup} teams from each group will advance to the quarter-finals.`
+                    ? ` Top ${knockoutAdvancersPerGroup} teams from each group will advance${firstRoundPath ? ` to the ${firstRoundPath[0]}` : ''}.`
                     : ' Top team from each group will advance.'}
                 </>
               )}
@@ -852,7 +936,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
                 message: (tournament.format === 'single_elimination'
                   ? 'This will seed all registered teams into a direct elimination bracket.'
                   : knockoutAdvancersPerGroup >= 2
-                  ? `This will create a Super 8 knockout bracket. Top ${knockoutAdvancersPerGroup} teams from each group advance to quarter-finals → semi-finals → final.`
+                  ? `This will create the knockout bracket. Top ${knockoutAdvancersPerGroup} teams from each group advance${firstRoundPath ? ` to ${firstRoundPath.join(' → ')}` : ''}.`
                   : 'This will create the knockout bracket from group stage results. Top teams from each group will advance to the elimination rounds.')
                   + (tournament.format !== 'single_elimination' && isPlateEnabled(tournament) ? ` Teams that do not qualify will play the separate ${plateLabel} bracket.` : ''),
               })} size="lg" loading={generating}>
@@ -1123,6 +1207,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
             incrementScore={incrementScore}
             onSave={saveScore}
             onSaveProgress={configuredSetCount > 1 ? saveProgress : undefined}
+            onPutBack={m?.status === 'in_progress' && !m.score.isComplete && !m.score.winnerId ? requestPutBackMatch : undefined}
             scoreErrors={scoreErrors}
             conflictWarning={scoreConflictWarning}
             saveDisabled={!!scoreConflictWarning}
@@ -1187,7 +1272,9 @@ function BracketBoard({
   const stages = stageOrder.filter(stage => bracket.slots.some(sl => sl.stage === stage));
   const thirdPlaceSlot = bracket.slots.find(s => s.stage === 'third_place');
   const showThirdPlaceMatch = !!thirdPlaceSlot && status.thirdPlaceMatchRequired;
-  const doneCount = matches.filter(m => m.status === 'completed' || m.status === 'forfeit').length;
+  // Byes are not played, so they count neither as done nor in the total (as in knockoutProgress).
+  const playableMatches = matches.filter(m => !m.isBye);
+  const doneCount = playableMatches.filter(m => m.status === 'completed' || m.status === 'forfeit').length;
 
   return (
     <div className="space-y-4" data-testid={`bracket-board-${kind}`}>
@@ -1201,7 +1288,7 @@ function BracketBoard({
               <h3 className="type-section-title mt-1">{title}</h3>
               <p className="type-body mt-1 text-slate-500">{subtitle}</p>
             </div>
-            <div className="flex sm:block"><HeaderChip>{status.complete ? 'Placements resolved' : `${doneCount}/${matches.length} matches complete`}</HeaderChip></div>
+            <div className="flex sm:block"><HeaderChip>{status.complete ? 'Placements resolved' : `${doneCount}/${playableMatches.length} matches complete`}</HeaderChip></div>
           </div>
         </div>
         <HorizontalScroller label={`${title} bracket, scroll sideways for later rounds`} innerClassName="bg-slate-50 p-4 dark:bg-slate-900/30 sm:p-5" fadeFrom="from-slate-50">
@@ -1213,7 +1300,7 @@ function BracketBoard({
 
               const visibleSlots = stageSlots.filter(slot => {
                 const match = slot.matchId ? getMatch(slot.matchId) : null;
-                return !(match?.status === 'completed' && (!slot.pair1Id || !slot.pair2Id));
+                return !((match?.status === 'completed' || match?.status === 'forfeit') && (!slot.pair1Id || !slot.pair2Id));
               });
 
               const spacingFactor = Math.pow(2, stageIdx);
@@ -1307,7 +1394,9 @@ function MatchCard({
   const p1 = slot.pair1Id ? pairNames.get(slot.pair1Id) || 'TBD' : 'TBD';
   const p2 = slot.pair2Id ? pairNames.get(slot.pair2Id) || 'TBD' : 'TBD';
   const ready = !!(slot.pair1Id && slot.pair2Id);
-  const done = match?.status === 'completed';
+  // A walkover is a result too: show its score line and Correct Path, never "Enter Score".
+  const isForfeit = match?.status === 'forfeit';
+  const done = match?.status === 'completed' || isForfeit;
   const isLive = match?.status === 'in_progress';
   const scheduleLabel = formatMatchSchedule(match?.scheduledTime, match?.courtId ? courtNames.get(match.courtId) : undefined);
 
@@ -1372,20 +1461,26 @@ function MatchCard({
       )}
 
       {/* Footer: score detail or action button */}
-      {done && match?.score?.sets?.length > 0 ? (
+      {done && (isForfeit || match?.score?.sets?.length > 0) ? (
         <div className="space-y-2 border-t border-slate-100 bg-slate-50/80 px-3.5 py-2 dark:border-slate-700 dark:bg-slate-700/50">
           <div>
             <span className="text-xs font-mono text-slate-500 dark:text-slate-400">{formatMatchScoreLine(match.score.sets)}</span>
           </div>
-          {canEditScores && (
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => onScore(match.id)}
-                className="min-h-11 w-full rounded-lg bg-slate-200/60 px-2 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:bg-slate-600/40 dark:text-slate-200 dark:hover:bg-slate-600"
-              >
-                Edit Score
-              </button>
+          {isForfeit && (
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Walkover</div>
+          )}
+          {canEditScores && (!isForfeit || onReset) && (
+            <div className={`grid gap-2 ${isForfeit ? 'grid-cols-1' : 'grid-cols-2'}`}>
+              {/* A forfeit cannot be re-scored (the complete command refuses it); correct it via Correct Path. */}
+              {!isForfeit && (
+                <button
+                  type="button"
+                  onClick={() => onScore(match.id)}
+                  className="min-h-11 w-full rounded-lg bg-slate-200/60 px-2 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:bg-slate-600/40 dark:text-slate-200 dark:hover:bg-slate-600"
+                >
+                  Edit Score
+                </button>
+              )}
               {onReset && (
                 <button
                   type="button"

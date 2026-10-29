@@ -5,7 +5,8 @@ import { ScoreConflict } from '../hooks/useConflictDetection';
 
 interface ConflictBannerProps {
   conflicts: ScoreConflict[];
-  onResolve: (matchId: string, useRemote: boolean) => void;
+  /** Accepts the remote version (the only option: the local snapshot is stale). */
+  onResolve: (matchId: string) => void;
   onDismiss: (matchId: string) => void;
 }
 
@@ -36,11 +37,11 @@ export function ConflictBanner({ conflicts, onResolve, onDismiss }: ConflictBann
               </span>
             </div>
             <p className="text-xs text-amber-700 dark:text-amber-300 mb-3">
-              Another device updated the score for this match while you were editing. Choose which version to keep:
+              Another device updated the score for this match while you were editing. The remote version is saved. To change it, close the score entry, reopen it and re-enter your score.
             </p>
             <div className="grid grid-cols-2 gap-3 mb-3">
               <div className="bg-white dark:bg-slate-800 rounded-lg p-3 border border-slate-200 dark:border-slate-700">
-                <div className="text-[10px] text-slate-500 dark:text-slate-400 mb-1 font-medium uppercase">Your Version</div>
+                <div className="text-[10px] text-slate-500 dark:text-slate-400 mb-1 font-medium uppercase">When you opened it</div>
                 <div className="font-mono text-sm font-bold text-slate-900 dark:text-slate-100">
                   {formatMatchScoreLine(conflict.localScore.sets)}
                 </div>
@@ -54,16 +55,10 @@ export function ConflictBanner({ conflicts, onResolve, onDismiss }: ConflictBann
             </div>
             <div className="flex gap-2">
               <button
-                onClick={() => onResolve(conflict.matchId, false)}
-                className="flex-1 px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-300 transition-colors"
-              >
-                Keep Mine
-              </button>
-              <button
-                onClick={() => onResolve(conflict.matchId, true)}
+                onClick={() => onResolve(conflict.matchId)}
                 className="flex-1 px-3 py-1.5 text-xs font-medium rounded-lg bg-primary-600 hover:bg-primary-700 text-white transition-colors"
               >
-                Use Remote
+                Use Remote Version
               </button>
               <button
                 onClick={() => onDismiss(conflict.matchId)}

@@ -1,7 +1,7 @@
 import type { Court, Match, MatchScore, MatchStatus, ScoreChangeEvent, SetScore } from '../types';
 import { getMatchScoreRevision } from '../utils/scoreRevision';
 
-type MatchCommandType = 'start' | 'progress' | 'complete' | 'forfeit' | 'release-court';
+type MatchCommandType = 'start' | 'unstart' | 'progress' | 'complete' | 'forfeit' | 'release-court';
 
 export type MatchCommandErrorCode =
   | 'match_not_found'
@@ -31,6 +31,16 @@ interface MatchCommandBase {
 
 export interface MatchStartCommand extends MatchCommandBase {
   type: 'start';
+  matchId: string;
+  expectedRevision?: string | null;
+}
+
+/**
+ * Puts a match that was started by mistake back to scheduled: clears startedAt and any saved
+ * (unfinished) sets and frees the court it holds. Never applies to a decided match.
+ */
+export interface MatchUnstartCommand extends MatchCommandBase {
+  type: 'unstart';
   matchId: string;
   expectedRevision?: string | null;
 }
@@ -70,6 +80,7 @@ export interface ReleaseCourtCommand extends MatchCommandBase {
 
 export type MatchCommand =
   | MatchStartCommand
+  | MatchUnstartCommand
   | MatchProgressCommand
   | MatchCompleteCommand
   | MatchForfeitCommand
@@ -129,6 +140,8 @@ export function buildMatchCommand(
   switch (command.type) {
     case 'start':
       return buildStartCommand(context, command);
+    case 'unstart':
+      return buildUnstartCommand(context, command);
     case 'progress':
       return buildProgressCommand(context, command);
     case 'complete':
@@ -304,6 +317,70 @@ function buildStartCommand(
     'in_progress',
     'match_start',
     'Match started'
+  );
+
+  patch.matches[match.id] = nextMatch;
+  patch.scoreHistoryEvents[event.id] = event;
+
+  return success(command.type, patch, nextMatch, nextCourt);
+}
+
+function buildUnstartCommand(
+  context: MatchCommandContext,
+  command: MatchUnstartCommand
+): MatchCommandResult {
+  const matchOrError = getMatchOrError(context, command.type, command.matchId);
+  if (isCommandError(matchOrError)) return matchOrError;
+
+  const match = matchOrError;
+  const stale = staleMatchResult(command.type, match, command.expectedRevision);
+  if (stale) return stale;
+
+  if (match.status !== 'in_progress') {
+    return {
+      ok: false,
+      command: command.type,
+      code: 'invalid_status',
+      message: 'Only a match in progress can be put back to not started.',
+    };
+  }
+
+  if (match.score.isComplete || match.score.winnerId) {
+    return {
+      ok: false,
+      command: command.type,
+      code: 'invalid_status',
+      message: 'This match already has a result. Edit the score instead.',
+    };
+  }
+
+  const patch = emptyPatch();
+  let nextCourt: Court | undefined;
+  const court = match.courtId ? context.courts[match.courtId] : undefined;
+  // Only free the court when this match holds it; no match was played, so matchesPlayed stays.
+  if (court && court.currentMatchId === match.id) {
+    nextCourt = { ...court, status: 'available', currentMatchId: undefined };
+    patch.courts[court.id] = nextCourt;
+  }
+
+  const score: MatchScore = {
+    sets: [],
+    setsWonByPair1: 0,
+    setsWonByPair2: 0,
+    totalPointsPair1: 0,
+    totalPointsPair2: 0,
+    isComplete: false,
+  };
+  const nextMatch: Match = { ...match, score, status: 'scheduled' as MatchStatus };
+  delete nextMatch.startedAt;
+  // Reuses 'score_undo' so the event passes the deployed scoreHistory rules (no new event type).
+  const event = buildScoreEvent(
+    context,
+    match,
+    score,
+    'scheduled',
+    'score_undo',
+    'Match put back to not started'
   );
 
   patch.matches[match.id] = nextMatch;

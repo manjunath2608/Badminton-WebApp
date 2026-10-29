@@ -12,6 +12,8 @@ import { advanceMatchWinner, findBracketForMatch, getBracketMatches, getKnockout
 import { getForfeitScoring } from '../utils/scoring/forfeitScoring';
 import { formatMatchSchedule } from '../utils/formatters';
 import { getMatchStageLabel } from '../utils/matchStageLabel';
+import { resolveWithdrawnWalkovers } from '../utils/knockoutMaintenance';
+import { getWithdrawnPairIds } from '../utils/tournamentEligibility';
 import { usePermissions } from '../hooks/usePermissions';
 
 interface Props {
@@ -113,6 +115,28 @@ export function WithdrawalForfeitWizard({ pair, isOpen, onClose }: Props) {
     });
 
     if (currentBracket || currentPlateBracket) {
+      // A winner just advanced may now face a team that withdrew earlier while waiting for a TBD
+      // opponent: walk it through too (repeats down the bracket).
+      const withdrawnPairIds = getWithdrawnPairIds(
+        Object.values(usePairStore.getState().pairs).filter((p) => p.tournamentId === pair.tournamentId)
+      );
+      withdrawnPairIds.add(pair.id);
+      const walked = resolveWithdrawnWalkovers(
+        { knockoutBracket: currentBracket, plateBracket: currentPlateBracket },
+        withdrawnPairIds,
+        {
+          getMatches: () => useMatchStore.getState().getMatchesByTournament(pair.tournamentId),
+          forfeit: (match, winnerId) => {
+            const scoring = getForfeitScoring(match, tournament.settings);
+            return forfeitMatch(match.id, winnerId, scoring.setsToWin, scoring.pointsPerSet).ok;
+          },
+          saveMatches: (matches) => addMatches(matches),
+        }
+      );
+      currentBracket = walked.knockoutBracket;
+      currentPlateBracket = walked.plateBracket;
+      forfeited += walked.walkovers.length;
+
       updateTournament(pair.tournamentId, {
         ...(currentBracket ? { knockoutBracket: currentBracket } : {}),
         ...(currentPlateBracket ? { plateBracket: currentPlateBracket } : {}),

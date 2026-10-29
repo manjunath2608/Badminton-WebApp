@@ -11,7 +11,10 @@ export interface ScoreConflict {
 
 /**
  * Detects when a match score is updated from a remote device while also being
- * edited locally. Shows a conflict warning so the user can choose which version to keep.
+ * edited locally. Shows a conflict warning; the remote version always stands (it is already in the
+ * store from the sync). There is deliberately no "keep mine": the local snapshot is the score from when
+ * the entry was opened, and writing it back bypassed the match commands (stale data, no revision check,
+ * could leave a completed match without a winner). To change it, close the entry, reopen and re-enter.
  *
  * Key design: Only flags a conflict when:
  *  1. The match is marked as "being edited" (modal open, user hasn't saved yet)
@@ -51,18 +54,10 @@ export function useConflictDetection(tournamentId: string) {
     setTimeout(() => recentLocalSaves.current.delete(matchId), 2000);
   }, []);
 
-  const resolveConflict = useCallback((matchId: string, useRemote: boolean) => {
+  // Accepts the remote version (already in the store from the sync); never writes the local snapshot back.
+  const resolveConflict = useCallback((matchId: string) => {
     setConflicts((prev) => prev.filter((c) => c.matchId !== matchId));
-    if (useRemote) {
-      // Remote version already in store from Firebase sync
-      return;
-    }
-    // Keep local — re-apply our local score
-    const conflict = conflicts.find((c) => c.matchId === matchId);
-    if (conflict) {
-      useMatchStore.getState().updateMatchScore(matchId, conflict.localScore);
-    }
-  }, [conflicts]);
+  }, []);
 
   const dismissConflict = useCallback((matchId: string) => {
     setConflicts((prev) => prev.filter((c) => c.matchId !== matchId));

@@ -22,6 +22,8 @@ interface ScoringModalProps {
   onSaveAndNext?: () => void;
   /** Saves the sets played so far and keeps the match live (no result, no stats). */
   onSaveProgress?: () => void;
+  /** Match was started by mistake: puts it back to not started (the page asks for confirmation). */
+  onPutBack?: () => void;
   hasNextMatch?: boolean;
   scoreErrors: string[];
   conflictWarning?: string;
@@ -102,6 +104,7 @@ export function ScoringModal({
   onSave,
   onSaveAndNext,
   onSaveProgress,
+  onPutBack,
   hasNextMatch,
   scoreErrors,
   conflictWarning,
@@ -140,6 +143,17 @@ export function ScoringModal({
             {/* On phones the sticky header close button is the Cancel; keep the text button from sm up. */}
             <Button variant="ghost" size="lg" onClick={onClose} className="max-sm:hidden">Cancel</Button>
           </div>
+          {onPutBack && (
+            <Button
+              onClick={onPutBack}
+              variant="ghost"
+              size="md"
+              className="w-full text-slate-500"
+              data-testid="put-back-match"
+            >
+              Not started — put back
+            </Button>
+          )}
         </div>
       )}
     >
