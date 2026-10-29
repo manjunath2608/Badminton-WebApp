@@ -4,7 +4,7 @@
  * pool_to_bracket events can enable `settings.knockoutSettings.plateEnabled`. Teams that do NOT
  * qualify for the main knockout (e.g. 3rd/4th of each group when 2 advance) then play their own
  * single-elimination knockout, the "Plate", with the same mechanics as the main bracket (byes,
- * seeding by group finishing rank, same-group first-round separation, optional third-place match).
+ * seeding by group finishing rank then performance, same-group separation, optional third-place match).
  *
  * Design: the Plate is a second, fully independent `KnockoutBracket` stored at
  * `tournament.plateBracket`. Its matches reuse the normal knockout stages
@@ -100,7 +100,10 @@ export interface QualificationSplitOptions extends QualificationOptions {
 }
 
 export interface QualificationSplit {
-  /** Teams entering the main knockout, in main seeding order (same as getQualifiedPairIds). */
+  /**
+   * Teams entering the main knockout, tier by tier in group order (same as getQualifiedPairIds).
+   * The bracket generator re-orders each tier by performance, so this is not the seed order.
+   */
   mainQualifiers: QualifierEntry[];
   /** Non-qualifiers eligible for the plate, ordered by group rank then group order. */
   plateQualifiers: QualifierEntry[];
@@ -239,8 +242,8 @@ export function generatePlateBracket(
   );
 
   // Every plate team takes a "group slot" (advancing = largest plate group), so the existing
-  // generator seeds rank-1-of-plate for all groups first, then rank-2, etc., with byes for the
-  // top seeds and the same-group first-round separation pass. No wildcards in the plate.
+  // generator seeds rank-1-of-plate for all groups first (best results first), then rank-2, etc.,
+  // with byes for the top seeds and the same-group separation pass. No wildcards in the plate.
   const generated = generateKnockoutBracket(
     tournamentId,
     split.plateStandingsByGroup,

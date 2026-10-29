@@ -1,5 +1,5 @@
 import { SetScore, TournamentSettings } from '../../types';
-import { validateSetScore, isKillGameSet, normalizeScoringSettings } from './badmintonRules';
+import { validateSetScore, isKillGameSet, normalizeScoringSettings, calculateMatchScore } from './badmintonRules';
 
 export interface ValidationResult {
   valid: boolean;
@@ -9,6 +9,8 @@ export interface ValidationResult {
 /**
  * Validate all sets in a match before saving.
  * Checks each set individually against the tournament's scoring rules.
+ * Sets after the one that decides the match (e.g. a stray set-3 score after a
+ * 2-0) are not validated: calculateMatchScore ignores them and never saves them.
  */
 export function validateMatchSets(
   sets: SetScore[],
@@ -26,8 +28,8 @@ export function validateMatchSets(
     return { valid: false, errors };
   }
 
-  // Validate each set
-  const setsToValidate = hasKillGame ? 3 : configuredSetCount;
+  // Validate each set up to (and including) the one that decides the match
+  const setsToValidate = Math.min(hasKillGame ? 3 : configuredSetCount, decidingSetCount(sets, settings));
   for (let i = 0; i < Math.min(setsToValidate, sets.length); i++) {
     const set = sets[i];
     if (!set) continue;
@@ -65,4 +67,15 @@ export function validateMatchSets(
     valid: errors.length === 0,
     errors,
   };
+}
+
+/**
+ * Number of leading sets that count towards the result: the shortest prefix that
+ * already completes the match (same engine as the saved score), else all sets.
+ */
+function decidingSetCount(sets: SetScore[], settings: TournamentSettings): number {
+  for (let count = 1; count < sets.length; count++) {
+    if (calculateMatchScore(sets.slice(0, count), 'pair1', 'pair2', settings).isComplete) return count;
+  }
+  return sets.length;
 }

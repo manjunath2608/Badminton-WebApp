@@ -1,6 +1,6 @@
 import { v4 as uuidv4 } from 'uuid';
 import { BracketSlot, KnockoutBracket, GroupStanding, Match, MatchStage } from '../../types';
-import { getQualifiedPairIds } from '../qualification';
+import { compareWildcardCandidates, getQualifiedPairIds } from '../qualification';
 
 export interface BracketPlacementStatus {
   championId?: string;
@@ -96,8 +96,10 @@ function getStageForRound(roundsFromFinal: number): MatchStage {
 
 /**
  * Collect qualified pairs across all groups using cross-group seeding.
- * Order: Group A #1, Group B #1, Group C #1, ..., Group A #2, Group B #2, ...
- * This ensures group winners are seeded highest and face runners-up.
+ * Order: every group winner, then every runner-up, ..., then wildcards.
+ * Within each finishing-rank tier teams are ordered by group-stage performance
+ * (compareWildcardCandidates: win ratio, set diff, point diff, points for, name),
+ * so the best group winners are the top seeds and receive any byes.
  *
  * Special case: 4 groups + 1 advancing each = Shuttle Smashers format.
  * Cross-pairing: Court 1 (A) vs Court 3 (C), Court 2 (B) vs Court 4 (D).
@@ -133,22 +135,73 @@ function collectQualifiedPairs(
     return [A1, A2, C1, C2, B1, B2, D1, D2];
   }
 
-  return qualified;
+  return orderTiersByPerformance(qualified, standingsByGroup, groupNames, pairsAdvancingPerGroup);
 }
 
 /**
- * Swap pass: remove same-group pairings from the first knockout round wherever
- * possible. Only teams in real (non-bye) first-round matches are moved, so bye
- * holders (top seeds) never change. Swap partners are preferred from the same
- * finishing rank, then the closest seed, to keep bracket fairness. Each swap
- * strictly reduces the number of clashes, so the pass terminates; clashes that
- * cannot be fixed (e.g. a single group) are left as-is.
+ * Re-order each finishing-rank tier of the group-slot qualifiers by performance.
+ * getQualifiedPairIds lists tier by tier in group-letter order; that would hand
+ * byes to Group A/B winners regardless of results. Wildcards (the tail) are
+ * already sorted by performance and stay last.
  */
-function separateSameGroupFirstRound(
+function orderTiersByPerformance(
+  qualified: string[],
+  standingsByGroup: Map<string, GroupStanding[]>,
+  groupNames: string[],
+  pairsAdvancingPerGroup: number
+): string[] {
+  const groupIndex = new Map(groupNames.map((name, idx) => [name, idx]));
+  const ordered: string[] = [];
+  for (let rank = 0; rank < pairsAdvancingPerGroup; rank++) {
+    const tier: Array<{ standing: GroupStanding; groupIdx: number }> = [];
+    for (const groupName of groupNames) {
+      const standing = standingsByGroup.get(groupName)?.[rank];
+      if (standing) tier.push({ standing, groupIdx: groupIndex.get(groupName) ?? 0 });
+    }
+    tier.sort((a, b) => compareWildcardCandidates(a.standing, b.standing) || a.groupIdx - b.groupIdx);
+    tier.forEach(({ standing }) => ordered.push(standing.pairId));
+  }
+  // `ordered` is a permutation of getQualifiedPairIds' group-slot prefix (same loop).
+  return [...ordered, ...qualified.slice(ordered.length)];
+}
+
+/** Round (1 = first round) in which bracket slots i and j can first meet. */
+function meetingRound(i: number, j: number): number {
+  let x = i ^ j;
+  let r = 0;
+  while (x > 0) {
+    r++;
+    x >>= 1;
+  }
+  return r;
+}
+
+/**
+ * Separation pass: keep teams from the same group apart for as long as possible
+ * (ideally until the final), across every round, not just the first one.
+ *
+ * Each same-group pair is scored by how early it could meet. A bye holder is
+ * already in round 2, so it clashes with BOTH teams of its sibling first-round
+ * match: distance = 2 * (meetingRound - 1) - (number of the two holding a bye).
+ * Final meetings are free. The cost is the histogram of distances, compared
+ * lexicographically (fewer early meetings first).
+ *
+ * Swaps never change who has a bye (only bye↔bye or match↔match slots swap), so
+ * the top seeds keep their byes. Phase 1 swaps only within a finishing-rank tier
+ * (winner↔winner, runner-up↔runner-up) preferring the closest seed; phase 2 may
+ * swap across tiers when that still reduces clashes. Each applied swap strictly
+ * lowers the cost, so the pass terminates; unavoidable clashes (e.g. one group)
+ * are left as-is.
+ */
+function separateSameGroupTeams(
   bracketPairs: (string | null)[],
   qualifiedPairs: string[],
   standingsByGroup: Map<string, GroupStanding[]>
 ): void {
+  const size = bracketPairs.length;
+  const finalRound = meetingRound(0, size - 1);
+  if (finalRound < 2) return;
+
   const groupOf = new Map<string, string>();
   const rankOf = new Map<string, number>();
   standingsByGroup.forEach((standings, groupName) => {
@@ -160,53 +213,77 @@ function separateSameGroupFirstRound(
   const seedOf = new Map<string, number>();
   qualifiedPairs.forEach((id, idx) => seedOf.set(id, idx));
 
-  const clashes = (a: string | null, b: string | null): boolean => {
-    if (!a || !b) return false;
-    const ga = groupOf.get(a);
-    return ga !== undefined && ga === groupOf.get(b);
-  };
-  const matchCount = bracketPairs.length / 2;
-  const isReal = (m: number) => !!bracketPairs[m * 2] && !!bracketPairs[m * 2 + 1];
+  // Empty slots never move, so a slot's bye status is fixed for the whole pass.
+  const occupied: number[] = [];
+  const byeSlot: boolean[] = new Array(size).fill(false);
+  for (let slot = 0; slot < size; slot++) {
+    if (!bracketPairs[slot]) continue;
+    occupied.push(slot);
+    byeSlot[slot] = !bracketPairs[slot ^ 1];
+  }
 
-  for (let guard = 0; guard < bracketPairs.length * bracketPairs.length; guard++) {
-    let fixed = false;
-    for (let m = 0; m < matchCount && !fixed; m++) {
-      if (!clashes(bracketPairs[m * 2], bracketPairs[m * 2 + 1])) continue;
-      // Move the lower-seeded (higher index) team first.
-      const slotsToTry = [m * 2, m * 2 + 1].sort(
-        (x, y) => (seedOf.get(bracketPairs[y]!) ?? 0) - (seedOf.get(bracketPairs[x]!) ?? 0)
-      );
-      for (const slot of slotsToTry) {
-        const mover = bracketPairs[slot]!;
-        const stayer = bracketPairs[slot ^ 1];
-        const candidates: number[] = [];
-        for (let o = 0; o < matchCount; o++) {
-          if (o === m || !isReal(o)) continue;
-          candidates.push(o * 2, o * 2 + 1);
-        }
-        candidates.sort((x, y) => {
-          const cx = bracketPairs[x]!;
-          const cy = bracketPairs[y]!;
-          const rx = rankOf.get(cx) === rankOf.get(mover) ? 0 : 1;
-          const ry = rankOf.get(cy) === rankOf.get(mover) ? 0 : 1;
-          if (rx !== ry) return rx - ry;
-          const dx = Math.abs((seedOf.get(cx) ?? 0) - (seedOf.get(mover) ?? 0));
-          const dy = Math.abs((seedOf.get(cy) ?? 0) - (seedOf.get(mover) ?? 0));
-          return dx - dy || x - y;
-        });
-        for (const c of candidates) {
-          const cand = bracketPairs[c]!;
-          const candPartner = bracketPairs[c ^ 1];
-          if (clashes(cand, stayer) || clashes(mover, candPartner)) continue;
-          bracketPairs[slot] = cand;
-          bracketPairs[c] = mover;
-          fixed = true;
-          break;
-        }
-        if (fixed) break;
-      }
+  const histogramLength = 2 * finalRound;
+  const cost = (): number[] => {
+    const hist = new Array(histogramLength).fill(0);
+    const slotsByGroup = new Map<string, number[]>();
+    for (const slot of occupied) {
+      const group = groupOf.get(bracketPairs[slot]!);
+      if (group === undefined) continue;
+      const list = slotsByGroup.get(group);
+      if (list) list.push(slot);
+      else slotsByGroup.set(group, [slot]);
     }
-    if (!fixed) break;
+    slotsByGroup.forEach((slots) => {
+      for (let a = 0; a < slots.length; a++) {
+        for (let b = a + 1; b < slots.length; b++) {
+          const round = meetingRound(slots[a], slots[b]);
+          if (round >= finalRound) continue;
+          const byes = (byeSlot[slots[a]] ? 1 : 0) + (byeSlot[slots[b]] ? 1 : 0);
+          hist[Math.max(0, 2 * (round - 1) - byes)]++;
+        }
+      }
+    });
+    return hist;
+  };
+  const compareCost = (x: number[], y: number[]): number => {
+    for (let i = 0; i < x.length; i++) {
+      if (x[i] !== y[i]) return x[i] - y[i];
+    }
+    return 0;
+  };
+  const swap = (x: number, y: number) => {
+    const tmp = bracketPairs[x];
+    bracketPairs[x] = bracketPairs[y];
+    bracketPairs[y] = tmp;
+  };
+
+  for (const sameTierOnly of [true, false]) {
+    let current = cost();
+    for (let guard = 0; guard < size * size; guard++) {
+      if (current.every((n) => n === 0)) return;
+      let best: { x: number; y: number; cost: number[]; seedGap: number } | null = null;
+      for (let a = 0; a < occupied.length; a++) {
+        for (let b = a + 1; b < occupied.length; b++) {
+          const x = occupied[a];
+          const y = occupied[b];
+          if (byeSlot[x] !== byeSlot[y]) continue;
+          const px = bracketPairs[x]!;
+          const py = bracketPairs[y]!;
+          if (groupOf.get(px) === groupOf.get(py)) continue;
+          if (sameTierOnly && rankOf.get(px) !== rankOf.get(py)) continue;
+          swap(x, y);
+          const next = cost();
+          swap(x, y);
+          if (compareCost(next, current) >= 0) continue;
+          const seedGap = Math.abs((seedOf.get(px) ?? 0) - (seedOf.get(py) ?? 0));
+          const order = best ? compareCost(next, best.cost) || seedGap - best.seedGap : -1;
+          if (order < 0) best = { x, y, cost: next, seedGap };
+        }
+      }
+      if (!best) break;
+      swap(best.x, best.y);
+      current = best.cost;
+    }
   }
 }
 
@@ -298,7 +375,7 @@ export function generateKnockoutBracket(
     }
   }
 
-  separateSameGroupFirstRound(bracketPairs, qualifiedPairs, standingsByGroup);
+  separateSameGroupTeams(bracketPairs, qualifiedPairs, standingsByGroup);
 
   // Track rounds for building source references
   interface RoundInfo {

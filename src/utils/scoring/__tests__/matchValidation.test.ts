@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { validateMatchSets } from '../matchValidation';
+import { calculateMatchScore } from '../badmintonRules';
 import { SetScore, TournamentSettings } from '../../../types';
 
 const baseSettings: TournamentSettings = {
@@ -111,5 +112,46 @@ describe('validateMatchSets with raw stored settings', () => {
       { pair1Points: 3, pair2Points: 1, isComplete: true },
     ];
     expect(validateMatchSets(validSets, rawStoredSettings).valid).toBe(true);
+  });
+});
+
+describe('validateMatchSets ignores sets after the match is decided', () => {
+  // Real event: group = best of 3 to 15, knockout = best of 3 to 21, both no deuce.
+  const group: TournamentSettings = { ...baseSettings, pointsPerSet: 15, deuceRule: 'no_deuce', allowMatchDraws: false };
+  const knockout: TournamentSettings = { ...baseSettings, pointsPerSet: 21, deuceRule: 'no_deuce', allowMatchDraws: false };
+  const set = (a: number, b: number): SetScore => ({ pair1Points: a, pair2Points: b, isComplete: false });
+
+  it('accepts a 2-0 with a stray tied set 3 (15-10, 15-10, 10-10)', () => {
+    const sets = [set(15, 10), set(15, 10), set(10, 10)];
+    expect(validateMatchSets(sets, group)).toEqual({ valid: true, errors: [] });
+    // and the stray set is not part of the saved score
+    const score = calculateMatchScore(sets, 'a', 'b', group);
+    expect(score.isComplete).toBe(true);
+    expect(score.winnerId).toBe('a');
+    expect(score.sets).toHaveLength(2);
+    expect(score.totalPointsPair1).toBe(30);
+    expect(score.totalPointsPair2).toBe(20);
+  });
+
+  it('accepts a 2-0 with an over-target stray set 3 in the knockout', () => {
+    expect(validateMatchSets([set(21, 18), set(21, 19), set(30, 2)], knockout).valid).toBe(true);
+  });
+
+  it('still validates set 3 when the first two sets are split', () => {
+    const result = validateMatchSets([set(15, 10), set(10, 15), set(10, 10)], group);
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual(['Set 3: Scores cannot be tied']);
+    expect(validateMatchSets([set(15, 10), set(10, 15), set(16, 10)], group).errors[0]).toMatch(/^Set 3:/);
+  });
+
+  it('still validates the deciding sets themselves', () => {
+    expect(validateMatchSets([set(16, 10), set(15, 10), set(0, 0)], group).errors[0]).toMatch(/^Set 1:/);
+  });
+
+  it('does not skip sets in a 2-set draw format (every set counts)', () => {
+    const draws: TournamentSettings = { ...group, numberOfSets: 2, allowMatchDraws: true };
+    const result = validateMatchSets([set(15, 10), set(12, 12)], draws);
+    expect(result.valid).toBe(false);
+    expect(result.errors).toEqual(['Set 2: Scores cannot be tied']);
   });
 });

@@ -46,14 +46,21 @@ function categorySettings(parent: Tournament, category?: CategoryConfig): Tourna
   const parentKnockout = parentSettings.knockoutSettings;
   const categoryKnockout = categoryRules?.knockoutSettings;
   const hasKnockoutSettings = !!parentKnockout || !!categoryKnockout;
+  const pointsPerSet = positiveNumber(categoryRules?.pointsPerSet, parentSettings.pointsPerSet);
+  const deuceCap = deuceRule === 'standard' ? categoryRules?.deuceCap || parentSettings.deuceCap : undefined;
+  // Knockout values the category and parent both leave unset fall back to this category's
+  // GROUP rules (never a hard-coded 1 set / standard deuce).
+  const knockoutDeuceRule = categoryKnockout?.deuceRule || parentKnockout?.deuceRule;
+  const knockoutDeuceCap = categoryKnockout?.deuceCap || parentKnockout?.deuceCap || (knockoutDeuceRule ? undefined : deuceCap);
+  const knockoutSetsUnset = !positiveNumber(categoryKnockout?.numberOfSets, parentKnockout?.numberOfSets || 0);
+  const knockoutKillGamePoints = categoryKnockout?.killGamePoints || parentKnockout?.killGamePoints
+    || (knockoutSetsUnset ? killGamePoints : undefined);
 
   return {
-    pointsPerSet: positiveNumber(categoryRules?.pointsPerSet, parentSettings.pointsPerSet),
+    pointsPerSet,
     numberOfSets,
     deuceRule,
-    ...(deuceRule === 'standard' && (categoryRules?.deuceCap || parentSettings.deuceCap)
-      ? { deuceCap: categoryRules?.deuceCap || parentSettings.deuceCap }
-      : {}),
+    ...(deuceCap ? { deuceCap } : {}),
     allowMatchDraws,
     pairsAdvancingPerGroup: positiveNumber(categoryRules?.pairsAdvancingPerGroup, parentSettings.pairsAdvancingPerGroup || 1),
     wildcardAdvancers: nonNegativeNumber(categoryRules?.wildcardAdvancers, parentSettings.wildcardAdvancers || 0),
@@ -65,11 +72,11 @@ function categorySettings(parent: Tournament, category?: CategoryConfig): Tourna
     knockoutFormat: categoryRules?.knockoutFormat || parentSettings.knockoutFormat || 'bracket',
     ...(hasKnockoutSettings ? {
       knockoutSettings: {
-        pointsPerSet: positiveNumber(categoryKnockout?.pointsPerSet, parentKnockout?.pointsPerSet || parentSettings.pointsPerSet),
-        numberOfSets: positiveNumber(categoryKnockout?.numberOfSets, parentKnockout?.numberOfSets || 1),
-        deuceRule: categoryKnockout?.deuceRule || parentKnockout?.deuceRule || 'standard',
-        ...((categoryKnockout?.deuceCap || parentKnockout?.deuceCap) ? { deuceCap: categoryKnockout?.deuceCap || parentKnockout?.deuceCap } : {}),
-        ...((categoryKnockout?.killGamePoints || parentKnockout?.killGamePoints) ? { killGamePoints: categoryKnockout?.killGamePoints || parentKnockout?.killGamePoints } : {}),
+        pointsPerSet: positiveNumber(categoryKnockout?.pointsPerSet, parentKnockout?.pointsPerSet || pointsPerSet),
+        numberOfSets: positiveNumber(categoryKnockout?.numberOfSets, parentKnockout?.numberOfSets || numberOfSets),
+        deuceRule: knockoutDeuceRule || deuceRule,
+        ...(knockoutDeuceCap ? { deuceCap: knockoutDeuceCap } : {}),
+        ...(knockoutKillGamePoints ? { killGamePoints: knockoutKillGamePoints } : {}),
         // Plate (consolation bracket) settings: category value wins, parent is the fallback.
         ...((categoryKnockout?.plateEnabled ?? parentKnockout?.plateEnabled) !== undefined
           ? { plateEnabled: categoryKnockout?.plateEnabled ?? parentKnockout?.plateEnabled }
