@@ -5,7 +5,7 @@ import { useGroupStore } from '../stores/groupStore';
 import { useCourtStore } from '../stores/courtStore';
 import { useScoreHistoryStore } from '../stores/scoreHistoryStore';
 import { useAnnouncementStore } from '../stores/announcementStore';
-import type { CategoryConfig, Tournament } from '../types';
+import type { CategoryConfig, Group, Match, Tournament } from '../types';
 
 function categoryCourtNames(category: CategoryConfig | undefined, child: Tournament, parentCourtNames?: string[]): string[] {
   const configuredNames = category?.courtNames?.map((name) => name.trim()).filter(Boolean) || [];
@@ -164,6 +164,7 @@ export function reconcileChildTournaments(
   const finalChildren = store.getChildTournaments(parentId);
   for (const child of finalChildren) {
     const category = categories.find(c => c.id === child.categoryId);
+    // Also clears dangling court ids (clearDanglingCourtIds), repairing ones left by older saves.
     reconcileCourtsByName(child.id, categoryCourtNames(category, child, courtNames).slice(0, child.numberOfCourts), child.numberOfCourts);
   }
 }
@@ -194,4 +195,79 @@ export function reconcileCourtsByName(tournamentId: string, names: string[], cou
     else courtStore.deleteCourt(court.id);
   }
   if (missing.length > renames) courtStore.createCourts(tournamentId, missing.length - renames, missing.slice(renames));
+  clearDanglingCourtIds(tournamentId);
+}
+
+/**
+ * Drop court ids that point at a court record this tournament no longer has, from its groups and from
+ * matches that have not started (live and finished matches keep theirs as history). The key is deleted,
+ * not set to undefined, so the Firebase write stays clean. Returns how many records were repaired.
+ */
+export function clearDanglingCourtIds(tournamentId: string): number {
+  const validCourtIds = new Set(useCourtStore.getState().getCourtsByTournament(tournamentId).map((court) => court.id));
+  const isDangling = (courtId?: string) => !!courtId && !validCourtIds.has(courtId);
+
+  const { groups } = useGroupStore.getState();
+  const groupFixes: Record<string, Group> = {};
+  for (const group of Object.values(groups)) {
+    if (group.tournamentId !== tournamentId || !isDangling(group.courtId)) continue;
+    const { courtId: _dropped, ...rest } = group;
+    groupFixes[group.id] = rest;
+  }
+
+  const { matches } = useMatchStore.getState();
+  const matchFixes: Record<string, Match> = {};
+  for (const match of Object.values(matches)) {
+    if (match.tournamentId !== tournamentId || match.status !== 'scheduled' || !isDangling(match.courtId)) continue;
+    const { courtId: _dropped, ...rest } = match;
+    matchFixes[match.id] = rest;
+  }
+
+  // Only write when something changed: every setState is a Firebase sync and a persist write.
+  if (Object.keys(groupFixes).length > 0) useGroupStore.setState((state) => ({ groups: { ...state.groups, ...groupFixes } }));
+  if (Object.keys(matchFixes).length > 0) useMatchStore.setState((state) => ({ matches: { ...state.matches, ...matchFixes } }));
+  return Object.keys(groupFixes).length + Object.keys(matchFixes).length;
+}
+
+/** Pairs currently on court: a match involving one of them cannot start yet. */
+export function getBusyPairIds(matches: Iterable<Match>): Set<string> {
+  const busy = new Set<string>();
+  for (const match of matches) {
+    if (match.status !== 'in_progress') continue;
+    busy.add(match.pair1Id);
+    busy.add(match.pair2Id);
+  }
+  return busy;
+}
+
+/**
+ * The court a match belongs to: its own court when that record exists, else its group's court when that
+ * exists, else none (unassigned). A court id with no court record behind it counts as unassigned.
+ */
+export function resolveMatchCourtId(
+  match: Pick<Match, 'courtId' | 'groupId'>,
+  courtById: { has: (id: string) => boolean },
+  groupsById: Record<string, Pick<Group, 'courtId'> | undefined>
+): string | undefined {
+  if (match.courtId && courtById.has(match.courtId)) return match.courtId;
+  const groupCourtId = match.groupId ? groupsById[match.groupId]?.courtId : undefined;
+  return groupCourtId && courtById.has(groupCourtId) ? groupCourtId : undefined;
+}
+
+/**
+ * Courts that belong to a group still playing (it has a match not yet started), other than `exceptGroupId`.
+ * A free one of these is not a fallback for an unassigned match: that group's next match is waiting for it.
+ */
+export function getClaimedGroupCourtIds(
+  matches: Iterable<Match>,
+  groupsById: Record<string, Pick<Group, 'courtId'> | undefined>,
+  exceptGroupId?: string
+): Set<string> {
+  const claimed = new Set<string>();
+  for (const match of matches) {
+    if (match.status !== 'scheduled' || !match.groupId || match.groupId === exceptGroupId) continue;
+    const courtId = groupsById[match.groupId]?.courtId;
+    if (courtId) claimed.add(courtId);
+  }
+  return claimed;
 }

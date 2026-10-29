@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { DashboardPage } from '../DashboardPage';
 import { useCourtStore } from '../../stores/courtStore';
@@ -189,6 +189,37 @@ describe('Today: play phase', () => {
     renderToday('owner');
     const now = screen.getByRole('region', { name: 'Up next' });
     expect(within(now).getByRole('button', { name: 'Start on Court 2' })).toBeTruthy();
+  });
+
+  it('Start next never moves a group match off its group court: it starts the match that belongs to the free court', () => {
+    useGroupStore.setState({
+      groups: {
+        g1: { id: 'g1', tournamentId: TID, name: 'A', pairIds: ['p1', 'p2'], matchIds: ['m-a'], courtId: 'c1', createdAt: NOW },
+        g2: { id: 'g2', tournamentId: TID, name: 'B', pairIds: ['p3', 'p4'], matchIds: ['m-b'], courtId: 'c2', createdAt: NOW },
+      },
+    });
+    useMatchStore.setState({
+      matches: {
+        'm-a': makeMatch({ id: 'm-a', courtId: 'c1' }),
+        'm-b': makeMatch({ id: 'm-b', groupId: 'g2', pair1Id: 'p3', pair2Id: 'p4', courtId: 'c2', scheduledTime: '2026-05-02T09:30:00' }),
+      },
+    });
+    useCourtStore.setState({ courts: { c1: makeCourt({ status: 'maintenance' }), c2: makeCourt({ id: 'c2', name: 'Court 2' }) } });
+    renderToday('owner');
+    const now = screen.getByRole('region', { name: 'Up next' });
+    expect(within(now).getByText(/Charlie/)).toBeTruthy();
+    fireEvent.click(within(now).getByRole('button', { name: 'Start on Court 2' }));
+    const matches = useMatchStore.getState().matches;
+    expect(matches['m-b'].status).toBe('in_progress');
+    expect(matches['m-a'].status).toBe('scheduled');
+    expect(matches['m-a'].courtId).toBe('c1');
+  });
+
+  it('counts a match on a deleted court as needing a court', () => {
+    useMatchStore.setState({ matches: { 'm-next': makeMatch({ id: 'm-next', pair1Id: 'p3', pair2Id: 'p4', courtId: 'deleted-court' }) } });
+    renderToday('owner');
+    const attention = screen.getByRole('region', { name: 'Needs attention' });
+    expect(within(attention).getByText('1 match need a court or time')).toBeTruthy();
   });
 });
 

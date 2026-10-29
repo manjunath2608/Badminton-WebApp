@@ -48,6 +48,7 @@ import { ensureArray } from '../utils/firebaseSanitize';
 import { usePermissions } from '../hooks/usePermissions';
 import { buildTournamentHealthReport, getTournamentHealthRepairPlan } from '../utils/tournamentHealth';
 import { phaseOf } from '../navigation/phase';
+import { getBusyPairIds, getClaimedGroupCourtIds, resolveMatchCourtId } from '../utils/tournamentActions';
 import type { Match } from '../types';
 
 const COURT_RELATED_HEALTH = /^(court_|match_missing_court)/;
@@ -111,7 +112,10 @@ export function DashboardPage() {
   const totalMatches = allM.length;
   const completedMatches = allM.filter((m) => m.status === 'completed' || m.status === 'forfeit').length;
   const checkedInCount = pairs.filter((pair) => pair.checkedIn).length;
-  const unscheduledMatches = allM.filter((m) => m.status === 'scheduled' && (!m.scheduledTime || !m.courtId)).length;
+  const groupsById = Object.fromEntries(groups.map((group) => [group.id, group]));
+  const courtById = new Map(courts.map((court) => [court.id, court]));
+  // A court id with no court record (deleted in Settings) still needs a court.
+  const unscheduledMatches = allM.filter((m) => m.status === 'scheduled' && (!m.scheduledTime || !resolveMatchCourtId(m, courtById, groupsById))).length;
   const shownCompletedMatches = displayStatus === 'completed' ? totalMatches : completedMatches;
   const pct = displayStatus === 'completed'
     ? 100
@@ -125,7 +129,6 @@ export function DashboardPage() {
     : allM
         .filter((m) => m.status === 'scheduled')
         .sort((a, b) => (a.scheduledTime || '').localeCompare(b.scheduledTime || '') || (a.round || 0) - (b.round || 0));
-  const nextPlayable = queued.find((m) => m.pair1Id && m.pair2Id);
   const recent = allM
     .filter((m) => m.status === 'completed' || m.status === 'forfeit')
     .sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''))
@@ -155,12 +158,24 @@ export function DashboardPage() {
   const liveTo = `/tournament/${tid}/operations`;
   const registrationTo = `/tournament/${tid}/registration`;
 
-  // "Start on Court n": the match's own court when it is free, otherwise the first free court (same
-  // commands Live uses; only for roles that may score).
-  const startCourt = nextPlayable
-    ? courts.find((court) => court.id === nextPlayable.courtId && court.status === 'available')
-      ?? courts.find((court) => court.status === 'available')
-    : undefined;
+  // "Start on Court n" (same commands Live uses; only for roles that may score): the first queued match whose
+  // teams are both off court and whose own court (or group's court) is free; an unassigned match takes a free
+  // court no other group still playing owns. A match is never moved off the court it belongs to.
+  const startPick = (() => {
+    const busyPairIds = getBusyPairIds(liveMatches);
+    const claimedCourtIds = getClaimedGroupCourtIds(allM, groupsById);
+    for (const match of queued) {
+      if (!match.pair1Id || !match.pair2Id || busyPairIds.has(match.pair1Id) || busyPairIds.has(match.pair2Id)) continue;
+      const courtId = resolveMatchCourtId(match, courtById, groupsById);
+      const court = courtId
+        ? courtById.get(courtId)
+        : courts.find((candidate) => candidate.status === 'available' && !claimedCourtIds.has(candidate.id));
+      if (court?.status === 'available') return { match, court };
+    }
+    return undefined;
+  })();
+  const nextPlayable = startPick?.match ?? queued.find((m) => m.pair1Id && m.pair2Id);
+  const startCourt = startPick?.court;
   const handleStartNext = () => {
     if (!nextPlayable || !startCourt || !canEditScores) return;
     if (nextPlayable.courtId !== startCourt.id) assignCourt(nextPlayable.id, startCourt.id);

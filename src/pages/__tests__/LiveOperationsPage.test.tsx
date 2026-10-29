@@ -275,6 +275,123 @@ describe('LiveOperationsPage', () => {
     });
   });
 
+  describe('court suggestions on game day', () => {
+    const courtCard = (name: string) => screen.getByRole('heading', { level: 4, name }).closest('div.rounded-xl') as HTMLElement;
+    const queueItem = (label: string) => screen.getAllByText(label).map((el) => el.closest('li')).find(Boolean) as HTMLElement;
+    const setGroupCourt = (courtId: string) => useGroupStore.setState((state) => ({
+      groups: { ...state.groups, 'group-1': { ...state.groups['group-1'], courtId } },
+    }));
+
+    it('a match on a deleted court is unassigned: suggested for a free court and offered Assign court', () => {
+      seedBaseState();
+      useCourtStore.setState({ courts: { 'court-1': makeCourt({ id: 'court-1', name: 'Court 1' }) } });
+      useMatchStore.setState({ matches: { 'match-next': makeMatch({ id: 'match-next', pair1Id: 'pair-3', pair2Id: 'pair-4', courtId: 'deleted-court' }) } });
+
+      renderOperations();
+
+      expect(within(courtCard('Court 1')).getByText('Next on this court')).toBeTruthy();
+      expect(within(courtCard('Court 1')).getByText('Charlie vs Delta')).toBeTruthy();
+      expect(within(queueItem('Charlie vs Delta')).getByRole('button', { name: 'Assign court' })).toBeTruthy();
+    });
+
+    it('Start puts a match whose court was deleted on its own group court, not another free court', () => {
+      seedBaseState();
+      setGroupCourt('court-2');
+      useCourtStore.setState({
+        courts: {
+          'court-1': makeCourt({ id: 'court-1', name: 'Court 1' }),
+          'court-2': makeCourt({ id: 'court-2', name: 'Court 2' }),
+        },
+      });
+      useMatchStore.setState({ matches: { 'match-next': makeMatch({ id: 'match-next', pair1Id: 'pair-3', pair2Id: 'pair-4', courtId: 'deleted-court' }) } });
+
+      renderOperations();
+      fireEvent.click(within(queueItem('Charlie vs Delta')).getByRole('button', { name: 'Start on Court 2' }));
+
+      expect(useMatchStore.getState().matches['match-next'].status).toBe('in_progress');
+      expect(useMatchStore.getState().matches['match-next'].courtId).toBe('court-2');
+      expect(useCourtStore.getState().courts['court-1'].status).toBe('available');
+    });
+
+    it('asks for a court instead of taking another group\'s court when its own is busy', () => {
+      seedBaseState();
+      setGroupCourt('court-1');
+      useGroupStore.setState((state) => ({
+        groups: { ...state.groups, 'group-2': { id: 'group-2', tournamentId: 'tournament-1', name: 'B', pairIds: [], matchIds: [], courtId: 'court-2', createdAt: '2026-05-01T10:00:00.000Z' } },
+      }));
+      useCourtStore.setState({
+        courts: {
+          'court-1': makeCourt({ id: 'court-1', name: 'Court 1', status: 'maintenance' }),
+          'court-2': makeCourt({ id: 'court-2', name: 'Court 2' }),
+        },
+      });
+      useMatchStore.setState({
+        matches: {
+          'match-next': makeMatch({ id: 'match-next', pair1Id: 'pair-3', pair2Id: 'pair-4', courtId: 'deleted-court' }),
+          'match-b': makeMatch({ id: 'match-b', groupId: 'group-2', courtId: 'court-2', scheduledTime: '2026-05-02T11:00:00' }),
+        },
+      });
+
+      renderOperations();
+      fireEvent.click(within(queueItem('Charlie vs Delta')).getByRole('button', { name: 'Choose court' }));
+
+      expect(screen.getByRole('dialog', { name: 'Assign court' })).toBeTruthy();
+      expect(useMatchStore.getState().matches['match-next'].status).toBe('scheduled');
+      expect(useMatchStore.getState().matches['match-next'].courtId).toBe('deleted-court');
+    });
+
+    it('finds the next match for a court beyond the first 8 in the queue', () => {
+      seedBaseState();
+      useCourtStore.setState({
+        courts: {
+          'court-1': makeCourt({ id: 'court-1', name: 'Court 1', status: 'in_use', currentMatchId: 'match-live' }),
+          'court-2': makeCourt({ id: 'court-2', name: 'Court 2' }),
+        },
+      });
+      const early = Object.fromEntries(Array.from({ length: 9 }, (_, idx) => [`early-${idx}`, makeMatch({
+        id: `early-${idx}`, pair1Id: 'pair-3', pair2Id: 'pair-4', courtId: 'court-1', scheduledTime: `2026-05-02T09:0${idx}:00`,
+      })]));
+      useMatchStore.setState({
+        matches: {
+          ...early,
+          'match-live': makeMatch({ id: 'match-live', status: 'in_progress', courtId: 'court-1', pair1Id: 'pair-3', pair2Id: 'pair-4' }),
+          'match-late': makeMatch({ id: 'match-late', courtId: 'court-2', scheduledTime: '2026-05-02T12:00:00' }),
+        },
+      });
+
+      renderOperations();
+
+      expect(within(courtCard('Court 2')).getByText('Next on this court')).toBeTruthy();
+      expect(within(courtCard('Court 2')).getByText('Alpha vs Bravo')).toBeTruthy();
+      expect(screen.getByText('10 queued')).toBeTruthy();
+    });
+
+    it('skips a match whose team is still on court and never suggests one team for two courts', () => {
+      seedBaseState();
+      useCourtStore.setState({
+        courts: {
+          'court-1': makeCourt({ id: 'court-1', name: 'Court 1', status: 'in_use', currentMatchId: 'match-live' }),
+          'court-2': makeCourt({ id: 'court-2', name: 'Court 2' }),
+          'court-3': makeCourt({ id: 'court-3', name: 'Court 3' }),
+        },
+      });
+      useMatchStore.setState({
+        matches: {
+          'match-live': makeMatch({ id: 'match-live', status: 'in_progress', courtId: 'court-1', pair1Id: 'pair-1', pair2Id: 'pair-2' }),
+          'match-ac': makeMatch({ id: 'match-ac', pair1Id: 'pair-1', pair2Id: 'pair-3', scheduledTime: '2026-05-02T09:10:00' }),
+          'match-cd': makeMatch({ id: 'match-cd', pair1Id: 'pair-3', pair2Id: 'pair-4', scheduledTime: '2026-05-02T09:20:00' }),
+          'match-bd': makeMatch({ id: 'match-bd', pair1Id: 'pair-4', pair2Id: 'pair-3', scheduledTime: '2026-05-02T09:30:00' }),
+        },
+      });
+
+      renderOperations();
+
+      expect(within(courtCard('Court 2')).getByText('Charlie vs Delta')).toBeTruthy();
+      expect(within(courtCard('Court 3')).queryByText('Next on this court')).toBeNull();
+      expect(within(queueItem('Alpha vs Charlie')).getByRole('button', { name: /Team still on court/ }).hasAttribute('disabled')).toBe(true);
+    });
+  });
+
   describe('event-day role gating', () => {
     function seedQueuedMatchAndStaleCourt() {
       seedBaseState();

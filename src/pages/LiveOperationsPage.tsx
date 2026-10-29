@@ -35,6 +35,7 @@ import { formatCourtStatus, formatMatchSchedule, formatMatchScoreLine } from '..
 import { ensureArray } from '../utils/firebaseSanitize';
 import { getMatchStageLabel } from '../utils/matchStageLabel';
 import { buildTournamentHealthReport, getTournamentHealthRepairPlan, type TournamentHealthIssue } from '../utils/tournamentHealth';
+import { getBusyPairIds, getClaimedGroupCourtIds, resolveMatchCourtId } from '../utils/tournamentActions';
 
 function matchRoute(tournamentId: string, match: Match) {
   return `/tournament/${tournamentId}/${match.stage === 'group' ? 'groups' : 'knockout'}?match=${match.id}`;
@@ -112,11 +113,15 @@ export function LiveOperationsPage() {
     const liveMatches = matches
       .filter((match) => match.status === 'in_progress')
       .sort(comparePlayableMatches);
-    const nextPlayableMatches = matches
+    // Recommendations read the whole queue; only the "Next up" list is cut to 8.
+    const playableMatches = matches
       .filter((match) => match.status === 'scheduled')
       .filter((match) => pairById.has(match.pair1Id) && pairById.has(match.pair2Id))
-      .sort(comparePlayableMatches)
-      .slice(0, 8);
+      .sort(comparePlayableMatches);
+    const nextPlayableMatches = playableMatches.slice(0, 8);
+    const busyPairIds = getBusyPairIds(liveMatches);
+    // A court id without a court record (deleted in Settings) counts as unassigned.
+    const courtIdOf = (match: Match) => resolveMatchCourtId(match, courtById, groupsById);
     const availableCourts = courts.filter((court) => court.status === 'available');
     const healthReport = buildTournamentHealthReport({ tournament, pairs, matches, groups, courts });
     const repairPlan = getTournamentHealthRepairPlan(healthReport);
@@ -124,27 +129,26 @@ export function LiveOperationsPage() {
       .filter((issue) => issue.severity === 'critical' || issue.severity === 'warning')
       .slice(0, 6);
     const recommendedMatchByCourt = new Map<string, Match>();
-    const usedMatchIds = new Set<string>();
+    // Teams already recommended count as busy too, so two free courts never get the same team.
+    const takenPairIds = new Set(busyPairIds);
+    const isFree = (match: Match) => !takenPairIds.has(match.pair1Id) && !takenPairIds.has(match.pair2Id);
+    const recommend = (court: Court, match: Match) => {
+      recommendedMatchByCourt.set(court.id, match);
+      takenPairIds.add(match.pair1Id);
+      takenPairIds.add(match.pair2Id);
+    };
 
     availableCourts.forEach((court) => {
-      const assignedMatch = nextPlayableMatches.find((match) => (
-        match.courtId === court.id && !usedMatchIds.has(match.id)
-      ));
-      if (assignedMatch) {
-        recommendedMatchByCourt.set(court.id, assignedMatch);
-        usedMatchIds.add(assignedMatch.id);
-      }
+      const assignedMatch = playableMatches.find((match) => courtIdOf(match) === court.id && isFree(match));
+      if (assignedMatch) recommend(court, assignedMatch);
     });
 
+    // Unassigned matches fill the remaining free courts, but not a court a group still playing owns.
+    const claimedCourtIds = getClaimedGroupCourtIds(matches, groupsById);
     availableCourts.forEach((court) => {
-      if (recommendedMatchByCourt.has(court.id)) return;
-      const unassignedMatch = nextPlayableMatches.find((match) => (
-        !match.courtId && !usedMatchIds.has(match.id)
-      ));
-      if (unassignedMatch) {
-        recommendedMatchByCourt.set(court.id, unassignedMatch);
-        usedMatchIds.add(unassignedMatch.id);
-      }
+      if (recommendedMatchByCourt.has(court.id) || claimedCourtIds.has(court.id)) return;
+      const unassignedMatch = playableMatches.find((match) => !courtIdOf(match) && isFree(match));
+      if (unassignedMatch) recommend(court, unassignedMatch);
     });
 
     return {
@@ -153,7 +157,9 @@ export function LiveOperationsPage() {
       pairById,
       courtById,
       liveMatches,
+      playableMatches,
       nextPlayableMatches,
+      busyPairIds,
       availableCourts,
       recommendedMatchByCourt,
       healthReport,
@@ -170,7 +176,9 @@ export function LiveOperationsPage() {
     pairById,
     courtById,
     liveMatches,
+    playableMatches,
     nextPlayableMatches,
+    busyPairIds,
     availableCourts,
     recommendedMatchByCourt,
     healthReport,
@@ -203,19 +211,40 @@ export function LiveOperationsPage() {
     });
   };
 
+  // Where Start puts a queued match: its own court; else its group's court while that is free; else a free
+  // court no other group still playing owns. Anything else goes through the court picker, never silently.
+  const planStart = (match: Match): { court: Court; assign: boolean } | 'pick' | null => {
+    const ownCourt = match.courtId ? courtById.get(match.courtId) : undefined;
+    if (ownCourt) return { court: ownCourt, assign: false };
+    const groupCourtId = resolveMatchCourtId(match, courtById, groupsById);
+    const groupCourt = groupCourtId ? courtById.get(groupCourtId) : undefined;
+    if (groupCourt) return groupCourt.status === 'available' ? { court: groupCourt, assign: true } : 'pick';
+    const claimedCourtIds = getClaimedGroupCourtIds(matches, groupsById, match.groupId);
+    const freeCourt = availableCourts.find((court) => !claimedCourtIds.has(court.id));
+    if (freeCourt) return { court: freeCourt, assign: true };
+    return availableCourts.length > 0 ? 'pick' : null;
+  };
+  const isTeamBusy = (match: Match) => busyPairIds.has(match.pair1Id) || busyPairIds.has(match.pair2Id);
+
   const openScoringEntry = (match: Match) => {
     if (match.status === 'scheduled') {
-      const assignedCourt = match.courtId ? courtById.get(match.courtId) : undefined;
-      const fallbackCourt = !assignedCourt ? availableCourts[0] : undefined;
+      if (isTeamBusy(match)) {
+        addToast({ type: 'error', message: 'A team in this match is still on court.' });
+        return;
+      }
+      const plan = planStart(match);
+      if (plan === 'pick') {
+        setAssignMatchId(match.id);
+        return;
+      }
+      if (!plan) return;
 
-      if (assignedCourt?.status === 'maintenance') {
-        addToast({ type: 'error', message: `${assignedCourt.name} is in maintenance. Move the match before starting.` });
+      if (plan.court.status === 'maintenance') {
+        addToast({ type: 'error', message: `${plan.court.name} is in maintenance. Move the match before starting.` });
         return;
       }
 
-      if (!assignedCourt && fallbackCourt) {
-        assignCourt(match.id, fallbackCourt.id);
-      }
+      if (plan.assign) assignCourt(match.id, plan.court.id);
 
       const result = startMatch(match.id);
       if (!result.ok) {
@@ -224,7 +253,7 @@ export function LiveOperationsPage() {
       }
       addToast({
         type: 'success',
-        message: fallbackCourt ? `Match started on ${fallbackCourt.name}` : 'Match started',
+        message: plan.assign ? `Match started on ${plan.court.name}` : 'Match started',
       });
     }
 
@@ -294,7 +323,7 @@ export function LiveOperationsPage() {
           <>
             <HeaderChip>{liveMatches.length} live</HeaderChip>
             <HeaderChip>{availableCourts.length} court{availableCourts.length === 1 ? '' : 's'} ready</HeaderChip>
-            <HeaderChip>{nextPlayableMatches.length} queued</HeaderChip>
+            <HeaderChip>{playableMatches.length} queued</HeaderChip>
           </>
         }
         actions={(canManageTeams || canManageCourts) ? (
@@ -418,12 +447,19 @@ export function LiveOperationsPage() {
             ) : (
               <ul className="space-y-3">
                 {nextPlayableMatches.map((match) => {
-                  const court = match.courtId ? courtById.get(match.courtId) : undefined;
-                  const fallbackCourt = !court ? availableCourts[0] : undefined;
+                  const resolvedCourtId = resolveMatchCourtId(match, courtById, groupsById);
+                  const court = resolvedCourtId ? courtById.get(resolvedCourtId) : undefined;
+                  const teamBusy = isTeamBusy(match);
+                  const plan = planStart(match);
                   const scheduleLabel = formatMatchSchedule(match.scheduledTime, court?.name);
-                  const canStart = canEditScores && (!!court || !!fallbackCourt);
-                  const startLabel = court ? 'Start scoring' : fallbackCourt ? `Start on ${fallbackCourt.name}` : 'No court ready';
-                  const canAssign = canManageCourts && !match.courtId;
+                  const canStart = canEditScores && !teamBusy && !!plan;
+                  const startLabel = teamBusy
+                    ? 'Team still on court'
+                    : plan === 'pick' ? 'Choose court'
+                    : !plan ? 'No court ready'
+                    : plan.assign ? `Start on ${plan.court.name}` : 'Start scoring';
+                  // Only a court record the match itself points at counts: a deleted court's id is unassigned.
+                  const canAssign = canManageCourts && !(match.courtId && courtById.has(match.courtId));
 
                   return (
                     <li key={match.id} className="rounded-lg border border-slate-200 bg-white p-3">
@@ -433,7 +469,7 @@ export function LiveOperationsPage() {
                       </div>
                       <p className="mt-2 break-words text-sm font-bold text-slate-950">{matchLabel(match, pairById)}</p>
                       <p className="type-caption mt-1">
-                        Round {match.round || 1} · {court ? formatCourtStatus(court.status) : fallbackCourt ? 'Auto-assign available court' : 'Needs court'}
+                        Round {match.round || 1} · {court ? formatCourtStatus(court.status) : plan && plan !== 'pick' ? 'Auto-assign available court' : 'Needs court'}
                       </p>
                       <div className="mt-3 grid grid-cols-2 gap-2">
                         {canEditScores && (

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useCourtStore } from '../stores/courtStore';
 import { useMatchStore } from '../stores/matchStore';
 import { usePairStore } from '../stores/pairStore';
+import { useGroupStore } from '../stores/groupStore';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { Card } from '../components/common/Card';
 import { Button } from '../components/common/Button';
@@ -18,6 +19,7 @@ import { formatCourtStatus, formatMatchSchedule, formatMatchScoreLine } from '..
 import { ensureArray } from '../utils/firebaseSanitize';
 import { usePermissions } from '../hooks/usePermissions';
 import { autoScheduleMatches, type MatchSchedulePlan } from '../utils/algorithms/matchScheduler';
+import { getBusyPairIds, resolveMatchCourtId } from '../utils/tournamentActions';
 
 export function CourtsPage() {
   const { id: tid } = useParams<{ id: string }>();
@@ -25,6 +27,7 @@ export function CourtsPage() {
   const { getMatch, getMatchesByTournament, scheduleMatches } = useMatchStore();
   const { getPair } = usePairStore();
   const tournament = useTournamentStore((s) => tid ? s.tournaments[tid] : undefined);
+  const groupsById = useGroupStore((s) => s.groups);
   const { canManageCourts } = usePermissions();
   const addToast = useToastStore((s) => s.addToast);
   const [confirmAction, setConfirmAction] = useState<{ action: () => void; title: string; message: string; variant?: 'danger' | 'warning' } | null>(null);
@@ -36,6 +39,8 @@ export function CourtsPage() {
   if (!tid) return null;
   const courts = getCourtsByTournament(tid);
   const allMatches = getMatchesByTournament(tid);
+  const courtById = new Map(courts.map((court) => [court.id, court]));
+  const busyPairIds = getBusyPairIds(allMatches);
   const availableCourts = courts.filter((court) => court.status === 'available').length;
   const inUseCourts = courts.filter((court) => court.status === 'in_use').length;
   const maintenanceCourts = courts.filter((court) => court.status === 'maintenance').length;
@@ -78,7 +83,7 @@ export function CourtsPage() {
     };
   }) || [];
   const schedulePreviewCourtCount = schedulePreview ? new Set(schedulePreview.map(item => item.courtId)).size : 0;
-  const overwrittenScheduleCount = schedulePreviewRows.filter(({ match }) => !!match?.scheduledTime || !!match?.courtId).length;
+  const overwrittenScheduleCount = schedulePreviewRows.filter(({ match }) => !!match?.scheduledTime || (!!match?.courtId && courtById.has(match.courtId))).length;
 
   const clearSchedulePreview = () => setSchedulePreview(null);
 
@@ -221,8 +226,10 @@ export function CourtsPage() {
           const cm = court.currentMatchId ? getMatch(court.currentMatchId) : null;
           const p1 = cm ? getPair(cm.pair1Id) : null;
           const p2 = cm ? getPair(cm.pair2Id) : null;
+          // Its group's court counts when the match's own court id is gone; a team still on court is not up next.
           const nextMatch = allMatches
-            .filter(match => match.courtId === court.id && match.status === 'scheduled')
+            .filter(match => match.status === 'scheduled' && resolveMatchCourtId(match, courtById, groupsById) === court.id)
+            .filter(match => !busyPairIds.has(match.pair1Id) && !busyPairIds.has(match.pair2Id))
             .sort((a, b) => (a.scheduledTime || '').localeCompare(b.scheduledTime || '') || (a.round || 0) - (b.round || 0))[0];
           const borderColor = court.status === 'in_use'
             ? 'border-red-200 bg-red-50/30'
