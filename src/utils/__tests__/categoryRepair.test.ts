@@ -57,6 +57,7 @@ describe('repairing a category that was saved as a standalone event', () => {
     expect(fixed.eventMode).toBeUndefined();
     expect(fixed.numberOfCourts).toBe(6);
     expect(courtNames(md)).toEqual(names(1, 10, 2, 3, 4, 5));
+    expect(useCourtStore.getState().getCourtsByTournament(md)).toHaveLength(6);
     // same record, so group B's matches still point at a court that exists
     expect(courtId(md, 'Court 2')).toBe(court2);
   });
@@ -68,9 +69,20 @@ describe('reconcileCourtsByName', () => {
   it('keeps courts by name, adds missing ones, removes dropped ones', () => {
     useCourtStore.getState().createCourts('t', 3, names(1, 2, 3));
     const keep = courtId('t', 'Court 2');
-    reconcileCourtsByName('t', names(2, 4), 2);
-    expect(courtNames('t')).toEqual(names(2, 4));
+    reconcileCourtsByName('t', names(2), 1);
+    expect(courtNames('t')).toEqual(names(2));
     expect(courtId('t', 'Court 2')).toBe(keep);
+    reconcileCourtsByName('t', names(2, 4, 5), 3);
+    expect(courtNames('t')).toEqual(names(2, 4, 5));
+    expect(courtId('t', 'Court 2')).toBe(keep);
+  });
+
+  it('a renamed court keeps its record, so its groups stay on it', () => {
+    useCourtStore.getState().createCourts('t', 3, names(1, 2, 3));
+    const court2 = courtId('t', 'Court 2');
+    reconcileCourtsByName('t', ['Court 1', 'Centre', 'Court 3'], 3);
+    expect(courtNames('t')).toEqual(['Centre', 'Court 1', 'Court 3']);
+    expect(courtId('t', 'Centre')).toBe(court2);
   });
 
   it('never removes a court with a live match on it', () => {

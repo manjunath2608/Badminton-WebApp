@@ -169,25 +169,29 @@ export function reconcileChildTournaments(
 }
 
 /**
- * Make a tournament's courts match `names` without churning ids: a court whose name stays keeps its
- * record, so the groups and matches already sitting on it keep their court. Missing names are created;
- * courts whose name was dropped are removed unless a match is live on them.
+ * Make a tournament's courts match `names` without churning ids, so the groups and matches already
+ * sitting on a court keep it: a court whose name stays keeps its record, a renamed slot renames a
+ * leftover court in place, missing names are created, and leftover courts are removed unless a match
+ * is live on them.
  */
 export function reconcileCourtsByName(tournamentId: string, names: string[], count: number) {
   const courtStore = useCourtStore.getState();
   const existing = courtStore.getCourtsByTournament(tournamentId);
   const target = Array.from({ length: count }, (_, idx) => names[idx] || `Court ${idx + 1}`);
-  const targetNames = new Set(target);
   const kept = new Set<string>();
-  for (const court of existing) {
-    if (targetNames.has(court.name) && !kept.has(court.name)) {
+  const leftover = existing.filter((court) => {
+    if (target.includes(court.name) && !kept.has(court.name)) {
       kept.add(court.name);
-    } else if (court.status === 'in_use') {
-      console.warn(`[reconcileCourtsByName] Keeping ${court.name}: a match is live on it`);
-    } else {
-      courtStore.deleteCourt(court.id);
+      return false;
     }
+    return true;
+  });
+  const missing = target.filter((name) => !kept.has(name));
+  const renames = Math.min(leftover.length, missing.length);
+  for (let idx = 0; idx < renames; idx++) courtStore.updateCourtName(leftover[idx].id, missing[idx]);
+  for (const court of leftover.slice(renames)) {
+    if (court.status === 'in_use') console.warn(`[reconcileCourtsByName] Keeping ${court.name}: a match is live on it`);
+    else courtStore.deleteCourt(court.id);
   }
-  const missing = target.filter(name => !kept.has(name));
-  if (missing.length > 0) courtStore.createCourts(tournamentId, missing.length, missing);
+  if (missing.length > renames) courtStore.createCourts(tournamentId, missing.length - renames, missing.slice(renames));
 }
