@@ -298,8 +298,10 @@ export const useTournamentStore = create<TournamentState>()(
             const child = updated[childId];
             const category = parent.tournyStyleCategories?.find(c => c.id === child?.categoryId);
             if (child) {
+              // A category is never an event of its own: drop a stray eventMode a category setup save left behind.
+              const { eventMode: _eventMode, ...childFields } = child;
               updated[childId] = {
-                ...child,
+                ...childFields,
                 settings: categorySettings(parent, category),
                 venue: parent.venue,
                 date: parent.date,

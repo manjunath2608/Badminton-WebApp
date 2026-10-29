@@ -16,6 +16,7 @@ interface CourtState {
   getCourtsByTournament: (tournamentId: string) => Court[];
   getAvailableCourts: (tournamentId: string) => Court[];
   deleteCourtsByTournament: (tournamentId: string) => void;
+  deleteCourt: (id: string) => void;
 }
 
 export const useCourtStore = create<CourtState>()(
@@ -151,6 +152,15 @@ export const useCourtStore = create<CourtState>()(
         Object.values(get().courts).filter(
           (c) => c.tournamentId === tournamentId && c.status === 'available'
         ),
+
+      deleteCourt: (id) => {
+        set((state) => {
+          if (!state.courts[id]) return state;
+          const updated = { ...state.courts };
+          delete updated[id];
+          return { courts: updated };
+        });
+      },
 
       deleteCourtsByTournament: (tournamentId) => {
         set((state) => {

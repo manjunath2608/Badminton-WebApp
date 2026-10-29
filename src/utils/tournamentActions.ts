@@ -161,31 +161,33 @@ export function reconcileChildTournaments(
   store.syncChildSettings(parentId);
 
   // 5) Reconcile court records for surviving children when court count or names changed
-  const courtStore = useCourtStore.getState();
   const finalChildren = store.getChildTournaments(parentId);
   for (const child of finalChildren) {
     const category = categories.find(c => c.id === child.categoryId);
-    const names = categoryCourtNames(category, child, courtNames);
-    const existing = courtStore.getCourtsByTournament(child.id);
-    if (existing.length !== child.numberOfCourts) {
-      // Court count changed — rebuild (safe only if no in-use courts)
-      const anyInUse = existing.some(c => c.status === 'in_use');
-      if (anyInUse) {
-        console.warn(`[reconcileChildTournaments] Skipping court rebuild for ${child.name}: ${existing.filter(c => c.status === 'in_use').length} court(s) in use`);
-        continue;
-      }
-      courtStore.deleteCourtsByTournament(child.id);
-      courtStore.createCourts(child.id, child.numberOfCourts, names);
-    } else if (existing.length === 0) {
-      courtStore.createCourts(child.id, child.numberOfCourts, names);
+    reconcileCourtsByName(child.id, categoryCourtNames(category, child, courtNames).slice(0, child.numberOfCourts), child.numberOfCourts);
+  }
+}
+
+/**
+ * Make a tournament's courts match `names` without churning ids: a court whose name stays keeps its
+ * record, so the groups and matches already sitting on it keep their court. Missing names are created;
+ * courts whose name was dropped are removed unless a match is live on them.
+ */
+export function reconcileCourtsByName(tournamentId: string, names: string[], count: number) {
+  const courtStore = useCourtStore.getState();
+  const existing = courtStore.getCourtsByTournament(tournamentId);
+  const target = Array.from({ length: count }, (_, idx) => names[idx] || `Court ${idx + 1}`);
+  const targetNames = new Set(target);
+  const kept = new Set<string>();
+  for (const court of existing) {
+    if (targetNames.has(court.name) && !kept.has(court.name)) {
+      kept.add(court.name);
+    } else if (court.status === 'in_use') {
+      console.warn(`[reconcileCourtsByName] Keeping ${court.name}: a match is live on it`);
     } else {
-      // Same count — update names in place
-      existing.forEach((court, idx) => {
-        const nextName = names[idx];
-        if (nextName && court.name !== nextName) {
-          courtStore.updateCourtName(court.id, nextName);
-        }
-      });
+      courtStore.deleteCourt(court.id);
     }
   }
+  const missing = target.filter(name => !kept.has(name));
+  if (missing.length > 0) courtStore.createCourts(tournamentId, missing.length, missing);
 }

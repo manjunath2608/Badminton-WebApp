@@ -1,4 +1,4 @@
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { useCourtStore } from '../stores/courtStore';
 import { useMatchStore } from '../stores/matchStore';
@@ -16,7 +16,7 @@ import { usePermissions } from '../hooks/usePermissions';
 import { useRegistrationWindow } from '../hooks/useRegistrationWindow';
 import { usePhase } from '../navigation/phase';
 import { ConfirmDialog } from '../components/common/ConfirmDialog';
-import { reconcileChildTournaments, disableTournyStyleCascade } from '../utils/tournamentActions';
+import { reconcileChildTournaments, reconcileCourtsByName, disableTournyStyleCascade } from '../utils/tournamentActions';
 import { CategoryEditor } from '../components/CategoryEditor';
 import { FormatPickerModal } from '../components/FormatPickerModal';
 import { RegistrationWindowEditor } from '../components/RegistrationWindowEditor';
@@ -167,7 +167,7 @@ export function TournamentSetupPage() {
   const allTournaments = useTournamentStore((s) => s.tournaments);
   const updateTournament = useTournamentStore((s) => s.updateTournament);
   const setStatus = useTournamentStore((s) => s.setTournamentStatus);
-  const { createCourts, getCourtsByTournament, deleteCourtsByTournament, updateCourtName } = useCourtStore();
+  const { getCourtsByTournament } = useCourtStore();
   const { getMatchesByTournament, deleteMatchesByIds } = useMatchStore();
   const { addTemplate } = useTemplateStore();
   const getPairsByTournament = usePairStore((st) => st.getPairsByTournament);
@@ -267,6 +267,12 @@ export function TournamentSetupPage() {
   }
 
   if (!tournament || !id) return null;
+
+  // A category is configured from its event's Settings (the category editor). Its own setup page would
+  // treat it as a standalone event and overwrite what the event pushed down (knockout format, lower tier, courts).
+  if (tournament.parentTournamentId) {
+    return <Navigate to={`/tournament/${tournament.parentTournamentId}/setup`} replace />;
+  }
 
   // Owners and admins can access tournament settings.
   if (!canEditSettings) {
@@ -495,20 +501,7 @@ export function TournamentSetupPage() {
       updateTournament(id, { knockoutBracket: undefined, plateBracket: undefined });
       addToast({ type: 'warning', message: 'Unscored knockout matches were reset for the new format.' });
     }
-    const ex = existingCourts;
-    if (ex.length !== courtCount) {
-      deleteCourtsByTournament(id);
-      createCourts(id, courtCount, targetCourtNames);
-    } else if (ex.length === 0) {
-      createCourts(id, courtCount, targetCourtNames);
-    } else {
-      ex.forEach((court, idx) => {
-        const nextName = targetCourtNames[idx];
-        if (nextName && court.name !== nextName) {
-          updateCourtName(court.id, nextName);
-        }
-      });
-    }
+    reconcileCourtsByName(id, targetCourtNames, courtCount);
     // ── Tourny Style: reconcile children (add new, remove unchecked) ──
     if (tournyStyleEnabled) {
       reconcileChildTournaments(id, categories, targetCourtNames);

@@ -122,7 +122,7 @@ export function Layout() {
     return (
       <NavLink
         key={key}
-        to={`/tournament/${id}${item.path}`}
+        to={`/tournament/${key === 'setup' ? tournament.parentTournamentId || id : id}${item.path}`}
         className={({ isActive }) => `${NAV_ITEM_BASE} ${isActive ? NAV_ITEM_ACTIVE : NAV_ITEM_INACTIVE}`}
       >
         <Icon size={18} className="shrink-0" />

@@ -38,7 +38,9 @@ export function BottomNav() {
   const moreActive = showMore || !onTab;
 
   const go = (key: RouteKey) => {
-    navigate(`${basePath}${NAV[key].path}`);
+    // Settings live on the event (its category editor), never on a category.
+    const target = key === 'setup' && tournament?.parentTournamentId ? `/tournament/${tournament.parentTournamentId}` : basePath;
+    navigate(`${target}${NAV[key].path}`);
     setShowMore(false);
   };
 
