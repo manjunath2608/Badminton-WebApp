@@ -352,7 +352,8 @@ export function GroupStagePage() {
     if (courts.length === 0) return null;
     return (
       <select
-        value={selectedCourtId || ''}
+        // A court that was removed in Settings reads as "Select court", so the group can be put on a real one.
+        value={selectedCourtId && courts.some((court) => court.id === selectedCourtId) ? selectedCourtId : ''}
         onChange={(e) => handleGroupCourtChange(groupId, e.target.value)}
         aria-label="Court for this group"
         className="min-h-11 w-full cursor-pointer rounded-lg border border-slate-200 bg-white px-3 py-2 text-base text-slate-900 outline-none focus:border-primary-500 focus:ring-2 focus:ring-primary-100 sm:w-auto sm:text-sm">

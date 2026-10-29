@@ -209,6 +209,18 @@ describe('getMobileTabs: invariants for every phase x role x format x lock', () 
     }
   }
 
+  it('a category Overview has the same tabs in every phase, with its locked pages last in More', () => {
+    const overviewLocked = (key: RouteKey) => ['operations', 'groups', 'knockout', 'courts', 'stats', 'history'].includes(key);
+    for (const phase of PHASES) {
+      const { tabs, more } = getMobileTabs({ phase, caps: capsFor('owner'), isLocked: overviewLocked, overview: true });
+      expect(tabs).toEqual(['dashboard', 'registration', 'announcements', 'setup']);
+      expect(more).toEqual(['share', 'courts', 'groups', 'knockout', 'operations', 'stats', 'history']);
+    }
+    // without Settings the Overview has three tabs
+    expect(getMobileTabs({ phase: 'play', caps: capsFor('viewer'), isLocked: overviewLocked, overview: true }).tabs)
+      .toEqual(['dashboard', 'registration', 'announcements']);
+  });
+
   it('More lists the remaining pages in the fixed order', () => {
     const { more } = getMobileTabs({ phase: 'prep', caps: capsFor('owner'), format: 'pool_to_bracket', isLocked: open });
     expect(more).toEqual(['courts', 'knockout', 'operations', 'stats', 'announcements', 'share', 'history']);

@@ -20,7 +20,7 @@ export function BottomNav() {
   const location = useLocation();
   const [showMore, setShowMore] = useState(false);
   const { canEditSettings, canShareTournament, canManageTeams, canPostAnnouncements, canEditScores } = usePermissions();
-  const { tournament, phase, lockReason } = useTournamentNavContext(id);
+  const { tournament, phase, isCategoryOverview, lockReason } = useTournamentNavContext(id);
   const { links, copySpectatorLink, copyRegistrationLink, share } = useShareLinks(id);
 
   if (!id) return null;
@@ -33,6 +33,7 @@ export function BottomNav() {
     caps,
     format: tournament?.format,
     isLocked: (key) => !!lockReason(key),
+    overview: isCategoryOverview,
   });
   const onTab = tabs.some((key) => NAV[key].path === currentPath);
   const moreActive = showMore || !onTab;

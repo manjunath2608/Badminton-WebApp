@@ -409,6 +409,12 @@ const OWNER_TABS: Record<Phase, string[]> = {
   done: ['dashboard', 'stats', 'registration', 'history', 'more'],
 };
 
+/** Per-category pages: locked on a category Overview, and a direct URL redirects to Today. */
+const OVERVIEW_LOCKED = new Set(['operations', 'groups', 'knockout', 'courts', 'stats', 'history']);
+
+/** A category Overview keeps the same event-level tabs in every phase (its per-category pages are locked). */
+const OVERVIEW_TABS = ['dashboard', 'registration', 'announcements', 'setup', 'more'];
+
 // ---------------------------------------------------------------------------------------------
 // The matrix
 // ---------------------------------------------------------------------------------------------
@@ -481,8 +487,9 @@ for (const kind of KINDS) {
               if (!(await bottomNav.isVisible())) problems.push(`${where}: bottom nav missing at ${viewport.width}`);
               const tabs = await expectedTabs(page);
               if (tabs.length !== 5) problems.push(`${where}: bottom nav has ${tabs.length} slots`);
-              else if (route.startsWith(`tournament/`) && tabs.join() !== OWNER_TABS[phase].join()) {
-                problems.push(`${where}: tabs [${tabs.join(', ')}] != spec [${OWNER_TABS[phase].join(', ')}]`);
+              else if (route.startsWith(`tournament/`)) {
+                const spec = kind === 'parent' && route.startsWith(`tournament/${seed.tid}/`) ? OVERVIEW_TABS : OWNER_TABS[phase];
+                if (tabs.join() !== spec.join()) problems.push(`${where}: tabs [${tabs.join(', ')}] != spec [${spec.join(', ')}]`);
               }
               const boxes = await page.evaluate(() => {
                 const nav = document.querySelector('nav [data-nav-tab]')?.closest('nav')?.getBoundingClientRect();
@@ -526,6 +533,13 @@ for (const kind of KINDS) {
         };
 
         for (const route of TOURNAMENT_ROUTES) {
+          if (kind === 'parent' && OVERVIEW_LOCKED.has(route.path)) {
+            // The Overview has no groups, matches or courts of its own: these pages redirect to Today.
+            await page.goto(`/#/tournament/${seed.tid}/${route.path}`);
+            await page.waitForURL(new RegExp(`/tournament/${seed.tid}/dashboard$`), { timeout: 4_000 })
+              .catch(() => problems.push(`tournament/${seed.tid}/${route.path}: Overview did not redirect to Today`));
+            continue;
+          }
           await check(`tournament/${seed.tid}/${route.path}`, route.width, true);
         }
         if (kind === 'parent') {

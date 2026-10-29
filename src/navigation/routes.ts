@@ -91,8 +91,10 @@ export interface MobileTabsInput {
   caps: NavCaps;
   /** The tournament's play format (`tournament.format`); only used on game day. */
   format?: TournamentFormat;
-  /** `true` when a page is gated (only `knockout` ever is). A locked page is never a tab. */
+  /** `true` when a page is gated (knockout behind its gate; per-category pages on the Overview). A locked page is never a tab. */
   isLocked: (key: RouteKey) => boolean;
+  /** A category Overview: the same event-level tabs in every phase (its per-category pages are locked). */
+  overview?: boolean;
 }
 
 export interface MobileTabs {
@@ -119,8 +121,10 @@ function missingStage(key: RouteKey, format?: TournamentFormat): boolean {
  * - play, can score (scorekeeper): Today, Live, Groups, Knockout (then Stats, Teams)
  * - play, read-only (viewer): Today, Groups, Knockout, Stats (then Teams)
  * - done: Today, Stats, Teams, History
+ * - category Overview, any phase: Today, Teams, Announce, Settings (canEditSettings)
  */
-function candidatesFor(phase: Phase, caps: NavCaps): RouteKey[] {
+function candidatesFor(phase: Phase, caps: NavCaps, overview = false): RouteKey[] {
+  if (overview) return ['dashboard', 'registration', 'announcements', 'setup'];
   if (phase === 'prep') {
     return caps.canEditSettings
       ? ['dashboard', 'registration', 'groups', 'setup', 'stats']
@@ -137,18 +141,12 @@ function candidatesFor(phase: Phase, caps: NavCaps): RouteKey[] {
 }
 
 /**
- * Backfill when locks empty the candidate list: on a category Overview every per-category page is locked,
- * so the tabs fall back to the pages the Overview does have.
- */
-const FILL_ORDER: RouteKey[] = ['announcements', 'registration', 'setup'];
-
-/**
  * Pure: up to 4 phase-aware tabs plus the More list. Share is never a tab; no tab is ever disabled.
  * Always 4 tabs except on a category Overview for a role without Settings (Today, Teams, Announce).
  */
-export function getMobileTabs({ phase, caps, format, isLocked }: MobileTabsInput): MobileTabs {
+export function getMobileTabs({ phase, caps, format, isLocked, overview }: MobileTabsInput): MobileTabs {
   const tabs: RouteKey[] = [];
-  for (const key of [...candidatesFor(phase, caps), ...FILL_ORDER]) {
+  for (const key of candidatesFor(phase, caps, overview)) {
     if (tabs.length === 4) break;
     if (!NAV[key].visible(caps)) continue;
     if (isLocked(key)) continue;
