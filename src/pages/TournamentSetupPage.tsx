@@ -861,25 +861,25 @@ export function TournamentSetupPage() {
 
               <div className="rounded-lg border border-primary-100 bg-primary-50/55 p-4">
                 <div className="mb-3">
-                  <div className="text-xs font-semibold uppercase tracking-[0.16em] text-primary-600">Finals scoring</div>
+                  <div className="text-xs font-semibold uppercase tracking-[0.16em] text-primary-600">Knockout scoring</div>
                   <p className="mt-1 text-xs text-primary-900/75">
-                    Use this when group play allows draws but semifinals/finals must produce a winner with different rules.
+                    These rules apply to every knockout round: quarter-finals, semi-finals, the final and the lower-tier bracket. Use them when the knockout is scored differently from the group stage.
                   </p>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-3">
-                  <Select label="Finals Points" value={knockoutPts} onChange={(e) => setKnockoutPts(e.target.value)}
+                  <Select label="Knockout Points" value={knockoutPts} onChange={(e) => setKnockoutPts(e.target.value)}
                     options={[{value:'11',label:'11 points'},{value:'15',label:'15 points'},{value:'21',label:'21 points'}]} />
-                  <Select label="Finals Sets" value={knockoutNumSets} onChange={(e) => setKnockoutNumSets(e.target.value)}
+                  <Select label="Knockout Sets" value={knockoutNumSets} onChange={(e) => setKnockoutNumSets(e.target.value)}
                     options={[
                       { value: '1', label: 'Single set' },
                       { value: '2', label: 'Best of 2 + tiebreaker' },
                       { value: '3', label: 'Best of 3' },
                       { value: '5', label: 'Best of 5' },
                     ]} />
-                  <Select label="Finals Deuce" value={knockoutDeuce} onChange={(e) => setKnockoutDeuce(e.target.value as DeuceRule)}
+                  <Select label="Knockout Deuce" value={knockoutDeuce} onChange={(e) => setKnockoutDeuce(e.target.value as DeuceRule)}
                     options={[{value:'standard',label:'Standard (2pt lead, cap 30)'},{value:'no_deuce',label:'No deuce'}]} />
                   {showKnockoutKillGame && (
-                    <Select label="Finals Tiebreaker" value={knockoutKillGamePts} onChange={(e) => setKnockoutKillGamePts(e.target.value)}
+                    <Select label="Knockout Tiebreaker" value={knockoutKillGamePts} onChange={(e) => setKnockoutKillGamePts(e.target.value)}
                       options={[{value:'3',label:'3 points'},{value:'5',label:'5 points'},{value:'7',label:'7 points'},{value:'11',label:'11 points'}]} />
                   )}
                 </div>
@@ -1103,7 +1103,7 @@ export function TournamentSetupPage() {
           <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-500">
             Settings: {pts}pts · {numSets === '1' ? '1 set' : numSets === '2' && allowMatchDraws ? '2 games, draws allowed' : `Best of ${numSets}`} · {deuce === 'standard' ? 'Standard deuce' : 'No deuce'} · {courts} courts · {numGroups === '0' ? 'Auto groups' : `${numGroups} groups`}
             {showKillGame && ` · Tiebreaker ${killGamePts}pts`}
-            {showKnockoutSettings && ` · Finals ${knockoutPts}pts ${knockoutDeuce === 'standard' ? 'with deuce' : 'no deuce'}`}
+            {showKnockoutSettings && ` · Knockout ${knockoutPts}pts ${knockoutDeuce === 'standard' ? 'with deuce' : 'no deuce'}`}
           </div>
           <div className="flex gap-3">
             <Button onClick={handleSaveTemplate} disabled={!templateName.trim()}>Save Template</Button>

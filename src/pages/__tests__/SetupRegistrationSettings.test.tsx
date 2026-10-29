@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useGroupStore } from '../../stores/groupStore';
 import { useToastStore } from '../../stores/toastStore';
 import { useTournamentStore } from '../../stores/tournamentStore';
@@ -37,6 +37,7 @@ function renderSetup(path = '/tournament/t1/setup') {
 
 describe('Advanced Settings: registration', () => {
   afterEach(() => {
+    vi.useRealTimers();
     cleanup();
     useTournamentStore.setState({ tournaments: {}, activeTournamentId: null });
     useGroupStore.setState({ groups: {} });
@@ -76,6 +77,9 @@ describe('Advanced Settings: registration', () => {
   });
 
   it('shows a one-line summary and a saved state on every section header', () => {
+    // Pin the clock before the deadline so the "Open" summary does not depend on today's date.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-20T12:00:00.000Z'));
     seed({ registrationDeadlineAt: '2026-10-28T16:00:00.000Z' });
     renderSetup();
     const event = screen.getByRole('button', { name: /^Event/ });

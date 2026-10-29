@@ -1021,10 +1021,10 @@ export function CategoryEditor({
 
                     {categoryUsesKnockout && (
                       <div className="mt-6 border-t border-slate-200 pt-5 dark:border-slate-700/70">
-                        <h5 className="text-sm font-black text-slate-950 dark:text-slate-100">Finals</h5>
+                        <h5 className="text-sm font-black text-slate-950 dark:text-slate-100">Knockout</h5>
                         <div className="mt-3 grid gap-3 md:grid-cols-3">
                           <label>
-                            <span className={miniLabel}>Finals type</span>
+                            <span className={miniLabel}>Knockout type</span>
                             <select
                               value={categorySettings.knockoutFormat || 'bracket'}
                               onChange={(e) => {
@@ -1056,7 +1056,7 @@ export function CategoryEditor({
                             </label>
                           )}
                           <label>
-                            <span className={miniLabel}>Finals points</span>
+                            <span className={miniLabel}>Knockout points</span>
                             <select
                               value={knockoutSettings.pointsPerSet}
                               onChange={(e) => handleKnockoutSettingsPatch(cat.id, { pointsPerSet: parseInt(e.target.value) || 21 })}
@@ -1066,7 +1066,7 @@ export function CategoryEditor({
                             </select>
                           </label>
                           <label>
-                            <span className={miniLabel}>Finals sets</span>
+                            <span className={miniLabel}>Knockout sets</span>
                             <select
                               value={knockoutSettings.numberOfSets}
                               onChange={(e) => handleKnockoutSettingsPatch(cat.id, { numberOfSets: parseInt(e.target.value) || 1 })}
@@ -1079,7 +1079,7 @@ export function CategoryEditor({
                             </select>
                           </label>
                           <label>
-                            <span className={miniLabel}>Finals deuce</span>
+                            <span className={miniLabel}>Knockout deuce</span>
                             <select
                               value={knockoutSettings.deuceRule}
                               onChange={(e) => handleKnockoutSettingsPatch(cat.id, { deuceRule: e.target.value as DeuceRule })}
@@ -1091,7 +1091,7 @@ export function CategoryEditor({
                           </label>
                           {knockoutSettings.deuceRule === 'standard' && (
                             <label>
-                              <span className={miniLabel}>Finals cap</span>
+                              <span className={miniLabel}>Knockout cap</span>
                               <select
                                 value={knockoutSettings.deuceCap || ''}
                                 onChange={(e) => handleKnockoutSettingsPatch(cat.id, { deuceCap: e.target.value ? parseInt(e.target.value) : undefined })}

@@ -44,12 +44,12 @@ describe('CategoryEditor plate settings', () => {
     expect(ks?.pointsPerSet).toBe(21);
   });
 
-  it('keeps plate fields when other finals settings are edited, and stores scope and third place', () => {
+  it('keeps plate fields when other knockout settings are edited, and stores scope and third place', () => {
     renderEditor([{ id: 'c1', name: 'Open', isActive: true, format: 'pool_to_bracket', settings: { knockoutSettings: { pointsPerSet: 21, numberOfSets: 1, deuceRule: 'standard', plateEnabled: true } } }]);
     fireEvent.click(screen.getByLabelText('Open category lane'));
     fireEvent.click(screen.getByLabelText(/only the next group places/i));
     fireEvent.click(screen.getByRole('switch', { name: /third-place match in the silver/i }));
-    fireEvent.change(screen.getByLabelText(/finals points/i), { target: { value: '15' } });
+    fireEvent.change(screen.getByLabelText(/knockout points/i), { target: { value: '15' } });
     expect(current()[0].settings?.knockoutSettings).toMatchObject({
       pointsPerSet: 15, plateEnabled: true, plateMaxRank: 4, plateThirdPlacePlayoff: false,
     });
