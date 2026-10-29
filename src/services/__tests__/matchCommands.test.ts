@@ -105,6 +105,37 @@ describe('match command builder', () => {
     });
   });
 
+  it('starts a match whose court was removed, dropping the dangling court id', () => {
+    const m1 = match({ courtId: 'gone' });
+    const result = buildMatchCommand(context({ m1 }, {}), { type: 'start', matchId: 'm1' });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.patch.matches.m1.status).toBe('in_progress');
+    expect(result.patch.matches.m1.courtId).toBeUndefined();
+    expect(result.patch.courts).toEqual({});
+  });
+
+  it('starts a match on a court another live match holds, leaving the court to that match', () => {
+    const m1 = match();
+    const m2 = match({ id: 'm2', status: 'in_progress' });
+    const c1 = court({ status: 'in_use', currentMatchId: 'm2' });
+    const result = buildMatchCommand(context({ m1, m2 }, { c1 }), { type: 'start', matchId: 'm1' });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.patch.matches.m1).toMatchObject({ status: 'in_progress', courtId: 'c1' });
+    expect(result.patch.courts).toEqual({});
+  });
+
+  it('takes over a court still held by a match that already finished', () => {
+    const m1 = match();
+    const m2 = match({ id: 'm2', status: 'completed' });
+    const c1 = court({ status: 'in_use', currentMatchId: 'm2' });
+    const result = buildMatchCommand(context({ m1, m2 }, { c1 }), { type: 'start', matchId: 'm1' });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.patch.courts.c1).toMatchObject({ status: 'in_use', currentMatchId: 'm1' });
+  });
+
   it('rejects stale complete commands before producing any patch', () => {
     const m1 = match({ status: 'in_progress', startedAt: now });
     const changed = { ...m1, score: completedScore('p1') };

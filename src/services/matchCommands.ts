@@ -272,35 +272,31 @@ function buildStartCommand(
 
   const patch = emptyPatch();
   let nextCourt: Court | undefined;
+  // A court problem never blocks scoring: the match starts either way, and only the court record is skipped.
+  let courtId = match.courtId;
 
-  if (match.courtId) {
-    const court = context.courts[match.courtId];
+  if (courtId) {
+    const court = context.courts[courtId];
+    const holder = court?.currentMatchId && court.currentMatchId !== match.id ? context.matches[court.currentMatchId] : undefined;
     if (!court) {
-      return {
-        ok: false,
-        command: command.type,
-        code: 'court_not_found',
-        message: `Court ${match.courtId} was not found.`,
-      };
+      // The court was removed in Settings: drop the dangling id so the match can be put on a real court.
+      courtId = undefined;
+    } else if (holder?.status === 'in_progress') {
+      // Another match is still live on this court: start this one too, but leave the court to that match.
+    } else {
+      // Free, or held by a match that already finished (a court that was never released).
+      nextCourt = { ...court, status: 'in_use', currentMatchId: match.id };
+      patch.courts[court.id] = nextCourt;
     }
-    if (court.status === 'in_use' && court.currentMatchId && court.currentMatchId !== match.id) {
-      return {
-        ok: false,
-        command: command.type,
-        code: 'court_occupied',
-        message: `Court ${court.id} is occupied by match ${court.currentMatchId}.`,
-      };
-    }
-
-    nextCourt = { ...court, status: 'in_use', currentMatchId: match.id };
-    patch.courts[court.id] = nextCourt;
   }
 
-  const nextMatch = {
+  const nextMatch: Match = {
     ...match,
     status: 'in_progress' as MatchStatus,
     startedAt: context.now,
   };
+  if (courtId) nextMatch.courtId = courtId;
+  else delete nextMatch.courtId;
   const event = buildScoreEvent(
     context,
     match,

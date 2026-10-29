@@ -343,8 +343,8 @@ export function GroupStagePage() {
 
   const handleGroupCourtChange = (groupId: string, courtId: string) => {
     updateGroupCourt(groupId, courtId);
-    const ms = getMatchesByGroup(groupId);
-    ms.forEach((m) => assignCourt(m.id, courtId));
+    // Move the group's upcoming matches; a match being played stays on the court it is on.
+    getMatchesByGroup(groupId).filter((m) => m.status === 'scheduled').forEach((m) => assignCourt(m.id, courtId));
     addToast({ type: 'info', message: 'Group court updated' });
   };
 
