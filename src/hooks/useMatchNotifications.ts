@@ -31,7 +31,14 @@ function formatStage(stage: MatchStage, groupName?: string): string {
  *  - Match completed (any → completed/forfeit transition)
  * Filters by followed teams for spectator views.
  */
-export function useMatchNotifications(tournamentId: string | string[]) {
+export interface MatchNotificationOptions {
+  /** Spectators: alert only for teams the viewer follows (following nobody means no alerts). */
+  followedOnly?: boolean;
+  /** False before the event starts: test starts and mis-taps never alert anyone. */
+  enabled?: boolean;
+}
+
+export function useMatchNotifications(tournamentId: string | string[], { followedOnly = false, enabled = true }: MatchNotificationOptions = {}) {
   const prevMatches = useRef<Record<string, Match>>({});
   const { matches } = useMatchStore();
   const { addNotification, getFollowedTeams } = useNotificationStore();
@@ -58,10 +65,11 @@ export function useMatchNotifications(tournamentId: string | string[]) {
     Object.values(currentMatches).forEach((m) => {
       const prev = prevMatches.current[m.id];
       if (!prev) return; // New match — skip (initial load)
+      if (!enabled) return;
 
       const p1Name = getPair(m.pair1Id)?.teamName || 'Team';
       const p2Name = getPair(m.pair2Id)?.teamName || 'Team';
-      const involvesFollowed = !hasFollowed ||
+      const involvesFollowed = (!followedOnly && !hasFollowed) ||
         followed.includes(m.pair1Id) || followed.includes(m.pair2Id);
 
       // Resolve stage context (e.g. "Group A", "Semifinal")
@@ -101,5 +109,5 @@ export function useMatchNotifications(tournamentId: string | string[]) {
 
     // Update ref
     prevMatches.current = currentMatches;
-  }, [matches, tournamentId, addNotification, getFollowedTeams, getPair, getGroup]);
+  }, [matches, tournamentId, followedOnly, enabled, addNotification, getFollowedTeams, getPair, getGroup]);
 }

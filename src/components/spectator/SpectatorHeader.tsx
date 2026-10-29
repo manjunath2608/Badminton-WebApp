@@ -24,6 +24,8 @@ interface SpectatorHeaderProps {
   variant?: 'hub' | 'registration';
   /** Stat tiles / progress under the title block. */
   children?: ReactNode;
+  /** False before the event starts: the connection pill then never says "Live". */
+  eventLive?: boolean;
 }
 
 const iconButton = 'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800';
@@ -32,9 +34,9 @@ const metaChip = 'inline-flex max-w-full items-center gap-1.5 rounded-lg border 
 /** Teal-tinted hero band: utility bar (club, live pill, actions), a modest title and meta chips. */
 export function SpectatorHeader({
   title, venue, dateLabel, statusLabel, logoSrc, clubName, syncStatus, updatedAt,
-  onShare, organizerHref, alertsOpen, onToggleAlerts, onRefresh, refreshing, variant = 'hub', children,
+  onShare, organizerHref, alertsOpen, onToggleAlerts, onRefresh, refreshing, variant = 'hub', children, eventLive = true,
 }: SpectatorHeaderProps) {
-  const sync = syncPresentation(syncStatus);
+  const sync = syncPresentation(syncStatus, eventLive && variant !== 'registration');
   const SyncIcon = sync.Icon;
   const isHub = variant === 'hub';
   return (

@@ -52,7 +52,47 @@ function buildPrintWaveColumns(matches: Match[]): Match[][] {
 }
 
 export function PrintBracketPage() {
-  const { id: tid } = useParams<{ id: string }>();
+  const { id } = useParams<{ id: string }>();
+  const tournaments = useTournamentStore((s) => s.tournaments);
+  // An event with categories has no draw of its own: print one sheet per category.
+  const categories = id
+    ? Object.values(tournaments)
+      .filter((candidate) => candidate.parentTournamentId === id)
+      .sort((a, b) => (a.categoryLabel || '').localeCompare(b.categoryLabel || ''))
+    : [];
+  if (categories.length === 0) return <PrintBracketSheet tid={id} />;
+  return (
+    <div className="bg-white text-slate-900 min-h-screen">
+      <PrintToolbar />
+      {categories.map((category, index) => (
+        <div key={category.id} className={index > 0 ? 'page-break-before' : ''}>
+          <PrintBracketSheet tid={category.id} embedded />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function PrintToolbar() {
+  return (
+    <div className="p-4 flex justify-between items-center border-b" data-print-hide>
+      <button
+        onClick={() => window.history.back()}
+        className="text-sm text-primary-600 hover:text-primary-700 font-medium"
+      >
+        &larr; Back
+      </button>
+      <button
+        onClick={() => window.print()}
+        className="px-4 py-2 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700"
+      >
+        Print / Save PDF
+      </button>
+    </div>
+  );
+}
+
+function PrintBracketSheet({ tid, embedded = false }: { tid?: string; embedded?: boolean }) {
   const tournament = useTournamentStore((s) => (tid ? s.tournaments[tid] : undefined));
   const { getMatchesByTournament, getMatchesByGroup, getMatchesByStage } = useMatchStore();
   const { getPair } = usePairStore();
@@ -100,7 +140,6 @@ export function PrintBracketPage() {
     return <div className="p-10 text-center text-slate-500">Tournament not found</div>;
   }
 
-  const handlePrint = () => window.print();
   const getTeamName = (pairId?: string) => pairId ? getPair(pairId)?.teamName || pairNames.get(pairId) || 'TBD' : 'TBD';
   const getSlotPairIds = (slot: BracketSlot, match?: Match) => ({
     pair1Id: slot.pair1Id || match?.pair1Id,
@@ -178,20 +217,7 @@ export function PrintBracketPage() {
   return (
     <div className="bg-white text-slate-900 min-h-screen">
       {/* Print button - hidden in print */}
-      <div className="p-4 flex justify-between items-center border-b" data-print-hide>
-        <button
-          onClick={() => window.history.back()}
-          className="text-sm text-primary-600 hover:text-primary-700 font-medium"
-        >
-          &larr; Back
-        </button>
-        <button
-          onClick={handlePrint}
-          className="px-4 py-2 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700"
-        >
-          Print / Save PDF
-        </button>
-      </div>
+      {!embedded && <PrintToolbar />}
 
       <div className="max-w-4xl mx-auto p-8">
         {/* Tournament Header */}

@@ -1,10 +1,11 @@
 import { RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import type { SyncStatus } from '../../hooks/useFirebaseSync';
 
-export function syncPresentation(syncStatus: SyncStatus) {
+/** `eventLive` false (before the event starts): a working connection reads "Up to date", never "Live". */
+export function syncPresentation(syncStatus: SyncStatus, eventLive = true) {
   if (syncStatus === 'synced') {
     return {
-      label: 'Live',
+      label: eventLive ? 'Live' : 'Up to date',
       Icon: Wifi,
       className: 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-900/25 dark:text-emerald-300',
     };

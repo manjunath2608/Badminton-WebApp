@@ -1,3 +1,4 @@
+import { startInstantMs } from '../utils/eventStart';
 import { useNavigate } from 'react-router-dom';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { useCourtStore } from '../stores/courtStore';
@@ -119,6 +120,7 @@ export function HomePage() {
       return t.name.toLowerCase().includes(q) || t.venue.toLowerCase().includes(q);
     }), [list, search, statusFilter]);
 
+  const [openedAt] = useState(() => Date.now());
   // Featured "happening now": prefer a live tournament; fallback to nearest upcoming
   const featured = useMemo(() => {
     const liveTournament = list.find(t => t.status === 'group_stage' || t.status === 'knockout');
@@ -127,7 +129,9 @@ export function HomePage() {
       .sort((a, b) => (a.startsAt || a.date).localeCompare(b.startsAt || b.date))[0];
     return liveTournament || nextUpcoming;
   }, [list]);
-  const featuredIsLive = featured?.status === 'group_stage' || featured?.status === 'knockout';
+  // "Happening now" only from the start time: a drawn event (group stage) before its day is still "Up next".
+  const featuredIsLive = (featured?.status === 'group_stage' || featured?.status === 'knockout')
+    && (startInstantMs(featured) ?? 0) <= openedAt;
 
   const resetCreateFlow = () => {
     setShowCreate(false);

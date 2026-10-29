@@ -3,6 +3,11 @@ import { getPlateGenerationSettings, getPlateLabel, isPlateViable, splitKnockout
 
 export type QualificationStatus = 'main' | 'plate' | 'eliminated';
 
+/** "Silver" → "Silver bracket"; a name that already says bracket ("3rdPlace-Bracket") is left as is. */
+export function plateBracketName(label: string): string {
+  return /bracket$/i.test(label.trim()) ? label.trim() : `${label.trim()} bracket`;
+}
+
 export interface QualificationBadge {
   status: QualificationStatus;
   /** 'Qualified (main)', '{plateLabel} bracket' or 'Eliminated'. */
@@ -40,7 +45,7 @@ export function getQualificationBadges(
   const plateViable = plate.enabled && isPlateViable(split, groupNames, options.placementPlayoffType);
   const plateLabel = getPlateLabel(tournament);
   if (plateViable) {
-    split.plateQualifiers.forEach((q) => badges.set(q.pairId, { status: 'plate', label: `${plateLabel} bracket` }));
+    split.plateQualifiers.forEach((q) => badges.set(q.pairId, { status: 'plate', label: plateBracketName(plateLabel) }));
   }
   split.mainQualifiers.forEach((q) => badges.set(q.pairId, { status: 'main', label: 'Qualified (main)' }));
   return badges;

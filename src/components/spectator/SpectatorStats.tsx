@@ -37,15 +37,19 @@ export interface SpectatorStatsProps {
   courtsInUse: number;
   played: number;
   total: number;
+  /** Before the event starts: a "Starts" tile (time, with the day as hint) in place of "Live now". */
+  starts?: { time: string; day: string };
 }
 
-/** Four icon tiles: teams, groups, live now (courts in use) and matches played. */
-export function SpectatorStatTiles({ teams, groups, live, courtsInUse, played, total }: SpectatorStatsProps) {
+/** Four icon tiles: teams, groups, live now (courts in use) — or the start time before the event — and matches played. */
+export function SpectatorStatTiles({ teams, groups, live, courtsInUse, played, total, starts }: SpectatorStatsProps) {
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3" data-testid="spectator-stats">
       <StatTile icon={UsersRound} label={teams === 1 ? 'Team' : 'Teams'} value={teams} tone="primary" />
       <StatTile icon={Layers} label={groups === 1 ? 'Group' : 'Groups'} value={groups} tone="primary" />
-      <StatTile icon={Radio} label="Live now" value={live} hint={live > 0 ? `${courtsInUse} ${courtsInUse === 1 ? 'court' : 'courts'} in use` : undefined} tone="live" />
+      {starts
+        ? <StatTile icon={CalendarClock} label="Starts" value={starts.time} hint={starts.day} tone="primary" />
+        : <StatTile icon={Radio} label="Live now" value={live} hint={live > 0 ? `${courtsInUse} ${courtsInUse === 1 ? 'court' : 'courts'} in use` : undefined} tone="live" />}
       <StatTile icon={Trophy} label="Matches played" value={`${played}/${total}`} tone="done" />
     </div>
   );
@@ -55,12 +59,14 @@ export interface ProgressCardProps {
   played: number;
   total: number;
   live: number;
+  /** Before the event starts: no "live" count. */
+  preEvent?: boolean;
   /** Next scheduled match, preformatted. */
   next?: { when: string; label: string };
 }
 
 /** Progress ring with "X of Y matches" and the next-up strip. */
-export function SpectatorProgressCard({ played, total, live, next }: ProgressCardProps) {
+export function SpectatorProgressCard({ played, total, live, next, preEvent = false }: ProgressCardProps) {
   const pct = total > 0 ? Math.round((played / total) * 100) : 0;
   const r = 26;
   const circ = 2 * Math.PI * r;
@@ -91,7 +97,7 @@ export function SpectatorProgressCard({ played, total, live, next }: ProgressCar
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">Tournament progress</p>
           <p className="mt-0.5 text-base font-semibold tabular-nums text-slate-950 dark:text-white">{played} of {total} matches</p>
           <p className="mt-0.5 text-xs tabular-nums text-slate-600 dark:text-slate-400">
-            {live} live · {remaining} to play
+            {preEvent ? `${remaining} to play` : `${live} live · ${remaining} to play`}
           </p>
         </div>
       </div>

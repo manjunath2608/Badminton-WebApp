@@ -51,13 +51,40 @@ import { SpectatorBracket } from '../components/spectator/SpectatorBracket';
 import { SpectatorPodium } from '../components/spectator/SpectatorPodium';
 import { EmptyNote, ExpandableList, SectionHeading } from '../components/spectator/SpectatorUi';
 import { getTournamentPlacementSummary } from '../utils/tournamentPlacements';
-import { getQualificationBadges, type QualificationBadge } from '../utils/groupQualification';
+import { getQualificationBadges, plateBracketName, type QualificationBadge } from '../utils/groupQualification';
+import { eventStartMs, isEventUnderway } from '../utils/eventStart';
+import { deriveNavContext } from '../navigation/phase';
 import { getBracketMatches, getPlateLabel, getTournamentBrackets } from '../utils/plateBracket';
 import { getBracketPlacementStatus } from '../utils/algorithms/bracketGenerator';
 import { RegistrationLanding } from '../components/spectator/RegistrationLanding';
 import { getSpectatorPhase } from '../utils/spectatorPhase';
 import { APP_VERSION } from '../version';
 import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
+
+const STARTS_TIME = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit' });
+const STARTS_DAY = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Stockholm', weekday: 'short', day: 'numeric', month: 'short' });
+
+const isRealMatch = (match: Match) => !match.isBye && !!match.pair1Id && !!match.pair2Id;
+const isFinished = (match: Match) => match.status === 'completed' || match.status === 'forfeit';
+
+/** Before the event starts every match reads as upcoming, whatever a test start or a mis-tap left behind. */
+function asUpcoming(match: Match): Match {
+  if (match.status === 'scheduled' || match.status === 'cancelled') return match;
+  const upcoming: Match = {
+    ...match,
+    status: 'scheduled',
+    score: { sets: [], setsWonByPair1: 0, setsWonByPair2: 0, totalPointsPair1: 0, totalPointsPair2: 0, isComplete: false },
+  };
+  delete upcoming.startedAt;
+  delete upcoming.completedAt;
+  return upcoming;
+}
+
+/** Timed matches first in time order; matches without a time after them. */
+function byScheduledTime(a: Match, b: Match) {
+  if (!!a.scheduledTime !== !!b.scheduledTime) return a.scheduledTime ? -1 : 1;
+  return (a.scheduledTime || '').localeCompare(b.scheduledTime || '');
+}
 
 function tournamentDisplayLabel(tournament?: Tournament) {
   return tournament?.categoryLabel || tournament?.name || 'Tournament';
@@ -144,7 +171,7 @@ export function ScoreboardPage() {
     () => scopedTournaments.length > 0 ? scopedTournaments.map((scopedTournament) => scopedTournament.id) : [tid || ''],
     [scopedTournaments, tid]
   );
-  useMatchNotifications(notificationTournamentIds);
+  const startMs = useMemo(() => eventStartMs(scopedTournaments), [scopedTournaments]);
 
   const scopedTournamentIds = useMemo(
     () => new Set(scopedTournaments.map((scopedTournament) => scopedTournament.id)),
@@ -183,6 +210,9 @@ export function ScoreboardPage() {
   const allMatches = useMemo(() => (
     Object.values(matchesById).filter((match) => scopedTournamentIds.has(match.tournamentId))
   ), [matchesById, scopedTournamentIds]);
+  // Nothing is "live" before the event starts (see isEventUnderway).
+  const underway = isEventUnderway(startMs, clock.getTime(), allMatches);
+  useMatchNotifications(notificationTournamentIds, { followedOnly: true, enabled: underway });
 
   const teamsByTournament = useMemo(() => (
     scopedTournaments
@@ -259,17 +289,21 @@ export function ScoreboardPage() {
     );
   }
 
-  const liveMatches = allMatches
+  // Byes and knockout slots still waiting for their teams are not matches anyone can watch or count.
+  const shownMatches = allMatches.filter(isRealMatch).map((match) => (underway ? match : asUpcoming(match)));
+  const liveMatches = shownMatches
     .filter((m) => m.status === 'in_progress')
-    .sort((a, b) => (a.scheduledTime || '').localeCompare(b.scheduledTime || ''));
-  const completedMatches = allMatches
-    .filter((m) => m.status === 'completed' || m.status === 'forfeit')
+    .sort(byScheduledTime);
+  const completedMatches = shownMatches
+    .filter(isFinished)
     .sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''));
-  const scheduledMatches = allMatches
+  const scheduledMatches = shownMatches
     .filter((m) => m.status === 'scheduled')
-    .sort((a, b) => (a.scheduledTime || '').localeCompare(b.scheduledTime || '') || (a.round || 0) - (b.round || 0));
+    .sort((a, b) => byScheduledTime(a, b) || (a.round || 0) - (b.round || 0));
   const completedMatchCount = completedMatches.length;
-  const totalMatches = allMatches.length;
+  const totalMatches = shownMatches.filter((m) => m.status !== 'cancelled').length;
+  const eventStatus = deriveNavContext(tournamentsById, Object.values(groupsById), Object.values(matchesById), Object.values(pairsById), tid).displayStatus ?? tournament.status;
+  const starts = !underway && startMs !== null ? { time: STARTS_TIME.format(startMs), day: STARTS_DAY.format(startMs) } : undefined;
   const followedTeams = getFollowedTeams(tid);
   const showDrawColumn = scopedTournaments.some((scopedTournament) => scopedTournament.settings.allowMatchDraws);
   const eventDateLabel = formatDateRange(tournament.startsAt, tournament.endsAt, tournament.date);
@@ -279,8 +313,8 @@ export function ScoreboardPage() {
     .map((scopedTournament) => {
       const categoryPairs = allPairs.filter((pair) => pair.tournamentId === scopedTournament.id);
       const categoryGroups = groups.filter((group) => group.tournamentId === scopedTournament.id);
-      const categoryMatches = allMatches.filter((match) => match.tournamentId === scopedTournament.id);
-      const categoryCompleted = categoryMatches.filter((match) => match.status === 'completed' || match.status === 'forfeit').length;
+      const categoryMatches = shownMatches.filter((match) => match.tournamentId === scopedTournament.id && match.status !== 'cancelled');
+      const categoryCompleted = categoryMatches.filter(isFinished).length;
       const placementSummary = getTournamentPlacementSummary(scopedTournament, categoryMatches, pairNames);
       return {
         tournament: scopedTournament,
@@ -310,8 +344,11 @@ export function ScoreboardPage() {
     const groupTournament = tournamentsById[tournamentId] || tournament;
     const advancersPerGroup = groupTournament.settings.pairsAdvancingPerGroup || 1;
     const rawByName = new Map<string, ReturnType<typeof calculateGroupStandings>>();
+    // Qualified / lower-tier marks only once a group has played all its matches: at 0-0 they would be guesses.
+    const finishedGroupNames = new Set<string>();
     tournamentGroups.forEach((group) => {
-      const ms = allMatches.filter((match) => match.groupId === group.id);
+      const ms = shownMatches.filter((match) => match.groupId === group.id);
+      if (ms.length > 0 && ms.every((match) => isFinished(match) || match.status === 'cancelled')) finishedGroupNames.add(group.name);
       rawByName.set(group.name, calculateGroupStandings(group.pairIds, ms, pairNames, advancersPerGroup));
     });
     const groupNames = tournamentGroups.map((group) => group.name).sort();
@@ -320,14 +357,17 @@ export function ScoreboardPage() {
       qualifiedTeamsCount: groupTournament.settings.qualifiedTeamsCount,
     });
     tournamentGroups.forEach((group) => {
-      standingsByGroupId.set(group.id, markedByName.get(group.name) || rawByName.get(group.name) || []);
+      const rows = markedByName.get(group.name) || rawByName.get(group.name) || [];
+      standingsByGroupId.set(group.id, finishedGroupNames.has(group.name) ? rows : rows.map((row) => ({ ...row, qualified: false })));
     });
     if (groupTournament.settings.knockoutSettings?.plateEnabled) {
       getQualificationBadges(groupTournament, rawByName, groupNames, advancersPerGroup, {
         wildcardAdvancers: groupTournament.settings.wildcardAdvancers,
         qualifiedTeamsCount: groupTournament.settings.qualifiedTeamsCount,
       }).forEach((badge, pairId) => {
-        if (badge.status === 'plate') plateBadgeByPairId.set(pairId, badge);
+        if (badge.status === 'plate' && finishedGroupNames.has(tournamentGroups.find((group) => group.pairIds.includes(pairId))?.name ?? '')) {
+          plateBadgeByPairId.set(pairId, badge);
+        }
       });
     }
   });
@@ -367,13 +407,14 @@ export function ScoreboardPage() {
     getTournamentBrackets(scopedTournament).map(({ kind, bracket }) => {
       const matches = getBracketMatches(bracket, allMatches);
       const status = getBracketPlacementStatus(bracket, matches);
+      const played = matches.filter((m) => !m.isBye);
       return {
         key: `${scopedTournament.id}-${kind}`,
         kind,
         tournament: scopedTournament,
         bracket,
-        done: matches.filter((m) => m.status === 'completed' || m.status === 'forfeit').length,
-        total: matches.length,
+        done: played.filter(isFinished).length,
+        total: played.length,
         showThirdPlace: status.thirdPlaceMatchRequired,
       };
     })
@@ -395,7 +436,7 @@ export function ScoreboardPage() {
   const nextUp = nextMatch
     ? {
         when: formatMatchSchedule(nextMatch.scheduledTime, nextMatch.courtId ? getCourt(nextMatch.courtId)?.name : undefined),
-        label: `${pairNames.get(nextMatch.pair1Id) || 'TBD'} vs ${pairNames.get(nextMatch.pair2Id) || 'TBD'}`,
+        label: `${isMultiCategoryView ? `${getTournamentLabel(nextMatch.tournamentId)}: ` : ''}${pairNames.get(nextMatch.pair1Id) || 'TBD'} vs ${pairNames.get(nextMatch.pair2Id) || 'TBD'}`,
       }
     : undefined;
   const categorySummaryItems = isMultiCategoryView
@@ -414,7 +455,7 @@ export function ScoreboardPage() {
   const navItems: SpectatorNavItem[] = [
     ...(hasPodium ? [{ key: 'winners', label: 'Winners', icon: Trophy }] : []),
     ...(announcements.length > 0 ? [{ key: 'announcements', label: 'News', count: announcements.length, icon: Megaphone }] : []),
-    { key: 'live', label: 'Live', count: liveMatches.length, live: liveMatches.length > 0, icon: Radio },
+    ...(underway ? [{ key: 'live', label: 'Live', count: liveMatches.length, live: liveMatches.length > 0, icon: Radio }] : []),
     ...(scheduledMatches.length > 0 ? [{ key: 'schedule', label: 'Schedule', count: scheduledMatches.length, icon: CalendarDays }] : []),
     ...(groups.length > 0 ? [{ key: 'groups', label: 'Groups', count: groups.length, icon: Table2 }] : []),
     ...(mainBoards.length > 0 ? [{ key: 'bracket', label: 'Bracket', icon: GitBranch }] : []),
@@ -494,16 +535,18 @@ export function ScoreboardPage() {
   };
 
   const renderStandingsCard = (group: Group) => {
-    const ms = allMatches.filter((match) => match.groupId === group.id);
+    const ms = shownMatches.filter((match) => match.groupId === group.id && match.status !== 'cancelled');
+    const groupTournament = tournamentsById[group.tournamentId] ?? tournament;
     return (
       <SpectatorStandings
         key={group.id}
         groupName={group.name}
         categoryLabel={isMultiCategoryView ? getTournamentLabel(group.tournamentId) : undefined}
-        progress={`${ms.filter((m) => m.status === 'completed' || m.status === 'forfeit').length}/${ms.length}`}
+        progress={`${ms.filter(isFinished).length}/${ms.length}`}
         rows={standingsByGroupId.get(group.id) || []}
         showDraws={showDrawColumn}
         plateLabelByPairId={plateLabelByPairId}
+        plateLegend={plateBracketName(getPlateLabel(groupTournament))}
       />
     );
   };
@@ -515,7 +558,7 @@ export function ScoreboardPage() {
           <div key={board.key}>
             <SectionHeading
               icon={GitBranch}
-              title={isMultiCategoryView ? `${tournamentDisplayLabel(board.tournament)} · ${board.kind === 'plate' ? getPlateLabel(board.tournament) : 'Main'}` : board.kind === 'plate' ? `${getPlateLabel(board.tournament)} bracket` : 'Main bracket'}
+              title={isMultiCategoryView ? `${tournamentDisplayLabel(board.tournament)} · ${board.kind === 'plate' ? getPlateLabel(board.tournament) : 'Main'}` : board.kind === 'plate' ? plateBracketName(getPlateLabel(board.tournament)) : 'Main bracket'}
               count={`${board.done}/${board.total}`}
             />
             <SpectatorBracket
@@ -541,7 +584,8 @@ export function ScoreboardPage() {
         title={tournament.name}
         venue={tournament.venue}
         dateLabel={eventDateLabel}
-        statusLabel={formatTournamentStatus(tournament.status)}
+        statusLabel={underway ? formatTournamentStatus(eventStatus) : 'Upcoming'}
+        eventLive={underway}
         logoSrc={shuttleSmashersLogo}
         clubName="Shuttle Smashers Club"
         syncStatus={syncStatus}
@@ -561,9 +605,10 @@ export function ScoreboardPage() {
             courtsInUse={courtsInUse}
             played={completedMatchCount}
             total={totalMatches}
+            starts={starts}
           />
           <div className="space-y-3">
-            <SpectatorProgressCard played={completedMatchCount} total={totalMatches} live={liveMatches.length} next={nextUp} />
+            <SpectatorProgressCard played={completedMatchCount} total={totalMatches} live={liveMatches.length} next={nextUp} preEvent={!underway} />
             <SpectatorCategorySummary title="Categories" items={categorySummaryItems} />
           </div>
         </div>
@@ -639,16 +684,18 @@ export function ScoreboardPage() {
         )}
 
         <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_24rem] lg:grid-rows-[auto_1fr] 2xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
-          <section id={sectionId('live')} className={`${section} lg:col-start-1 lg:row-start-1`}>
-            <SectionHeading title="Live now" icon={Radio} count={liveMatches.length} />
-            {liveMatches.length === 0 ? (
-              <EmptyNote icon={Radio} title="No matches in progress" detail={showSchedule ? 'The schedule below shows what is coming up.' : 'Live courts appear here as soon as a match starts.'} />
-            ) : (
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-                {liveMatches.map((match) => renderMatch(match, 'live'))}
-              </div>
-            )}
-          </section>
+          {underway && (
+            <section id={sectionId('live')} className={`${section} lg:col-start-1 lg:row-start-1`}>
+              <SectionHeading title="Live now" icon={Radio} count={liveMatches.length} />
+              {liveMatches.length === 0 ? (
+                <EmptyNote icon={Radio} title="No matches in progress" detail={showSchedule ? 'The schedule below shows what is coming up.' : 'Live courts appear here as soon as a match starts.'} />
+              ) : (
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                  {liveMatches.map((match) => renderMatch(match, 'live'))}
+                </div>
+              )}
+            </section>
+          )}
 
           <div className="contents lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:block lg:space-y-6 2xl:contents 2xl:space-y-0">
             {showSchedule && (

@@ -62,6 +62,19 @@ describe('ScoreboardPage spectator hub', () => {
     expect(screen.getByRole('heading', { name: 'Teams' })).toBeTruthy();
   });
 
+  it('before the event starts nothing reads as live, even a match started by mistake', () => {
+    const tournament = useTournamentStore.getState().tournaments[TID];
+    useTournamentStore.setState({ tournaments: { [TID]: { ...tournament, date: '2099-10-31', startsAt: '2099-10-31T10:00:00' } } });
+    renderPage();
+    expect(navNames()).not.toContain('Live');
+    expect(screen.queryByRole('heading', { name: 'Live now' })).toBeNull();
+    expect(screen.getByTestId('spectator-stats').textContent).toContain('10:00StartsSat 31 Oct');
+    expect(screen.queryByText('Live')).toBeNull();
+    // results played before the day do not count: every group shows 0 played and no qualification marks
+    expect(screen.queryByRole('heading', { name: 'Results' })).toBeNull();
+    expect(screen.queryByText('Qualified')).toBeNull();
+  });
+
   it('scrolls to the section when a pill is pressed and marks it current', () => {
     renderPage();
     const pill = within(screen.getByRole('navigation', { name: 'Sections' })).getByRole('button', { name: /^Groups/ });

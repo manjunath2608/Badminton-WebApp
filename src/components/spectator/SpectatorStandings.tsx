@@ -11,6 +11,8 @@ export interface SpectatorStandingsProps {
   showDraws: boolean;
   /** Label of the lower-tier (Plate) bracket a team is headed to, keyed by pair id. */
   plateLabelByPairId: Map<string, string>;
+  /** Legend text for the lower-tier rail, e.g. "3rdPlace-Bracket". */
+  plateLegend?: string;
 }
 
 const th = 'px-1.5 py-1.5 text-center text-xs font-semibold text-slate-600 dark:text-slate-400';
@@ -18,7 +20,7 @@ const signed = (n: number | undefined) => `${(n ?? 0) > 0 ? '+' : ''}${n ?? 0}`;
 const td = 'px-1.5 py-2 text-center text-sm tabular-nums';
 
 /** Compact group table: rank + team (sticky on narrow screens), P W L +/- Pts, qualified-zone rail. */
-export function SpectatorStandings({ groupName, categoryLabel, progress, rows, showDraws, plateLabelByPairId }: SpectatorStandingsProps) {
+export function SpectatorStandings({ groupName, categoryLabel, progress, rows, showDraws, plateLabelByPairId, plateLegend = 'Plate bracket' }: SpectatorStandingsProps) {
   const hasZones = rows.some((r) => r.qualified || plateLabelByPairId.has(r.pairId));
   return (
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" aria-label={`Group ${groupName} standings`}>
@@ -89,7 +91,7 @@ export function SpectatorStandings({ groupName, categoryLabel, progress, rows, s
         {hasZones && (
           <>
             <span className="inline-flex items-center gap-1"><span className="h-3 w-1 rounded-sm bg-emerald-600" aria-hidden="true" />Main bracket</span>
-            {plateLabelByPairId.size > 0 && <span className="inline-flex items-center gap-1"><span className="h-3 w-1 rounded-sm bg-primary-500" aria-hidden="true" />Plate bracket</span>}
+            {plateLabelByPairId.size > 0 && <span className="inline-flex items-center gap-1"><span className="h-3 w-1 rounded-sm bg-primary-500" aria-hidden="true" />{plateLegend}</span>}
           </>
         )}
         <span className="tabular-nums">Sets = set diff. · PD = point diff. · PF = points scored</span>
