@@ -4,6 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ScoreboardPage } from '../ScoreboardPage';
 import { TID, resetPlateWorld, seedPlateWorld } from './plateTestWorld';
 import { useTournamentStore } from '../../stores/tournamentStore';
+import { useCourtStore } from '../../stores/courtStore';
+import { useGroupStore } from '../../stores/groupStore';
+import { useMatchStore } from '../../stores/matchStore';
+import type { Match } from '../../types';
 
 function renderPage() {
   return render(
@@ -73,6 +77,39 @@ describe('ScoreboardPage spectator hub', () => {
     // results played before the day do not count: every group shows 0 played and no qualification marks
     expect(screen.queryByRole('heading', { name: 'Results' })).toBeNull();
     expect(screen.queryByText('Qualified')).toBeNull();
+  });
+
+  it('Courts board: each group plays on its own court in round order, no times', () => {
+    const scheduled = (m: Match, round: number, courtId?: string): Match => ({
+      ...m, round, status: 'scheduled', courtId,
+      score: { sets: [], setsWonByPair1: 0, setsWonByPair2: 0, totalPointsPair1: 0, totalPointsPair2: 0, isComplete: false },
+    });
+    const { matches } = useMatchStore.getState();
+    const a = Object.values(matches).filter((m) => m.groupId === 'g-A');
+    useCourtStore.setState({ courts: {
+      c6: { id: 'c6', tournamentId: TID, name: 'Court 6', status: 'available', matchesPlayed: 0 },
+      c10: { id: 'c10', tournamentId: TID, name: 'Court 10', status: 'available', matchesPlayed: 0 },
+    } });
+    const group = useGroupStore.getState().groups['g-A'];
+    useGroupStore.setState({ groups: { ...useGroupStore.getState().groups, 'g-A': { ...group, courtId: 'c6' } } });
+    // Rounds given out of order on purpose; the third match has no court of its own (uses the group court).
+    useMatchStore.setState({ matches: {
+      ...matches,
+      [a[0].id]: scheduled(a[0], 3, 'c6'),
+      [a[1].id]: scheduled(a[1], 1, 'c6'),
+      [a[2].id]: scheduled(a[2], 2),
+    } });
+    renderPage();
+    expect(navNames()).toContain('Courts');
+    const card = screen.getAllByTestId('court-card')[0];
+    expect(within(card).getByRole('heading', { name: 'Court 6' })).toBeTruthy();
+    const rows = within(card).getAllByRole('listitem').map((li) => li.textContent || '');
+    const name = (m: Match) => `Team ${m.pair1Id}vsTeam ${m.pair2Id}`;
+    expect(rows[0]).toContain(name(a[1]));
+    expect(rows[0].startsWith('Next')).toBe(true);
+    expect(rows[1]).toContain(name(a[2]));
+    expect(rows[2]).toContain(name(a[0]));
+    expect(screen.queryByText(/Time to be announced/)).toBeNull();
   });
 
   it('scrolls to the section when a pill is pressed and marks it current', () => {

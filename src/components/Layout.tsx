@@ -18,6 +18,7 @@ import { APP_VERSION } from '../version';
 import { ROLE_PERMISSIONS } from '../types/auth';
 import { useMatchNotifications } from '../hooks/useMatchNotifications';
 import { useAutoAcceptRegistrations } from '../hooks/useAutoAcceptRegistrations';
+import { useKnockoutCourtDispatch } from '../hooks/useKnockoutCourtDispatch';
 import { CategorySwitcher } from './CategorySwitcher';
 import { useShareLinks } from '../hooks/useShareLinks';
 import { AppBackground } from './AppBackground';
@@ -57,6 +58,7 @@ export function Layout() {
   // Auto-trigger match notifications for admin/editor users
   useMatchNotifications(id || '');
   useAutoAcceptRegistrations(id);
+  useKnockoutCourtDispatch(id);
 
   useEffect(() => {
     if (!tournament || !displayStatus) return;

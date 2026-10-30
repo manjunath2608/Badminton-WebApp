@@ -2,9 +2,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
   Bell,
-  CalendarDays,
   CheckCircle2,
   GitBranch,
+  MapPin,
   Megaphone,
   Radio,
   Star,
@@ -22,7 +22,6 @@ import { useGroupStore } from '../stores/groupStore';
 import { useCourtStore } from '../stores/courtStore';
 import {
   formatDateRange,
-  formatMatchSchedule,
   formatTournamentStatus,
 } from '../utils/formatters';
 import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
@@ -40,7 +39,8 @@ import { SpectatorHeader } from '../components/spectator/SpectatorHeader';
 import { SpectatorSectionNav, type SpectatorNavItem } from '../components/spectator/SpectatorSectionNav';
 import { sectionId } from '../components/spectator/sectionId';
 import { SpectatorStatTiles, SpectatorProgressCard, SpectatorCategorySummary } from '../components/spectator/SpectatorStats';
-import { SpectatorSchedule } from '../components/spectator/SpectatorSchedule';
+import { SpectatorCourtBoard, SpectatorYourTeams } from '../components/spectator/SpectatorCourtBoard';
+import { bracketPositions, buildCourtBoard, findTeamOnBoard } from '../utils/courtQueue';
 import { SpectatorAnnouncements } from '../components/spectator/SpectatorAnnouncements';
 import { SpectatorTeams } from '../components/spectator/SpectatorTeams';
 import { SpectatorSkeleton } from '../components/spectator/SpectatorSkeleton';
@@ -132,6 +132,7 @@ export function ScoreboardPage() {
   const pairsById = usePairStore((s) => s.pairs);
   const groupsById = useGroupStore((s) => s.groups);
   const getCourt = useCourtStore((s) => s.getCourt);
+  const courtsById = useCourtStore((s) => s.courts);
   const [clock, setClock] = useState(new Date());
   const [refreshing, setRefreshing] = useState(false);
   const [showNotifSettings, setShowNotifSettings] = useState(false);
@@ -371,15 +372,9 @@ export function ScoreboardPage() {
       });
     }
   });
-  const activeScheduleSummary = activeScheduleCategoryId
-    ? categorySummaries.find((summary) => summary.tournament.id === activeScheduleCategoryId) || null
-    : null;
   const activeStandingsSummary = activeStandingsCategoryId
     ? categorySummaries.find((summary) => summary.tournament.id === activeStandingsCategoryId) || null
     : null;
-  const visibleScheduledMatches = isMultiCategoryView && activeScheduleSummary
-    ? scheduledMatchesByTournament.get(activeScheduleSummary.tournament.id) || []
-    : scheduledMatches;
   const visibleStandingGroups = isMultiCategoryView && activeStandingsSummary
     ? groupsByTournament.get(activeStandingsSummary.tournament.id) || []
     : groups;
@@ -434,13 +429,40 @@ export function ScoreboardPage() {
 
   const announcements = Object.values(announcementsById).filter((a) => scopedTournamentIds.has(a.tournamentId));
   const courtsInUse = new Set(liveMatches.map((m) => m.courtId).filter(Boolean)).size;
-  const nextMatch = scheduledMatches[0];
-  const nextUp = nextMatch
-    ? {
-        when: formatMatchSchedule(nextMatch.scheduledTime, nextMatch.courtId ? getCourt(nextMatch.courtId)?.name : undefined),
-        label: `${isMultiCategoryView ? `${getTournamentLabel(nextMatch.tournamentId)}: ` : ''}${pairNames.get(nextMatch.pair1Id) || 'TBD'} vs ${pairNames.get(nextMatch.pair2Id) || 'TBD'}`,
-      }
-    : undefined;
+  // Courts play back to back with no fixed times: one queue per court (see utils/courtQueue).
+  const groupNameById = new Map(groups.map((group) => [group.id, group.name]));
+  const allCourts = Object.values(courtsById);
+  const courtSections = scopedTournaments
+    .filter((scopedTournament) => !isMultiCategoryView || scopedTournament.id !== tid)
+    .map((scopedTournament) => ({
+      tournament: scopedTournament,
+      label: isMultiCategoryView ? tournamentDisplayLabel(scopedTournament) : undefined,
+      groupNameById,
+      board: buildCourtBoard(
+        shownMatches.filter((match) => match.tournamentId === scopedTournament.id),
+        allCourts.filter((court) => court.tournamentId === scopedTournament.id),
+        groups.filter((group) => group.tournamentId === scopedTournament.id),
+        bracketPositions([scopedTournament]),
+      ),
+    }));
+  const courtsWithPlay = courtSections.reduce((sum, section) => sum + section.board.courts.filter((entry) => entry.now || entry.queue.length > 0).length, 0);
+  const showCourts = courtsWithPlay > 0 || courtSections.some((section) => section.board.waiting.length > 0);
+  const visibleCourtSections = isMultiCategoryView && activeScheduleCategoryId
+    ? courtSections.filter((section) => section.tournament.id === activeScheduleCategoryId)
+    : courtSections;
+  const yourTeams = followedTeams
+    .map((pairId) => {
+      const pair = pairsById[pairId];
+      const section = courtSections.find((candidate) => candidate.tournament.id === pair?.tournamentId);
+      if (!pair || !section) return null;
+      return {
+        pairId,
+        name: pair.teamName,
+        category: isMultiCategoryView ? section.label : undefined,
+        where: findTeamOnBoard(pairId, section.board),
+      };
+    })
+    .filter((team): team is NonNullable<typeof team> => !!team);
   const categorySummaryItems = isMultiCategoryView
     ? categorySummaries.map((summary) => ({
         id: summary.tournament.id,
@@ -458,7 +480,7 @@ export function ScoreboardPage() {
     ...(hasPodium ? [{ key: 'winners', label: 'Winners', icon: Trophy }] : []),
     ...(announcements.length > 0 ? [{ key: 'announcements', label: 'News', count: announcements.length, icon: Megaphone }] : []),
     ...(underway ? [{ key: 'live', label: 'Live', count: liveMatches.length, live: liveMatches.length > 0, icon: Radio }] : []),
-    ...(scheduledMatches.length > 0 ? [{ key: 'schedule', label: 'Schedule', count: scheduledMatches.length, icon: CalendarDays }] : []),
+    ...(showCourts ? [{ key: 'schedule', label: 'Courts', count: courtsWithPlay, icon: MapPin }] : []),
     ...(groups.length > 0 ? [{ key: 'groups', label: 'Groups', count: groups.length, icon: Table2 }] : []),
     ...(mainBoards.length > 0 ? [{ key: 'bracket', label: 'Bracket', icon: GitBranch }] : []),
     ...(plateBoards.length > 0 ? [{ key: 'plate', label: plateNavLabel, icon: GitBranch }] : []),
@@ -510,19 +532,15 @@ export function ScoreboardPage() {
           <button type="button" onClick={() => onSelect(null)} aria-pressed={selectedId === null} className={pill(selectedId === null)}>
             <span className="block text-sm font-semibold">All categories</span>
             <span className={`block text-xs ${selectedId === null ? 'text-white/90' : 'text-slate-600 dark:text-slate-400'}`}>
-              {mode === 'schedule' ? `${scheduledMatches.length} upcoming` : countLabel(groups.length, 'group')}
+              {mode === 'schedule' ? `${scheduledMatches.length} to play` : countLabel(groups.length, 'group')}
             </span>
           </button>
           {categorySummaries.map((summary) => {
             const selected = selectedId === summary.tournament.id;
             const categorySchedule = scheduledMatchesByTournament.get(summary.tournament.id) || [];
             const categoryGroups = groupsByTournament.get(summary.tournament.id) || [];
-            const nextInCategory = categorySchedule[0];
-            const nextSchedule = nextInCategory
-              ? formatMatchSchedule(nextInCategory.scheduledTime, nextInCategory.courtId ? getCourt(nextInCategory.courtId)?.name : undefined)
-              : '';
             const meta = mode === 'schedule'
-              ? `${categorySchedule.length} upcoming${nextSchedule ? ` · next ${nextSchedule}` : ''}`
+              ? `${categorySchedule.length} to play`
               : `${countLabel(categoryGroups.length, 'group')} · ${summary.completed}/${summary.matches} played`;
             return (
               <button key={summary.tournament.id} type="button" onClick={() => onSelect(summary.tournament.id)} aria-pressed={selected} className={pill(selected)}>
@@ -578,7 +596,6 @@ export function ScoreboardPage() {
   );
 
   const section = 'scroll-mt-20';
-  const showSchedule = scheduledMatches.length > 0;
 
   return (
     <div className="sp-tv min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
@@ -610,7 +627,7 @@ export function ScoreboardPage() {
             starts={starts}
           />
           <div className="space-y-3">
-            <SpectatorProgressCard played={completedMatchCount} total={totalMatches} live={liveMatches.length} next={nextUp} preEvent={!underway} />
+            <SpectatorProgressCard played={completedMatchCount} total={totalMatches} live={liveMatches.length} preEvent={!underway} />
             <SpectatorCategorySummary title="Categories" items={categorySummaryItems} />
           </div>
         </div>
@@ -655,6 +672,11 @@ export function ScoreboardPage() {
       )}
 
       <main className="mx-auto max-w-7xl px-3 py-4 pb-10 sm:px-4 sm:py-5 2xl:max-w-[96rem]">
+        {yourTeams.length > 0 && (
+          <div className="mb-6">
+            <SpectatorYourTeams teams={yourTeams} />
+          </div>
+        )}
         {(hasPodium || announcements.length > 0) && (
           <div className="mb-6 space-y-6">
             {hasPodium && (
@@ -690,7 +712,7 @@ export function ScoreboardPage() {
             <section id={sectionId('live')} className={`${section} lg:col-start-1 lg:row-start-1`}>
               <SectionHeading title="Live now" icon={Radio} count={liveMatches.length} />
               {liveMatches.length === 0 ? (
-                <EmptyNote icon={Radio} title="No matches in progress" detail={showSchedule ? 'The schedule below shows what is coming up.' : 'Live courts appear here as soon as a match starts.'} />
+                <EmptyNote icon={Radio} title="No matches in progress" detail={showCourts ? 'The courts below show what is coming up on each court.' : 'Live courts appear here as soon as a match starts.'} />
               ) : (
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
                   {liveMatches.map((match) => renderMatch(match, 'live'))}
@@ -700,15 +722,17 @@ export function ScoreboardPage() {
           )}
 
           <div className="contents lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:block lg:space-y-6 2xl:contents 2xl:space-y-0">
-            {showSchedule && (
+            {showCourts && (
               <section id={sectionId('schedule')} className={`${section} 2xl:col-start-2 2xl:row-span-2 2xl:row-start-1`}>
-                <SectionHeading title={isMultiCategoryView ? 'Schedule by category' : 'Schedule'} icon={CalendarDays} count={visibleScheduledMatches.length} />
+                <SectionHeading title={isMultiCategoryView ? 'Courts by category' : 'Courts'} icon={MapPin} count={courtsWithPlay} />
                 {renderCategoryPicker({ selectedId: activeScheduleCategoryId, onSelect: setActiveScheduleCategoryId, mode: 'schedule' })}
-                {visibleScheduledMatches.length === 0 ? (
-                  <EmptyNote icon={CalendarDays} title="No upcoming matches in this category" />
-                ) : (
-                  <SpectatorSchedule matches={visibleScheduledMatches} renderMatch={(match) => renderMatch(match, 'scheduled', true)} />
-                )}
+                <SpectatorCourtBoard
+                  sections={visibleCourtSections}
+                  preEvent={!underway}
+                  startsLabel={starts?.time}
+                  pairNames={pairNames}
+                  isFollowing={(pairId) => isFollowing(tid, pairId)}
+                />
               </section>
             )}
             {groups.length > 0 && (
