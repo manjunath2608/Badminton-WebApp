@@ -92,7 +92,8 @@ export function buildKnockoutSettings(
     numberOfSets: groupSettings.numberOfSets,
     deuceRule: groupSettings.deuceRule,
     ...(groupSettings.deuceCap ? { deuceCap: groupSettings.deuceCap } : {}),
-    ...(groupSettings.killGamePoints ? { killGamePoints: groupSettings.killGamePoints } : {}),
+    // Only the 2-game format has a kill game; copying a stale value would make set 3 of a best of 3 one.
+    ...(groupSettings.numberOfSets === 2 && groupSettings.killGamePoints ? { killGamePoints: groupSettings.killGamePoints } : {}),
   };
   return { ...scoring, ...plateFields };
 }

@@ -13,7 +13,6 @@ import { useState, useMemo } from 'react';
 import { useToastStore } from '../stores/toastStore';
 import { History, RotateCcw } from 'lucide-react';
 import type { ScoreChangeEvent as ScoreEvent } from '../types/scoreHistory';
-import { v4 as uuidv4 } from 'uuid';
 import { usePermissions } from '../hooks/usePermissions';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { findBracketForMatch, getLockedDependentForMatch } from '../utils/plateBracket';
@@ -32,8 +31,7 @@ function scoreKey(score: ScoreEvent['newScore'] | undefined) {
 export function ScoreHistoryPage() {
   const { id: tid } = useParams<{ id: string }>();
   const { getEventsByTournament } = useScoreHistoryStore();
-  const addHistoryEvent = useScoreHistoryStore((s) => s.addEvent);
-  const { getMatch, updateMatchScore, setMatchStatus, unstartMatch, getMatchesByTournament } = useMatchStore();
+  const { getMatch, restoreMatch, unstartMatch, getMatchesByTournament } = useMatchStore();
   const tournament = useTournamentStore((s) => (tid ? s.tournaments[tid] : undefined));
   const { getPair } = usePairStore();
   const addToast = useToastStore((s) => s.addToast);
@@ -103,21 +101,14 @@ export function ScoreHistoryPage() {
       return;
     }
 
-    // Revert to previous score
-    updateMatchScore(event.matchId, event.previousScore);
-    setMatchStatus(event.matchId, event.previousStatus);
-    addHistoryEvent({
-      id: uuidv4(),
-      matchId: event.matchId,
-      tournamentId: event.tournamentId,
-      timestamp: new Date().toISOString(),
-      type: 'score_undo',
-      previousScore: match.score,
-      newScore: event.previousScore,
-      previousStatus: match.status,
-      newStatus: event.previousStatus,
+    // Revert through the command so the court, completedAt and the history log stay in step.
+    const result = restoreMatch(event.matchId, event.previousStatus, event.previousScore, {
       description: `Undid ${typeLabels[event.type] || event.type}`,
     });
+    if (!result.ok) {
+      addToast({ type: 'error', message: result.message });
+      return;
+    }
     addToast({ type: 'success', message: 'Score reverted to previous state' });
   };
 

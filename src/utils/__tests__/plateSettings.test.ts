@@ -37,11 +37,17 @@ describe('plate settings mapping', () => {
   });
 
   it('persists plateEnabled even when there is no Finals-scoring card, mirroring group scoring', () => {
-    const ks = buildKnockoutSettings(undefined, { ...DEFAULT_PLATE_FORM, enabled: true }, { ...groupScoring, killGamePoints: 5 }, 1)!;
+    const ks = buildKnockoutSettings(undefined, { ...DEFAULT_PLATE_FORM, enabled: true }, { ...groupScoring, killGamePoints: undefined }, 1)!;
     expect(ks).toEqual({
-      pointsPerSet: 21, numberOfSets: 3, deuceRule: 'standard', killGamePoints: 5,
+      pointsPerSet: 21, numberOfSets: 3, deuceRule: 'standard',
       plateEnabled: true, plateThirdPlacePlayoff: true,
     });
+  });
+
+  it('mirrors killGamePoints only for the 2-game format, never from a stale best-of-3 value', () => {
+    const plate = { ...DEFAULT_PLATE_FORM, enabled: true };
+    expect(buildKnockoutSettings(undefined, plate, { ...groupScoring, numberOfSets: 2, killGamePoints: 5 }, 1)!.killGamePoints).toBe(5);
+    expect(buildKnockoutSettings(undefined, plate, { ...groupScoring, numberOfSets: 3, killGamePoints: 3 }, 1)!.killGamePoints).toBeUndefined();
   });
 
   it('keeps Finals scoring and adds plate fields when both are present', () => {

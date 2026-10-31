@@ -1,6 +1,7 @@
 import { useMemo, useState, useCallback, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useKeyboardScoring } from '../hooks/useKeyboardScoring';
+import { useUnstartAbandonedScoring } from '../hooks/useUnstartAbandonedScoring';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { useGroupStore } from '../stores/groupStore';
 import { useMatchStore } from '../stores/matchStore';
@@ -194,7 +195,7 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
   const setTournamentStatus = useTournamentStore((s) => s.setTournamentStatus);
   const updateTournament = useTournamentStore((s) => s.updateTournament);
   const { getGroupsByTournament } = useGroupStore();
-  const { addMatches, getMatch, startMatch, completeMatch, getMatchesByGroup, getMatchesByStage, getMatchesByTournament, deleteMatchesByIds } = useMatchStore();
+  const { addMatches, getMatch, startMatch, unstartMatch, completeMatch, getMatchesByGroup, getMatchesByStage, getMatchesByTournament, deleteMatchesByIds } = useMatchStore();
   const { getPairsByTournament, getPair } = usePairStore();
   const getCourtsByTournament = useCourtStore((s) => s.getCourtsByTournament);
   const clearStaleCourtAssignment = useCourtStore((s) => s.clearStaleCourtAssignment);
@@ -207,6 +208,8 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
   const { canEditScores, canManageKnockout } = usePermissions();
 
   const [scoringId, setScoringId] = useState<string | null>(null);
+  // The match this entry started by opening (cleared once anything is saved), so leaving puts it back.
+  const autoStartedMatchId = useRef<string | null>(null);
   const [generating, setGenerating] = useState(false);
   const [scoreErrors, setScoreErrors] = useState<string[]>([]);
   const [confirmAction, setConfirmAction] = useState<{ action: () => void; title: string; message: string } | null>(null);
@@ -329,6 +332,7 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
     setSets(nextSets);
     setInitialScoringSets(nextSets.map(set => ({ ...set })));
     let currentMatch = m;
+    autoStartedMatchId.current = null;
     if (m?.status === 'scheduled') {
       const result = startMatch(mid);
       if (!result.ok) {
@@ -337,6 +341,7 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
         return;
       }
       currentMatch = result.nextMatch || getMatch(mid) || m;
+      autoStartedMatchId.current = mid;
     }
     setScoringBaseRevision(currentMatch ? getMatchScoreRevision(currentMatch) : null);
     setScoreErrors([]);
@@ -344,11 +349,21 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
     setScoringId(mid);
   };
 
+  // Left by navigating away or reloading with nothing saved: put the auto-started match back (see the hook).
+  useUnstartAbandonedScoring(() => (
+    scoringId && autoStartedMatchId.current === scoringId ? { matchId: scoringId, revision: scoringBaseRevision } : null
+  ));
+
   const closeScoring = (force = false) => {
     if (!force && scoringId && JSON.stringify(sets) !== JSON.stringify(initialScoringSets)) {
       setShowDiscardScoreConfirm(true);
       return;
     }
+    // Closed with nothing saved: the match never started, so don't leave it Live (skipped if anything was saved).
+    if (scoringId && autoStartedMatchId.current === scoringId) {
+      unstartMatch(scoringId, { expectedRevision: scoringBaseRevision });
+    }
+    autoStartedMatchId.current = null;
     setScoreErrors([]);
     setScoringId(null);
     setScoringBaseRevision(null);
@@ -401,6 +416,7 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
       addToast({ type: 'error', message: result.message });
       return;
     }
+    autoStartedMatchId.current = null;
     addToast({ type: 'success', message: 'Match result saved!' });
 
     // Check if all matches are done

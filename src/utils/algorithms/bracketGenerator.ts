@@ -584,6 +584,94 @@ export function getLockedDependentBracketSlot(
   ));
 }
 
+const STAGE_DEPTH: Partial<Record<MatchStage, number>> = {
+  round_of_64: 0,
+  round_of_32: 1,
+  round_of_16: 2,
+  quarterfinal: 3,
+  semifinal: 4,
+  third_place: 5,
+  final: 6,
+};
+
+function isDoneMatch(match: Match | undefined): match is Match {
+  return !!match && (match.status === 'completed' || match.status === 'forfeit');
+}
+
+/**
+ * Self-heal a bracket from its match records.
+ *
+ * The match records (one Firebase child per match) are the single source of truth for results; the
+ * bracket is one JSON blob that several phones rewrite as a whole, so a phone holding an older copy
+ * can write back a bracket that lost another phone's winner (slot with no winnerId, missing pair id,
+ * TBD final although the semi-finals are done). This rebuilds the derived slot state, round by round:
+ *  - a slot's winnerId comes from its finished match (bye matches included);
+ *  - a slot's team on each side comes from the slot it is fed by (winner or loser of the source),
+ *    else from its own match record when the slot has none.
+ * It only ever fills in or corrects from finished results; it never clears anything (a reset clears
+ * slot and match together). Returns the same object when nothing needs fixing.
+ */
+export function reconcileBracketWithMatches(
+  bracket: KnockoutBracket,
+  matches: Match[]
+): KnockoutBracket;
+export function reconcileBracketWithMatches(
+  bracket: KnockoutBracket | null | undefined,
+  matches: Match[]
+): KnockoutBracket | null | undefined;
+export function reconcileBracketWithMatches(
+  bracket: KnockoutBracket | null | undefined,
+  matches: Match[]
+): KnockoutBracket | null | undefined {
+  if (!bracket || !Array.isArray(bracket.slots) || bracket.slots.length === 0) return bracket;
+
+  const matchesById = new Map(matches.map((match) => [match.id, match]));
+  const ordered = bracket.slots
+    .map((slot, index) => ({ slot: { ...slot }, index }))
+    .sort((a, b) => (STAGE_DEPTH[a.slot.stage] ?? 9) - (STAGE_DEPTH[b.slot.stage] ?? 9) || a.slot.position - b.slot.position);
+  const byKey = new Map(ordered.map(({ slot }) => [`${slot.stage}:${slot.position}`, slot]));
+  let changed = false;
+
+  const setField = (slot: BracketSlot, key: 'pair1Id' | 'pair2Id' | 'winnerId', value: string | undefined) => {
+    if (!value || slot[key] === value) return;
+    slot[key] = value;
+    changed = true;
+  };
+
+  const fedBy = (source: BracketSlot['pair1Source']): string | undefined => {
+    if (!source) return undefined;
+    const from = byKey.get(`${source.stage}:${source.position}`);
+    if (!from?.winnerId) return undefined;
+    if (source.result === 'winner') return from.winnerId;
+    if (from.winnerId === from.pair1Id) return from.pair2Id;
+    if (from.winnerId === from.pair2Id) return from.pair1Id;
+    return undefined;
+  };
+
+  ordered.forEach(({ slot }) => {
+    const match = slot.matchId ? matchesById.get(slot.matchId) : undefined;
+
+    const fed1 = fedBy(slot.pair1Source);
+    const fed2 = fedBy(slot.pair2Source);
+    setField(slot, 'pair1Id', fed1);
+    setField(slot, 'pair2Id', fed2);
+    if (match) {
+      if (!slot.pair1Id) setField(slot, 'pair1Id', match.pair1Id || undefined);
+      if (!slot.pair2Id) setField(slot, 'pair2Id', match.pair2Id || undefined);
+    }
+
+    if (isDoneMatch(match) && match.score?.winnerId) {
+      const winner = match.score.winnerId;
+      const known = [slot.pair1Id, slot.pair2Id, match.pair1Id, match.pair2Id];
+      if (known.includes(winner)) setField(slot, 'winnerId', winner);
+    }
+  });
+
+  if (!changed) return bracket;
+  const healed = new Map(ordered.map(({ slot, index }) => [index, slot]));
+  return { ...bracket, slots: bracket.slots.map((_, index) => healed.get(index)!) };
+}
+
 export function getBracketPlacementStatus(
   bracket: KnockoutBracket | null | undefined,
   matches: Match[]
@@ -595,6 +683,7 @@ export function getBracketPlacementStatus(
     complete: false,
   };
   if (!bracket) return empty;
+  bracket = reconcileBracketWithMatches(bracket, matches) ?? bracket;
 
   const matchesById = new Map(matches.map(match => [match.id, match]));
   const finalSlot = bracket.slots.find(slot => slot.stage === 'final');

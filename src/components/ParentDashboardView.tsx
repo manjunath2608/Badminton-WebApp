@@ -26,6 +26,7 @@ import { getKnockoutProgress } from '../utils/knockoutProgress';
 import { usePermissions } from '../hooks/usePermissions';
 import { useShareLinks } from '../hooks/useShareLinks';
 import { usePhase } from '../navigation/phase';
+import { progressPercent } from './spectator/progress';
 
 interface Props {
   tournament: Tournament; // Parent tournament
@@ -66,7 +67,7 @@ export function ParentDashboardView({ tournament }: Props) {
       placementSummary,
       displayStatus,
       knockoutProgress,
-      progress: totalMatches > 0 ? Math.round((completedMatches / totalMatches) * 100) : 0,
+      progress: progressPercent(completedMatches, totalMatches),
     };
   });
   const completedCategorySummaries = categorySummaries.filter(
@@ -76,7 +77,7 @@ export function ParentDashboardView({ tournament }: Props) {
   const totalMatches = categorySummaries.reduce((sum, summary) => sum + summary.totalMatches, 0);
   const completedMatches = categorySummaries.reduce((sum, summary) => sum + summary.completedMatches, 0);
   const totalGroups = categorySummaries.reduce((sum, summary) => sum + summary.groups.length, 0);
-  const pct = totalMatches > 0 ? Math.round((completedMatches / totalMatches) * 100) : 0;
+  const pct = progressPercent(completedMatches, totalMatches);
 
   const header = (
     <PageHeader

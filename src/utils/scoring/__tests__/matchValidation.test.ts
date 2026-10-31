@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { validateMatchSets } from '../matchValidation';
-import { calculateMatchScore } from '../badmintonRules';
+import { calculateMatchScore, normalizeScoringSettings } from '../badmintonRules';
 import { SetScore, TournamentSettings } from '../../../types';
 
 const baseSettings: TournamentSettings = {
@@ -11,8 +11,11 @@ const baseSettings: TournamentSettings = {
   thirdPlacePlayoff: true,
 };
 
+// Stored shape of the "2 games + kill game" format (the engine normalises it to 3 sets + kill game).
 const killGameSettings: TournamentSettings = {
   ...baseSettings,
+  numberOfSets: 2,
+  allowMatchDraws: false,
   killGamePoints: 5,
 };
 
@@ -153,5 +156,34 @@ describe('validateMatchSets ignores sets after the match is decided', () => {
     const result = validateMatchSets([set(15, 10), set(12, 12)], draws);
     expect(result.valid).toBe(false);
     expect(result.errors).toEqual(['Set 2: Scores cannot be tied']);
+  });
+});
+
+describe('validateMatchSets with a stale killGamePoints on a best of 3', () => {
+  const stale: TournamentSettings = {
+    ...baseSettings, pointsPerSet: 15, deuceRule: 'no_deuce', allowMatchDraws: false, killGamePoints: 3,
+  };
+  const set = (a: number, b: number): SetScore => ({ pair1Points: a, pair2Points: b, isComplete: false });
+
+  it('accepts a 2-0 with set 3 left empty', () => {
+    expect(validateMatchSets([set(15, 9), set(15, 11), set(0, 0)], stale)).toEqual({ valid: true, errors: [] });
+  });
+
+  it('accepts 1-1 then a full third set to 15 (not capped at 3)', () => {
+    expect(validateMatchSets([set(15, 9), set(7, 15), set(15, 12)], stale).valid).toBe(true);
+  });
+
+  it('judges set 3 as a normal set: 16-12 is rejected as "Set 3", never as "Kill Game"', () => {
+    const result = validateMatchSets([set(15, 9), set(7, 15), set(16, 12)], stale);
+    expect(result.valid).toBe(false);
+    expect(result.errors.join(' ')).toMatch(/Set 3/);
+    expect(result.errors.join(' ')).not.toMatch(/Kill/i);
+  });
+
+  it('validating already-normalised settings again keeps the real kill game', () => {
+    const normalized = normalizeScoringSettings(killGameSettings);
+    const sets = [set(15, 9), set(7, 15), set(6, 3)];
+    expect(validateMatchSets(sets, normalized)).toEqual(validateMatchSets(sets, killGameSettings));
+    expect(validateMatchSets(sets, normalized).valid).toBe(false);
   });
 });

@@ -100,4 +100,24 @@ describe('SharePage', () => {
     expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
     expect(screen.queryByAltText(/^QR for/)).toBeNull();
   });
+
+  it('an event made of categories counts their teams and matches, not its own empty ones', () => {
+    const parent = useTournamentStore.getState().tournaments[TID];
+    useTournamentStore.setState({ tournaments: {
+      [TID]: { ...parent, tournyStyleEnabled: true, childTournamentIds: ['cat-1'] },
+      'cat-1': { ...parent, id: 'cat-1', parentTournamentId: TID, categoryLabel: "Men's" },
+    } });
+    const player = (n: string) => ({ id: n, name: n });
+    usePairStore.setState({ pairs: {
+      a: { id: 'a', teamName: 'A', tournamentId: 'cat-1', isActive: true, createdAt: NOW, player1: player('a1'), player2: player('a2') },
+      b: { id: 'b', teamName: 'B', tournamentId: 'cat-1', isActive: true, createdAt: NOW, player1: player('b1'), player2: player('b2') },
+    } });
+    useMatchStore.setState({ matches: {
+      m1: { id: 'm1', tournamentId: 'cat-1', pair1Id: 'a', pair2Id: 'b', stage: 'group', status: 'completed', createdAt: NOW,
+        score: { sets: [], setsWonByPair1: 1, setsWonByPair2: 0, totalPointsPair1: 21, totalPointsPair2: 10, isComplete: true, winnerId: 'a' } },
+    } as never });
+    renderShare('owner');
+    expect(screen.getByText('2 teams')).toBeTruthy();
+    expect(screen.getByText('1/1 matches played')).toBeTruthy();
+  });
 });

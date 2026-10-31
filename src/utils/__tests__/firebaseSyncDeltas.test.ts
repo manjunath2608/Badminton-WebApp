@@ -4,6 +4,7 @@ import {
   buildChildRecordUpdates,
   getPublicSnapshotIdsForTournamentIds,
   getTouchedTournamentIdsForSyncChange,
+  shouldReplayPersistedWrite,
 } from '../firebaseSyncDeltas';
 
 describe('firebase sync deltas', () => {
@@ -76,5 +77,34 @@ describe('firebase sync deltas', () => {
     };
 
     expect(getPublicSnapshotIdsForTournamentIds(['child'], { parent, child }).sort()).toEqual(['child', 'parent']);
+  });
+});
+
+describe('shouldReplayPersistedWrite', () => {
+  const savedAt = Date.parse('2026-10-31T11:00:00.000Z');
+  const queued = { id: 'm1', status: 'in_progress', startedAt: '2026-10-31T10:50:00.000Z' };
+
+  it('replays onto a record nobody changed since the queue was saved, or one that is gone', () => {
+    expect(shouldReplayPersistedWrite(queued, { ...queued }, savedAt)).toBe(true);
+    expect(shouldReplayPersistedWrite(queued, null, savedAt)).toBe(true);
+  });
+
+  it('skips a match another phone finished after the queue was saved (completedAt, no updatedAt on matches)', () => {
+    const remote = { id: 'm1', status: 'completed', startedAt: queued.startedAt, completedAt: '2026-10-31T11:05:00.000Z' };
+    expect(shouldReplayPersistedWrite(queued, remote, savedAt)).toBe(false);
+  });
+
+  it('skips a match started elsewhere after the queue was saved', () => {
+    expect(shouldReplayPersistedWrite({ id: 'm1', status: 'scheduled' }, { id: 'm1', status: 'in_progress', startedAt: '2026-10-31T11:10:00.000Z' }, savedAt)).toBe(false);
+  });
+
+  it('never takes a finished match back to live or queued, even when the timestamps look older', () => {
+    const remote = { id: 'm1', status: 'forfeit', completedAt: '2026-10-31T10:00:00.000Z' };
+    expect(shouldReplayPersistedWrite(queued, remote, savedAt)).toBe(false);
+    expect(shouldReplayPersistedWrite({ ...queued, status: 'completed' }, remote, savedAt)).toBe(true);
+  });
+
+  it('still honours an explicit updatedAt', () => {
+    expect(shouldReplayPersistedWrite({ id: 'x' }, { id: 'x', updatedAt: '2026-10-31T12:00:00.000Z' }, savedAt)).toBe(false);
   });
 });

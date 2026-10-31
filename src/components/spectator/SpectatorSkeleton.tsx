@@ -1,5 +1,15 @@
+import { useEffect, useState } from 'react';
+
+/** After this long the skeleton says what is going on instead of shimmering forever (first visit while offline). */
+const SLOW_MS = 12_000;
+
 /** Placeholder layout shown while the live tournament is still loading (shimmer, static under reduced motion). */
 export function SpectatorSkeleton() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => clearTimeout(timer);
+  }, []);
   const bar = (w: string, h = 'h-3') => <div className={`sp-skeleton rounded-md ${h} ${w}`} />;
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950" role="status" aria-label="Loading live tournament">
@@ -18,6 +28,11 @@ export function SpectatorSkeleton() {
         {bar('w-32', 'h-5')}
         {[0, 1].map((i) => <div key={i} className="sp-skeleton h-28 rounded-xl" />)}
         <p className="pt-2 text-center text-sm font-medium text-slate-700">Loading live tournament...</p>
+        {slow && (
+          <p className="text-center text-sm text-slate-700" data-testid="spectator-slow">
+            Still connecting. Check your internet connection; this page loads as soon as you are back online.
+          </p>
+        )}
       </div>
     </div>
   );

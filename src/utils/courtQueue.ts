@@ -106,11 +106,34 @@ export function planKnockoutCourtAssignments(
 ): Array<{ matchId: string; courtId: string }> {
   const board = buildCourtBoard(matches, courts, groups, positions);
   const busy = getBusyPairIds(matches);
+  const matchById = new Map(matches.map((match) => [match.id, match]));
+  // A court still flagged in use whose match is no longer live (finished, put back or gone) is not occupied: the flag
+  // was never released. Treating it as free keeps one stale flag from stalling the knockout on that court. A court in
+  // maintenance is never touched.
+  const isReleasable = (court: Court) => court.status === 'available'
+    || (court.status === 'in_use' && !(court.currentMatchId && matchById.get(court.currentMatchId)?.status === 'in_progress'));
   const free = board.courts
-    .filter((entry) => entry.court.status === 'available' && !entry.now && entry.queue.length === 0)
+    .filter((entry) => isReleasable(entry.court) && !entry.now && entry.queue.length === 0)
     .map((entry) => entry.court);
   const ready = board.waiting.filter((match) => !busy.has(match.pair1Id) && !busy.has(match.pair2Id));
-  return free.slice(0, ready.length).map((court, index) => ({ matchId: ready[index].id, courtId: court.id }));
+  const plan = free.slice(0, ready.length).map((court, index) => ({ matchId: ready[index].id, courtId: court.id }));
+
+  // Phones that planned at the same moment from slightly different data can leave two knockout matches queued on one
+  // court while another court sits empty. The second and later ones (never a group match) move to the empty courts.
+  const spare = free.slice(ready.length);
+  if (spare.length > 0) {
+    const queuedKnockoutOnly = board.courts.filter((entry) => entry.queue.length > 1 && entry.queue.every((match) => match.stage !== 'group'));
+    for (const entry of queuedKnockoutOnly) {
+      for (const extra of entry.queue.slice(1)) {
+        const court = spare[0];
+        if (!court) break;
+        if (busy.has(extra.pair1Id) || busy.has(extra.pair2Id)) continue;
+        spare.shift();
+        plan.push({ matchId: extra.id, courtId: court.id });
+      }
+    }
+  }
+  return plan;
 }
 
 export type TeamWhereabouts =

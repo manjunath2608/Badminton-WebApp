@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render } from '@testing-library/react';
 import type { Match, Tournament } from '../../types';
-import { useFirebaseSync, type SyncStoreKey } from '../useFirebaseSync';
+import { sanitizeMatch, useFirebaseSync, type SyncStoreKey } from '../useFirebaseSync';
 import { useTournamentStore } from '../../stores/tournamentStore';
 import { usePairStore } from '../../stores/pairStore';
 import { useMatchStore } from '../../stores/matchStore';
@@ -372,5 +372,27 @@ describe('useFirebaseSync', () => {
       await flushDebounce();
       expect(updatePayloads()).toContainEqual({ 'matches/g2': expect.anything() });
     });
+  });
+});
+
+describe('sanitizeMatch with a best-of-3 result that only stores two sets', () => {
+  it('keeps a 2-entry sets array (and a Firebase object form of it) intact, without inventing a third set', () => {
+    const base = { id: 'm', score: { setsWonByPair1: 2, setsWonByPair2: 0, totalPointsPair1: 42, totalPointsPair2: 25, winnerId: 'p1', isComplete: true } };
+    const asArray = sanitizeMatch({
+      ...base,
+      score: { ...base.score, sets: [
+        { pair1Points: 21, pair2Points: 10, isComplete: true, winnerId: 'p1', isKillGame: false },
+        { pair1Points: 21, pair2Points: 15, isComplete: true, winnerId: 'p1', isKillGame: false },
+      ] },
+    }) as { score: { sets: unknown[]; winnerId: string; isComplete: boolean } };
+    expect(asArray.score.sets).toHaveLength(2);
+    expect(asArray.score.winnerId).toBe('p1');
+    expect(asArray.score.isComplete).toBe(true);
+
+    const asObject = sanitizeMatch({
+      ...base,
+      score: { ...base.score, sets: { 0: { pair1Points: 21, pair2Points: 10, isComplete: true }, 1: { pair1Points: 21, pair2Points: 15, isComplete: true } } },
+    }) as { score: { sets: Array<{ pair1Points: number }> } };
+    expect(asObject.score.sets.map((set) => set.pair1Points)).toEqual([21, 21]);
   });
 });

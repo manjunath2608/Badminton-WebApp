@@ -38,3 +38,19 @@ export function isEventUnderway(startMs: number | null, nowMs: number, matches: 
   if (STOCKHOLM_DAY.format(nowMs) !== STOCKHOLM_DAY.format(startMs)) return false;
   return matches.some((match) => isRealMatch(match) && match.status !== 'scheduled' && match.status !== 'cancelled');
 }
+
+/** A match that has been "in progress" this long with not a single point entered is stuck, not live. */
+export const STALE_LIVE_AFTER_MS = 90 * 60 * 1000;
+
+/**
+ * An `in_progress` match with an empty score long after it started (a start that was never followed up,
+ * a result that never saved). It must not make the whole event look live: spectators see it as still to
+ * be played. A match with any points entered is never stale, however long it takes.
+ */
+export function isStaleLiveMatch(match: Match, nowMs: number): boolean {
+  if (match.status !== 'in_progress') return false;
+  const started = match.startedAt ? Date.parse(match.startedAt) : NaN;
+  if (Number.isNaN(started) || nowMs - started < STALE_LIVE_AFTER_MS) return false;
+  const anyPoints = (match.score?.sets ?? []).some((set) => set.pair1Points > 0 || set.pair2Points > 0);
+  return !anyPoints;
+}

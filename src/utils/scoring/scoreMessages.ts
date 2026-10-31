@@ -1,13 +1,13 @@
 import { TournamentSettings } from '../../types';
+import { normalizeScoringSettings, usesKillGameFormat } from './badmintonRules';
 
-export function describeScoringFormat(settings: TournamentSettings): string {
+export function describeScoringFormat(rawSettings: TournamentSettings): string {
+  const settings = normalizeScoringSettings(rawSettings);
   const deuce = settings.deuceRule === 'standard'
     ? `, deuce cap ${settings.deuceCap || settings.pointsPerSet + 9}`
     : ', no deuce';
   const points = `${settings.pointsPerSet} pts${deuce}`;
-  const isBestOfTwoWithTiebreaker = settings.numberOfSets === 3 && !!settings.killGamePoints && settings.killGamePoints > 0;
-
-  if (isBestOfTwoWithTiebreaker) {
+  if (usesKillGameFormat(settings)) {
     return `${points}, best of 2 games + ${settings.killGamePoints}-point tiebreaker`;
   }
 

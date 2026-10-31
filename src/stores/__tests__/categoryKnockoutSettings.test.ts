@@ -66,3 +66,70 @@ describe('category knockout settings fall back to the group rules, not 1 set / s
     expect(kids.a.settings.knockoutSettings).toBeUndefined();
   });
 });
+
+describe('a stale killGamePoints never survives into a best of 3 (group or knockout)', () => {
+  beforeEach(() => useTournamentStore.setState({ tournaments: {}, activeTournamentId: null }));
+
+  it('live Shuttle Smashers shape: best of 3 group + knockout, stale killGamePoints dropped', () => {
+    const kids = createChildren(
+      groupRules({ allowMatchDraws: false, killGamePoints: 3, knockoutSettings: { pointsPerSet: 15, numberOfSets: 2, deuceRule: 'standard' } }),
+      [
+        {
+          id: 'md', name: "Men's Doubles", isActive: true, format: 'pool_to_bracket',
+          settings: {
+            pointsPerSet: 15, numberOfSets: 3, deuceRule: 'no_deuce', allowMatchDraws: false, killGamePoints: 3,
+            knockoutSettings: { pointsPerSet: 21, numberOfSets: 3, deuceRule: 'no_deuce', deuceCap: 25, killGamePoints: 3, plateEnabled: true },
+          } as never,
+        },
+      ]
+    );
+    expect(kids.md.settings.numberOfSets).toBe(3);
+    expect(kids.md.settings.killGamePoints).toBeUndefined();
+    expect(kids.md.settings.knockoutSettings).toMatchObject({ numberOfSets: 3, pointsPerSet: 21, plateEnabled: true });
+    expect(kids.md.settings.knockoutSettings?.killGamePoints).toBeUndefined();
+  });
+
+  it('a best-of-3 knockout does not inherit the kill game of a 2-game group format', () => {
+    const kids = createChildren(
+      groupRules({ numberOfSets: 2, allowMatchDraws: false, killGamePoints: 5, knockoutSettings: { pointsPerSet: 21, numberOfSets: 3, deuceRule: 'no_deuce' } }),
+      [{ id: 'a', name: 'A', isActive: true, format: 'pool_to_bracket' }]
+    );
+    expect(kids.a.settings.killGamePoints).toBe(5);
+    expect(kids.a.settings.knockoutSettings?.killGamePoints).toBeUndefined();
+  });
+
+  it('a best-of-3 group does not push its stale value into a knockout that inherits the set count', () => {
+    const kids = createChildren(
+      groupRules({ killGamePoints: 3, knockoutSettings: { plateEnabled: true } as never }),
+      [{ id: 'a', name: 'A', isActive: true, format: 'pool_to_bracket' }]
+    );
+    expect(kids.a.settings.knockoutSettings).toMatchObject({ numberOfSets: 3 });
+    expect(kids.a.settings.knockoutSettings?.killGamePoints).toBeUndefined();
+  });
+
+  it('2 games with draws keeps no kill game, and a 2-game no-draw group still defaults it to 3', () => {
+    const draws = createChildren(groupRules({ numberOfSets: 2, allowMatchDraws: true, killGamePoints: 3 }), [
+      { id: 'a', name: 'A', isActive: true, format: 'pool_to_bracket' },
+    ]);
+    expect(draws.a.settings.killGamePoints).toBeUndefined();
+    const kill = createChildren(groupRules({ numberOfSets: 2, allowMatchDraws: false }), [
+      { id: 'a', name: 'A', isActive: true, format: 'pool_to_bracket' },
+    ]);
+    expect(kill.a.settings.killGamePoints).toBe(3);
+  });
+
+  it('syncChildSettings repairs a child that was synced with the stale value', () => {
+    const parentId = useTournamentStore.getState().createTournament({
+      name: 'Open', date: '2026-10-31', venue: 'Hall', numberOfCourts: 4, eventMode: 'tourny_style', format: 'pool_to_bracket',
+      settings: groupRules({ killGamePoints: 3 }),
+    });
+    const cats: CategoryConfig[] = [{ id: 'a', name: 'A', isActive: true, format: 'pool_to_bracket' }];
+    useTournamentStore.getState().createChildTournaments(parentId, cats);
+    const child = useTournamentStore.getState().getChildTournaments(parentId)[0];
+    // Simulate old stored data: the child carries killGamePoints even though it is best of 3.
+    useTournamentStore.getState().updateTournament(child.id, { settings: { ...child.settings, killGamePoints: 3 } });
+    expect(useTournamentStore.getState().tournaments[child.id].settings.killGamePoints).toBe(3);
+    useTournamentStore.getState().syncChildSettings(parentId);
+    expect(useTournamentStore.getState().tournaments[child.id].settings.killGamePoints).toBeUndefined();
+  });
+});

@@ -28,7 +28,7 @@ interface SpectatorHeaderProps {
   eventLive?: boolean;
 }
 
-const iconButton = 'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800';
+const iconButton = 'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800';
 const metaChip = 'inline-flex max-w-full items-center gap-1.5 rounded-lg border border-primary-100 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300';
 
 /** Teal-tinted hero band: utility bar (club, live pill, actions), a modest title and meta chips. */
@@ -43,8 +43,8 @@ export function SpectatorHeader({
     <header className="border-b border-primary-100 bg-primary-50 dark:border-slate-800 dark:bg-slate-950" data-testid="spectator-header">
       <div className="sp-safe-band bg-primary-600" aria-hidden="true" />
       <div className="mx-auto max-w-7xl px-3 sm:px-4 2xl:max-w-[96rem]">
-        <div className="flex h-14 items-center gap-2">
-          <img src={logoSrc} alt="" className="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-primary-200" />
+        <div className="flex h-16 items-center gap-2">
+          <img src={logoSrc} alt="" className={`h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-primary-200 ${organizerHref ? 'max-sm:hidden' : ''}`} />
           <span className="hidden min-w-0 flex-1 truncate text-sm font-semibold text-primary-900 sm:block dark:text-slate-100">{clubName}</span>
           <span className="flex-1 sm:hidden" />
           <span
@@ -58,7 +58,7 @@ export function SpectatorHeader({
           <button
             type="button"
             onClick={onShare}
-            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg bg-primary-700 px-3 text-sm font-semibold text-white transition-colors hover:bg-primary-800"
+            className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-lg bg-primary-700 px-3 text-sm font-semibold text-white transition-colors hover:bg-primary-800"
           >
             <Share2 size={15} aria-hidden="true" />
             Share
@@ -82,7 +82,7 @@ export function SpectatorHeader({
               href={organizerHref}
               aria-label="Organizer view"
               title="Organizer view"
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+              className="inline-flex h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
             >
               <ArrowLeft size={16} aria-hidden="true" />
               <span className="hidden md:inline">Organizer view</span>

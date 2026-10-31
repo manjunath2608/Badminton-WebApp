@@ -13,6 +13,8 @@ import { Trophy, Users, BarChart3, ArrowRight, ChevronDown, ChevronUp, Copy } fr
 import { useToastStore } from '../stores/toastStore';
 import { AccountPageFrame } from '../components/AccountPageFrame';
 import { usePermissions } from '../hooks/usePermissions';
+import { useDisplayStatusOf } from '../navigation/phase';
+import type { Match, Pair, Tournament } from '../types';
 
 export function ArchivesPage() {
   const navigate = useNavigate();
@@ -22,6 +24,11 @@ export function ArchivesPage() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const addToast = useToastStore((s) => s.addToast);
   const { canManageUsers } = usePermissions();
+  // A finished multi-category event keeps a stored 'registration' status: read it through its categories.
+  const statusOf = useDisplayStatusOf();
+  const categoriesOf = (t: Tournament) => Object.values(tournaments).filter((c) => c.parentTournamentId === t.id);
+  const matchesOf = (t: Tournament): Match[] => [t, ...categoriesOf(t)].flatMap((c) => getMatchesByTournament(c.id));
+  const pairsOf = (t: Tournament): Pair[] => [t, ...categoriesOf(t)].flatMap((c) => getPairsByTournament(c.id));
 
   const handleRunAgain = (tournamentId: string) => {
     const source = tournaments[tournamentId];
@@ -34,21 +41,30 @@ export function ArchivesPage() {
   };
 
   const completedTournaments = useMemo(() => {
+    // Categories are part of their event: listed through it, not on their own.
     return Object.values(tournaments)
-      .filter((t) => t.status === 'completed')
+      .filter((t) => !t.parentTournamentId && statusOf(t) === 'completed')
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  }, [tournaments]);
+  }, [tournaments, statusOf]);
 
   const activeTournaments = useMemo(() => {
     return Object.values(tournaments)
-      .filter((t) => t.status !== 'completed')
+      .filter((t) => !t.parentTournamentId && statusOf(t) !== 'completed')
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  }, [tournaments]);
+  }, [tournaments, statusOf]);
 
-  const getWinner = (tournamentId: string) => {
+  const getWinner = (tournamentId: string): string | null | undefined => {
+    const own = tournaments[tournamentId];
+    const categories = own ? categoriesOf(own) : [];
+    if (categories.length > 0) {
+      const winners = categories
+        .map((category) => ({ label: category.categoryLabel || category.name, winner: getWinner(category.id) }))
+        .filter((entry): entry is { label: string; winner: string } => !!entry.winner);
+      return winners.length > 0 ? winners.map((entry) => `${entry.label}: ${entry.winner}`).join(' · ') : null;
+    }
     const matches = getMatchesByTournament(tournamentId);
-    // Check final match first
-    const finalMatch = matches.find((m) => m.stage === 'final' && m.status === 'completed');
+    // Check the main final first (a Plate bracket has a final of its own).
+    const finalMatch = matches.find((m) => m.stage === 'final' && m.status === 'completed' && m.bracket !== 'plate');
     if (finalMatch?.score.winnerId) {
       return getPair(finalMatch.score.winnerId)?.teamName;
     }
@@ -104,9 +120,9 @@ export function ArchivesPage() {
           </h3>
           <div className="space-y-3">
             {activeTournaments.map((t) => {
-              const matches = getMatchesByTournament(t.id);
+              const matches = matchesOf(t);
               const completed = matches.filter((m) => m.status === 'completed' || m.status === 'forfeit').length;
-              const pairs = getPairsByTournament(t.id);
+              const pairs = pairsOf(t);
               return (
                 <Card key={t.id} className="cursor-pointer hover:border-primary-200 transition-colors" padding={false}>
                   <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between" onClick={() => navigate(`/tournament/${t.id}`)}>
@@ -118,7 +134,7 @@ export function ArchivesPage() {
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
-                      <Badge variant="info">{t.status.replace('_', ' ')}</Badge>
+                      <Badge variant="info">{statusOf(t).replace('_', ' ')}</Badge>
                       <ArrowRight size={16} className="text-slate-400" />
                     </div>
                   </div>
@@ -145,8 +161,8 @@ export function ArchivesPage() {
         ) : (
           <div className="space-y-3">
             {completedTournaments.map((t) => {
-              const matches = getMatchesByTournament(t.id);
-              const pairs = getPairsByTournament(t.id);
+              const matches = matchesOf(t);
+              const pairs = pairsOf(t);
               const winner = getWinner(t.id);
               const isExpanded = expandedId === t.id;
               const recentResults = matches

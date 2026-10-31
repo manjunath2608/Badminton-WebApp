@@ -19,6 +19,7 @@ import { ROLE_PERMISSIONS } from '../types/auth';
 import { useMatchNotifications } from '../hooks/useMatchNotifications';
 import { useAutoAcceptRegistrations } from '../hooks/useAutoAcceptRegistrations';
 import { useKnockoutCourtDispatch } from '../hooks/useKnockoutCourtDispatch';
+import { useBracketSelfHeal } from '../hooks/useBracketSelfHeal';
 import { CategorySwitcher } from './CategorySwitcher';
 import { useShareLinks } from '../hooks/useShareLinks';
 import { AppBackground } from './AppBackground';
@@ -59,6 +60,7 @@ export function Layout() {
   useMatchNotifications(id || '');
   useAutoAcceptRegistrations(id);
   useKnockoutCourtDispatch(id);
+  useBracketSelfHeal(id);
 
   useEffect(() => {
     if (!tournament || !displayStatus) return;

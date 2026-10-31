@@ -597,14 +597,17 @@ export function PublicRegistrationPage() {
                 key={target}
                 type="button"
                 onClick={() => jumpTo(target)}
-                className="min-h-10 shrink-0 rounded-md px-3 text-sm font-semibold text-slate-700 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+                className="min-h-11 shrink-0 rounded-md px-3 text-sm font-semibold text-slate-700 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
               >
                 {label}
               </button>
             ))}
           </div>
-          <Button type="button" size="sm" onClick={() => scrollToSection(BRIEFING_SECTION_IDS.form)}>
-            <UserPlus size={16} aria-hidden="true" /> Register now
+          {/* Once registration has closed only check-in is left: never offer "Register now". */}
+          <Button type="button" size="sm" className="min-h-11" onClick={() => scrollToSection(BRIEFING_SECTION_IDS.form)}>
+            {registrationOpen
+              ? <><UserPlus size={16} aria-hidden="true" /> Register now</>
+              : <><ClipboardCheck size={16} aria-hidden="true" /> Check in</>}
           </Button>
         </nav>
 

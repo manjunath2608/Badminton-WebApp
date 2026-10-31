@@ -17,7 +17,7 @@ import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useKeyboardScoring } from '../hooks/useKeyboardScoring';
 import { getBracketPlacementStatus } from '../utils/algorithms/bracketGenerator';
 import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
-import { calculateMatchScore, getSetWinner, normalizeScoringSettings } from '../utils/scoring/badmintonRules';
+import { calculateMatchScore, getSetWinner, normalizeScoringSettings, usesKillGameFormat } from '../utils/scoring/badmintonRules';
 import { validateMatchSets } from '../utils/scoring/matchValidation';
 import { incompleteMatchMessage } from '../utils/scoring/scoreMessages';
 import { formatMatchSchedule, formatMatchScoreLine, formatStageName } from '../utils/formatters';
@@ -25,6 +25,7 @@ import { KnockoutBracket, BracketSlot, SetScore, MatchStage, Match, MatchScore, 
 import { useToastStore } from '../stores/toastStore';
 import { ensureArray } from '../utils/firebaseSanitize';
 import { KnockoutRoundRobinView } from './KnockoutRoundRobinView';
+import { useUnstartAbandonedScoring } from '../hooks/useUnstartAbandonedScoring';
 import { usePermissions } from '../hooks/usePermissions';
 import { shouldUseRoundRobinKnockout } from '../utils/tournamentFormats';
 import { getKnockoutStageGate } from '../utils/tournamentStageGates';
@@ -141,6 +142,9 @@ function normalizeBracket(raw: unknown, tournamentId: string): KnockoutBracket |
     : r.slots && typeof r.slots === 'object'
       ? Object.values(r.slots as Record<string, unknown>)
       : [];
+
+  // A record with no slots (sync dropped an empty array) is no bracket: it must not block Generate.
+  if (slots.length === 0) return null;
 
   return {
     id: r.id || `knockout-${tournamentId}`,
@@ -278,8 +282,9 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     return normalizeScoringSettings(finalsSettings);
   }, [baseSettings, tournament]);
   const configuredSetCount = Math.max(1, knockoutScoringSettings.numberOfSets || 1);
-  const killGamePoints = knockoutScoringSettings.killGamePoints;
-  const hasKillGame = configuredSetCount === 3 && !!killGamePoints && killGamePoints > 0;
+  // A best-of-3 knockout never has a kill game, whatever stale killGamePoints is stored.
+  const hasKillGame = usesKillGameFormat(knockoutScoringSettings);
+  const killGamePoints = hasKillGame ? knockoutScoringSettings.killGamePoints : undefined;
 
   const getScoringSlotCount = () => (hasKillGame ? 3 : configuredSetCount);
   const createEmptySets = () => Array.from({ length: getScoringSlotCount() }, () => es());
@@ -356,7 +361,15 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
         return;
       }
       const localBracket = normalizeBracket(JSON.parse(saved), tournamentId);
-      if (!localBracket) {
+      // Legacy mirror only: adopt it while its matches still exist. After Reset Finals on another
+      // device the matches are gone, and writing this stale copy back would resurrect a bracket whose
+      // slots point at deleted matches (nothing to score, and Generate refuses: "already exists").
+      const liveMatches = useMatchStore.getState().matches;
+      const stillLive = !!localBracket && localBracket.slots.some((slot) => !!slot.matchId && !!liveMatches[slot.matchId]);
+      if (!localBracket || !stillLive) {
+        if (localBracket) {
+          try { localStorage.removeItem(`badminton-bracket-${tournamentId}`); } catch { /* ignore storage cleanup errors */ }
+        }
         setBracket(null);
         return;
       }
@@ -421,7 +434,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     setTimeout(() => {
       try {
         const { sbg, gn, advancersPerGroup } = buildStageInputs();
-        const { bracket: nb, matches, plateBracket: np, allMatches } = generateKnockoutStage(tournamentId, sbg, gn, (baseSettings.thirdPlacePlayoff ?? true) && !plateWinnerTakesThird(tournament), advancersPerGroup, {
+        const { bracket: nb, matches, plateBracket: np, allMatches } = generateKnockoutStage(tournamentId, sbg, gn, baseSettings.thirdPlacePlayoff ?? true, advancersPerGroup, {
           wildcardAdvancers: baseSettings.wildcardAdvancers,
           qualifiedTeamsCount: baseSettings.qualifiedTeamsCount,
           placementPlayoffType: baseSettings.placementPlayoffType,
@@ -509,6 +522,19 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
       updateTournament(tournamentId, { knockoutBracket: result.knockoutBracket });
       try { localStorage.setItem(`badminton-bracket-${tournamentId}`, JSON.stringify(result.knockoutBracket)); } catch { /* ignore storage cleanup errors */ }
     }
+    // A reset path can contain a team that withdrew: walk its opponent through again (idempotent).
+    const walked = resolveWalkovers(result.kind === 'plate'
+      ? { plateBracket: result.plateBracket }
+      : { knockoutBracket: result.knockoutBracket });
+    if (walked.walkovers.length > 0) {
+      if (result.kind === 'plate' && walked.plateBracket) {
+        updateTournament(tournamentId, { plateBracket: walked.plateBracket });
+      } else if (walked.knockoutBracket) {
+        setBracket(walked.knockoutBracket);
+        updateTournament(tournamentId, { knockoutBracket: walked.knockoutBracket });
+        try { localStorage.setItem(`badminton-bracket-${tournamentId}`, JSON.stringify(walked.knockoutBracket)); } catch { /* ignore storage cleanup errors */ }
+      }
+    }
     if (tournament.status === 'completed') setTournamentStatus(tournamentId, 'knockout');
     addToast({ type: 'warning', message: `${result.affectedMatchIds.length} ${result.kind === 'plate' ? `${plateLabel} ` : ''}bracket match${result.affectedMatchIds.length === 1 ? '' : 'es'} reset for correction.` });
   };
@@ -548,6 +574,11 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     setScoringId(mid);
   };
 
+  // Left by navigating away or reloading with nothing saved: put the auto-started match back (see the hook).
+  useUnstartAbandonedScoring(() => (
+    scoringId && autoStartedMatchId.current === scoringId ? { matchId: scoringId, revision: scoringBaseRevision } : null
+  ));
+
   const closeScoring = (force = false) => {
     const untouched = JSON.stringify(sets) === JSON.stringify(initialScoringSets);
     if (!force && scoringId && !untouched) {
@@ -556,7 +587,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     }
     // Score was tapped and the entry closed with nothing entered: the match never started, so
     // don't leave it Live. The revision check skips this when anything was saved meanwhile.
-    if (scoringId && untouched && autoStartedMatchId.current === scoringId) {
+    if (scoringId && autoStartedMatchId.current === scoringId) {
       unstartMatch(scoringId, { expectedRevision: scoringBaseRevision });
     }
     autoStartedMatchId.current = null;
@@ -568,7 +599,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   };
 
   // Forfeits (and advances) bracket matches where one team withdrew while its opponent was still TBD.
-  const resolveWalkovers = (brackets: WalkoverBrackets): WalkoverBrackets => {
+  const resolveWalkovers = (brackets: WalkoverBrackets): ReturnType<typeof resolveWithdrawnWalkovers> => {
     const walked = resolveWithdrawnWalkovers(brackets, withdrawnPairIds, {
       getMatches: () => useMatchStore.getState().getMatchesByTournament(tournamentId),
       forfeit: (match, winnerId) => {
@@ -702,11 +733,23 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
 
     if (finalScore.winnerId && handle) {
       const loserId = finalScore.winnerId === pair1Id ? pair2Id : pair1Id;
-      const ownerMatches = getBracketMatches(handle.bracket, allTournamentMatches)
+      // Advance from the LATEST tournament and matches, not this render's copy: a score entry can stay
+      // open for a long time while other phones finish matches in the same bracket, and writing the
+      // bracket back from an older copy would drop their winners.
+      const latestTournament = useTournamentStore.getState().tournaments[tournamentId] ?? tournament;
+      const latestMatches = useMatchStore.getState().getMatchesByTournament(tournamentId);
+      const latestHandle = findBracketForMatch(latestTournament, scoringId) ?? handle;
+      const ownerMatches = getBracketMatches(latestHandle.bracket, latestMatches)
         .map((match) => (match.id === scoringId ? completedMatchForStatus : match));
-      const routed = advanceMatchWinner(tournament, scoringId, finalScore.winnerId, loserId, ownerMatches);
+      const routed = advanceMatchWinner(latestTournament, scoringId, finalScore.winnerId, loserId, ownerMatches);
       if (routed) {
-        const matchesToSync = routed.matches.filter(um => um.id !== scoringId);
+        // Write only the matches whose teams actually changed (the next slots), never a whole stale copy.
+        const latestById = new Map(latestMatches.map((existing) => [existing.id, existing]));
+        const matchesToSync = routed.matches.filter((um) => {
+          if (um.id === scoringId) return false;
+          const existing = latestById.get(um.id);
+          return !existing || existing.pair1Id !== um.pair1Id || existing.pair2Id !== um.pair2Id;
+        });
         if (matchesToSync.length > 0) {
           addMatches(matchesToSync);
         }
@@ -716,7 +759,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
           ? { plateBracket: routed.plateBracket }
           : { knockoutBracket: routed.knockoutBracket });
         const nextTournament = {
-          ...tournament,
+          ...latestTournament,
           ...(walked.knockoutBracket ? { knockoutBracket: walked.knockoutBracket } : {}),
           ...(walked.plateBracket ? { plateBracket: walked.plateBracket } : {}),
         };
@@ -971,7 +1014,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   const runnerUp = placementStatus.runnerUpId;
   const plateSummary = placementSummary.plate;
   // With "Plate winner takes 3rd place" the third step of the podium is the Plate winner.
-  const plateIsThird = plateWinnerTakesThird(tournament);
+  const plateIsThird = plateWinnerTakesThird(tournament) && !!plateBracket;
   const thirdPlaceWinner = plateIsThird ? plateSummary?.winner?.pairId : placementStatus.thirdPlaceId;
   const showThirdPlacePodium = plateIsThird || !!thirdPlaceWinner;
   const nameOf = (pairId?: string) => (pairId ? pairNames.get(pairId) || 'TBD' : 'TBD');

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { validateSetScore, isSetComplete, calculateMatchScore, isKillGameSet, normalizeScoringSettings } from '../badmintonRules';
+import { validateSetScore, isSetComplete, calculateMatchScore, isKillGameSet, normalizeScoringSettings, usesKillGameFormat } from '../badmintonRules';
 import { TournamentSettings } from '../../../types';
 
 const defaultSettings: TournamentSettings = {
@@ -12,19 +12,33 @@ const defaultSettings: TournamentSettings = {
 
 const noDeuce: TournamentSettings = { ...defaultSettings, deuceRule: 'no_deuce' };
 
-const killGameSettings: TournamentSettings = {
+// The real "2 games + kill game" format: stored as numberOfSets 2, normalised for the engine.
+const killGameSettings: TournamentSettings = normalizeScoringSettings({
   ...defaultSettings,
-  numberOfSets: 3,
+  numberOfSets: 2,
+  allowMatchDraws: false,
   killGamePoints: 3,
-};
+});
 
-const shuttleSettings: TournamentSettings = {
+const shuttleSettings: TournamentSettings = normalizeScoringSettings({
   pointsPerSet: 15,
-  numberOfSets: 3,
+  numberOfSets: 2,
   deuceRule: 'no_deuce',
+  allowMatchDraws: false,
   pairsAdvancingPerGroup: 1,
   thirdPlacePlayoff: true,
   killGamePoints: 3,
+});
+
+// The live Shuttle Smashers (31 Oct 2026) shape: best of 3 with a STALE killGamePoints left behind.
+const staleBestOfThree: TournamentSettings = {
+  pointsPerSet: 15,
+  numberOfSets: 3,
+  deuceRule: 'no_deuce',
+  allowMatchDraws: false,
+  killGamePoints: 3,
+  pairsAdvancingPerGroup: 2,
+  thirdPlacePlayoff: true,
 };
 
 describe('validateSetScore', () => {
@@ -262,5 +276,98 @@ describe('normalizeScoringSettings', () => {
       const stored: TournamentSettings = { ...defaultSettings, numberOfSets };
       expect(normalizeScoringSettings(stored)).toBe(stored);
     });
+  });
+});
+
+describe('best of 3 with a stale killGamePoints is a plain best of 3 (never a kill game)', () => {
+  const set = (a: number, b: number) => ({ pair1Points: a, pair2Points: b, isComplete: false });
+  const normalized = normalizeScoringSettings(staleBestOfThree);
+
+  it('strips the stale value and does not mark a kill-game format', () => {
+    expect(normalized.killGamePoints).toBeUndefined();
+    expect(normalized.killGameFormat).toBeUndefined();
+    expect(normalized.numberOfSets).toBe(3);
+    expect(usesKillGameFormat(normalized)).toBe(false);
+    expect(isKillGameSet(2, normalized)).toBe(false);
+    // Input is never mutated.
+    expect(staleBestOfThree.killGamePoints).toBe(3);
+  });
+
+  it('the engine gives the same answer for raw and normalised settings', () => {
+    const sets = [set(15, 10), set(8, 15), set(15, 12)];
+    expect(calculateMatchScore(sets, 'a', 'b', staleBestOfThree)).toEqual(calculateMatchScore(sets, 'a', 'b', normalized));
+  });
+
+  it('a 2-0 with an empty set 3 completes', () => {
+    const r = calculateMatchScore([set(15, 10), set(15, 8), set(0, 0)], 'a', 'b', normalized);
+    expect(r.isComplete).toBe(true);
+    expect(r.winnerId).toBe('a');
+    expect([r.setsWonByPair1, r.setsWonByPair2]).toEqual([2, 0]);
+    expect(r.sets).toHaveLength(2);
+  });
+
+  it('1-1 then a full third set to 15 completes with the right winner', () => {
+    const r = calculateMatchScore([set(15, 10), set(8, 15), set(15, 12)], 'a', 'b', normalized);
+    expect(r.isComplete).toBe(true);
+    expect(r.winnerId).toBe('a');
+    expect([r.setsWonByPair1, r.setsWonByPair2]).toEqual([2, 1]);
+    expect(r.sets).toHaveLength(3);
+    expect(r.sets[2].isKillGame).toBe(false);
+    expect(r.totalPointsPair1).toBe(38);
+    expect(r.totalPointsPair2).toBe(37);
+  });
+
+  it('1-1 then an unfinished third set (3-1) is NOT complete', () => {
+    const r = calculateMatchScore([set(15, 10), set(8, 15), set(3, 1)], 'a', 'b', normalized);
+    expect(r.isComplete).toBe(false);
+    expect(r.winnerId).toBeUndefined();
+  });
+
+  it('set 3 validates against the full 15 points, not a 3-point kill game', () => {
+    expect(validateSetScore(15, 12, normalized, 2).valid).toBe(true);
+    expect(validateSetScore(14, 12, normalized, 2).valid).toBe(true); // still in progress
+    expect(validateSetScore(16, 12, normalized, 2).valid).toBe(false); // no_deuce cap is 15
+  });
+
+  it('also holds for best of 5, 1 set and 2 games with draws', () => {
+    for (const patch of [{ numberOfSets: 5 }, { numberOfSets: 1 }, { numberOfSets: 2, allowMatchDraws: true }]) {
+      const n = normalizeScoringSettings({ ...staleBestOfThree, ...patch });
+      expect(n.killGamePoints).toBeUndefined();
+      expect(usesKillGameFormat(n)).toBe(false);
+      expect(n.numberOfSets).toBe(patch.numberOfSets);
+    }
+  });
+});
+
+describe('the real 2-games + kill-game format is unchanged', () => {
+  const set = (a: number, b: number) => ({ pair1Points: a, pair2Points: b, isComplete: false });
+
+  it('numberOfSets 2 without draws is marked as the kill-game format', () => {
+    const n = normalizeScoringSettings({ ...staleBestOfThree, numberOfSets: 2 });
+    expect(n.numberOfSets).toBe(3);
+    expect(n.killGamePoints).toBe(3);
+    expect(n.killGameFormat).toBe(true);
+    expect(usesKillGameFormat(n)).toBe(true);
+    expect(isKillGameSet(2, n)).toBe(true);
+    expect(isKillGameSet(1, n)).toBe(false);
+  });
+
+  it('normalising twice gives the same result (pages normalise, then validation normalises again)', () => {
+    const once = normalizeScoringSettings({ ...staleBestOfThree, numberOfSets: 2, killGamePoints: 5 });
+    const twice = normalizeScoringSettings(once);
+    expect(twice).toBe(once);
+    expect(twice.killGamePoints).toBe(5);
+    expect(usesKillGameFormat(twice)).toBe(true);
+  });
+
+  it('1-1 needs a kill game to 3; a 2-0 needs no third set', () => {
+    const n = normalizeScoringSettings({ ...staleBestOfThree, numberOfSets: 2 });
+    expect(calculateMatchScore([set(15, 10), set(15, 8), set(0, 0)], 'a', 'b', n).isComplete).toBe(true);
+    expect(calculateMatchScore([set(15, 10), set(8, 15), set(0, 0)], 'a', 'b', n).isComplete).toBe(false);
+    const kill = calculateMatchScore([set(15, 10), set(8, 15), set(3, 1)], 'a', 'b', n);
+    expect(kill.isComplete).toBe(true);
+    expect(kill.winnerId).toBe('a');
+    expect(kill.sets[2].isKillGame).toBe(true);
+    expect(validateSetScore(4, 1, n, 2).valid).toBe(false);
   });
 });

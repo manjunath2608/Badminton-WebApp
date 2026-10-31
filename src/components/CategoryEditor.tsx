@@ -157,15 +157,23 @@ function pickPlate<T>(own: T | undefined, fallback: T | undefined): T | undefine
 function resolveCategorySettings(category: CategoryConfig, fallback: TournamentSettings): TournamentSettings {
   const rules = category.settings || {};
   const knockout = rules.knockoutSettings || fallback.knockoutSettings;
-  return {
+  const { knockoutSettings: _ownKnockout, ...ownRules } = rules;
+  const merged: TournamentSettings = {
     ...fallback,
-    ...rules,
+    ...ownRules,
+  };
+  // killGamePoints belongs to the "2 games + kill game" format only; drop a stale value for any other
+  // format so it can never turn set 3 of a best of 3 into a kill game (see normalizeScoringSettings).
+  if (!(merged.numberOfSets === 2 && !merged.allowMatchDraws)) delete merged.killGamePoints;
+  const knockoutSets = knockout ? (knockout.numberOfSets || fallback.knockoutSettings?.numberOfSets || 1) : 0;
+  return {
+    ...merged,
     knockoutSettings: knockout ? {
       pointsPerSet: knockout.pointsPerSet || fallback.knockoutSettings?.pointsPerSet || fallback.pointsPerSet,
-      numberOfSets: knockout.numberOfSets || fallback.knockoutSettings?.numberOfSets || 1,
+      numberOfSets: knockoutSets,
       deuceRule: knockout.deuceRule || fallback.knockoutSettings?.deuceRule || 'standard',
       ...(knockout.deuceCap || fallback.knockoutSettings?.deuceCap ? { deuceCap: knockout.deuceCap || fallback.knockoutSettings?.deuceCap } : {}),
-      ...(knockout.killGamePoints || fallback.knockoutSettings?.killGamePoints ? { killGamePoints: knockout.killGamePoints || fallback.knockoutSettings?.killGamePoints } : {}),
+      ...(knockoutSets === 2 && (knockout.killGamePoints || fallback.knockoutSettings?.killGamePoints) ? { killGamePoints: knockout.killGamePoints || fallback.knockoutSettings?.killGamePoints } : {}),
       // Plate fields: the category's own value wins, the event default is the fallback (mirrors tournamentStore.categorySettings).
       ...(pickPlate(knockout.plateEnabled, fallback.knockoutSettings?.plateEnabled) !== undefined
         ? { plateEnabled: pickPlate(knockout.plateEnabled, fallback.knockoutSettings?.plateEnabled) } : {}),
@@ -886,7 +894,8 @@ export function CategoryEditor({
                               handleSettingsPatch(cat.id, {
                                 numberOfSets: nextSets,
                                 allowMatchDraws: nextSets === 2 ? (categorySettings.numberOfSets === 2 ? !!categorySettings.allowMatchDraws : true) : false,
-                                ...(nextSets === 2 && !categorySettings.allowMatchDraws ? { killGamePoints: categorySettings.killGamePoints || 3 } : {}),
+                                // Only the 2-game tiebreaker format keeps a kill-game value; switching away drops it.
+                                killGamePoints: nextSets === 2 && !categorySettings.allowMatchDraws ? categorySettings.killGamePoints || 3 : undefined,
                               });
                             }}
                             className={`${controlClass} mt-1.5`}

@@ -90,7 +90,13 @@ export interface TournamentSettings {
   placementPlayoffType?: 'bracket' | 'direct_rank_matches';
   thirdPlacePlayoff: boolean;
   numberOfGroups?: number; // 0 or undefined = auto
-  killGamePoints?: number; // Points to win the kill game (3rd set tiebreaker), default 3
+  killGamePoints?: number; // Points to win the kill game (3rd set tiebreaker), default 3. Only meaningful when numberOfSets === 2 and draws are off.
+  /**
+   * Engine-only marker, set by normalizeScoringSettings(): this is the "2 games + kill game" format
+   * (numberOfSets 3 in the engine, set 3 = kill game). It is DERIVED and must never be stored or synced:
+   * a stored numberOfSets 3 + killGamePoints is a stale leftover and is a plain best of 3.
+   */
+  killGameFormat?: boolean;
   knockoutFormat?: KnockoutFormat; // 'bracket' (4-court) or 'round_robin_points' (3-court)
   knockoutSettings?: {
     pointsPerSet: number;

@@ -239,6 +239,68 @@ describe('LiveOperationsPage', () => {
     expect(screen.getByText('Groups Route')).toBeTruthy();
   });
 
+  it('puts a live match with no score back to not started and frees its court', () => {
+    seedBaseState();
+    useCourtStore.setState({
+      courts: { 'court-1': makeCourt({ id: 'court-1', name: 'Court 1', status: 'in_use', currentMatchId: 'match-live' }) },
+    });
+    useMatchStore.setState({
+      matches: { 'match-live': makeMatch({ id: 'match-live', status: 'in_progress', courtId: 'court-1', startedAt: '2026-05-02T09:00:00.000Z' }) },
+    });
+
+    renderOperations('scorekeeper');
+    fireEvent.click(screen.getByRole('button', { name: /Put back to not started/i }));
+
+    expect(useMatchStore.getState().matches['match-live'].status).toBe('scheduled');
+    expect(useCourtStore.getState().courts['court-1']).toMatchObject({ status: 'available', currentMatchId: undefined });
+  });
+
+  it('offers no put-back once points were saved', () => {
+    seedBaseState();
+    useCourtStore.setState({
+      courts: { 'court-1': makeCourt({ id: 'court-1', name: 'Court 1', status: 'in_use', currentMatchId: 'match-live' }) },
+    });
+    useMatchStore.setState({
+      matches: {
+        'match-live': makeMatch({
+          id: 'match-live', status: 'in_progress', courtId: 'court-1',
+          score: { ...emptyScore, sets: [{ pair1Points: 21, pair2Points: 10, isComplete: true }] },
+        }),
+      },
+    });
+    renderOperations('editor');
+    expect(screen.queryByRole('button', { name: /Put back to not started/i })).toBeNull();
+  });
+
+  it('a court in maintenance never blocks starting a match: it starts and the court keeps its mark', () => {
+    seedBaseState();
+    useCourtStore.setState({
+      courts: { 'court-1': makeCourt({ id: 'court-1', name: 'Court 1', status: 'maintenance' }) },
+    });
+    useMatchStore.setState({
+      matches: { 'match-next': makeMatch({ id: 'match-next', pair1Id: 'pair-3', pair2Id: 'pair-4', courtId: 'court-1' }) },
+    });
+
+    renderOperations();
+    fireEvent.click(screen.getByRole('button', { name: /Start scoring/i }));
+
+    expect(useMatchStore.getState().matches['match-next'].status).toBe('in_progress');
+    expect(useCourtStore.getState().courts['court-1'].status).toBe('maintenance');
+    expect(screen.getByText('Groups Route')).toBeTruthy();
+  });
+
+  it('with no court free the match can still be started', () => {
+    seedBaseState();
+    useMatchStore.setState({
+      matches: { 'match-next': makeMatch({ id: 'match-next', pair1Id: 'pair-3', pair2Id: 'pair-4', groupId: undefined }) },
+    });
+
+    renderOperations();
+    fireEvent.click(screen.getByRole('button', { name: /Start without a court/i }));
+
+    expect(useMatchStore.getState().matches['match-next'].status).toBe('in_progress');
+  });
+
   describe('walkover / withdraw', () => {
     function seedTeamsOnly() {
       seedBaseState();

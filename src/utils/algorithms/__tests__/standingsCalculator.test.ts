@@ -241,6 +241,50 @@ describe('calculateGroupStandings', () => {
     expect(standings.length).toBe(2);
   });
 
+  it('counts sets and points for best-of-3 results (2-0 with set 3 empty, 2-1 with a full set 3) under the live stale-kill-game settings', () => {
+    const set = (a: number, b: number) => ({ pair1Points: a, pair2Points: b, isComplete: false });
+    const score = (sets: ReturnType<typeof set>[], p1: string, p2: string) => calculateMatchScore(sets, p1, p2, shuttleSettings);
+    // a beats b 2-0 (set 3 empty); b beats c 2-1 (set 3 to 15); a beats c 2-1 (set 3 to 15)
+    const ab = score([set(15, 9), set(15, 11), set(0, 0)], 'a', 'b');
+    const bc = score([set(15, 12), set(10, 15), set(15, 13)], 'b', 'c');
+    const ac = score([set(9, 15), set(15, 10), set(15, 14)], 'a', 'c');
+    expect([ab.setsWonByPair1, ab.setsWonByPair2, ab.sets.length]).toEqual([2, 0, 2]);
+    expect([bc.setsWonByPair1, bc.setsWonByPair2, bc.sets.length]).toEqual([2, 1, 3]);
+    expect([ac.setsWonByPair1, ac.setsWonByPair2, ac.sets.length]).toEqual([2, 1, 3]);
+
+    const standings = calculateGroupStandings(
+      ['a', 'b', 'c'],
+      [
+        makeMatch({ id: 'ab', pair1Id: 'a', pair2Id: 'b', score: ab }),
+        makeMatch({ id: 'bc', pair1Id: 'b', pair2Id: 'c', score: bc }),
+        makeMatch({ id: 'ac', pair1Id: 'a', pair2Id: 'c', score: ac }),
+      ],
+      pairNames,
+      1
+    );
+    expect(standings.map((row) => row.pairId)).toEqual(['a', 'b', 'c']);
+    const row = (id: string) => standings.find((r) => r.pairId === id)!;
+    expect(row('a')).toMatchObject({ wins: 2, setsWon: 4, setsLost: 1, setDifference: 3, pointsFor: 30 + 39, pointsAgainst: 20 + 39 });
+    expect(row('b')).toMatchObject({ wins: 1, setsWon: 2, setsLost: 3, setDifference: -1 });
+    expect(row('c')).toMatchObject({ wins: 0, setsWon: 2, setsLost: 4 });
+  });
+
+  it('a three-way cycle on wins is broken by set difference among the tied teams (2-0 vs 2-1 results)', () => {
+    const set = (a: number, b: number) => ({ pair1Points: a, pair2Points: b, isComplete: false });
+    const sc = (sets: ReturnType<typeof set>[], p1: string, p2: string) => calculateMatchScore(sets, p1, p2, shuttleSettings);
+    const names = new Map([['a', 'A'], ['b', 'B'], ['c', 'C']]);
+    const matches = [
+      makeMatch({ id: '1', pair1Id: 'a', pair2Id: 'b', score: sc([set(15, 5), set(15, 5), set(0, 0)], 'a', 'b') }), // a 2-0 b
+      makeMatch({ id: '2', pair1Id: 'b', pair2Id: 'c', score: sc([set(15, 5), set(10, 15), set(15, 5)], 'b', 'c') }), // b 2-1 c
+      makeMatch({ id: '3', pair1Id: 'c', pair2Id: 'a', score: sc([set(15, 5), set(15, 5), set(0, 0)], 'c', 'a') }), // c 2-0 a
+    ];
+    const standings = calculateGroupStandings(['a', 'b', 'c'], matches, names, 1);
+    standings.forEach((r) => expect(r.wins).toBe(1));
+    // Sets (for-against): c 3-2 (+1), a 2-2 (0), b 2-3 (-1).
+    expect(standings.map((r) => r.pairId)).toEqual(['c', 'a', 'b']);
+    expect(standings.some((r) => r.tieUnresolved)).toBe(false);
+  });
+
   it('updates standings from a completed 15-point Shuttle Smashers group score', () => {
     const score = calculateMatchScore(
       [

@@ -100,7 +100,7 @@ export function SpectatorSectionNav({ items }: { items: SpectatorNavItem[] }) {
                 type="button"
                 onClick={() => go(item.key)}
                 aria-current={isActive ? 'true' : undefined}
-                className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
+                className={`inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 ${
                   isActive
                     ? 'bg-primary-700 text-white'
                     : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700'

@@ -26,6 +26,7 @@ import {
   buildChildRecordUpdates,
   getPublicSnapshotIdsForTournamentIds,
   getTouchedTournamentIdsForSyncChange,
+  shouldReplayPersistedWrite,
   type SyncCollectionKey,
 } from '../utils/firebaseSyncDeltas';
 
@@ -457,8 +458,8 @@ export function useFirebaseSync({
     // Replay what a previous session left behind (offline edits, tab closed in
     // the debounce window). Replaying blindly could clobber newer remote data
     // written by someone else meanwhile, so a path is skipped when the remote
-    // record carries an `updatedAt` newer than when the queue was saved, or when
-    // a newer local write for the same path is already queued.
+    // record is newer than when the queue was saved (shouldReplayPersistedWrite),
+    // or when a newer local write for the same path is already queued.
     const replayPersistedWrites = () => {
       if (queue.replayed) return;
       queue.replayed = true;
@@ -471,9 +472,7 @@ export function useFirebaseSync({
       Promise.all(paths.map((path) => new Promise<boolean>((resolve) => {
         if (path in pendingChildWrites.current) return resolve(false);
         onValue(ref(db, path), (snap) => {
-          const remote: unknown = snap.val();
-          const remoteUpdatedAt = isRecord(remote) && typeof remote.updatedAt === 'string' ? Date.parse(remote.updatedAt) : NaN;
-          resolve(!(persisted.savedAt > 0 && remoteUpdatedAt > persisted.savedAt));
+          resolve(shouldReplayPersistedWrite(persisted.writes[path], snap.val(), persisted.savedAt));
         }, () => resolve(true), { onlyOnce: true });
       }))).then((keep) => {
         const writes: Record<string, unknown> = {};

@@ -1,7 +1,7 @@
 import type { Court, Match, MatchScore, MatchStatus, ScoreChangeEvent, SetScore } from '../types';
 import { getMatchScoreRevision } from '../utils/scoreRevision';
 
-type MatchCommandType = 'start' | 'unstart' | 'progress' | 'complete' | 'forfeit' | 'release-court';
+type MatchCommandType = 'start' | 'unstart' | 'progress' | 'complete' | 'forfeit' | 'release-court' | 'restore';
 
 export type MatchCommandErrorCode =
   | 'match_not_found'
@@ -78,7 +78,21 @@ export interface ReleaseCourtCommand extends MatchCommandBase {
   expectedCourtRevision?: string | null;
 }
 
+/**
+ * Score History undo: puts a match back to an earlier status and score. Unlike a plain field patch it keeps the
+ * court in step: a result taken back re-claims the court (when nothing live holds it), a start taken back frees it.
+ */
+export interface MatchRestoreCommand extends MatchCommandBase {
+  type: 'restore';
+  matchId: string;
+  status: MatchStatus;
+  score: MatchScore;
+  description?: string;
+  expectedRevision?: string | null;
+}
+
 export type MatchCommand =
+  | MatchRestoreCommand
   | MatchStartCommand
   | MatchUnstartCommand
   | MatchProgressCommand
@@ -150,6 +164,8 @@ export function buildMatchCommand(
       return buildForfeitCommand(context, command);
     case 'release-court':
       return buildReleaseCourtCommand(context, command);
+    case 'restore':
+      return buildRestoreCommand(context, command);
   }
 }
 
@@ -296,6 +312,8 @@ function buildStartCommand(
       courtId = undefined;
     } else if (holder?.status === 'in_progress') {
       // Another match is still live on this court: start this one too, but leave the court to that match.
+    } else if (court.status === 'maintenance') {
+      // A court marked for maintenance keeps that mark: the match is scored, the court record is left alone.
     } else {
       // Free, or held by a match that already finished (a court that was never released).
       nextCourt = { ...court, status: 'in_use', currentMatchId: match.id };
@@ -570,6 +588,66 @@ function buildForfeitCommand(
   return success(command.type, patch, nextMatch, match.courtId ? patch.courts[match.courtId] : undefined);
 }
 
+function buildRestoreCommand(
+  context: MatchCommandContext,
+  command: MatchRestoreCommand
+): MatchCommandResult {
+  const matchOrError = getMatchOrError(context, command.type, command.matchId);
+  if (isCommandError(matchOrError)) return matchOrError;
+
+  const match = matchOrError;
+  const stale = staleMatchResult(command.type, match, command.expectedRevision);
+  if (stale) return stale;
+
+  const patch = emptyPatch();
+  const wasTerminal = isTerminalStatus(match.status);
+  const willBeTerminal = isTerminalStatus(command.status);
+  const court = match.courtId ? context.courts[match.courtId] : undefined;
+  let nextCourt: Court | undefined;
+
+  if (court && court.status !== 'maintenance') {
+    const holder = court.currentMatchId && court.currentMatchId !== match.id ? context.matches[court.currentMatchId] : undefined;
+    const holdsCourt = court.currentMatchId === match.id;
+    if (command.status === 'in_progress') {
+      // A result taken back: the match is live again, so it takes its court back unless another live match has it.
+      if (holder?.status !== 'in_progress') {
+        nextCourt = {
+          ...court,
+          status: 'in_use',
+          currentMatchId: match.id,
+          // The result released the court and counted a match there; that match is not played any more.
+          matchesPlayed: wasTerminal && !holdsCourt ? Math.max(0, court.matchesPlayed - 1) : court.matchesPlayed,
+        };
+      }
+    } else if (command.status === 'scheduled') {
+      if (holdsCourt) nextCourt = { ...court, status: 'available', currentMatchId: undefined };
+    } else if (willBeTerminal && !wasTerminal) {
+      withOptionalCourtRelease(context, match, patch);
+    }
+    if (nextCourt) patch.courts[court.id] = nextCourt;
+  }
+
+  const nextMatch: Match = { ...match, score: command.score, status: command.status };
+  if (command.status === 'scheduled') delete nextMatch.startedAt;
+  else if (command.status === 'in_progress' && !nextMatch.startedAt) nextMatch.startedAt = context.now;
+  if (!willBeTerminal) delete nextMatch.completedAt;
+  else if (!nextMatch.completedAt) nextMatch.completedAt = context.now;
+
+  // Reuses 'score_undo' so the event passes the deployed scoreHistory rules (no new event type).
+  const event = buildScoreEvent(
+    context,
+    match,
+    command.score,
+    command.status,
+    'score_undo',
+    command.description || 'Change undone'
+  );
+  patch.matches[match.id] = nextMatch;
+  patch.scoreHistoryEvents[event.id] = event;
+
+  return success(command.type, patch, nextMatch, patch.courts[match.courtId ?? '']);
+}
+
 function buildReleaseCourtCommand(
   context: MatchCommandContext,
   command: ReleaseCourtCommand
@@ -614,7 +692,8 @@ function buildReleaseCourtCommand(
     ...court,
     status: 'available' as const,
     currentMatchId: undefined,
-    matchesPlayed: court.matchesPlayed + 1,
+    // Only a court that was holding a match counts one played; a stuck "in use" flag with no match does not.
+    matchesPlayed: court.currentMatchId ? court.matchesPlayed + 1 : court.matchesPlayed,
   };
   const patch = emptyPatch();
   patch.courts[court.id] = nextCourt;

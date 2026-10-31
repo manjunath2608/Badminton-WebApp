@@ -54,6 +54,8 @@ interface MatchState {
   /** Saves the sets played so far; the match stays in progress and is not a result yet. */
   saveMatchProgress: (id: string, score: MatchScore, options?: MatchCommandOptions) => MatchCommandResult;
   completeMatch: (id: string, score: MatchScore, options?: MatchCommandOptions) => MatchCommandResult;
+  /** Score History undo: back to an earlier status and score, keeping the court and the history log in step. */
+  restoreMatch: (id: string, status: Match['status'], score: MatchScore, options?: MatchCommandOptions & { description?: string }) => MatchCommandResult;
   forfeitMatch: (id: string, winnerId: string, setsToWin?: number, pointsPerSet?: number, options?: MatchCommandOptions) => MatchCommandResult;
   scheduleMatches: (updates: Array<{ matchId: string; courtId: string; scheduledTime: string }>) => void;
   getMatch: (id: string) => Match | undefined;
@@ -126,6 +128,11 @@ export const useMatchStore = create<MatchState>()(
         set((state) => {
           const existing = state.matches[matchId];
           if (!existing) return state;
+          // Only a match that has not started can be moved to a court. Callers (the knockout dispatcher on
+          // every phone, Live, the court sheet) work from a snapshot, so a plan can arrive after another
+          // phone started or finished the match: that match keeps the court it is on or was played on.
+          if (existing.status !== 'scheduled') return state;
+          if (existing.courtId === courtId) return state;
           return {
             matches: {
               ...state.matches,
@@ -200,6 +207,25 @@ export const useMatchStore = create<MatchState>()(
         });
         logCommandFailure(result);
         if (result.ok) warnIfCourtReleaseSkipped(id, matches, courts);
+        if (result.ok) applyCommandPatch(set, result.patch);
+        return result;
+      },
+
+      restoreMatch: (id, status, score, options = {}) => {
+        const result = buildMatchCommand({
+          matches: get().matches,
+          courts: useCourtStore.getState().courts,
+          now: options.now || new Date().toISOString(),
+          createEventId: () => options.eventId || uuidv4(),
+        }, {
+          type: 'restore',
+          matchId: id,
+          status,
+          score,
+          description: options.description,
+          expectedRevision: options.expectedRevision,
+        });
+        logCommandFailure(result);
         if (result.ok) applyCommandPatch(set, result.patch);
         return result;
       },

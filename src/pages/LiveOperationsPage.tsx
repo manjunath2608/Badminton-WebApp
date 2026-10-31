@@ -23,6 +23,7 @@ import { HeaderChip, PageHeader } from '../components/common/PageHeader';
 import { AccordionSection, OverflowMenu, PageContainer, SectionCard, type OverflowItem } from '../components/layout/index';
 import { AssignCourtSheet } from '../components/game-day/AssignCourtSheet';
 import { WithdrawTeamSheet } from '../components/game-day/WithdrawTeamSheet';
+import { useNow } from '../hooks/useNow';
 import { usePermissions } from '../hooks/usePermissions';
 import { useCourtStore } from '../stores/courtStore';
 import { useGroupStore } from '../stores/groupStore';
@@ -34,7 +35,7 @@ import type { Court, Match, Pair } from '../types';
 import { formatCourtStatus, formatMatchSchedule, formatMatchScoreLine } from '../utils/formatters';
 import { ensureArray } from '../utils/firebaseSanitize';
 import { getMatchStageLabel } from '../utils/matchStageLabel';
-import { buildTournamentHealthReport, getTournamentHealthRepairPlan, type TournamentHealthIssue } from '../utils/tournamentHealth';
+import { buildTournamentHealthReport, getTournamentHealthRepairPlan, hasNoScoreEntered, type TournamentHealthIssue } from '../utils/tournamentHealth';
 import { getBusyPairIds, getClaimedGroupCourtIds, resolveMatchCourtId } from '../utils/tournamentActions';
 
 function matchRoute(tournamentId: string, match: Match) {
@@ -76,6 +77,7 @@ export function LiveOperationsPage() {
   const matchesById = useMatchStore((s) => s.matches);
   const assignCourt = useMatchStore((s) => s.assignCourt);
   const startMatch = useMatchStore((s) => s.startMatch);
+  const unstartMatch = useMatchStore((s) => s.unstartMatch);
   const pairsById = usePairStore((s) => s.pairs);
   const groupsById = useGroupStore((s) => s.groups);
   const courtsById = useCourtStore((s) => s.courts);
@@ -86,6 +88,8 @@ export function LiveOperationsPage() {
   const { canEditScores, canManageCourts, canManageTeams } = usePermissions();
   const [withdrawOpen, setWithdrawOpen] = useState(false);
   const [assignMatchId, setAssignMatchId] = useState<string | null>(null);
+  // Refreshes the health check so a live match nobody scored turns up after 45 min without any data change.
+  const now = useNow(60_000);
 
   const withdrawFromUrl = searchParams.get('action') === 'withdraw';
   const withdrawSheetOpen = canManageTeams && (withdrawOpen || withdrawFromUrl);
@@ -123,7 +127,7 @@ export function LiveOperationsPage() {
     // A court id without a court record (deleted in Settings) counts as unassigned.
     const courtIdOf = (match: Match) => resolveMatchCourtId(match, courtById, groupsById);
     const availableCourts = courts.filter((court) => court.status === 'available');
-    const healthReport = buildTournamentHealthReport({ tournament, pairs, matches, groups, courts });
+    const healthReport = buildTournamentHealthReport({ tournament, pairs, matches, groups, courts, now });
     const repairPlan = getTournamentHealthRepairPlan(healthReport);
     const blockedIssues = healthReport.issues
       .filter((issue) => issue.severity === 'critical' || issue.severity === 'warning')
@@ -166,7 +170,7 @@ export function LiveOperationsPage() {
       repairPlan,
       blockedIssues,
     };
-  }, [courtsById, groupsById, matchesById, pairsById, tid, tournament]);
+  }, [courtsById, groupsById, matchesById, pairsById, tid, tournament, now]);
 
   if (!tid || !tournament || !operationalState) return null;
 
@@ -237,14 +241,9 @@ export function LiveOperationsPage() {
         setAssignMatchId(match.id);
         return;
       }
-      if (!plan) return;
-
-      if (plan.court.status === 'maintenance') {
-        addToast({ type: 'error', message: `${plan.court.name} is in maintenance. Move the match before starting.` });
-        return;
-      }
-
-      if (plan.assign) assignCourt(match.id, plan.court.id);
+      // A court problem never blocks score entry: with no free court, or a court in maintenance, the match still
+      // starts (the court record is left alone) and the organiser can move it to another court afterwards.
+      if (plan && plan.assign && plan.court.status !== 'maintenance') assignCourt(match.id, plan.court.id);
 
       const result = startMatch(match.id);
       if (!result.ok) {
@@ -253,7 +252,7 @@ export function LiveOperationsPage() {
       }
       addToast({
         type: 'success',
-        message: plan.assign ? `Match started on ${plan.court.name}` : 'Match started',
+        message: plan && plan.assign && plan.court.status !== 'maintenance' ? `Match started on ${plan.court.name}` : 'Match started',
       });
     }
 
@@ -266,11 +265,6 @@ export function LiveOperationsPage() {
       addToast({ type: 'error', message: `${court.name} is not available` });
       return;
     }
-    if (court.status === 'maintenance') {
-      addToast({ type: 'error', message: `${court.name} is in maintenance` });
-      return;
-    }
-
     assignCourt(match.id, court.id);
     const result = startMatch(match.id);
     if (!result.ok) {
@@ -280,6 +274,15 @@ export function LiveOperationsPage() {
 
     addToast({ type: 'success', message: `Match started on ${court.name}` });
     navigate(matchRoute(tid, match));
+  };
+
+  // The score entry was opened (or Start tapped) and nothing was played: back to not started, court and teams free.
+  const putBackLiveMatch = (match: Match) => {
+    if (!canEditScores) return;
+    const result = unstartMatch(match.id);
+    addToast(result.ok
+      ? { type: 'info', message: 'Match put back to not started. Its court is free again.' }
+      : { type: 'error', message: result.message });
   };
 
   const releaseCourt = (court: Court, matchId?: string) => {
@@ -367,6 +370,11 @@ export function LiveOperationsPage() {
                       <Button size="lg" variant={canEditScores ? 'success' : 'secondary'} className="mt-3 w-full" onClick={() => navigate(matchRoute(tid, match))}>
                         <Trophy size={16} aria-hidden="true" /> {canEditScores ? 'Continue scoring' : 'View match'}
                       </Button>
+                      {canEditScores && hasNoScoreEntered(match) && (
+                        <Button variant="secondary" className="mt-2 w-full" onClick={() => putBackLiveMatch(match)}>
+                          <RefreshCw size={16} aria-hidden="true" /> Put back to not started
+                        </Button>
+                      )}
                     </div>
                   );
                 })}
@@ -403,6 +411,11 @@ export function LiveOperationsPage() {
                             <Button size="lg" variant={canEditScores ? 'success' : 'secondary'} className="mt-3 w-full" onClick={() => navigate(matchRoute(tid, liveMatch))}>
                               <Trophy size={16} aria-hidden="true" /> {canEditScores ? 'Continue scoring' : 'View match'}
                             </Button>
+                      {canEditScores && hasNoScoreEntered(liveMatch) && (
+                        <Button variant="secondary" className="mt-2 w-full" onClick={() => putBackLiveMatch(liveMatch)}>
+                          <RefreshCw size={16} aria-hidden="true" /> Put back to not started
+                        </Button>
+                      )}
                           </>
                         ) : recommendedMatch && court.status === 'available' ? (
                           <>
@@ -452,11 +465,11 @@ export function LiveOperationsPage() {
                   const teamBusy = isTeamBusy(match);
                   const plan = planStart(match);
                   const scheduleLabel = formatMatchSchedule(match.scheduledTime, court?.name);
-                  const canStart = canEditScores && !teamBusy && !!plan;
+                  const canStart = canEditScores && !teamBusy;
                   const startLabel = teamBusy
                     ? 'Team still on court'
                     : plan === 'pick' ? 'Choose court'
-                    : !plan ? 'No court ready'
+                    : !plan ? 'Start without a court'
                     : plan.assign ? `Start on ${plan.court.name}` : 'Start scoring';
                   // Only a court record the match itself points at counts: a deleted court's id is unassigned.
                   const canAssign = canManageCourts && !(match.courtId && courtById.has(match.courtId));

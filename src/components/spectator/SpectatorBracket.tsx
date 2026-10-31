@@ -18,21 +18,31 @@ interface SpectatorBracketProps {
 
 function BracketCard({ slot, match, pairNames, courtNames }: { slot: BracketSlot; match?: Match; pairNames: Map<string, string>; courtNames: Map<string, string> }) {
   const live = match?.status === 'in_progress';
-  const done = match?.status === 'completed' || match?.status === 'forfeit';
+  const walkover = match?.status === 'forfeit';
+  const done = match?.status === 'completed' || walkover;
   const winnerId = match?.score?.winnerId;
   const when = formatMatchSchedule(match?.scheduledTime, match?.courtId ? courtNames.get(match.courtId) : undefined);
 
+  const pair1 = slot.pair1Id || match?.pair1Id || undefined;
+  const pair2 = slot.pair2Id || match?.pair2Id || undefined;
+  // Sets are stored per match side; a slot can list its teams the other way round.
+  const setsFor = (pairId: string | undefined, fallbackSide: 1 | 2) => {
+    if (!match) return undefined;
+    if (pairId && pairId === match.pair1Id) return match.score?.setsWonByPair1;
+    if (pairId && pairId === match.pair2Id) return match.score?.setsWonByPair2;
+    return fallbackSide === 1 ? match.score?.setsWonByPair1 : match.score?.setsWonByPair2;
+  };
   const line = (pairId: string | undefined, setsWon: number | undefined) => {
     const name = pairId ? pairNames.get(pairId) : undefined;
     const won = !!winnerId && winnerId === pairId;
     return (
       <div className="flex items-center gap-2 px-2.5 py-1.5">
-        <span className={`min-w-0 flex-1 truncate text-sm ${
+        <span className={`min-w-0 flex-1 break-words text-sm leading-snug ${
           !name ? 'italic text-slate-500 dark:text-slate-400' : won ? 'font-bold text-slate-950 dark:text-white' : done && winnerId ? 'font-medium text-slate-600 dark:text-slate-400' : 'font-semibold text-slate-900 dark:text-slate-100'
         }`}>
           {name || (match?.isBye ? 'Bye' : 'TBD')}
         </span>
-        {(done || live) && (
+        {(done || live) && !walkover && (
           <span className={`w-6 shrink-0 rounded text-center text-sm font-bold tabular-nums ${
             live ? 'bg-primary-700 text-white' : won ? 'bg-emerald-700 text-white' : 'bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200'
           }`}>
@@ -49,12 +59,13 @@ function BracketCard({ slot, match, pairNames, courtNames }: { slot: BracketSlot
         live ? 'border-red-300 dark:border-red-800' : done ? 'border-slate-300 dark:border-slate-700' : 'border-dashed border-slate-300 dark:border-slate-700'
       }`}
     >
-      {line(slot.pair1Id, match?.score?.setsWonByPair1)}
+      {/* A slot can lag behind its match (winner not carried forward yet): the match knows who is playing. */}
+      {line(pair1, setsFor(pair1, 1))}
       <div className="h-px bg-slate-100 dark:bg-slate-800" />
-      {line(slot.pair2Id, match?.score?.setsWonByPair2)}
-      {(live || when || (done && match?.score?.sets?.length)) && (
+      {line(pair2, setsFor(pair2, 2))}
+      {(live || when || (done && (walkover || match?.score?.sets?.length))) && (
         <div className="flex items-center justify-between gap-2 border-t border-slate-100 bg-slate-50 px-2.5 py-1 text-[11px] tabular-nums text-slate-600 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-400">
-          {live ? <LivePill /> : <span className="truncate">{done && match ? formatMatchScoreLine(match.score.sets) : when}</span>}
+          {live ? <LivePill /> : <span className="truncate">{walkover ? 'Walkover' : done && match ? formatMatchScoreLine(match.score.sets) : when}</span>}
           {live && when && <span className="truncate">{when}</span>}
         </div>
       )}

@@ -70,7 +70,7 @@ function compactPlacements(placements: Array<TournamentPlacement | null>): Tourn
 }
 
 export function withBracketSlotTeams(tournament: Tournament, match: Match): Match {
-  const slot = tournament.knockoutBracket?.slots.find((s) => s.matchId === match.id)
+  const slot = tournament.knockoutBracket?.slots?.find((s) => s.matchId === match.id)
     ?? tournament.plateBracket?.slots?.find((s) => s.matchId === match.id);
   if (!slot) return match;
 
@@ -115,7 +115,7 @@ export function getTournamentPlacementSummary(
   matches: Match[],
   pairNames: Map<string, string>
 ): TournamentPlacementSummary {
-  if (tournament.knockoutBracket?.slots.length) {
+  if (tournament.knockoutBracket?.slots?.length) {
     const status = getBracketPlacementStatus(
       tournament.knockoutBracket,
       getBracketMatches(tournament.knockoutBracket, matches)

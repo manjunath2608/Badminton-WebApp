@@ -219,5 +219,13 @@ describe('registration window in public snapshot', () => {
       registrationDeadlineAt: '2026-03-29T10:00:00.000Z',
     });
   });
-});
 
+  it('publishes that a team withdrew, but never when or why', () => {
+    const withdrawn: Pair = { ...pair, withdrawnAt: '2026-05-02T09:00:00.000Z', withdrawalReason: 'Injury' };
+    const snapshot = buildPublicTournamentSnapshot('t1', { t1: baseTournament }, { p1: withdrawn, p2: { ...pair, id: 'p2' } }, {}, {}, {}, {});
+    expect(snapshot?.pairs.p1.withdrawn).toBe(true);
+    expect(JSON.stringify(snapshot)).not.toContain('Injury');
+    expect(JSON.stringify(snapshot)).not.toContain('withdrawnAt');
+    expect('withdrawn' in (snapshot?.pairs.p2 ?? {})).toBe(false);
+  });
+});

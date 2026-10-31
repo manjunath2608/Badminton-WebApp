@@ -28,6 +28,8 @@ export interface Pair {
   checkedIn?: boolean;
   checkedInAt?: string;
   withdrawnAt?: string;
+  /** Public snapshot only: the team withdrew (the date and reason stay organizer-only). */
+  withdrawn?: boolean;
   withdrawalReason?: string;
   createdAt: string;
 }

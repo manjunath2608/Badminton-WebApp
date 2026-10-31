@@ -10,6 +10,10 @@ export interface CourtBoardSection {
   label?: string;
   board: CourtBoard;
   groupNameById: Map<string, string>;
+  /** Results are final: this category has no play left, so it shows no courts. */
+  finished?: boolean;
+  /** Matches are still to come (possibly waiting for their teams): idle courts then read "Free". */
+  moreToCome?: boolean;
 }
 
 interface Shared {
@@ -23,7 +27,7 @@ const QUEUE_PREVIEW = 3;
 
 function Teams({ match, pairNames, isFollowing }: { match: Match } & Shared) {
   const name = (pairId: string) => (
-    <span className={`min-w-0 truncate ${isFollowing(pairId) ? 'font-bold text-amber-900 dark:text-amber-200' : ''}`}>
+    <span className={`min-w-0 break-words ${isFollowing(pairId) ? 'font-bold text-amber-900 dark:text-amber-200' : ''}`}>
       {isFollowing(pairId) && <Star size={12} aria-label="Followed" fill="currentColor" className="mr-0.5 inline text-amber-600" />}
       {pairNames.get(pairId) || 'TBD'}
     </span>
@@ -89,7 +93,7 @@ export function SpectatorCourtBoard({ sections, preEvent, startsLabel, ...shared
   /** e.g. "10:00", shown before the event. */
   startsLabel?: string;
 }) {
-  const waiting = sections.flatMap((section) => section.board.waiting.map((match) => ({ match, section })));
+  const waiting = sections.filter((section) => !section.finished).flatMap((section) => section.board.waiting.map((match) => ({ match, section })));
   return (
     <div className="space-y-3">
       <p className="text-sm text-slate-700 dark:text-slate-300">
@@ -97,8 +101,8 @@ export function SpectatorCourtBoard({ sections, preEvent, startsLabel, ...shared
         No fixed times: each court plays its matches one after another. Tap <Star size={13} aria-hidden="true" className="inline -mt-0.5" /> on a team to follow it.
       </p>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-        {sections.flatMap((section) => section.board.courts
-          .filter((entry) => entry.now || entry.queue.length > 0 || section.board.waiting.length > 0 || section.tournament.knockoutBracket)
+        {sections.filter((section) => !section.finished).flatMap((section) => section.board.courts
+          .filter((entry) => entry.now || entry.queue.length > 0 || section.board.waiting.length > 0 || section.moreToCome)
           .map((entry) => <CourtCard key={entry.court.id} entry={entry} section={section} preEvent={preEvent} shared={shared} />))}
       </div>
       {waiting.length > 0 && (

@@ -81,7 +81,7 @@ export function ExpandableList<T>({ items, preview, render, className }: { items
           type="button"
           onClick={() => setShowAll((v) => !v)}
           aria-expanded={showAll}
-          className="mt-3 inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+          className="mt-3 inline-flex h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
         >
           {showAll ? <>Show fewer <ChevronUp size={15} aria-hidden="true" /></> : <>Show all {items.length} <ChevronDown size={15} aria-hidden="true" /></>}
         </button>

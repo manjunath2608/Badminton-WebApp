@@ -71,6 +71,21 @@ describe('ScoringModal', () => {
     expect(screen.getByText(/First to 5/)).toBeTruthy();
   });
 
+  it('best of 3 shows all three plain sets even when a stale kill-game value is passed down', () => {
+    render(
+      <ScoringModal
+        {...makeProps({ hasKillGame: false, killGamePoints: 3, configuredSetCount: 3, showKillGame: false })}
+      />,
+    );
+    expect(screen.getByText('Set 1')).toBeTruthy();
+    expect(screen.getByText('Set 2')).toBeTruthy();
+    expect(screen.getByText('Set 3')).toBeTruthy();
+    expect(screen.queryByText(/KILL GAME/)).toBeNull();
+    expect(screen.queryByText(/First to 3/)).toBeNull();
+    expect(screen.queryByText(/Tiebreaker game appears/)).toBeNull();
+    expect(screen.getByLabelText('Smashers Set 3 points')).toBeTruthy();
+  });
+
   it('exposes labelled +/- buttons and number inputs for screen readers', () => {
     render(<ScoringModal {...makeProps()} />);
     expect(screen.getByRole('button', { name: /Increase Smashers Set 1 score/i })).toBeTruthy();

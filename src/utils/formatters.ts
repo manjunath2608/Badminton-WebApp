@@ -122,6 +122,7 @@ export function formatStageName(stage: string): string {
   return labels[stage] || stage;
 }
 
+/** Pass `killGamePoints` only when set 3 really is the kill game (see usesKillGameFormat); a best of 3 is always "Set 3". */
 export function formatSetLabel(index: number, killGamePoints?: number): string {
   if (index === 2 && killGamePoints && killGamePoints > 0) {
     return '🔥 KILL GAME';

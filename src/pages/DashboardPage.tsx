@@ -44,6 +44,7 @@ import { getTournamentPlacementSummary } from '../utils/tournamentPlacements';
 import { getMatchStageLabel } from '../utils/matchStageLabel';
 import { getKnockoutProgress } from '../utils/knockoutProgress';
 import { deriveTournamentStatus } from '../utils/tournamentProgress';
+import { progressPercent } from '../components/spectator/progress';
 import { ensureArray } from '../utils/firebaseSanitize';
 import { usePermissions } from '../hooks/usePermissions';
 import { buildTournamentHealthReport, getTournamentHealthRepairPlan } from '../utils/tournamentHealth';
@@ -119,7 +120,7 @@ export function DashboardPage() {
   const shownCompletedMatches = displayStatus === 'completed' ? totalMatches : completedMatches;
   const pct = displayStatus === 'completed'
     ? 100
-    : totalMatches > 0 ? Math.round((completedMatches / totalMatches) * 100) : 0;
+    : progressPercent(completedMatches, totalMatches);
 
   const liveMatches = displayStatus === 'completed'
     ? []

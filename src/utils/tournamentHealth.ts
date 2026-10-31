@@ -1,4 +1,5 @@
 import type { BracketSlot, Court, Group, Match, Pair, Tournament } from '../types';
+import { ensureArray } from './firebaseSanitize';
 
 export type TournamentHealthSeverity = 'critical' | 'warning' | 'info';
 export type TournamentHealthRepairAction = 'clear_stale_court';
@@ -28,6 +29,17 @@ export interface TournamentHealthInput {
   matches: Match[];
   groups: Group[];
   courts: Court[];
+  /** Clock for the "live with no score" check (ms). Defaults to now. */
+  now?: number;
+}
+
+/** A live match with nothing scored for this long was most likely started by opening the score entry and left. */
+export const STALE_EMPTY_LIVE_MATCH_MS = 45 * 60 * 1000;
+
+export function hasNoScoreEntered(match: Match): boolean {
+  const sets = ensureArray(match.score?.sets);
+  return !match.score?.isComplete && !match.score?.winnerId
+    && sets.every((set) => !set || ((set.pair1Points || 0) === 0 && (set.pair2Points || 0) === 0 && !set.isComplete));
 }
 
 export interface TournamentHealthRepairPlan {
@@ -54,6 +66,7 @@ export function buildTournamentHealthReport({
   matches,
   groups,
   courts,
+  now = Date.now(),
 }: TournamentHealthInput): TournamentHealthReport {
   const issues: TournamentHealthIssue[] = [];
   const pairById = new Map(pairs.map((pair) => [pair.id, pair]));
@@ -178,6 +191,18 @@ export function buildTournamentHealthReport({
         type: 'match_missing_court',
         title: 'Match uses a missing court',
         detail: `Match ${match.id} is assigned to a court that no longer exists.`,
+        entityId: match.id,
+      }));
+    }
+
+    const startedMs = match.startedAt ? Date.parse(match.startedAt) : NaN;
+    if (match.status === 'in_progress' && hasNoScoreEntered(match) && Number.isFinite(startedMs) && now - startedMs > STALE_EMPTY_LIVE_MATCH_MS) {
+      issues.push(issue({
+        id: `match-${match.id}-live-without-score`,
+        severity: 'warning',
+        type: 'live_match_without_score',
+        title: 'Live match with no score',
+        detail: `Started ${Math.round((now - startedMs) / 60000)} min ago with nothing scored. If it was opened by mistake, put it back to not started on the Live page so its court and teams are free; the event cannot finish while it is live.`,
         entityId: match.id,
       }));
     }

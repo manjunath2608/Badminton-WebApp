@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, renderHook } from '@testing-library/react';
-import { CATEGORY_OVERVIEW_LOCK_REASON, deriveNavContext, phaseOf, usePhase, useTournamentNavContext } from '../phase';
+import { CATEGORY_OVERVIEW_LOCK_REASON, deriveNavContext, phaseOf, resolveDisplayStatus, useDisplayStatusOf, usePhase, useTournamentNavContext } from '../phase';
 import { useTournamentStore } from '../../stores/tournamentStore';
 import { useGroupStore } from '../../stores/groupStore';
 import { useMatchStore } from '../../stores/matchStore';
@@ -236,5 +236,45 @@ describe('hooks', () => {
   it('usePhase is undefined without a tournament', () => {
     expect(renderHook(() => usePhase(undefined)).result.current).toBeUndefined();
     expect(renderHook(() => usePhase('nope')).result.current).toBeUndefined();
+  });
+});
+
+describe('display status of a Tourny-Style parent', () => {
+  afterEach(() => {
+    cleanup();
+    useTournamentStore.setState({ tournaments: {} });
+    useGroupStore.setState({ groups: {} });
+    useMatchStore.setState({ matches: {} });
+    usePairStore.setState({ pairs: {} });
+  });
+
+  const finishedCategory = (id: string) => ({
+    t: { ...child(id, id), format: 'round_robin' as const },
+    g: group(`g-${id}`, id),
+    m: match(`m-${id}`, id, { status: 'completed' }),
+  });
+
+  it('a parent never reads behind its stored status; other tournaments keep theirs', () => {
+    const p = parent(['c1']);
+    expect(resolveDisplayStatus(p, 'completed')).toBe('completed');
+    expect(resolveDisplayStatus(p, 'knockout')).toBe('knockout');
+    expect(resolveDisplayStatus(p, 'setup')).toBe('registration');
+    expect(resolveDisplayStatus(p, undefined)).toBe('registration');
+    expect(resolveDisplayStatus(tournament('solo', { status: 'registration' }), 'completed')).toBe('registration');
+  });
+
+  it('useDisplayStatusOf: a parent whose categories are all finished reads completed, one still playing reads in progress', () => {
+    const a = finishedCategory('c1');
+    const b = finishedCategory('c2');
+    useTournamentStore.setState({ tournaments: { parent: parent(['c1', 'c2']), c1: a.t, c2: b.t } });
+    useGroupStore.setState({ groups: { [a.g.id]: a.g, [b.g.id]: b.g } });
+    useMatchStore.setState({ matches: { [a.m.id]: a.m, [b.m.id]: { ...b.m, status: 'in_progress' } } });
+    usePairStore.setState({ pairs: { a: pair('a', 'c1'), b: pair('b', 'c1'), c: pair('c', 'c2'), d: pair('d', 'c2') } });
+    const { result, rerender } = renderHook(() => useDisplayStatusOf());
+    expect(result.current(useTournamentStore.getState().tournaments.parent)).toBe('group_stage');
+    useMatchStore.setState({ matches: { [a.m.id]: a.m, [b.m.id]: b.m } });
+    rerender();
+    expect(result.current(useTournamentStore.getState().tournaments.parent)).toBe('completed');
+    expect(result.current(useTournamentStore.getState().tournaments.c1)).toBe('registration');
   });
 });

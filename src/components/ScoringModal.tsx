@@ -191,7 +191,7 @@ export function ScoringModal({
             const isKillGame = hasKillGame && i === 2;
             const shouldShow = i < regularSetsToShow || (isKillGame && showKillGame);
             if (!shouldShow) return null;
-            const setLabel = formatSetLabel(i, killGamePoints);
+            const setLabel = formatSetLabel(i, isKillGame ? killGamePoints : undefined);
             const isActive = i === activeSetIndex;
 
             return (

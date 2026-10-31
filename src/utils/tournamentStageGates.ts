@@ -1,5 +1,7 @@
 import { Group, Match, Pair, Tournament } from '../types';
 import { getDisplayableTournamentMatches } from './tournamentPlacements';
+import { getWithdrawnPairIds } from './tournamentEligibility';
+import { ensureArray } from './firebaseSanitize';
 
 export interface GroupStageProgress {
   totalMatches: number;
@@ -24,7 +26,9 @@ export function getGroupStageProgress(
   groups: Group[],
   matches: Match[],
   advancersPerGroup: number,
-  targetQualifiedTeams?: number
+  targetQualifiedTeams?: number,
+  /** Withdrawn teams: they cannot qualify, so they are left out of the qualified-team count. */
+  withdrawnPairIds: ReadonlySet<string> = new Set()
 ): GroupStageProgress {
   const groupIds = new Set(groups.map((group) => group.id));
   const displayableMatches = matches.filter((match) => match.stage === 'group')
@@ -36,12 +40,13 @@ export function getGroupStageProgress(
     return !displayableMatches.some((match) => match.groupId === group.id || group.matchIds.includes(match.id));
   });
 
+  const realTeamCount = (group: Group) => ensureArray<string>(group.pairIds).filter((pairId) => !withdrawnPairIds.has(pairId)).length;
   const baseQualifiedPairCount = groups.reduce(
-    (sum, group) => sum + Math.min(advancersPerGroup, group.pairIds.length),
+    (sum, group) => sum + Math.min(advancersPerGroup, realTeamCount(group)),
     0
   );
   const maxPossibleQualifiedPairCount = groups.reduce(
-    (sum, group) => sum + group.pairIds.length,
+    (sum, group) => sum + realTeamCount(group),
     0
   );
   const qualifiedPairCount = targetQualifiedTeams
@@ -70,7 +75,8 @@ export function getKnockoutStageGate(
     groups,
     matches,
     advancersPerGroup,
-    tournament.settings.qualifiedTeamsCount
+    tournament.settings.qualifiedTeamsCount,
+    getWithdrawnPairIds(pairs)
   );
   const tournamentMatches = getDisplayableTournamentMatches(tournament, matches);
   const existingKnockoutMatches = tournamentMatches.some((match) => match.stage !== 'group');

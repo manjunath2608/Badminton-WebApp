@@ -1,3 +1,4 @@
+import { removeWithdrawnFromStandings } from '../utils/tournamentEligibility';
 import { useParams } from 'react-router-dom';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { useMatchStore } from '../stores/matchStore';
@@ -75,16 +76,16 @@ export function PrintBracketPage() {
 
 function PrintToolbar() {
   return (
-    <div className="p-4 flex justify-between items-center border-b" data-print-hide>
+    <div className="p-4 flex justify-between items-center gap-3 border-b" data-print-hide>
       <button
         onClick={() => window.history.back()}
-        className="text-sm text-primary-600 hover:text-primary-700 font-medium"
+        className="inline-flex min-h-11 items-center px-2 text-sm text-primary-700 hover:text-primary-800 font-medium"
       >
         &larr; Back
       </button>
       <button
         onClick={() => window.print()}
-        className="px-4 py-2 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-700"
+        className="min-h-11 px-4 py-2 bg-primary-700 text-white rounded-lg text-sm font-medium hover:bg-primary-800"
       >
         Print / Save PDF
       </button>
@@ -146,10 +147,23 @@ function PrintBracketSheet({ tid, embedded = false }: { tid?: string; embedded?:
     pair2Id: slot.pair2Id || match?.pair2Id,
   });
   const advancersPerGroup = tournament.settings.pairsAdvancingPerGroup || 1;
-  const rawStandingsByName = new Map(
+  // Withdrawn teams leave the ranking (ranks close up, qualification follows) and are listed below the real teams.
+  const withdrawnPairIds = new Set(
+    groups.flatMap((group) => group.pairIds).filter((pairId) => {
+      const pair = getPair(pairId);
+      return !!(pair?.withdrawn || pair?.withdrawnAt);
+    })
+  );
+  const allStandingsByName = new Map(
     groups.map((group) => [
       group.name,
       calculateGroupStandings(group.pairIds, getMatchesByGroup(group.id), pairNames, advancersPerGroup),
+    ])
+  );
+  const rawStandingsByName = new Map(
+    groups.map((group) => [
+      group.name,
+      removeWithdrawnFromStandings(allStandingsByName.get(group.name) ?? [], withdrawnPairIds, advancersPerGroup),
     ])
   );
   const markedStandingsByName = markWildcardQualification(
@@ -162,14 +176,20 @@ function PrintBracketSheet({ tid, embedded = false }: { tid?: string; embedded?:
     }
   );
   const standingsByGroupId = new Map(
-    groups.map((group) => [group.id, markedStandingsByName.get(group.name) || rawStandingsByName.get(group.name) || []])
+    groups.map((group) => {
+      const competing = markedStandingsByName.get(group.name) || rawStandingsByName.get(group.name) || [];
+      const withdrawn = (allStandingsByName.get(group.name) ?? [])
+        .filter((row) => withdrawnPairIds.has(row.pairId))
+        .map((row, index) => ({ ...row, rank: competing.length + index + 1, qualified: false }));
+      return [group.id, [...competing, ...withdrawn]];
+    })
   );
   const renderBracketSlotCard = (slot: BracketSlot, kind: MatchBracket = 'main') => {
     const match = slot.matchId ? bracketMatchesById.get(slot.matchId) : undefined;
     const { pair1Id, pair2Id } = getSlotPairIds(slot, match);
     const winnerId = slot.winnerId || match?.score.winnerId;
     const schedule = match ? formatMatchSchedule(match.scheduledTime, match.courtId ? getCourt(match.courtId)?.name : undefined) : '';
-    const scoreLine = match && (match.status === 'completed' || match.status === 'forfeit') ? formatMatchScoreLine(match.score.sets) : '–';
+    const scoreLine = match?.status === 'forfeit' ? 'Walkover' : match && match.status === 'completed' ? formatMatchScoreLine(match.score.sets) : '–';
 
     return (
       <div key={slot.id} className="border-2 border-slate-200 rounded-lg overflow-hidden bg-white no-page-break">
@@ -178,7 +198,7 @@ function PrintBracketSheet({ tid, embedded = false }: { tid?: string; embedded?:
             key={`${slot.id}-${pairId || index}`}
             className={`flex items-center justify-between gap-2 px-3 py-2 text-sm ${index === 1 ? 'border-t border-slate-100' : ''} ${winnerId && winnerId === pairId ? 'bg-green-50 font-bold text-green-700' : ''}`}
           >
-            <span className="truncate">{getTeamName(pairId)}</span>
+            <span className="min-w-0 break-words">{getTeamName(pairId)}</span>
           </div>
         ))}
         <div className="border-t border-slate-100 bg-slate-50 px-3 py-1.5 text-xs text-slate-500">
@@ -201,13 +221,13 @@ function PrintBracketSheet({ tid, embedded = false }: { tid?: string; embedded?:
             key={`${match.id}-${pairId}`}
             className={`flex items-center justify-between gap-2 px-3 py-2 text-sm ${index === 1 ? 'border-t border-slate-100' : ''} ${match.score.winnerId === pairId ? 'bg-green-50 font-bold text-green-700' : ''}`}
           >
-            <span className="truncate">{getTeamName(pairId)}</span>
+            <span className="min-w-0 break-words">{getTeamName(pairId)}</span>
           </div>
         ))}
         <div className="border-t border-slate-100 bg-slate-50 px-3 py-1.5 text-xs text-slate-500">
           <div className="flex items-center justify-between gap-2">
             <span>{schedule || getMatchStageLabel(match, tournament)}</span>
-            <span className="font-mono">{done ? formatMatchScoreLine(match.score.sets) : '–'}</span>
+            <span className="font-mono">{match.status === 'forfeit' ? 'Walkover' : done ? formatMatchScoreLine(match.score.sets) : '–'}</span>
           </div>
         </div>
       </div>
@@ -219,14 +239,14 @@ function PrintBracketSheet({ tid, embedded = false }: { tid?: string; embedded?:
       {/* Print button - hidden in print */}
       {!embedded && <PrintToolbar />}
 
-      <div className="max-w-4xl mx-auto p-8">
+      <div className="max-w-4xl mx-auto p-4 sm:p-8">
         {/* Tournament Header */}
         <div className="text-center mb-8 border-b-2 border-slate-200 pb-6">
-          <h1 className="text-3xl font-black mb-1">🏸 {tournament.name}</h1>
+          <h1 className="text-2xl sm:text-3xl font-black mb-1 break-words">{tournament.name}</h1>
           <p className="text-slate-500">
             {tournament.venue} &middot; {formatDate(tournament.date)}
           </p>
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-xs text-slate-600 mt-1">
             {allMatches.filter((m) => m.status === 'completed').length}/{allMatches.length} matches
             completed
           </p>
@@ -236,7 +256,7 @@ function PrintBracketSheet({ tid, embedded = false }: { tid?: string; embedded?:
         {groups.length > 0 && (
           <div className="mb-8">
             <h2 className="text-xl font-bold mb-4">Group Stage Standings</h2>
-            <div className="grid gap-4 grid-cols-2">
+            <div className="grid gap-4 grid-cols-1 sm:grid-cols-2">
               {groups.map((group) => {
                 const st = standingsByGroupId.get(group.id) || [];
                 return (
@@ -257,10 +277,13 @@ function PrintBracketSheet({ tid, embedded = false }: { tid?: string; embedded?:
                         {st.map((s) => (
                           <tr
                             key={s.pairId}
-                            className={s.qualified ? 'bg-green-50 font-medium' : ''}
+                            className={s.qualified ? 'bg-green-50 font-medium' : withdrawnPairIds.has(s.pairId) ? 'text-slate-600' : ''}
                           >
-                            <td className="py-1 px-1">{s.rank}</td>
-                            <td className="py-1 px-1">{s.teamName}</td>
+                            <td className="py-1 px-1">{withdrawnPairIds.has(s.pairId) ? '–' : s.rank}</td>
+                            <td className="py-1 px-1 break-words">
+                              {s.teamName}
+                              {withdrawnPairIds.has(s.pairId) && <span className="ml-1 text-xs font-semibold text-red-800">Withdrawn</span>}
+                            </td>
                             <td className="py-1 px-1 text-center">{s.wins}</td>
                             {tournament.settings.allowMatchDraws && <td className="py-1 px-1 text-center">{s.draws || 0}</td>}
                             <td className="py-1 px-1 text-center">{s.losses}</td>
@@ -291,7 +314,7 @@ function PrintBracketSheet({ tid, embedded = false }: { tid?: string; embedded?:
                   <h3 className="font-bold mb-2 text-sm text-slate-600">Group {group.name}</h3>
                   {rounds.map((round) => (
                     <div key={round} className="mb-2">
-                      <div className="text-xs text-slate-400 font-semibold mb-1">Round {round}</div>
+                      <div className="text-xs text-slate-600 font-semibold mb-1">Round {round}</div>
                       {ms
                         .filter((m) => (m.round || 1) === round)
                         .map((m) => (
@@ -300,18 +323,18 @@ function PrintBracketSheet({ tid, embedded = false }: { tid?: string; embedded?:
                               <span className={m.score.winnerId === m.pair1Id ? 'font-bold' : ''}>
                                 {getPair(m.pair1Id)?.teamName || '?'}
                               </span>
-                              <span className="text-slate-400 mx-1">vs</span>
+                              <span className="text-slate-600 mx-1">vs</span>
                               <span className={m.score.winnerId === m.pair2Id ? 'font-bold' : ''}>
                                 {getPair(m.pair2Id)?.teamName || '?'}
                               </span>
                               {formatMatchSchedule(m.scheduledTime, m.courtId ? getCourt(m.courtId)?.name : undefined) && (
-                                <div className="text-[11px] text-slate-400">
+                                <div className="text-[11px] text-slate-600">
                                   {formatMatchSchedule(m.scheduledTime, m.courtId ? getCourt(m.courtId)?.name : undefined)}
                                 </div>
                               )}
                             </div>
                             <span className="font-mono text-xs text-slate-500">
-                              {m.status === 'completed' ? formatMatchScoreLine(m.score.sets) : '–'}
+                              {m.status === 'forfeit' ? 'Walkover' : m.status === 'completed' ? formatMatchScoreLine(m.score.sets) : '–'}
                             </span>
                           </div>
                         ))}
@@ -416,7 +439,7 @@ function PrintBracketSheet({ tid, embedded = false }: { tid?: string; embedded?:
         <div className="mt-10 pt-6 border-t-2 border-slate-200 flex items-center justify-between">
           <div>
             <p className="text-sm text-slate-500">Scan to follow the live tournament</p>
-            <p className="text-xs text-slate-400 mt-1 max-w-[280px] break-all">{shareUrl}</p>
+            <p className="text-xs text-slate-600 mt-1 max-w-[280px] break-all">{shareUrl}</p>
           </div>
           {qrDataUrl && <img src={qrDataUrl} alt="QR Code" className="w-24 h-24" />}
         </div>

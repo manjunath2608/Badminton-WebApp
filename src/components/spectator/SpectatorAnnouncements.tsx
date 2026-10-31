@@ -37,7 +37,7 @@ export function SpectatorAnnouncements({ announcements }: { announcements: Annou
           type="button"
           onClick={() => setShowAll((v) => !v)}
           aria-expanded={showAll}
-          className="mt-2 inline-flex h-9 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-primary-800 hover:bg-primary-50 dark:text-primary-300 dark:hover:bg-slate-800"
+          className="mt-2 inline-flex h-11 items-center gap-1.5 rounded-lg px-3 text-sm font-semibold text-primary-800 hover:bg-primary-50 dark:text-primary-300 dark:hover:bg-slate-800"
         >
           {showAll ? <>Show fewer <ChevronUp size={15} aria-hidden="true" /></> : <>Show all {sorted.length} <ChevronDown size={15} aria-hidden="true" /></>}
         </button>

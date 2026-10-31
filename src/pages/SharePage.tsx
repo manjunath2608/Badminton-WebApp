@@ -19,6 +19,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { formatMatchSchedule, formatMatchScoreLine, formatMatchStatus } from '../utils/formatters';
 import { exportResultsCSV, exportScheduleCSV } from '../utils/printExport';
 import { getMatchStageLabel } from '../utils/matchStageLabel';
+import type { Match } from '../types';
 import { useToastStore } from '../stores/toastStore';
 import { CalendarClock, ClipboardCheck, Download, QrCode, Printer, Share2, ShieldAlert, Smartphone } from 'lucide-react';
 import { usePermissions } from '../hooks/usePermissions';
@@ -134,9 +135,17 @@ export function SharePage() {
     );
   }
 
-  const allMatches = getMatchesByTournament(tid);
-  const pairs = getPairsByTournament(tid);
-  const courts = getCourtsByTournament(tid);
+  // A multi-category event has no matches, teams or courts of its own: counts and exports cover its categories.
+  const scope = [tournament, ...Object.values(tournaments).filter((candidate) => candidate.parentTournamentId === tid)];
+  const isMultiCategory = scope.length > 1;
+  const allMatches = scope.flatMap((member) => getMatchesByTournament(member.id));
+  const pairs = scope.flatMap((member) => getPairsByTournament(member.id));
+  const courts = scope.flatMap((member) => getCourtsByTournament(member.id));
+  const stageLabelFor = (m: Match) => {
+    const owner = tournaments[m.tournamentId] ?? tournament;
+    const stage = getMatchStageLabel(m, owner);
+    return isMultiCategory && owner.categoryLabel ? `${owner.categoryLabel} · ${stage}` : stage;
+  };
   const completedMatches = allMatches.filter((m) => m.status === 'completed' || m.status === 'forfeit');
 
   const handleCopy = async (link: ShareLink) => {
@@ -159,7 +168,7 @@ export function SharePage() {
     else if (result === 'failed') addToast({ type: 'error', message: 'Failed to share' });
   };
 
-  const activeMatches = () => getActiveTournamentMatches(tournament, getGroupsByTournament(tid), allMatches);
+  const activeMatches = () => scope.flatMap((member) => getActiveTournamentMatches(member, getGroupsByTournament(member.id), getMatchesByTournament(member.id)));
 
   const handleExportCSV = () => {
     const completed = activeMatches().filter((m) => m.status === 'completed' || m.status === 'forfeit');
@@ -167,7 +176,7 @@ export function SharePage() {
       pair1Name: getPair(m.pair1Id)?.teamName || '?',
       pair2Name: getPair(m.pair2Id)?.teamName || '?',
       winnerName: m.score.winnerId ? (getPair(m.score.winnerId)?.teamName || '?') : 'Draw',
-      stage: getMatchStageLabel(m, tournament),
+      stage: stageLabelFor(m),
       scoreLine: formatMatchScoreLine(m.score.sets),
     }));
     exportResultsCSV(rows, `${tournament.name.replace(/\s+/g, '-')}-results.csv`);
@@ -183,7 +192,7 @@ export function SharePage() {
         courtName: m.courtId ? courts.find((c) => c.id === m.courtId)?.name || '' : '',
         pair1Name: getPair(m.pair1Id)?.teamName || '?',
         pair2Name: getPair(m.pair2Id)?.teamName || '?',
-        stage: getMatchStageLabel(m, tournament),
+        stage: stageLabelFor(m),
         status: formatMatchStatus(m.status),
       }));
     exportScheduleCSV(rows, `${tournament.name.replace(/\s+/g, '-')}-schedule.csv`);

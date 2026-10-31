@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Match } from '../../types';
-import { eventStartMs, isEventUnderway, startInstantMs } from '../eventStart';
+import { eventStartMs, isEventUnderway, isStaleLiveMatch, startInstantMs } from '../eventStart';
 
 const match = (status: Match['status'], extra: Partial<Match> = {}) => ({ id: status, tournamentId: 't', pair1Id: 'a', pair2Id: 'b', status, stage: 'group', ...extra } as Match);
 
@@ -38,5 +38,22 @@ describe('connection pill', () => {
     const { syncPresentation } = await import('../../components/spectator/syncPresentation');
     expect(syncPresentation('synced', false).label).toBe('Up to date');
     expect(syncPresentation('synced').label).toBe('Live');
+  });
+});
+
+describe('stale live matches', () => {
+  const now = Date.parse('2026-10-31T13:00:00Z');
+  const empty = { sets: [], setsWonByPair1: 0, setsWonByPair2: 0, totalPointsPair1: 0, totalPointsPair2: 0, isComplete: false };
+  const started = (minutesAgo: number, score: Match['score'] = empty) => match('in_progress', { startedAt: new Date(now - minutesAgo * 60_000).toISOString(), score });
+
+  it('is stale only after 90 minutes with no points at all', () => {
+    expect(isStaleLiveMatch(started(30), now)).toBe(false);
+    expect(isStaleLiveMatch(started(120), now)).toBe(true);
+    expect(isStaleLiveMatch(started(120, { ...empty, sets: [{ pair1Points: 3, pair2Points: 0, isComplete: false }] }), now)).toBe(false);
+  });
+
+  it('never applies to matches that are not in progress or have no start time', () => {
+    expect(isStaleLiveMatch(match('scheduled'), now)).toBe(false);
+    expect(isStaleLiveMatch(match('in_progress', { score: empty }), now)).toBe(false);
   });
 });

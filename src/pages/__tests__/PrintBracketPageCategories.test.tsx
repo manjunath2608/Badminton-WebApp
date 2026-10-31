@@ -2,6 +2,8 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it } from 'vitest';
 import { useGroupStore } from '../../stores/groupStore';
+import { useMatchStore } from '../../stores/matchStore';
+import { usePairStore } from '../../stores/pairStore';
 import { useTournamentStore } from '../../stores/tournamentStore';
 import type { Tournament } from '../../types';
 import { PrintBracketPage } from '../PrintBracketPage';
@@ -14,6 +16,8 @@ describe('Print from an event with categories', () => {
     cleanup();
     useTournamentStore.setState({ tournaments: {}, activeTournamentId: null });
     useGroupStore.setState({ groups: {} });
+    useMatchStore.setState({ matches: {} });
+    usePairStore.setState({ pairs: {} });
   });
 
   it('prints every category, not the empty event', () => {
@@ -41,5 +45,29 @@ describe('Print from an event with categories', () => {
     expect(screen.getAllByText('Group A').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Group B').length).toBeGreaterThan(0);
     expect(screen.getAllByRole('button', { name: /Print/ })).toHaveLength(1);
+  });
+
+  it('lists a withdrawn team below the real teams, tagged and without a rank, and prints walkovers as such', () => {
+    const player = (id: string) => ({ id, name: id });
+    const pair = (id: string, extra: object = {}) => ({ id, teamName: `Team ${id}`, tournamentId: 'solo', isActive: true, createdAt: '', player1: player(`${id}1`), player2: player(`${id}2`), ...extra });
+    const score = (winnerId: string, forfeit = false) => ({ sets: forfeit ? [] : [{ pair1Points: 15, pair2Points: 5, isComplete: true, winnerId }], setsWonByPair1: 1, setsWonByPair2: 0, totalPointsPair1: 15, totalPointsPair2: 5, isComplete: true, winnerId });
+    useTournamentStore.setState({ tournaments: { solo: { ...base, id: 'solo', name: 'Solo Cup' } }, activeTournamentId: 'solo' });
+    usePairStore.setState({ pairs: { a: pair('a'), b: pair('b'), w: pair('w', { withdrawn: true }) } } as never);
+    useGroupStore.setState({ groups: { g: { id: 'g', tournamentId: 'solo', name: 'A', pairIds: ['w', 'a', 'b'], matchIds: ['m1', 'm2'] } } } as never);
+    useMatchStore.setState({ matches: {
+      m1: { id: 'm1', tournamentId: 'solo', groupId: 'g', stage: 'group', round: 1, pair1Id: 'a', pair2Id: 'b', status: 'completed', createdAt: '', score: score('a') },
+      m2: { id: 'm2', tournamentId: 'solo', groupId: 'g', stage: 'group', round: 2, pair1Id: 'a', pair2Id: 'w', status: 'forfeit', createdAt: '', score: score('a', true) },
+    } } as never);
+    render(
+      <MemoryRouter initialEntries={['/tournament/solo/print']}>
+        <Routes><Route path="/tournament/:id/print" element={<PrintBracketPage />} /></Routes>
+      </MemoryRouter>,
+    );
+    const rows = screen.getAllByRole('row').map((row) => row.textContent || '');
+    const withdrawnRow = rows.find((text) => text.includes('Team w')) as string;
+    expect(withdrawnRow.startsWith('–')).toBe(true);
+    expect(withdrawnRow).toContain('Withdrawn');
+    expect(rows.findIndex((text) => text.includes('Team w'))).toBeGreaterThan(rows.findIndex((text) => text.includes('Team b')));
+    expect(screen.getByText('Walkover')).toBeTruthy();
   });
 });

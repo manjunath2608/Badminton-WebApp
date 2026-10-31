@@ -40,9 +40,12 @@ function categorySettings(parent: Tournament, category?: CategoryConfig): Tourna
   const allowMatchDraws = numberOfSets === 2
     ? categoryRules?.allowMatchDraws ?? parentSettings.allowMatchDraws ?? false
     : false;
+  // killGamePoints only exists for the "2 games + kill game" format (2 sets, draws off). It is NEVER
+  // kept for other formats: a leftover value would turn set 3 of a best of 3 into a kill game.
+  const storedKillGamePoints = positiveNumber(categoryRules?.killGamePoints, parentSettings.killGamePoints || 0) || undefined;
   const killGamePoints = numberOfSets === 2 && !allowMatchDraws
-    ? positiveNumber(categoryRules?.killGamePoints, parentSettings.killGamePoints || 3)
-    : categoryRules?.killGamePoints ?? parentSettings.killGamePoints;
+    ? storedKillGamePoints || 3
+    : undefined;
   const parentKnockout = parentSettings.knockoutSettings;
   const categoryKnockout = categoryRules?.knockoutSettings;
   const hasKnockoutSettings = !!parentKnockout || !!categoryKnockout;
@@ -53,8 +56,12 @@ function categorySettings(parent: Tournament, category?: CategoryConfig): Tourna
   const knockoutDeuceRule = categoryKnockout?.deuceRule || parentKnockout?.deuceRule;
   const knockoutDeuceCap = categoryKnockout?.deuceCap || parentKnockout?.deuceCap || (knockoutDeuceRule ? undefined : deuceCap);
   const knockoutSetsUnset = !positiveNumber(categoryKnockout?.numberOfSets, parentKnockout?.numberOfSets || 0);
-  const knockoutKillGamePoints = categoryKnockout?.killGamePoints || parentKnockout?.killGamePoints
-    || (knockoutSetsUnset ? killGamePoints : undefined);
+  const knockoutNumberOfSets = positiveNumber(categoryKnockout?.numberOfSets, parentKnockout?.numberOfSets || numberOfSets);
+  // Same rule for the knockout: a kill game only when the knockout itself resolves to 2 sets.
+  const knockoutKillGamePoints = knockoutNumberOfSets === 2
+    ? categoryKnockout?.killGamePoints || parentKnockout?.killGamePoints
+      || (knockoutSetsUnset ? killGamePoints || storedKillGamePoints : undefined)
+    : undefined;
 
   return {
     pointsPerSet,
@@ -73,7 +80,7 @@ function categorySettings(parent: Tournament, category?: CategoryConfig): Tourna
     ...(hasKnockoutSettings ? {
       knockoutSettings: {
         pointsPerSet: positiveNumber(categoryKnockout?.pointsPerSet, parentKnockout?.pointsPerSet || pointsPerSet),
-        numberOfSets: positiveNumber(categoryKnockout?.numberOfSets, parentKnockout?.numberOfSets || numberOfSets),
+        numberOfSets: knockoutNumberOfSets,
         deuceRule: knockoutDeuceRule || deuceRule,
         ...(knockoutDeuceCap ? { deuceCap: knockoutDeuceCap } : {}),
         ...(knockoutKillGamePoints ? { killGamePoints: knockoutKillGamePoints } : {}),

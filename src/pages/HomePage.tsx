@@ -1,5 +1,6 @@
 import { startInstantMs } from '../utils/eventStart';
 import { useNavigate } from 'react-router-dom';
+import { useDisplayStatusOf } from '../navigation/phase';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { useCourtStore } from '../stores/courtStore';
 import { Button } from '../components/common/Button';
@@ -112,25 +113,27 @@ export function HomePage() {
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     [tournaments]
   );
+  // A finished multi-category event keeps a stored 'registration' status: read it through its categories.
+  const statusOf = useDisplayStatusOf();
   const filtered = useMemo(() => list
-    .filter(t => statusFilter === 'all' || t.status === statusFilter)
+    .filter(t => statusFilter === 'all' || statusOf(t) === statusFilter)
     .filter(t => {
       if (!search.trim()) return true;
       const q = search.toLowerCase();
       return t.name.toLowerCase().includes(q) || t.venue.toLowerCase().includes(q);
-    }), [list, search, statusFilter]);
+    }), [list, search, statusFilter, statusOf]);
 
   const [openedAt] = useState(() => Date.now());
   // Featured "happening now": prefer a live tournament; fallback to nearest upcoming
   const featured = useMemo(() => {
-    const liveTournament = list.find(t => t.status === 'group_stage' || t.status === 'knockout');
+    const liveTournament = list.find(t => statusOf(t) === 'group_stage' || statusOf(t) === 'knockout');
     const nextUpcoming = list
-      .filter(t => t.status === 'setup' || t.status === 'registration')
+      .filter(t => statusOf(t) === 'setup' || statusOf(t) === 'registration')
       .sort((a, b) => (a.startsAt || a.date).localeCompare(b.startsAt || b.date))[0];
     return liveTournament || nextUpcoming;
-  }, [list]);
+  }, [list, statusOf]);
   // "Happening now" only from the start time: a drawn event (group stage) before its day is still "Up next".
-  const featuredIsLive = (featured?.status === 'group_stage' || featured?.status === 'knockout')
+  const featuredIsLive = !!featured && (statusOf(featured) === 'group_stage' || statusOf(featured) === 'knockout')
     && (startInstantMs(featured) ?? 0) <= openedAt;
 
   const resetCreateFlow = () => {
@@ -387,8 +390,8 @@ export function HomePage() {
                         <span className={`text-[11px] font-bold uppercase tracking-[0.18em] ${featuredIsLive ? 'text-emerald-300' : 'text-sky-300'}`}>
                           {featuredIsLive ? 'Happening now' : 'Up next'}
                         </span>
-                        <Badge variant={featured.status === 'group_stage' ? 'warning' : featured.status === 'knockout' ? 'purple' : 'info'} size="sm">
-                          {formatTournamentStatus(featured.status)}
+                        <Badge variant={statusOf(featured) === 'group_stage' ? 'warning' : statusOf(featured) === 'knockout' ? 'purple' : 'info'} size="sm">
+                          {formatTournamentStatus(statusOf(featured))}
                         </Badge>
                       </div>
                       <div className="flex items-start gap-3">
@@ -951,19 +954,19 @@ export function HomePage() {
                         }}
                       >
                         <div className={`mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center ${
-                          t.status === 'completed'
+                          statusOf(t) === 'completed'
                             ? 'icon-glass-success'
-                            : t.status === 'group_stage' || t.status === 'knockout'
+                            : statusOf(t) === 'group_stage' || statusOf(t) === 'knockout'
                               ? 'icon-glass-purple'
                               : 'icon-glass-warning'
                         }`}>
-                          {t.status === 'completed' ? <Trophy size={18} /> : t.status === 'group_stage' || t.status === 'knockout' ? <Activity size={18} /> : <Calendar size={18} />}
+                          {statusOf(t) === 'completed' ? <Trophy size={18} /> : statusOf(t) === 'group_stage' || statusOf(t) === 'knockout' ? <Activity size={18} /> : <Calendar size={18} />}
                         </div>
 
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <Badge variant={t.status === 'completed' ? 'success' : t.status === 'group_stage' ? 'warning' : t.status === 'knockout' ? 'purple' : 'info'}>
-                              {formatTournamentStatus(t.status)}
+                            <Badge variant={statusOf(t) === 'completed' ? 'success' : statusOf(t) === 'group_stage' ? 'warning' : statusOf(t) === 'knockout' ? 'purple' : 'info'}>
+                              {formatTournamentStatus(statusOf(t))}
                             </Badge>
                             {t.tournyStyleEnabled && (
                               <Badge variant="purple">

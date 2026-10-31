@@ -115,3 +115,41 @@ export function getPublicSnapshotIdsForTournamentIds(
 
   return Array.from(ids);
 }
+
+function isRecordValue(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Latest time a synced record says it was touched: its own `updatedAt`, or for a match when it started / finished. */
+function recordStamp(record: Record<string, unknown>): number {
+  const stamps = ['updatedAt', 'completedAt', 'startedAt']
+    .map((key) => (typeof record[key] === 'string' ? Date.parse(record[key] as string) : NaN))
+    .filter((value) => Number.isFinite(value));
+  return stamps.length > 0 ? Math.max(...stamps) : NaN;
+}
+
+const FINISHED = new Set(['completed', 'forfeit', 'cancelled']);
+
+/**
+ * Whether a write a previous session left in the offline queue may still be replayed. Replaying blindly can put an
+ * old whole-record write over newer data another phone saved meanwhile, so it is skipped when the remote record is
+ * newer than the queue (its own timestamp, or a match's started/completed time, which matches carry instead of
+ * `updatedAt`) or when it would take a finished match back to a live or queued one.
+ */
+export function shouldReplayPersistedWrite(
+  persistedValue: unknown,
+  remote: unknown,
+  savedAt: number
+): boolean {
+  if (!isRecordValue(remote)) return true;
+  const remoteStamp = recordStamp(remote);
+  if (savedAt > 0 && remoteStamp > savedAt) return false;
+  if (
+    isRecordValue(persistedValue)
+    && typeof remote.status === 'string' && FINISHED.has(remote.status)
+    && typeof persistedValue.status === 'string' && !FINISHED.has(persistedValue.status)
+  ) {
+    return false;
+  }
+  return true;
+}

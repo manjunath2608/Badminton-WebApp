@@ -5,7 +5,7 @@ import { SetScore, MatchScore, TournamentSettings } from '../../types';
  * Set index 2 (the 3rd set / kill game) uses killGamePoints if configured.
  */
 function getPointTarget(setIndex: number, settings: TournamentSettings): number {
-  if (setIndex === 2 && settings.killGamePoints && settings.killGamePoints > 0) {
+  if (isKillGameSet(setIndex, settings) && settings.killGamePoints && settings.killGamePoints > 0) {
     return settings.killGamePoints;
   }
   return settings.pointsPerSet;
@@ -23,24 +23,33 @@ function getConfiguredSetCount(settings: TournamentSettings): number {
 }
 
 /**
- * Normalize stored tournament settings into the shape the scoring engine expects.
- * The store keeps numberOfSets=2 for the "2 games + kill-game tiebreaker" format,
- * but the engine models that format as 3 sets where set 3 is the kill game.
- * Returns the settings unchanged for every other configuration.
+ * Normalize stored tournament settings into the shape the scoring engine expects. EVERY consumer
+ * (pages, validation, forfeits, messages) goes through this, and it is idempotent.
+ *
+ * - Stored numberOfSets=2 with draws off is the "2 games + kill-game tiebreaker" format. The engine
+ *   models it as 3 sets where set 3 is the kill game, and marks it with `killGameFormat: true`.
+ * - Anything else is returned WITHOUT killGamePoints: a best of 3 (or 1) never has a kill game, even
+ *   if a stale `killGamePoints` was left in stored/synced data by an older settings screen.
  */
 export function normalizeScoringSettings(settings: TournamentSettings): TournamentSettings {
+  // Already normalised (marker present): leave as is so a second pass can't strip the kill game.
+  if (settings.killGameFormat) return settings;
   if (settings.numberOfSets === 2 && !settings.allowMatchDraws) {
     return {
       ...settings,
       numberOfSets: 3,
-      killGamePoints: settings.killGamePoints || 3,
+      killGamePoints: settings.killGamePoints && settings.killGamePoints > 0 ? settings.killGamePoints : 3,
+      killGameFormat: true,
     };
   }
-  return settings;
+  if (settings.killGamePoints === undefined && settings.killGameFormat === undefined) return settings;
+  const { killGamePoints: _stale, killGameFormat: _marker, ...rest } = settings;
+  return rest;
 }
 
-function usesKillGameFormat(settings: TournamentSettings): boolean {
-  return getConfiguredSetCount(settings) === 3 && !!settings.killGamePoints && settings.killGamePoints > 0;
+/** True only for the real "2 games + kill game" format (see normalizeScoringSettings). */
+export function usesKillGameFormat(settings: TournamentSettings): boolean {
+  return !!settings.killGameFormat && getConfiguredSetCount(settings) === 3 && !!settings.killGamePoints && settings.killGamePoints > 0;
 }
 
 /**

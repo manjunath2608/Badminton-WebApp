@@ -13,6 +13,8 @@ export interface SpectatorStandingsProps {
   plateLabelByPairId: Map<string, string>;
   /** Legend text for the lower-tier rail, e.g. "3rdPlace-Bracket". */
   plateLegend?: string;
+  /** Teams that withdrew: listed below the real teams, tagged, never qualified. */
+  withdrawnPairIds?: Set<string>;
 }
 
 const th = 'px-1.5 py-1.5 text-center text-xs font-semibold text-slate-600 dark:text-slate-400';
@@ -20,7 +22,7 @@ const signed = (n: number | undefined) => `${(n ?? 0) > 0 ? '+' : ''}${n ?? 0}`;
 const td = 'px-1.5 py-2 text-center text-sm tabular-nums';
 
 /** Compact group table: rank + team (sticky on narrow screens), P W L +/- Pts, qualified-zone rail. */
-export function SpectatorStandings({ groupName, categoryLabel, progress, rows, showDraws, plateLabelByPairId, plateLegend = 'Plate bracket' }: SpectatorStandingsProps) {
+export function SpectatorStandings({ groupName, categoryLabel, progress, rows, showDraws, plateLabelByPairId, plateLegend = 'Plate bracket', withdrawnPairIds }: SpectatorStandingsProps) {
   const hasZones = rows.some((r) => r.qualified || plateLabelByPairId.has(r.pairId));
   return (
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" aria-label={`Group ${groupName} standings`}>
@@ -47,21 +49,24 @@ export function SpectatorStandings({ groupName, categoryLabel, progress, rows, s
           </thead>
           <tbody>
             {(rows as StandingRow[]).map((s) => {
-              const plate = !s.qualified ? plateLabelByPairId.get(s.pairId) : undefined;
+              const withdrawn = !!withdrawnPairIds?.has(s.pairId);
+              const plate = !s.qualified && !withdrawn ? plateLabelByPairId.get(s.pairId) : undefined;
               const rail = s.qualified ? 'border-l-emerald-600' : plate ? 'border-l-primary-500' : 'border-l-transparent';
               const bg = s.qualified ? 'bg-emerald-50 dark:bg-emerald-950' : 'bg-white dark:bg-slate-900';
               return (
                 <tr key={s.pairId} className={s.qualified ? 'bg-emerald-50/70 dark:bg-emerald-900/15' : ''}>
                   <th
                     scope="row"
-                    className={`sticky left-0 z-10 min-w-[8.5rem] max-w-[13rem] border-b border-l-4 border-slate-100 py-2 pl-2 pr-1.5 text-left font-normal dark:border-slate-800 ${rail} ${bg}`}
+                    className={`sticky left-0 z-10 min-w-[9rem] max-w-[12rem] border-b border-l-4 border-slate-100 py-2 pl-2 pr-1.5 text-left font-normal dark:border-slate-800 ${rail} ${bg}`}
                   >
                     <div className="flex items-center gap-2">
-                      <span className="w-4 shrink-0 text-center text-xs font-bold tabular-nums text-slate-600 dark:text-slate-400">{s.rank}</span>
+                      <span className="w-4 shrink-0 text-center text-xs font-bold tabular-nums text-slate-600 dark:text-slate-400">{withdrawn ? '–' : s.rank}</span>
                       <div className="min-w-0">
-                        <div className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">{s.teamName}</div>
-                        {(s.qualified || plate || s.tieUnresolved) && (
+                        <div className={`break-words text-sm font-semibold leading-snug ${withdrawn ? 'text-slate-600 dark:text-slate-400' : 'text-slate-900 dark:text-slate-100'}`}>{s.teamName}</div>
+                        {(s.qualified || plate || s.tieUnresolved || withdrawn) && (
+
                           <div className="mt-0.5 flex flex-wrap gap-1">
+                            {withdrawn && <span className="text-[11px] font-semibold text-red-800 dark:text-red-300">Withdrawn</span>}
                             {s.qualified && <span className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">Qualified</span>}
                             {plate && <span className="text-[11px] font-semibold text-primary-800 dark:text-primary-300">{plate}</span>}
                             {s.tieUnresolved && (

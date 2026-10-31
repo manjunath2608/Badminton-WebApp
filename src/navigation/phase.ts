@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { useGroupStore } from '../stores/groupStore';
 import { useMatchStore } from '../stores/matchStore';
@@ -144,4 +144,36 @@ export function useTournamentNavContext(id?: string): TournamentNavContext {
 /** The phase of a tournament from its derived status; for a Tourny-Style parent, the phase of its active children. */
 export function usePhase(tournamentId?: string): Phase | undefined {
   return useTournamentNavContext(tournamentId).phase;
+}
+
+/**
+ * The stored status of a Tourny-Style parent never leaves 'registration' (it is not synced from its
+ * categories), so every reader that shows or filters by status must go through this: a parent reads as
+ * its categories do (all completed => completed, any under way => in progress), never behind its stored
+ * value. Other tournaments keep their stored status.
+ */
+export function resolveDisplayStatus(tournament: Tournament, derived: TournamentStatus | undefined): TournamentStatus {
+  if (!derived || !isParentWithChildren(tournament)) return tournament.status;
+  return STATUS_RANK[derived] > STATUS_RANK[tournament.status] ? derived : tournament.status;
+}
+
+/** `statusOf(tournament)` for lists and cards (see resolveDisplayStatus). */
+export function useDisplayStatusOf(): (tournament: Tournament) => TournamentStatus {
+  const tournaments = useTournamentStore((s) => s.tournaments);
+  const groupsRecord = useGroupStore((s) => s.groups);
+  const matchesRecord = useMatchStore((s) => s.matches);
+  const pairsRecord = usePairStore((s) => s.pairs);
+  const byId = useMemo(() => {
+    const statuses = new Map<string, TournamentStatus>();
+    const parents = Object.values(tournaments).filter(isParentWithChildren);
+    if (parents.length === 0) return statuses;
+    const groups = Object.values(groupsRecord);
+    const matches = Object.values(matchesRecord);
+    const pairs = Object.values(pairsRecord);
+    parents.forEach((parent) => {
+      statuses.set(parent.id, resolveDisplayStatus(parent, deriveNavContext(tournaments, groups, matches, pairs, parent.id).displayStatus));
+    });
+    return statuses;
+  }, [tournaments, groupsRecord, matchesRecord, pairsRecord]);
+  return useCallback((tournament: Tournament) => byId.get(tournament.id) ?? tournament.status, [byId]);
 }

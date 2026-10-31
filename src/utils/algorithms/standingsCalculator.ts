@@ -280,6 +280,18 @@ export function calculateGroupStandings(
         s2.setsWon += setsWonByPair2;
         s2.setsLost += setsWonByPair1;
 
+        // Remember what the fabricated walkover score added, so cross-group seeding can take it out
+        // again (qualification.ts): a walkover is a plain win, never set/point margin.
+        const addShare = (row: RankedGroupStanding, mySets: number, theirSets: number, myPoints: number, theirPoints: number) => {
+          const share = row.walkover ?? (row.walkover = { matches: 0, setDifference: 0, pointDifference: 0, pointsFor: 0 });
+          share.matches++;
+          share.setDifference += mySets - theirSets;
+          share.pointDifference += myPoints - theirPoints;
+          share.pointsFor += myPoints;
+        };
+        addShare(s1, setsWonByPair1, setsWonByPair2, match.score.totalPointsPair1, match.score.totalPointsPair2);
+        addShare(s2, setsWonByPair2, setsWonByPair1, match.score.totalPointsPair2, match.score.totalPointsPair1);
+
         if (match.score.winnerId === match.pair1Id) {
           s1.wins++;
           s2.losses++;

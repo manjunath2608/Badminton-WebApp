@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useTournamentStore } from '../stores/tournamentStore';
+import { resolveDisplayStatus, useTournamentNavContext } from '../navigation/phase';
 import type { Tournament } from '../types';
 import {
   getRegistrationWindowState,
@@ -20,7 +21,9 @@ export function useRegistrationWindow(tournament: Tournament | undefined): Regis
     () => resolveRegistrationWindow(tournament, tournaments),
     [tournament, tournaments]
   );
-  const status = tournament?.status;
+  // A finished event's parent keeps its stored 'registration' status: read it through its categories.
+  const { displayStatus } = useTournamentNavContext(tournament?.id);
+  const status = tournament ? resolveDisplayStatus(tournament, displayStatus) : undefined;
   const state = useMemo(
     () => (status ? getRegistrationWindowState({ status, ...config }, now) : null),
     [status, config, now]

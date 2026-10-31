@@ -30,6 +30,7 @@ import {
   generateKnockoutBracket,
   getBracketPlacementStatus,
   getLockedDependentBracketSlot,
+  reconcileBracketWithMatches,
   type BracketGenerationOptions,
   type BracketPlacementStatus,
 } from './algorithms/bracketGenerator';
@@ -73,6 +74,11 @@ export interface PlateGenerationSettings {
   /** Highest in-group finishing rank allowed in the plate (undefined = every non-qualifier). */
   maxRank?: number;
   thirdPlacePlayoff?: boolean;
+  /**
+   * The Plate winner is the event's 3rd place, so the main bracket plays no third-place match, but only
+   * when a Plate bracket actually exists: without one (not viable) the main bracket keeps its match.
+   */
+  winnerTakesThird?: boolean;
 }
 
 /** Plate generation settings derived from a tournament (feed to generateKnockoutStage `plate`). */
@@ -82,6 +88,7 @@ export function getPlateGenerationSettings(tournament: Pick<Tournament, 'format'
     enabled: isPlateEnabled(tournament),
     ...(ks?.plateMaxRank && ks.plateMaxRank > 0 ? { maxRank: Math.floor(ks.plateMaxRank) } : {}),
     thirdPlacePlayoff: ks?.plateThirdPlacePlayoff !== false && !plateWinnerTakesThird(tournament),
+    ...(plateWinnerTakesThird(tournament) ? { winnerTakesThird: true } : {}),
   };
 }
 
@@ -301,11 +308,12 @@ export function generateKnockoutStage(
   options: KnockoutStageOptions = {}
 ): KnockoutStageResult {
   const { plate, ...mainOptions } = options;
-  const main = generateKnockoutBracket(
+  const plateTakesThird = !!plate?.enabled && !!plate.winnerTakesThird;
+  let main = generateKnockoutBracket(
     tournamentId,
     standingsByGroup,
     groupNames,
-    thirdPlacePlayoff,
+    thirdPlacePlayoff && !plateTakesThird,
     pairsAdvancingPerGroup,
     mainOptions
   );
@@ -321,6 +329,17 @@ export function generateKnockoutStage(
     mainOptions,
     { maxRank: plate.maxRank, thirdPlacePlayoff: plate.thirdPlacePlayoff, excludePairIds: plate.excludePairIds }
   );
+  if (plateTakesThird && thirdPlacePlayoff && !generated.bracket) {
+    // No Plate to award 3rd place (fewer than 2 groups / 2 plate teams): the main bracket plays its own.
+    main = generateKnockoutBracket(
+      tournamentId,
+      standingsByGroup,
+      groupNames,
+      true,
+      pairsAdvancingPerGroup,
+      mainOptions
+    );
+  }
   return {
     ...main,
     ...(generated.bracket ? { plateBracket: generated.bracket } : {}),
@@ -363,7 +382,9 @@ export function findBracketForMatch(tournament: Tournament, matchId: string): Br
 export function getBracketMatches(bracket: KnockoutBracket | undefined, matches: Match[]): Match[] {
   if (!bracket) return [];
   const byId = new Map(matches.map((m) => [m.id, m]));
-  return slotsOf(bracket)
+  // Slots are healed from the match records first, so a bracket copy that lost a winner (stale
+  // phone overwrote it) still shows the right teams.
+  return slotsOf(reconcileBracketWithMatches(bracket, matches))
     .map((slot) => {
       if (!slot.matchId) return null;
       const match = byId.get(slot.matchId);
@@ -404,7 +425,9 @@ export function advanceMatchWinner(
 ): RoutedResult | null {
   const handle = findBracketForMatch(tournament, matchId);
   if (!handle) return null;
-  const { updatedBracket, updatedMatches } = advanceWinner(handle.bracket, matchId, winnerId, loserId, matches);
+  // Start from the healed bracket: another phone's result must survive this write.
+  const base = reconcileBracketWithMatches(handle.bracket, matches);
+  const { updatedBracket, updatedMatches } = advanceWinner(base, matchId, winnerId, loserId, matches);
   return {
     kind: handle.kind,
     matches: updatedMatches,
@@ -432,7 +455,9 @@ export function resetBracketFromMatch(
 ): BracketResetResult | null {
   const handle = findBracketForMatch(tournament, matchId);
   if (!handle) return null;
-  const result = resetBracketProgressFromSlot(handle.bracket, handle.slot, getBracketMatches(handle.bracket, matches));
+  const bracket = reconcileBracketWithMatches(handle.bracket, matches);
+  const slot = bracket.slots.find((s) => s.matchId === matchId) ?? handle.slot;
+  const result = resetBracketProgressFromSlot(bracket, slot, getBracketMatches(bracket, matches));
   return {
     kind: handle.kind,
     matches: result.matches,
@@ -450,6 +475,25 @@ export function getLockedDependentForMatch(
   const handle = findBracketForMatch(tournament, matchId);
   if (!handle) return undefined;
   return getLockedDependentBracketSlot(handle.bracket, handle.slot, getBracketMatches(handle.bracket, matches));
+}
+
+/**
+ * Healed copies of the tournament's brackets, only for the ones that differ from what is stored
+ * (persist them with updateTournament). Null when every bracket already agrees with its matches.
+ */
+export function healTournamentBrackets(
+  tournament: Tournament,
+  matches: Match[]
+): { knockoutBracket?: KnockoutBracket; plateBracket?: KnockoutBracket } | null {
+  const own = matches.filter((m) => m.tournamentId === tournament.id);
+  const result: { knockoutBracket?: KnockoutBracket; plateBracket?: KnockoutBracket } = {};
+  getTournamentBrackets(tournament).forEach(({ kind, bracket }) => {
+    const healed = reconcileBracketWithMatches(bracket, own);
+    if (healed === bracket) return;
+    if (kind === 'plate') result.plateBracket = healed;
+    else result.knockoutBracket = healed;
+  });
+  return result.knockoutBracket || result.plateBracket ? result : null;
 }
 
 // ─── status / completion ───────────────────────────────────────────────────────

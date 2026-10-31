@@ -1,5 +1,6 @@
-import { CalendarClock, Layers, Radio, Trophy, UsersRound, type LucideIcon } from 'lucide-react';
+import { CalendarClock, CheckCircle2, Layers, Radio, Trophy, UsersRound, type LucideIcon } from 'lucide-react';
 import { cardSurface } from './SpectatorUi';
+import { progressPercent } from './progress';
 
 interface StatTileProps {
   icon: LucideIcon;
@@ -39,16 +40,20 @@ export interface SpectatorStatsProps {
   total: number;
   /** Before the event starts: a "Starts" tile (time, with the day as hint) in place of "Live now". */
   starts?: { time: string; day: string };
+  /** After the last match: a "Finished" tile in place of "Live now", which no longer applies. */
+  finished?: boolean;
 }
 
 /** Four icon tiles: teams, groups, live now (courts in use) — or the start time before the event — and matches played. */
-export function SpectatorStatTiles({ teams, groups, live, courtsInUse, played, total, starts }: SpectatorStatsProps) {
+export function SpectatorStatTiles({ teams, groups, live, courtsInUse, played, total, starts, finished = false }: SpectatorStatsProps) {
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3" data-testid="spectator-stats">
       <StatTile icon={UsersRound} label={teams === 1 ? 'Team' : 'Teams'} value={teams} tone="primary" />
       <StatTile icon={Layers} label={groups === 1 ? 'Group' : 'Groups'} value={groups} tone="primary" />
       {starts
         ? <StatTile icon={CalendarClock} label="Starts" value={starts.time} hint={starts.day} tone="primary" />
+        : finished
+        ? <StatTile icon={CheckCircle2} label="Event" value="Finished" tone="done" />
         : <StatTile icon={Radio} label="Live now" value={live} hint={live > 0 ? `${courtsInUse} ${courtsInUse === 1 ? 'court' : 'courts'} in use` : undefined} tone="live" />}
       <StatTile icon={Trophy} label="Matches played" value={`${played}/${total}`} tone="done" />
     </div>
@@ -61,13 +66,15 @@ export interface ProgressCardProps {
   live: number;
   /** Before the event starts: no "live" count. */
   preEvent?: boolean;
+  /** After the last match: "Final results" in place of the live / to-play line. */
+  finished?: boolean;
   /** Next scheduled match, preformatted. */
   next?: { when: string; label: string };
 }
 
 /** Progress ring with "X of Y matches" and the next-up strip. */
-export function SpectatorProgressCard({ played, total, live, next, preEvent = false }: ProgressCardProps) {
-  const pct = total > 0 ? Math.round((played / total) * 100) : 0;
+export function SpectatorProgressCard({ played, total, live, next, preEvent = false, finished = false }: ProgressCardProps) {
+  const pct = progressPercent(played, total);
   const r = 26;
   const circ = 2 * Math.PI * r;
   const remaining = Math.max(total - played - live, 0);
@@ -81,6 +88,7 @@ export function SpectatorProgressCard({ played, total, live, next, preEvent = fa
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={pct}
+          aria-valuetext={`${played} of ${total} matches played`}
         >
           <svg viewBox="0 0 64 64" className="h-16 w-16 -rotate-90" aria-hidden="true">
             <circle cx="32" cy="32" r={r} fill="none" strokeWidth="7" className="stroke-slate-200 dark:stroke-slate-700" />
@@ -97,7 +105,7 @@ export function SpectatorProgressCard({ played, total, live, next, preEvent = fa
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">Tournament progress</p>
           <p className="mt-0.5 text-base font-semibold tabular-nums text-slate-950 dark:text-white">{played} of {total} matches</p>
           <p className="mt-0.5 text-xs tabular-nums text-slate-600 dark:text-slate-400">
-            {preEvent ? `${remaining} to play` : `${live} live · ${remaining} to play`}
+            {finished ? 'Final results are in' : preEvent ? `${remaining} to play` : `${live} live · ${remaining} to play`}
           </p>
         </div>
       </div>

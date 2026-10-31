@@ -11,28 +11,40 @@ function perMatch(value: number, played: number): number {
 }
 
 /**
+ * Cross-group performance of a team, with walkovers taken out.
+ *
+ * A forfeit/walkover is stored as a fabricated score (30-0, or N sets of 21-0), so it must not
+ * count as set or point margin when teams of different groups are ranked (bye order, wildcards).
+ * Rule: a walkover is a plain win (it counts in wins and played, so in the win ratio) and nothing
+ * else. Set difference, point difference and points scored are averaged over the real matches only
+ * (played minus walkovers); a team with no real match has a neutral 0 margin.
+ */
+export function getSeedingMetrics(s: GroupStanding) {
+  const walkover = s.walkover;
+  const realPlayed = Math.max(0, s.played - (walkover?.matches ?? 0));
+  return {
+    winRatio: perMatch(s.wins, s.played),
+    setDiff: perMatch(s.setDifference - (walkover?.setDifference ?? 0), realPlayed),
+    pointDiff: perMatch(s.pointDifference - (walkover?.pointDifference ?? 0), realPlayed),
+    pointsFor: perMatch(s.pointsFor - (walkover?.pointsFor ?? 0), realPlayed),
+  };
+}
+
+/**
  * Compare wildcard candidates across groups.
  * Groups can have different sizes, so raw totals (wins, set/point difference)
- * are normalized per match played before comparing.
+ * are normalized per match played before comparing. Walkovers count as plain wins only
+ * (see getSeedingMetrics). Also used to order each finishing-rank tier for byes.
  */
 export function compareWildcardCandidates(a: GroupStanding, b: GroupStanding): number {
   if (a.rank !== b.rank) return a.rank - b.rank;
 
-  const winRatioA = perMatch(a.wins, a.played);
-  const winRatioB = perMatch(b.wins, b.played);
-  if (winRatioB !== winRatioA) return winRatioB - winRatioA;
-
-  const setDiffA = perMatch(a.setDifference, a.played);
-  const setDiffB = perMatch(b.setDifference, b.played);
-  if (setDiffB !== setDiffA) return setDiffB - setDiffA;
-
-  const pointDiffA = perMatch(a.pointDifference, a.played);
-  const pointDiffB = perMatch(b.pointDifference, b.played);
-  if (pointDiffB !== pointDiffA) return pointDiffB - pointDiffA;
-
-  const pointsForA = perMatch(a.pointsFor, a.played);
-  const pointsForB = perMatch(b.pointsFor, b.played);
-  if (pointsForB !== pointsForA) return pointsForB - pointsForA;
+  const ma = getSeedingMetrics(a);
+  const mb = getSeedingMetrics(b);
+  if (mb.winRatio !== ma.winRatio) return mb.winRatio - ma.winRatio;
+  if (mb.setDiff !== ma.setDiff) return mb.setDiff - ma.setDiff;
+  if (mb.pointDiff !== ma.pointDiff) return mb.pointDiff - ma.pointDiff;
+  if (mb.pointsFor !== ma.pointsFor) return mb.pointsFor - ma.pointsFor;
 
   return a.teamName.localeCompare(b.teamName);
 }

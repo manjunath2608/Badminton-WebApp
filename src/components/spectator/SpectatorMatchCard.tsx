@@ -16,6 +16,8 @@ interface SpectatorMatchCardProps {
   courtName?: string;
   categoryLabel?: string;
   isFollowing: (pairId: string) => boolean;
+  /** Teams that withdrew have nothing left to follow. */
+  isWithdrawn?: (pairId: string) => boolean;
   onToggleFollow: (pairId: string) => void;
   /** Epoch ms used for the "time on court" counter of live matches. */
   now: number;
@@ -25,11 +27,13 @@ interface SpectatorMatchCardProps {
 
 /** Match card: LIVE courts get a large score board; scheduled and finished matches stay compact. */
 export function SpectatorMatchCard({
-  match, mode, tournament, pairNames, pairSkills, courtName, categoryLabel, isFollowing, onToggleFollow, now, hideTime = false,
+  match, mode, tournament, pairNames, pairSkills, courtName, categoryLabel, isFollowing, isWithdrawn, onToggleFollow, now, hideTime = false,
 }: SpectatorMatchCardProps) {
   const winner = match.score.winnerId;
   const isDraw = mode === 'result' && !winner && match.status !== 'forfeit';
-  const showScore = mode !== 'scheduled';
+  // A walkover has no real score (the stored one is a formality), so it shows who advanced and nothing else.
+  const walkover = match.status === 'forfeit';
+  const showScore = mode !== 'scheduled' && !walkover;
   const live = mode === 'live';
   const sets = (match.score.sets || []).filter((set) => set.isComplete || live || set.pair1Points > 0 || set.pair2Points > 0);
   const currentSetIndex = live ? sets.findIndex((set) => !set.isComplete) : -1;
@@ -42,18 +46,18 @@ export function SpectatorMatchCard({
     const following = isFollowing(pairId);
     const setsWon = side === 1 ? match.score.setsWonByPair1 : match.score.setsWonByPair2;
     return (
-      <div className={`flex items-center gap-1.5 ${live ? 'py-1.5' : ''}`}>
-        <button
+      <div className="flex items-center gap-1">
+        {isWithdrawn?.(pairId) ? <span className="-ml-2.5 inline-block h-11 w-11 shrink-0" aria-hidden="true" /> : <button
           type="button"
           onClick={() => onToggleFollow(pairId)}
           aria-label={following ? `Unfollow ${name}` : `Follow ${name}`}
           aria-pressed={following}
-          className="-ml-1.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+          className="-ml-2.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
         >
           <Star size={15} aria-hidden="true" fill={following ? 'currentColor' : 'none'} className={following ? 'text-amber-600 dark:text-amber-400' : ''} />
-        </button>
+        </button>}
         <div className="min-w-0 flex-1">
-          <span className={`block truncate ${live ? 'text-base 2xl:text-lg' : 'text-sm 2xl:text-base'} ${
+          <span className={`block break-words ${live ? 'text-base 2xl:text-lg' : 'text-sm 2xl:text-base'} ${
             won ? 'font-bold text-slate-950 dark:text-white' : mode === 'result' && winner ? 'font-medium text-slate-600 dark:text-slate-400' : 'font-semibold text-slate-900 dark:text-slate-100'
           }`}>
             {name}
@@ -125,7 +129,7 @@ export function SpectatorMatchCard({
       <div className={`${live ? 'mb-0.5' : 'mb-1'} flex flex-wrap items-center gap-1.5`}>
         {mode === 'result' && (
           <span className="rounded-md bg-emerald-50 px-1.5 py-0.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-900/25 dark:text-emerald-300">
-            {isDraw ? 'Draw' : match.status === 'forfeit' ? 'Forfeit' : 'Completed'}
+            {isDraw ? 'Draw' : walkover ? 'Walkover' : 'Completed'}
           </span>
         )}
         {categoryLabel && <span className="truncate text-xs font-semibold text-primary-800 dark:text-primary-300">{categoryLabel}</span>}

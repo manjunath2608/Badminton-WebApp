@@ -19,10 +19,11 @@ import { useSwipeGesture } from '../hooks/useSwipeGesture';
 import { useConflictDetection } from '../hooks/useConflictDetection';
 import { ConflictBanner } from '../components/ConflictBanner';
 import { useToastStore } from '../stores/toastStore';
+import { useUnstartAbandonedScoring } from '../hooks/useUnstartAbandonedScoring';
 import { usePermissions } from '../hooks/usePermissions';
 import { distributeIntoGroups, generateRoundRobinMatches, getBalancedGroupCount } from '../utils/algorithms/roundRobinGenerator';
 import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
-import { calculateMatchScore, getSetWinner, normalizeScoringSettings } from '../utils/scoring/badmintonRules';
+import { calculateMatchScore, getSetWinner, normalizeScoringSettings, usesKillGameFormat } from '../utils/scoring/badmintonRules';
 import { validateMatchSets } from '../utils/scoring/matchValidation';
 import { incompleteMatchMessage } from '../utils/scoring/scoreMessages';
 import { formatMatchSchedule, formatMatchScoreLine } from '../utils/formatters';
@@ -30,7 +31,8 @@ import { Match, SetScore, TournamentSettings } from '../types';
 import { ensureArray } from '../utils/firebaseSanitize';
 import { getMatchScoreRevision } from '../utils/scoreRevision';
 import { getMinimumTeamsForFormat } from '../utils/tournamentFormats';
-import { getCompetingPairs } from '../utils/tournamentEligibility';
+import { getCompetingPairs, removeWithdrawnFromStandings } from '../utils/tournamentEligibility';
+import { getGroupStageProgress } from '../utils/tournamentStageGates';
 import { markWildcardQualification } from '../utils/qualification';
 import { getCutLineTies, getQualificationBadges, type QualificationBadge } from '../utils/groupQualification';
 import { getPlateGenerationSettings, getPlateLabel } from '../utils/plateBracket';
@@ -134,12 +136,18 @@ export function GroupStagePage() {
     onSwipeRight: () => incrementScore(activeSetIndex, 'pair1', 1),
   });
 
-  // Compute maxSets safely for the keyboard hook (tournament may be undefined)
-  const _kbRawSets = rawSettings?.numberOfSets || 1;
-  const _kbUsesKillGame = _kbRawSets === 2 && !rawSettings?.allowMatchDraws;
-  const _kbSetCount = Math.max(1, _kbUsesKillGame ? 3 : _kbRawSets);
-  const _kbKillGamePts = _kbUsesKillGame ? (rawSettings?.killGamePoints || 3) : (rawSettings?.killGamePoints ?? 0);
-  const _kbHasKillGame = _kbSetCount === 3 && _kbKillGamePts > 0;
+  // Scoring rules for this tournament, normalised ONCE (also feeds the keyboard hook below).
+  // Only a stored "2 games, no draws" format has a kill game: a best of 3 never does, even when
+  // stale killGamePoints is still stored. See normalizeScoringSettings.
+  const baseSettings = rawSettings ?? DEFAULT_GROUP_SETTINGS;
+  const effectiveSettings = baseSettings;
+  const groupScoringSettings = useMemo(
+    () => normalizeScoringSettings(effectiveSettings),
+    [effectiveSettings]
+  );
+  const configuredSetCount = Math.max(1, groupScoringSettings.numberOfSets || 1);
+  const hasKillGame = usesKillGameFormat(groupScoringSettings);
+  const killGamePoints = hasKillGame ? groupScoringSettings.killGamePoints : undefined;
 
   // Keyboard shortcuts for desktop scoring (must be called before any early returns)
   useKeyboardScoring({
@@ -147,12 +155,9 @@ export function GroupStagePage() {
     activeSetIndex,
     setActiveSetIndex,
     incrementScore,
-    maxSets: _kbHasKillGame ? 3 : _kbSetCount,
+    maxSets: hasKillGame ? 3 : configuredSetCount,
     onSave: () => saveScoreRef.current(),
   });
-
-  const baseSettings = rawSettings ?? DEFAULT_GROUP_SETTINGS;
-  const effectiveSettings = baseSettings;
 
   const getDesiredGroupCount = (pairCount: number) => {
     return getBalancedGroupCount(pairCount, effectiveSettings.numberOfGroups || 0);
@@ -160,17 +165,11 @@ export function GroupStagePage() {
 
   const getDefaultCourtId = (groupIndex: number) => {
     if (courts.length === 0) return undefined;
-    return courts[groupIndex % courts.length].id;
+    // "Court 2" before "Court 10": the store sorts names as plain text, which would put Court 10 second.
+    const ordered = [...courts].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    return ordered[groupIndex % ordered.length].id;
   };
 
-  // If best-of-2 is not draw-enabled, auto-upgrade to best-of-3 with a kill game tiebreaker.
-  const groupScoringSettings = useMemo(
-    () => normalizeScoringSettings(effectiveSettings),
-    [effectiveSettings]
-  );
-  const configuredSetCount = Math.max(1, groupScoringSettings.numberOfSets || 1);
-  const killGamePoints = groupScoringSettings.killGamePoints;
-  const hasKillGame = configuredSetCount === 3 && !!killGamePoints && killGamePoints > 0;
   const configuredAdvancersPerGroup = effectiveSettings.pairsAdvancingPerGroup || 1;
   const knockoutAdvancersPerGroup = groups.length === 1
     ? Math.max(2, configuredAdvancersPerGroup)
@@ -209,12 +208,20 @@ export function GroupStagePage() {
   }, [pairs]);
 
   // Pre-compute standings for all groups to avoid redundant recalculations in render
-  const groupStandingsCache = useMemo(() => {
+  const withdrawnPairIds = useMemo(() => getWithdrawnPairIds(pairs), [pairs]);
+  // `groups` / `pairs` are fresh arrays on every render, which is what makes this recompute after a score
+  // is saved (getMatchesByGroup is a stable store action); keep them in the deps.
+  const { groupStandingsCache, competingStandingsByName } = useMemo(() => {
     const cache = new Map<string, ReturnType<typeof calculateGroupStandings>>();
+    // Withdrawn teams are taken out of the ranking (ranks close up, tie flags follow), exactly like the
+    // knockout generator does, so what is shown here is what the knockout will use.
     const rawByName = new Map<string, ReturnType<typeof calculateGroupStandings>>();
+    const withdrawnRows = new Map<string, ReturnType<typeof calculateGroupStandings>>();
     groups.forEach(group => {
       const ms = getMatchesByGroup(group.id);
-      rawByName.set(group.name, calculateGroupStandings(group.pairIds, ms, pairNames, knockoutAdvancersPerGroup));
+      const all = calculateGroupStandings(group.pairIds, ms, pairNames, knockoutAdvancersPerGroup);
+      rawByName.set(group.name, removeWithdrawnFromStandings(all, withdrawnPairIds, knockoutAdvancersPerGroup));
+      withdrawnRows.set(group.name, all.filter(row => withdrawnPairIds.has(row.pairId)));
     });
     const groupNames = groups.map(group => group.name).sort();
     const markedByName = markWildcardQualification(rawByName, groupNames, knockoutAdvancersPerGroup, {
@@ -222,20 +229,26 @@ export function GroupStagePage() {
       qualifiedTeamsCount: effectiveSettings.qualifiedTeamsCount,
     });
     groups.forEach(group => {
-      cache.set(group.id, markedByName.get(group.name) || rawByName.get(group.name) || []);
+      const competing = markedByName.get(group.name) || rawByName.get(group.name) || [];
+      // Withdrawn teams stay listed below the real teams (never qualified, no tie flags).
+      const withdrawn = (withdrawnRows.get(group.name) ?? []).map((row, idx) => {
+        const { tieUnresolved: _tie, tiedWithRank: _tied, ...rest } = row;
+        return { ...rest, rank: competing.length + idx + 1, qualified: false };
+      });
+      cache.set(group.id, [...competing, ...withdrawn]);
     });
-    return cache;
-  }, [effectiveSettings.qualifiedTeamsCount, effectiveSettings.wildcardAdvancers, groups, pairNames, knockoutAdvancersPerGroup, getMatchesByGroup]);
+    return { groupStandingsCache: cache, competingStandingsByName: markedByName };
+  }, [effectiveSettings.qualifiedTeamsCount, effectiveSettings.wildcardAdvancers, groups, pairNames, knockoutAdvancersPerGroup, getMatchesByGroup, withdrawnPairIds]);
 
   // Qualification badges (main / plate / eliminated) and unresolved ties, derived with the same split the knockout uses.
   const qualification = useMemo(() => {
     if (!tournament || tournament.format === 'round_robin' || groups.length === 0) return null;
     const names = groups.map(group => group.name).sort();
-    const byName = new Map(groups.map(group => [group.name, groupStandingsCache.get(group.id) ?? []]));
+    // Real (non-withdrawn) teams only, so badges and cut-line ties are judged on the same ranking.
+    const byName = new Map(groups.map(group => [group.name, competingStandingsByName.get(group.name) ?? []]));
     const badges = getQualificationBadges(tournament, byName, names, knockoutAdvancersPerGroup, {
       wildcardAdvancers: effectiveSettings.wildcardAdvancers,
       qualifiedTeamsCount: effectiveSettings.qualifiedTeamsCount,
-      excludePairIds: getWithdrawnPairIds(pairs),
       placementPlayoffType: effectiveSettings.placementPlayoffType,
     });
     const plate = getPlateGenerationSettings(tournament);
@@ -250,7 +263,7 @@ export function GroupStagePage() {
     const crossGroupCut = !!(effectiveSettings.wildcardAdvancers || effectiveSettings.qualifiedTeamsCount);
     const badgeGroupNames = crossGroupCut && completeGroupNames.size < groups.length ? new Set<string>() : completeGroupNames;
     return { badges, cutTies, completeGroupNames, badgeGroupNames };
-  }, [tournament, groups, groupStandingsCache, knockoutAdvancersPerGroup, effectiveSettings.wildcardAdvancers, effectiveSettings.qualifiedTeamsCount, effectiveSettings.placementPlayoffType, pairs, getMatchesByGroup]);
+  }, [tournament, groups, competingStandingsByName, knockoutAdvancersPerGroup, effectiveSettings.wildcardAdvancers, effectiveSettings.qualifiedTeamsCount, effectiveSettings.placementPlayoffType, getMatchesByGroup]);
 
   const handleAutoGenerate = () => {
     if (!tid) return;
@@ -417,6 +430,11 @@ export function GroupStagePage() {
     setScoringId(mid);
   };
 
+  // Left by navigating away or reloading with nothing saved: put the auto-started match back (see the hook).
+  useUnstartAbandonedScoring(() => (
+    scoringId && autoStartedMatchId.current === scoringId ? { matchId: scoringId, revision: scoringBaseRevision } : null
+  ));
+
   const closeScoring = (force = false) => {
     const untouched = JSON.stringify(sets) === JSON.stringify(initialScoringSets);
     if (!force && scoringId && !untouched) {
@@ -427,7 +445,7 @@ export function GroupStagePage() {
     clearEditing(scoringId || '');
     // Score was tapped and the entry closed with nothing entered: the match never started, so
     // don't leave it Live. The revision check skips this when anything was saved meanwhile.
-    if (scoringId && untouched && autoStartedMatchId.current === scoringId) {
+    if (scoringId && autoStartedMatchId.current === scoringId) {
       unstartMatch(scoringId, { expectedRevision: scoringBaseRevision });
     }
     autoStartedMatchId.current = null;
@@ -566,20 +584,24 @@ export function GroupStagePage() {
 
   if (!tid || !tournament) return null;
 
-  const allDone = groups.length > 0 && groups.every(g => {
-    const ms = getMatchesByGroup(g.id);
-    return ms.length > 0 && ms.every(m => m.status === 'completed' || m.status === 'forfeit');
-  });
+  // Same "group stage finished" and qualified-team count the knockout gate uses, so this page and the Knockout page agree.
+  const groupProgress = getGroupStageProgress(groups, allTournamentMatches, knockoutAdvancersPerGroup, effectiveSettings.qualifiedTeamsCount, withdrawnPairIds);
+  const allDone = groupProgress.done;
   const showDrawColumn = !!groupScoringSettings.allowMatchDraws;
+  // Green only once the group is played out (the table is provisional before: everyone is "top 2" at 0-0); never for a withdrawn team.
+  const isQualifiedRow = (standing: { pairId: string; qualified: boolean }, groupName: string) =>
+    standing.qualified && !withdrawnPairIds.has(standing.pairId) && (!hasKnockoutStage || !!qualification?.badgeGroupNames.has(groupName));
   const renderStatusBadges = (standing: { pairId: string; tieUnresolved?: boolean }, groupName: string) => {
     // Until the group is played out the table is provisional (everyone is "top 2" at 0-0): no badge yet.
     const badge: QualificationBadge | undefined = qualification?.badgeGroupNames.has(groupName)
       ? qualification.badges.get(standing.pairId)
       : undefined;
     const showTie = !!standing.tieUnresolved && !!qualification?.completeGroupNames.has(groupName);
-    if (!badge && !showTie) return null;
+    const withdrawn = withdrawnPairIds.has(standing.pairId);
+    if (!badge && !showTie && !withdrawn) return null;
     return (
       <span className="mt-1 flex flex-wrap items-center gap-1">
+        {withdrawn && <Badge variant="default" size="sm">Withdrawn</Badge>}
         {badge && (
           <Badge variant={badge.status === 'main' ? 'success' : badge.status === 'plate' ? 'info' : 'default'} size="sm">
             {badge.label}
@@ -589,11 +611,7 @@ export function GroupStagePage() {
       </span>
     );
   };
-  const baseQualifiedPairCount = groups.reduce((sum, group) => sum + Math.min(knockoutAdvancersPerGroup, group.pairIds.length), 0);
-  const maxQualifiedPairCount = groups.reduce((sum, group) => sum + group.pairIds.length, 0);
-  const qualifiedPairCount = effectiveSettings.qualifiedTeamsCount
-    ? Math.min(effectiveSettings.qualifiedTeamsCount, maxQualifiedPairCount)
-    : baseQualifiedPairCount;
+  const qualifiedPairCount = groupProgress.qualifiedPairCount;
   const canGenerateKnockout = hasKnockoutStage && allDone && qualifiedPairCount >= 2;
 
   const totalGroupMatches = groups.reduce((sum, g) => sum + getMatchesByGroup(g.id).length, 0);
@@ -790,7 +808,7 @@ export function GroupStagePage() {
               <Button onClick={() => setConfirmAction({
                 action: handleAutoGenerate,
                 title: 'Auto Generate Groups',
-                message: `This will randomly distribute ${competingPairs.length} pairs into ${getDesiredGroupCount(competingPairs.length)} group${getDesiredGroupCount(competingPairs.length) === 1 ? '' : 's'} and generate all round-robin matches. Continue?`,
+                message: `This will distribute ${competingPairs.length} pairs evenly into ${getDesiredGroupCount(competingPairs.length)} group${getDesiredGroupCount(competingPairs.length) === 1 ? '' : 's'} and generate all round-robin matches. Continue?`,
               })} size="lg"><Grid3X3 size={18} /> Auto Generate Groups</Button>
               <Button onClick={handleStartManual} size="lg" variant="secondary"><Users size={18} /> Manual Assignment</Button>
             </div>
@@ -880,7 +898,7 @@ export function GroupStagePage() {
               <SectionCard
                 key={group.id}
                 title={`Group ${group.name}`}
-                description={`${ms.filter(m=>m.status==='completed').length}/${ms.length} matches`}
+                description={`${ms.filter(m => m.status === 'completed' || m.status === 'forfeit').length}/${ms.length} matches`}
                 actions={canManageCourts ? renderCourtSelector(group.id, group.courtId) : undefined}
               >
                 <ScrollableTable>
@@ -896,10 +914,10 @@ export function GroupStagePage() {
                     <tbody>{st.map(s => (
                       <tr
                         key={s.pairId}
-                        aria-label={[s.rank, s.teamName, s.wins, ...(showDrawColumn ? [s.draws || 0] : []), s.losses, `${s.pointDifference > 0 ? '+' : ''}${s.pointDifference}`, qualification?.badgeGroupNames.has(group.name) ? qualification.badges.get(s.pairId)?.label : undefined].filter((part) => part !== undefined && part !== '').join(' ')}
-                        className={`border-b border-slate-100 ${s.qualified ? 'bg-emerald-50/60' : ''}`}
+                        aria-label={[withdrawnPairIds.has(s.pairId) ? '–' : s.rank, s.teamName, s.wins, ...(showDrawColumn ? [s.draws || 0] : []), s.losses, `${s.pointDifference > 0 ? '+' : ''}${s.pointDifference}`, qualification?.badgeGroupNames.has(group.name) ? qualification.badges.get(s.pairId)?.label : undefined, withdrawnPairIds.has(s.pairId) ? 'Withdrawn' : undefined].filter((part) => part !== undefined && part !== '').join(' ')}
+                        className={`border-b border-slate-100 ${isQualifiedRow(s, group.name) ? 'bg-emerald-50/60' : ''}`}
                       >
-                        <td className="px-2 py-2.5 text-slate-700">{s.rank}</td>
+                        <td className="px-2 py-2.5 text-slate-700">{withdrawnPairIds.has(s.pairId) ? '–' : s.rank}</td>
                         <td className="max-w-0 px-2 py-2.5 font-medium text-slate-900">
                           <span title={s.teamName} className="block truncate">{s.teamName}</span>
                           {renderStatusBadges(s, group.name)}
@@ -943,8 +961,8 @@ export function GroupStagePage() {
                       <th className="type-eyebrow px-1 py-2.5 text-center sm:px-2">PD</th>
                     </tr></thead>
                     <tbody>{st.map(s => (
-                      <tr key={s.pairId} className={`border-b border-slate-100 ${s.qualified ? 'bg-emerald-50/60' : ''}`}>
-                        <td className="px-2 py-2.5 sm:px-3"><span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${s.qualified ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>{s.rank}</span></td>
+                      <tr key={s.pairId} className={`border-b border-slate-100 ${isQualifiedRow(s, group.name) ? 'bg-emerald-50/60' : ''}`}>
+                        <td className="px-2 py-2.5 sm:px-3"><span className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${isQualifiedRow(s, group.name) ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>{withdrawnPairIds.has(s.pairId) ? '–' : s.rank}</span></td>
                         <td className="min-w-[7.5rem] px-2 py-2.5 font-medium text-slate-900 sm:px-3">
                           <span title={s.teamName} className="line-clamp-2 break-words">{s.teamName}</span>
                           {renderStatusBadges(s, group.name)}
@@ -970,6 +988,7 @@ export function GroupStagePage() {
                       {ms.filter(m => (m.round || 1) === round).map(match => {
                         const scheduleLabel = formatMatchSchedule(match.scheduledTime, match.courtId ? courts.find(court => court.id === match.courtId)?.name : undefined);
                         const isDone = match.status === 'completed';
+                        const isForfeit = match.status === 'forfeit';
                         const hasSets = ensureArray(match.score.sets).length > 0;
                         return (
                           <div key={match.id} className="rounded-lg border border-slate-200 bg-white p-3">
@@ -979,8 +998,9 @@ export function GroupStagePage() {
                               <div className="flex min-w-0 flex-wrap items-center gap-2">
                                 {hasSets && <span className="font-mono text-sm font-semibold text-slate-800">{formatMatchScoreLine(match.score.sets)}</span>}
                                 {isDone && <Badge variant="success" size="sm"><CheckCircle size={12} aria-hidden="true" /> Done</Badge>}
+                                {isForfeit && <Badge variant="default" size="sm">Walkover</Badge>}
                               </div>
-                              {(!isDone || (canEditScores && !groupResultsLocked)) && renderMatchAction(match, 'row')}
+                              {!isForfeit && (!isDone || (canEditScores && !groupResultsLocked)) && renderMatchAction(match, 'row')}
                             </div>
                           </div>
                         );
