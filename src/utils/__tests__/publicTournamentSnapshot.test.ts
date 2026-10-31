@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import rulesSource from '../../../database.rules.json?raw';
 import type { Announcement, Court, Group, Match, Pair, Tournament } from '../../types';
 import {
   buildPublicTournamentSnapshot,
@@ -220,12 +221,18 @@ describe('registration window in public snapshot', () => {
     });
   });
 
-  it('publishes that a team withdrew, but never when or why', () => {
+  it('never publishes withdrawal details, and only fields the database rules accept', () => {
     const withdrawn: Pair = { ...pair, withdrawnAt: '2026-05-02T09:00:00.000Z', withdrawalReason: 'Injury' };
-    const snapshot = buildPublicTournamentSnapshot('t1', { t1: baseTournament }, { p1: withdrawn, p2: { ...pair, id: 'p2' } }, {}, {}, {}, {});
-    expect(snapshot?.pairs.p1.withdrawn).toBe(true);
+    const snapshot = buildPublicTournamentSnapshot('t1', { t1: baseTournament }, { p1: withdrawn }, { m1: match }, {}, {}, {});
     expect(JSON.stringify(snapshot)).not.toContain('Injury');
-    expect(JSON.stringify(snapshot)).not.toContain('withdrawnAt');
-    expect('withdrawn' in (snapshot?.pairs.p2 ?? {})).toBe(false);
+    expect(JSON.stringify(snapshot)).not.toContain('withdrawn');
+
+    // The rules refuse the whole snapshot write if a team carries a field they do not list (this broke publishing once).
+    const rules = JSON.parse(rulesSource).rules.publicTournaments.$tid;
+    const fieldsOf = (node: Record<string, unknown>) => new Set(Object.keys(node).filter((k) => !k.startsWith('.') && !k.startsWith('$')));
+    const pairFields = fieldsOf(rules.pairs.$pid);
+    Object.keys(snapshot?.pairs.p1 ?? {}).forEach((key) => expect(pairFields.has(key), `pair field "${key}" is not in database.rules.json`).toBe(true));
+    const topFields = fieldsOf(rules);
+    Object.keys(snapshot ?? {}).forEach((key) => expect(topFields.has(key), `snapshot field "${key}" is not in database.rules.json`).toBe(true));
   });
 });

@@ -118,6 +118,9 @@
             "skillLevel": {
               ".validate": "newData.val() === 'beginner' || newData.val() === 'intermediate' || newData.val() === 'advanced'"
             },
+            "withdrawn": {
+              ".validate": "newData.isBoolean()"
+            },
             "createdAt": {
               ".validate": "newData.isString()"
             },

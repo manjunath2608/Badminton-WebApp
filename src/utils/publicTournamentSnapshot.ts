@@ -72,8 +72,6 @@ function publicPair(pair: Pair): Pair {
     checkedInAt: pair.checkedInAt,
     seeding: pair.seeding,
     skillLevel: pair.skillLevel,
-    // Only the fact, never the date or reason: spectators see "Withdrawn" instead of a team that lost twice.
-    withdrawn: pair.withdrawnAt || pair.withdrawn ? true : undefined,
     createdAt: pair.createdAt,
     player1: { id: `${pair.id}-public-player-1`, name: '' },
     player2: { id: `${pair.id}-public-player-2`, name: '' },
