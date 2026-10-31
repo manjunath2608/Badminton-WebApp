@@ -184,13 +184,17 @@ export function ArchivesPage() {
                           {formatDate(t.date)}
                         </p>
                       </div>
-                      <div className="flex shrink-0 items-center gap-3">
+                      <div className="flex min-w-0 items-start gap-3 sm:items-center">
                         {winner && (
-                          <Badge variant="success">
-                            <Trophy size={12} /> {winner}
-                          </Badge>
+                          <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5 sm:flex-none sm:items-end">
+                            {winner.split(' · ').map((entry) => (
+                              <Badge key={entry} variant="success" className="max-w-full !whitespace-normal !rounded-xl !leading-snug break-words text-left">
+                                <Trophy size={12} className="shrink-0" /> {entry}
+                              </Badge>
+                            ))}
+                          </div>
                         )}
-                        {isExpanded ? <ChevronUp size={16} className="text-slate-400" /> : <ChevronDown size={16} className="text-slate-400" />}
+                        {isExpanded ? <ChevronUp size={16} className="shrink-0 text-slate-400" /> : <ChevronDown size={16} className="shrink-0 text-slate-400" />}
                       </div>
                     </div>
 
