@@ -13,7 +13,7 @@ import { ActionRow } from '../components/common/ActionRow';
 import { PageContainer } from '../components/layout/index';
 import { ScoringModal } from '../components/ScoringModal';
 import { Trophy, Play, Crown, Printer, Eye, Lock, RotateCcw, Medal } from 'lucide-react';
-import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import { Fragment, useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useKeyboardScoring } from '../hooks/useKeyboardScoring';
 import { getBracketPlacementStatus } from '../utils/algorithms/bracketGenerator';
 import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
@@ -1316,6 +1316,8 @@ function BracketBoard({
   canEditScores: boolean;
 }) {
   const stages = stageOrder.filter(stage => bracket.slots.some(sl => sl.stage === stage));
+  // Rows of the bracket grid = slots in the first round (later rounds span 2, 4, ... rows).
+  const firstRoundRows = Math.max(1, ...bracket.slots.filter(s => s.stage === stages[0]).map(s => s.position + 1));
   const thirdPlaceSlot = bracket.slots.find(s => s.stage === 'third_place');
   const showThirdPlaceMatch = !!thirdPlaceSlot && status.thirdPlaceMatchRequired;
   // Byes are not played, so they count neither as done nor in the total (as in knockoutProgress).
@@ -1338,57 +1340,84 @@ function BracketBoard({
           </div>
         </div>
         <HorizontalScroller label={`${title} bracket, scroll sideways for later rounds`} innerClassName="bg-slate-50 p-4 dark:bg-slate-900/30 sm:p-5" fadeFrom="from-slate-50">
-          <div className="inline-flex min-w-max gap-8">
+          {/* One grid for the whole bracket: round r's cell for position p spans 2^r rows, so it sits exactly
+              between the two cells that feed it, whatever height the cards have (wrapped names, buttons). */}
+          <div
+            className="inline-grid min-w-max gap-x-10"
+            style={{
+              gridTemplateColumns: `repeat(${stages.length}, 250px)`,
+              gridTemplateRows: `auto repeat(${firstRoundRows}, 1fr)`,
+            }}
+          >
             {stages.map((stage, stageIdx) => {
               const stageSlots = bracket.slots
                 .filter(s => s.stage === stage)
                 .sort((a, b) => a.position - b.position);
-
-              const visibleSlots = stageSlots.filter(slot => {
-                const match = slot.matchId ? getMatch(slot.matchId) : null;
-                return !((match?.status === 'completed' || match?.status === 'forfeit') && (!slot.pair1Id || !slot.pair2Id));
-              });
-
-              const spacingFactor = Math.pow(2, stageIdx);
-              const cardGap = 14;
-              const topPad = (spacingFactor - 1) * (cardGap + 46);
+              const positions = new Set(stageSlots.map(s => s.position));
+              const span = Math.pow(2, stageIdx);
+              const isLastRound = stageIdx === stages.length - 1;
 
               return (
-                <div key={stage} className="w-[250px] snap-start">
-                  <div className="mb-4 rounded-lg border border-slate-200 bg-white px-3 py-2 text-center text-xs font-black uppercase tracking-[0.18em] text-slate-500 dark:border-slate-700 dark:bg-slate-800/78 dark:text-slate-300">
+                <Fragment key={stage}>
+                  <div
+                    className="mb-4 rounded-lg border border-slate-200 bg-white px-3 py-2 text-center text-xs font-black uppercase tracking-[0.18em] text-slate-500 dark:border-slate-700 dark:bg-slate-800/78 dark:text-slate-300"
+                    style={{ gridColumn: stageIdx + 1, gridRow: 1 }}
+                  >
                     {formatStageName(stage)}
                   </div>
-                  <div className="space-y-3" style={{ paddingTop: topPad > 0 ? `${topPad}px` : undefined }}>
-                    {visibleSlots.map((slot, slotIdx) => {
-                      const gapStyle = { marginBottom: `${Math.max(12, (spacingFactor - 1) * (cardGap + 46))}px` };
-                      const connectorHeight = Math.max(52, spacingFactor * 96);
-                      return (
-                        <div key={slot.id} className="relative" style={visibleSlots.length > 1 ? gapStyle : undefined}>
-                          {stageIdx < stages.length - 1 && (
-                            <>
-                              <div className="pointer-events-none absolute left-full top-1/2 hidden h-px w-8 -translate-y-1/2 bg-slate-300 dark:bg-slate-600 sm:block" />
-                              {slotIdx % 2 === 0 && visibleSlots[slotIdx + 1] && (
-                                <div
-                                  className="pointer-events-none absolute left-[calc(100%+2rem)] top-1/2 hidden w-px bg-slate-300 dark:bg-slate-600 sm:block"
-                                  style={{ height: `${connectorHeight}px` }}
-                                />
-                              )}
-                            </>
+                  {stageSlots.map(slot => {
+                    const match = slot.matchId ? getMatch(slot.matchId) : undefined;
+                    // A bye is not played: show who walks through instead of an empty card.
+                    const isBye = !!match?.isBye
+                      || ((match?.status === 'completed' || match?.status === 'forfeit') && (!slot.pair1Id || !slot.pair2Id));
+                    const byePairId = slot.pair1Id || slot.pair2Id || match?.pair1Id || match?.pair2Id;
+                    const isTop = slot.position % 2 === 0;
+                    const hasSibling = positions.has(isTop ? slot.position + 1 : slot.position - 1);
+                    return (
+                      <div
+                        key={slot.id}
+                        className="relative flex items-center py-1.5"
+                        style={{ gridColumn: stageIdx + 1, gridRow: `${slot.position * span + 2} / span ${span}` }}
+                      >
+                        {!isLastRound && (
+                          <>
+                            {/* Out of the card to the join, then one vertical bar shared by the pair (top card down, bottom card up). */}
+                            <div className="pointer-events-none absolute left-full top-1/2 h-px w-5 bg-slate-300 dark:bg-slate-600" aria-hidden="true" />
+                            {hasSibling && (
+                              <div
+                                className={`pointer-events-none absolute left-[calc(100%+1.25rem)] w-px bg-slate-300 dark:bg-slate-600 ${isTop ? 'top-1/2 bottom-0' : 'top-0 bottom-1/2'}`}
+                                aria-hidden="true"
+                              />
+                            )}
+                          </>
+                        )}
+                        {stageIdx > 0 && (
+                          <div className="pointer-events-none absolute right-full top-1/2 h-px w-5 bg-slate-300 dark:bg-slate-600" aria-hidden="true" />
+                        )}
+                        <div className="w-full">
+                          {isBye ? (
+                            <div className="rounded-xl border border-dashed border-slate-300 bg-white/70 px-3.5 py-2 dark:border-slate-600 dark:bg-slate-800/50">
+                              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Bye</div>
+                              <div className="line-clamp-2 break-words text-sm font-medium leading-snug text-slate-700 dark:text-slate-300">
+                                {(byePairId && pairNames.get(byePairId)) || 'TBD'}
+                              </div>
+                            </div>
+                          ) : (
+                            <MatchCard
+                              slot={slot}
+                              getMatch={getMatch}
+                              pairNames={pairNames}
+                              courtNames={courtNames}
+                              onScore={onScore}
+                              onReset={onReset}
+                              canEditScores={canEditScores}
+                            />
                           )}
-                          <MatchCard
-                            slot={slot}
-                            getMatch={getMatch}
-                            pairNames={pairNames}
-                            courtNames={courtNames}
-                            onScore={onScore}
-                            onReset={onReset}
-                            canEditScores={canEditScores}
-                          />
                         </div>
-                      );
-                    })}
-                  </div>
-                </div>
+                      </div>
+                    );
+                  })}
+                </Fragment>
               );
             })}
           </div>
@@ -1437,9 +1466,12 @@ function MatchCard({
   canEditScores?: boolean;
 }) {
   const match = slot.matchId ? getMatch(slot.matchId) : undefined;
-  const p1 = slot.pair1Id ? pairNames.get(slot.pair1Id) || 'TBD' : 'TBD';
-  const p2 = slot.pair2Id ? pairNames.get(slot.pair2Id) || 'TBD' : 'TBD';
-  const ready = !!(slot.pair1Id && slot.pair2Id);
+  // The slot decides who plays; when a slot lost a team (an older copy overwrote it) the match record still has both.
+  const pair1Id = slot.pair1Id || match?.pair1Id;
+  const pair2Id = slot.pair2Id || match?.pair2Id;
+  const p1 = pair1Id ? pairNames.get(pair1Id) || 'TBD' : 'TBD';
+  const p2 = pair2Id ? pairNames.get(pair2Id) || 'TBD' : 'TBD';
+  const ready = !!(pair1Id && pair2Id);
   // A walkover is a result too: show its score line and Correct Path, never "Enter Score".
   const isForfeit = match?.status === 'forfeit';
   const done = match?.status === 'completed' || isForfeit;
@@ -1460,10 +1492,10 @@ function MatchCard({
     `}>
       {/* Team 1 */}
       <div className={`flex items-center justify-between px-3.5 py-2.5 ${
-        match?.score?.winnerId === slot.pair1Id ? 'bg-green-50/60 dark:bg-green-900/30' : ''
+        match?.score?.winnerId === pair1Id ? 'bg-green-50/60 dark:bg-green-900/30' : ''
       }`}>
         <span title={p1} className={`line-clamp-2 min-w-0 break-words text-sm leading-snug ${
-          match?.score?.winnerId === slot.pair1Id
+          match?.score?.winnerId === pair1Id
             ? 'font-bold text-green-700 dark:text-green-400'
             : p1 === 'TBD' ? 'text-slate-300 dark:text-slate-600 italic' : 'text-slate-700 dark:text-slate-300 font-medium'
         }`}>
@@ -1471,7 +1503,7 @@ function MatchCard({
         </span>
         {done && (
           <span className={`text-xs font-bold tabular-nums ${
-            match?.score?.winnerId === slot.pair1Id ? 'text-green-600 dark:text-green-400' : 'text-slate-400 dark:text-slate-500'
+            match?.score?.winnerId === pair1Id ? 'text-green-600 dark:text-green-400' : 'text-slate-400 dark:text-slate-500'
           }`}>
             {match?.score?.setsWonByPair1 ?? 0}
           </span>
@@ -1482,10 +1514,10 @@ function MatchCard({
 
       {/* Team 2 */}
       <div className={`flex items-center justify-between px-3.5 py-2.5 ${
-        match?.score?.winnerId === slot.pair2Id ? 'bg-green-50/60 dark:bg-green-900/30' : ''
+        match?.score?.winnerId === pair2Id ? 'bg-green-50/60 dark:bg-green-900/30' : ''
       }`}>
         <span title={p2} className={`line-clamp-2 min-w-0 break-words text-sm leading-snug ${
-          match?.score?.winnerId === slot.pair2Id
+          match?.score?.winnerId === pair2Id
             ? 'font-bold text-green-700 dark:text-green-400'
             : p2 === 'TBD' ? 'text-slate-300 dark:text-slate-600 italic' : 'text-slate-700 dark:text-slate-300 font-medium'
         }`}>
@@ -1493,7 +1525,7 @@ function MatchCard({
         </span>
         {done && (
           <span className={`text-xs font-bold tabular-nums ${
-            match?.score?.winnerId === slot.pair2Id ? 'text-green-600 dark:text-green-400' : 'text-slate-400 dark:text-slate-500'
+            match?.score?.winnerId === pair2Id ? 'text-green-600 dark:text-green-400' : 'text-slate-400 dark:text-slate-500'
           }`}>
             {match?.score?.setsWonByPair2 ?? 0}
           </span>
