@@ -1453,6 +1453,16 @@ describe('weekly club schedule', () => {
 });
 
 describe('weekly finance and club directory', () => {
+  it('accepts signed owner corrections and keeps the entries private', async () => {
+    const path = 'weeklyMoney/ledger/credits/correction';
+    const correction = { name: 'Ada', amount: -5000, kind: 'adjustment', at: 1, note: 'Correction' };
+    await assertSucceeds(set(ref(dbAs('owner'), path), correction));
+    await assertFails(get(ref(publicDb(), path)));
+    await assertFails(set(ref(dbAs('viewer'), path), correction));
+    await assertFails(set(ref(dbAs('owner'), path), { ...correction, kind: null }));
+    await assertFails(set(ref(dbAs('owner'), path), { ...correction, amount: -0.5 }));
+  });
+
   it('shares settlement flags with spectators and reserves the ledger and mutations for owners', async () => {
     const paid = {name:'Ada',status:'paid',method:'external',amount:10000,at:100};
     const book = {statuses:{s:{ada:'paid'}},ledger:{payments:{s:{ada:paid}},credits:{opening:{name:'Ada',amount:20000,at:1,note:'Opening'}}}};

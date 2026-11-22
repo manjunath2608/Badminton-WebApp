@@ -12,6 +12,7 @@ import {
   paymentRows,
   playerBalances,
   recordPayment,
+  updateCredit,
   type Ledger,
 } from './finance';
 import type { Session } from './schedule';
@@ -119,6 +120,96 @@ describe('weekly club board', () => {
       players: '',
       capacity: 15,
     });
+  });
+  it('corrects the available balance after a session charge and preserves the original entries', () => {
+    const opening = updateCredit(
+      {},
+      'A',
+      '300',
+      'topup',
+      0,
+      'Opening',
+      'first',
+      1,
+    );
+    const paid = recordPayment(
+      opening,
+      's',
+      'A',
+      'prepaid',
+      undefined,
+      2,
+      session,
+      10000,
+    );
+    expect(() =>
+      updateCredit(paid, 'A', '150', 'balance', 30000, '', 'wrong', 3),
+    ).toThrow('balance changed');
+    const adjusted = updateCredit(
+      paid,
+      'A',
+      '150',
+      'balance',
+      20000,
+      'Correction',
+      'adjust',
+      3,
+    );
+    expect(adjusted.credits?.first).toEqual(opening.credits?.first);
+    expect(adjusted.credits?.adjust).toMatchObject({
+      kind: 'adjustment',
+      amount: -5000,
+      note: 'Correction',
+    });
+    const zero = updateCredit(
+      adjusted,
+      'A',
+      '0',
+      'balance',
+      15000,
+      '',
+      'zero',
+      4,
+    );
+    expect(playerBalances(zero)[playerKey('A')].amount).toBe(0);
+    expect(zero.payments?.s).toEqual(paid.payments?.s);
+    const restored = recordPayment(
+      zero,
+      's',
+      'A',
+      'unpaid',
+      paid.payments?.s[playerKey('A')],
+      5,
+      session,
+    );
+    expect(playerBalances(restored)[playerKey('A')].amount).toBe(10000);
+    expect(() =>
+      recordPayment(
+        opening,
+        's',
+        'A',
+        'prepaid',
+        undefined,
+        6,
+        { ...session, cancelled: true },
+        10000,
+      ),
+    ).toThrow('open session');
+    expect(() =>
+      recordPayment(opening, 's', 'C', 'prepaid', undefined, 6, session, 10000),
+    ).toThrow('roster');
+    expect(() =>
+      recordPayment(
+        { ...opening, fees: { s: 12000 } },
+        's',
+        'A',
+        'prepaid',
+        undefined,
+        6,
+        session,
+        10000,
+      ),
+    ).toThrow('fee changed');
   });
   it('settles a two-hour fee once, refunds the original amount, and preserves history', () => {
     const book: Ledger = {
