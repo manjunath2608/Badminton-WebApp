@@ -198,7 +198,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     let profileUnsub: (() => void) | null = null;
 
+    let generation = 0;
     const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
+      const current = ++generation;
+      // The landing route needs the new account's role on interactive sign-in too.
+      setLoading(!!firebaseUser);
+      setAppUser(null);
       // Clean up previous profile listener
       if (profileUnsub) {
         profileUnsub();
@@ -214,8 +219,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         try {
           const profile = await getOrCreateUserProfile(firebaseUser, pendingName);
+          if (current !== generation) return;
           setAppUser(profile);
         } catch (err) {
+          if (current !== generation) return;
           console.error('Failed to load user profile:', err);
           setAppUser(null);
         }
@@ -226,6 +233,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (db) {
           const profileRef = ref(db, `users/${firebaseUser.uid}`);
           onValue(profileRef, (snap) => {
+            if (current !== generation) return;
             if (snap.exists()) {
               const data = snap.val();
               // Ensure the profile has required fields (guard against partial writes)
@@ -241,6 +249,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 lastLoginAt: data.lastLoginAt || new Date().toISOString(),
               };
               setAppUser(liveProfile);
+            } else {
+              setAppUser(null);
             }
           });
           profileUnsub = () => off(profileRef);
@@ -253,6 +263,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
 
     return () => {
+      generation++;
       unsub();
       if (profileUnsub) profileUnsub();
     };
