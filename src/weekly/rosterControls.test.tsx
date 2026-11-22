@@ -1,0 +1,133 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { clubStats, playerKey } from './club';
+import { MemberDirectory } from './MemberDirectory';
+import { SessionEditor } from './SessionEditor';
+import { SessionRoster } from './SessionRoster';
+import type { Session } from './schedule';
+
+const session: Session = {
+  startsAt: '2026-11-29T15:00',
+  duration: '2hrs',
+  venue: 'Frescati',
+  courts: '2',
+  players: 'Ada, Bo',
+  capacity: 3,
+  cancelled: false,
+  notes: '',
+  revision: 4,
+};
+const stats = clubStats(
+  { game: session },
+  {
+    [playerKey('Charlie')]: { name: 'Charlie', tier: 'L3' },
+  },
+);
+const base = {
+  id: 'game',
+  session,
+  directory: stats.directory,
+  statuses: {},
+  expanded: true,
+  onToggle: () => {},
+  fee: 10000,
+};
+afterEach(cleanup);
+
+describe('weekly session controls', () => {
+  it('batches known and new players in one waitlist revision when the roster is too small', async () => {
+    const save = vi.fn().mockResolvedValue(undefined);
+    render(<SessionRoster {...base} onSave={save} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add players' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Charlie' }));
+    const search = screen.getByRole('textbox', {
+      name: 'Find or create a player',
+    });
+    fireEvent.change(search, { target: { value: 'Devi' } });
+    fireEvent.keyDown(search, { key: 'Enter' });
+    const submit = screen.getByRole('button', { name: 'Add 2 players' });
+    expect(submit.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Waitlist' }));
+    fireEvent.click(submit);
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect(save.mock.calls[0][0]).toMatchObject({
+      waitlist: 'Charlie, Devi',
+      players: session.players,
+      revision: 5,
+    });
+  });
+  it('confirms only the dragged player or the player whose checkmark was pressed', async () => {
+    const confirm = vi.fn().mockResolvedValue(undefined);
+    const { container } = render(
+      <SessionRoster {...base} onSave={vi.fn()} onConfirmPaid={confirm} />,
+    );
+    const store = new Map<string, string>();
+    const transfer = {
+      setData: (k: string, v: string) => store.set(k, v),
+      getData: (k: string) => store.get(k),
+    };
+    const source = screen.getByText('Ada').closest('li')!;
+    const target = container.querySelector('.wk-roster-col.paid')!;
+    fireEvent.dragStart(source, { dataTransfer: transfer });
+    fireEvent.dragOver(target, { dataTransfer: transfer });
+    fireEvent.drop(target, { dataTransfer: transfer });
+    await screen.findByText(/Ada confirmed as paid/);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm Bo as paid' }));
+    await screen.findByText(/Bo confirmed as paid/);
+    expect(confirm.mock.calls).toEqual([['Ada'], ['Bo']]);
+  });
+  it('shows the group status without payment and signup controls', () => {
+    const { container } = render(
+      <SessionRoster
+        {...base}
+        statuses={{ game: { [playerKey('Ada')]: 'paid' } }}
+      />,
+    );
+    expect(
+      within(container.querySelector('.paid') as HTMLElement).getByText('Ada'),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('button', {
+        name: /Add players|Confirm .* as paid|Remove/,
+      }),
+    ).toBeNull();
+    expect(container.querySelector('[draggable="true"]')).toBeNull();
+  });
+  it('offers the two venues for new sessions and keeps older venues editable', () => {
+    const { unmount } = render(
+      <SessionEditor onSave={vi.fn()} onClose={vi.fn()} />,
+    );
+    const venue = screen.getByLabelText('Venue') as HTMLSelectElement;
+    expect(
+      [...venue.options].filter((o) => !o.disabled).map((o) => o.value),
+    ).toEqual(['Frescati', 'Sollentuna']);
+    unmount();
+    render(
+      <SessionEditor
+        initial={{ ...session, venue: 'Old venue' }}
+        onSave={vi.fn()}
+        onClose={vi.fn()}
+      />,
+    );
+    expect((screen.getByLabelText('Venue') as HTMLSelectElement).value).toBe(
+      'Old venue',
+    );
+  });
+  it('filters the grouped directory from the chart and includes zero-signup players', () => {
+    render(<MemberDirectory stats={stats} members={{}} />);
+    const chip = screen.getByRole('button', { name: /Rally Masters/ });
+    fireEvent.click(chip);
+    expect(screen.getByText('Charlie')).toBeTruthy();
+    expect(screen.queryByText('Ada')).toBeNull();
+    expect(screen.getByText('0 sessions', { selector: 'small' })).toBeTruthy();
+    fireEvent.click(chip);
+    expect(screen.getByText('Ada')).toBeTruthy();
+  });
+});

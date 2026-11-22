@@ -23,13 +23,13 @@ export function useWeeklyStatuses() {
   }, []);
   return { statuses, error };
 }
-// The private listener exists only while an authenticated organizer has Payments open.
-export function useWeeklyLedger() {
+// The public board never subscribes to the private ledger.
+export function useWeeklyLedger(enabled: boolean) {
   const [ledger, setLedger] = useState<Ledger | null>(null),
     [error, setError] = useState('');
   useEffect(() => {
     const db = getFirebaseDatabase();
-    if (!db) return;
+    if (!enabled || !db) return;
     return onValue(
       ref(db, 'weeklyMoney'),
       (s) => {
@@ -41,10 +41,10 @@ export function useWeeklyLedger() {
         setError('The payment ledger is unavailable.');
       },
     );
-  }, []);
+  }, [enabled]);
   async function change(mutate: (current: Ledger) => Ledger) {
     const db = getFirebaseDatabase();
-    if (!db || !ledger) throw Error('The payment ledger is still loading.');
+    if (!enabled || !db || !ledger) throw Error('The payment ledger is still loading.');
     const result = await runTransaction(
       ref(db, 'weeklyMoney'),
       (book: MoneyBook | null) => {
@@ -61,5 +61,5 @@ export function useWeeklyLedger() {
     if (!result.committed)
       throw Error('Payment was not saved. Please try again.');
   }
-  return { ledger, error, change };
+  return { ledger: enabled ? ledger : null, error: enabled ? error : '', change };
 }

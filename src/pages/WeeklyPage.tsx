@@ -19,10 +19,11 @@ import { useAuth } from '../components/AuthContext';
 import { getAppBaseUrl, shareOrCopyLink } from '../utils/shareLinks';
 import { SessionEditor } from '../weekly/SessionEditor';
 import { useWeeklySchedule } from '../weekly/useWeeklySchedule';
-import { useWeeklyStatuses } from '../weekly/useWeeklyMoney';
+import { useWeeklyLedger, useWeeklyStatuses } from '../weekly/useWeeklyMoney';
 import {
   clubStats,
   nextWeekBookings,
+  playerKey,
   sessionDate,
   stockholmDay,
 } from '../weekly/club';
@@ -30,6 +31,7 @@ import { SessionRoster } from '../weekly/SessionRoster';
 import { Leaderboard, SkillMix, Statistics } from '../weekly/Statistics';
 import { MemberDirectory } from '../weekly/MemberDirectory';
 import { Payments } from '../weekly/Payments';
+import { recordPayment, sessionFee } from '../weekly/finance';
 import type { Session } from '../weekly/schedule';
 import '../weekly/weekly.css';
 
@@ -40,6 +42,7 @@ export function WeeklyPage({workspace=false}:{workspace?:boolean}) {
   const admin =
     workspace && !!user && appUser?.role === 'owner';
   const editable = admin && board.source === 'app';
+  const book = useWeeklyLedger(editable);
   const [tab, setTab] = useState('Schedule'),
     [range, setRange] = useState('upcoming'),
     [venue, setVenue] = useState('');
@@ -102,6 +105,16 @@ export function WeeklyPage({workspace=false}:{workspace?:boolean}) {
     } finally {
       setBusy(false);
     }
+  }
+  async function confirmPaid(id: string, session: Session, name: string) {
+    if (!editable || !book.ledger) throw Error('The payment ledger is unavailable.');
+    const expected = book.ledger.payments?.[id]?.[playerKey(name)];
+    const fee = sessionFee(id, session, book.ledger);
+    const at = Date.now();
+    await book.change(current => {
+      if (sessionFee(id, session, current) !== fee) throw Error('The fee changed. Please check the session fee and try again.');
+      return recordPayment(current, id, name, 'external', expected, at, session);
+    });
   }
   const currentTab = tab === 'Payments' && !editable ? 'Schedule' : tab;
   const tabs = [
@@ -239,9 +252,9 @@ export function WeeklyPage({workspace=false}:{workspace?:boolean}) {
             {message}
           </p>
         )}
-        {(board.sheetError || board.dbError || statusError) && (
+        {(board.sheetError || board.dbError || statusError || book.error) && (
           <p className="wk-notice" role="alert">
-            {board.sheetError || board.dbError || statusError}{' '}
+            {board.sheetError || board.dbError || statusError || book.error}{' '}
             <button onClick={board.retry}>Retry</button>
           </p>
         )}
@@ -340,6 +353,9 @@ export function WeeklyPage({workspace=false}:{workspace?:boolean}) {
                       session={s}
                       expanded={open === id}
                       statuses={statuses}
+                      directory={stats.directory}
+                      fee={book.ledger ? sessionFee(id, s, book.ledger) : undefined}
+                      onConfirmPaid={editable && book.ledger ? name => confirmPaid(id, s, name) : undefined}
                       onToggle={() => setExpanded(open === id ? '' : id)}
                       onSave={
                         editable
@@ -465,6 +481,7 @@ export function WeeklyPage({workspace=false}:{workspace?:boolean}) {
         )}
         {currentTab === 'Payments' && editable && (
           <Payments
+            book={book}
             sessions={all}
             stats={stats}
             initialId={
@@ -472,11 +489,6 @@ export function WeeklyPage({workspace=false}:{workspace?:boolean}) {
             }
           />
         )}
-        <datalist id="weekly-player-list">
-          {stats.directory.map((p) => (
-            <option key={p.name}>{p.name}</option>
-          ))}
-        </datalist>
       </div>
     </main>
   );
