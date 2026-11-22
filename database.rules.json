@@ -1,7 +1,7 @@
 {
   "rules": {
     "weeklyVenueAccess": {
-      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true))"
+      ".read": true
     },
     "weeklyClub": {
       ".read": true,

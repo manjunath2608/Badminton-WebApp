@@ -45,7 +45,7 @@ export function WeeklyPage({workspace=false}:{workspace?:boolean}) {
     workspace && !!user && appUser?.role === 'owner';
   const editable = admin && board.source === 'app';
   const book = useWeeklyLedger(editable);
-  const venueCodes = useVenueAccess(admin);
+  const venueCodes = useVenueAccess();
   const [tab, setTab] = useState('Schedule'),
     [range, setRange] = useState('upcoming'),
     [venue, setVenue] = useState('');
