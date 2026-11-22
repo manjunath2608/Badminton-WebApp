@@ -40,15 +40,27 @@ export function PlayerPicker({
   const chosen = new Set(selected.map(normalizeName));
   const exact = directory.find((p) => normalizeName(p.name) === term);
   const isNew = !!term && !exact && !taken.has(term);
+  const typedName = exact?.name ?? query.trim();
+  // A partial search needs an explicit choice when it matches directory names.
+  const resolved =
+    !!term &&
+    !taken.has(term) &&
+    (!!exact || chosen.has(term) || !choices.length);
+  const players =
+    resolved && !chosen.has(term) ? [...selected, typedName] : selected;
+  const destinationLabel = destination === 'wait' ? 'waitlist' : 'roster';
+  const playerLabel =
+    players.length === 1 ? players[0] : players.length + ' players';
+  const canSubmit = players.length > 0 && (!term || resolved);
   const overCapacity =
     destination === 'add' &&
     remaining !== undefined &&
-    selected.length > remaining;
+    players.length > remaining;
   function toggle(raw: string) {
     try {
       const name = checkName(raw),
         key = normalizeName(name);
-      if (taken.has(key))
+      if (!chosen.has(key) && taken.has(key))
         throw Error('This player is already on the roster or waitlist.');
       setSelected((previous) =>
         previous.some((n) => normalizeName(n) === key)
@@ -62,18 +74,19 @@ export function PlayerPicker({
     }
   }
   async function add() {
+    if (!canSubmit || overCapacity || busy) return;
     setBusy(true);
     setError('');
     try {
-      const updated = selected.reduce(
+      const updated = players.reduce(
         (s, name) => changeRoster(s, name, destination),
         session,
       );
       await onSave(reviseSession(updated, session));
       onAdded(
-        selected.length +
+        players.length +
           ' ' +
-          (selected.length === 1 ? 'player' : 'players') +
+          (players.length === 1 ? 'player' : 'players') +
           ' added to the ' +
           (destination === 'wait' ? 'waitlist.' : 'roster.'),
       );
@@ -85,12 +98,20 @@ export function PlayerPicker({
     }
   }
   return (
-    <section className="wk-picker" aria-label="Add players">
+    <form
+      className="wk-picker"
+      aria-label="Add players"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void add();
+      }}
+    >
       <div className="wk-section-title">
         <h3>
           <UserPlus size={16} /> Add players
         </h3>
         <button
+          type="button"
           aria-label="Close player picker"
           className="wk-mini"
           disabled={busy}
@@ -103,6 +124,7 @@ export function PlayerPicker({
         <div className="wk-segment" aria-label="Add players to">
           {(['add', 'wait'] as const).map((value) => (
             <button
+              type="button"
               key={value}
               aria-pressed={destination === value}
               onClick={() => setDestination(value)}
@@ -119,22 +141,16 @@ export function PlayerPicker({
             placeholder="Search players or enter a new name"
             maxLength={80}
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && term) {
-                e.preventDefault();
-                const match =
-                  exact?.name ??
-                  (choices.length === 1 ? choices[0].name : undefined) ??
-                  (!choices.length && isNew ? query : undefined);
-                if (match) toggle(match);
-              }
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setError('');
             }}
           />
         </label>
         <div className="wk-picker-choices">
           {choices.slice(0, 8).map((p) => (
             <button
+              type="button"
               key={p.name}
               aria-pressed={chosen.has(normalizeName(p.name))}
               onClick={() => toggle(p.name)}
@@ -148,11 +164,14 @@ export function PlayerPicker({
             </button>
           ))}
           {isNew && (
-            <button onClick={() => toggle(query)}>
-              <UserPlus size={14} /> New player “{query.trim()}”
+            <button type="button" onClick={() => toggle(query)}>
+              <UserPlus size={14} /> Select “{query.trim()}” for batch
             </button>
           )}
-          {!choices.length && !isNew && (
+          {term && !resolved && choices.length > 0 && !taken.has(term) && (
+            <small>Choose a matching player or select the typed name.</small>
+          )}
+          {(taken.has(term) || (!choices.length && !isNew)) && (
             <small>
               {taken.has(term)
                 ? 'Already on this session’s roster or waitlist.'
@@ -164,6 +183,7 @@ export function PlayerPicker({
           <div className="wk-picker-selection" aria-label="Selected players">
             {selected.map((n) => (
               <button
+                type="button"
                 key={n}
                 onClick={() => toggle(n)}
                 aria-label={'Deselect ' + n}
@@ -182,20 +202,17 @@ export function PlayerPicker({
         {error && <p role="alert">{error}</p>}
         <button
           className="wk-btn"
-          disabled={!selected.length || overCapacity || busy}
-          onClick={add}
+          type="submit"
+          disabled={!canSubmit || overCapacity || busy}
         >
           <UserPlus size={15} />{' '}
           {busy
             ? 'Saving…'
-            : selected.length
-              ? 'Add ' +
-                selected.length +
-                ' ' +
-                (selected.length === 1 ? 'player' : 'players')
-              : 'Add selected players'}
+            : players.length
+              ? 'Add ' + playerLabel + ' to ' + destinationLabel
+              : 'Add to ' + destinationLabel}
         </button>
       </fieldset>
-    </section>
+    </form>
   );
 }

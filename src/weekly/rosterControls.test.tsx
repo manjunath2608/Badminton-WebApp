@@ -59,6 +59,68 @@ describe('weekly session controls', () => {
       within(screen.getByText('Bo').closest('li')!).getByText('1 / 2'),
     ).toBeTruthy();
   });
+  it('adds a typed new name directly to an imported Friday roster, retaining the name after a failed save', async () => {
+    const save = vi
+      .fn()
+      .mockRejectedValueOnce(Error('Save interrupted'))
+      .mockResolvedValue(undefined);
+    render(
+      <SessionRoster
+        {...base}
+        id="sheet-4"
+        session={{ ...session, startsAt: '2026-11-27T18:00', capacity: 19 }}
+        onSave={save}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Add players' }));
+    const field = screen.getByRole('textbox', {
+      name: 'Find or create a player',
+    });
+    fireEvent.change(field, { target: { value: ' RK ' } });
+    const submit = screen.getByRole('button', { name: 'Add RK to roster' });
+    fireEvent.click(submit);
+    await screen.findByText('Save interrupted');
+    expect((field as HTMLInputElement).value.trim()).toBe('RK');
+    fireEvent.click(submit);
+    await screen.findByText('1 player added to the roster.');
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(save.mock.calls[1][0]).toMatchObject({
+      players: 'Ada, Bo, RK',
+      revision: 5,
+    });
+    expect(Object.values(save.mock.calls[1][0].signups)).toEqual([
+      { name: 'RK', at: expect.any(Number) },
+    ]);
+  });
+  it('guards duplicate and partial search text and preserves the spelling of a known player', async () => {
+    const save = vi.fn().mockResolvedValue(undefined);
+    render(<SessionRoster {...base} onSave={save} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add players' }));
+    const field = screen.getByRole('textbox', {
+      name: 'Find or create a player',
+    });
+    fireEvent.change(field, { target: { value: ' ADA ' } });
+    expect(
+      screen.getByText('Already on this session’s roster or waitlist.'),
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByRole('button', { name: 'Add to roster' })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+    fireEvent.change(field, { target: { value: 'Ch' } });
+    expect(
+      screen
+        .getByRole('button', { name: 'Add to roster' })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+    fireEvent.change(field, { target: { value: 'cHarLie' } });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Add Charlie to roster' }),
+    );
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect(save.mock.calls[0][0].players).toBe('Ada, Bo, Charlie');
+  });
   it('batches known and new players in one waitlist revision when the roster is too small', async () => {
     const save = vi.fn().mockResolvedValue(undefined);
     render(<SessionRoster {...base} onSave={save} />);
@@ -69,10 +131,14 @@ describe('weekly session controls', () => {
     });
     fireEvent.change(search, { target: { value: 'Devi' } });
     fireEvent.keyDown(search, { key: 'Enter' });
-    const submit = screen.getByRole('button', { name: 'Add 2 players' });
+    const submit = screen.getByRole('button', {
+      name: 'Add 2 players to roster',
+    });
     expect(submit.hasAttribute('disabled')).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Waitlist' }));
-    fireEvent.click(submit);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Add 2 players to waitlist' }),
+    );
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
     expect(save.mock.calls[0][0]).toMatchObject({
       waitlist: 'Charlie, Devi',
