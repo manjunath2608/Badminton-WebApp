@@ -1435,3 +1435,19 @@ describe('Realtime Database tournament data rules', () => {
     }));
   });
 });
+
+describe('weekly club schedule', () => {
+  const session = { startsAt: '2026-11-29T10:00', duration: '2hrs', venue: 'Hall',
+    courts: '1,2', players: '', notes: '', cancelled: false, revision: 1 };
+  it('permits public viewing and reserves schedule changes for club admins and owners', async () => {
+    const path = 'weeklyClub/sessions/example';
+    await assertSucceeds(set(ref(dbAs('admin'), 'weeklyClub'), { managed: true, sessions: { example: session } }));
+    await assertSucceeds(get(ref(publicDb(), 'weeklyClub')));
+    for (const db of [publicDb(), dbAs('viewer'), dbAs('editor')]) {
+      await assertFails(update(ref(db, path), { players: 'Player', revision: 2 }));
+    }
+    await assertSucceeds(update(ref(dbAs('owner'), path), { players: 'Player', revision: 2 }));
+    await assertFails(update(ref(dbAs('admin'), path), { players: '', revision: 2 }));
+    await assertFails(update(ref(dbAs('admin'), path), { privateEmail: 'test@example.com', revision: 3 }));
+  });
+});

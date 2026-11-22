@@ -8,6 +8,7 @@ import { lazyWithRetry, clearChunkReloadFlag } from './utils/lazyWithRetry';
 
 // Lazy-loaded pages for code splitting. lazyWithRetry auto-recovers when
 // chunk hashes go stale after a deploy (one-shot hard reload).
+const WeeklyPage = lazyWithRetry(() => import('./pages/WeeklyPage').then(m => ({ default: m.WeeklyPage })));
 const ProfilePage = lazyWithRetry(() => import('./pages/ProfilePage').then(m => ({ default: m.ProfilePage })));
 const UserManagementPage = lazyWithRetry(() => import('./pages/UserManagementPage').then(m => ({ default: m.UserManagementPage })));
 const Layout = lazyWithRetry(() => import('./components/Layout').then(m => ({ default: m.Layout })));
@@ -53,6 +54,8 @@ export default function App() {
     <Suspense fallback={<PageLoadingFallback />}>
       <Routes>
         {/* Public routes */}
+        <Route path="/weekly" element={<WeeklyPage />} />
+        <Route path="/weekly/manage" element={<ProtectedRoute><WeeklyPage manage /></ProtectedRoute>} />
         <Route path="/login" element={<LoginPage />} />
         {/* Standalone pages — no sidebar, no auth required (spectator views) */}
         <Route path="/tournament/:id/follow" element={<ScoreboardPage />} />
