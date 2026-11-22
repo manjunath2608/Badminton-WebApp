@@ -1,0 +1,146 @@
+import { playerKey } from './club';
+import { playerNames, type Session } from './schedule';
+
+export interface Payment {
+  name: string;
+  status: 'paid' | 'unpaid';
+  method: 'sheet' | 'external' | 'prepaid';
+  amount?: number;
+  at?: number;
+}
+export interface Credit {
+  name: string;
+  amount: number;
+  at: number;
+  note: string;
+}
+export type StatusMap = Record<string, Record<string, 'paid' | 'unpaid'>>;
+export const sessionFee = (id: string, session: Session, ledger: Ledger) =>
+  ledger.fees?.[id] ??
+  (/^2\s*(h|hr|hrs|hours?)$/i.test(session.duration.trim())
+    ? 10000
+    : undefined);
+export interface Ledger {
+  fees?: Record<string, number>;
+  payments?: Record<string, Record<string, Payment>>;
+  credits?: Record<string, Credit>;
+  history?: Record<
+    string,
+    {
+      sessionId: string;
+      name: string;
+      action: 'payment' | 'reversal' | 'unpaid';
+      method: Payment['method'];
+      amount: number;
+      at: number;
+    }
+  >;
+}
+export const money = (ore: number) =>
+  new Intl.NumberFormat('sv-SE', {
+    style: 'currency',
+    currency: 'SEK',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }).format(ore / 100);
+export function amountInOre(input: string) {
+  if (!/^\d{1,6}([.,]\d{1,2})?$/.test(input.trim()))
+    throw Error('Enter an amount in SEK with up to two decimal places.');
+  return Math.round(Number(input.replace(',', '.')) * 100);
+}
+export function playerBalances(ledger: Ledger) {
+  const balances: Record<string, { name: string; amount: number }> = {};
+  const add = (name: string, amount: number) => {
+    const key = playerKey(name);
+    balances[key] = { name, amount: (balances[key]?.amount ?? 0) + amount };
+  };
+  Object.values(ledger.credits ?? {}).forEach((c) => add(c.name, c.amount));
+  Object.values(ledger.payments ?? {}).forEach((rows) =>
+    Object.values(rows).forEach((p) => {
+      if (p.status === 'paid' && p.method === 'prepaid')
+        add(p.name, -(p.amount ?? 0));
+    }),
+  );
+  return balances;
+}
+export function paymentRows(id: string, session: Session, ledger: Ledger) {
+  const payments = ledger.payments?.[id] ?? {};
+  const names = new Map(
+    playerNames(session.players).map((name) => [playerKey(name), name]),
+  );
+  const roster = new Set(names.keys());
+  for (const [key, payment] of Object.entries(payments))
+    if (payment.status === 'paid') names.set(key, payment.name);
+  return [...names].map(([key, name]) => {
+    const payment = Object.hasOwn(payments, key) ? payments[key] : undefined;
+    const imported =
+      id.startsWith('sheet-') &&
+      !Object.values(session.signups ?? {}).some(
+        (s) => playerKey(s.name) === key,
+      );
+    return {
+      key,
+      name,
+      payment,
+      active: roster.has(key),
+      status: payment?.status ?? (imported ? 'review' : 'unpaid'),
+    };
+  });
+}
+export function recordPayment(
+  ledger: Ledger,
+  id: string,
+  name: string,
+  method: 'external' | 'prepaid' | 'unpaid',
+  expected: Payment | undefined,
+  at: number,
+  session: Session,
+): Ledger {
+  const key = playerKey(name),
+    before = ledger.payments?.[id]?.[key];
+  if (
+    before?.status !== expected?.status ||
+    before?.at !== expected?.at ||
+    before?.method !== expected?.method
+  )
+    throw Error(
+      'The payment changed. Check its latest status before trying again.',
+    );
+  if (before?.status === 'paid' && method !== 'unpaid')
+    throw Error('This player is already marked paid.');
+  const fee = sessionFee(id, session, ledger);
+  if (method !== 'unpaid' && fee === undefined)
+    throw Error('Set the session fee first.');
+  if (
+    method === 'prepaid' &&
+    (playerBalances(ledger)[key]?.amount ?? 0) < (fee ?? 0)
+  )
+    throw Error('The prepaid balance is too low.');
+  const payment: Payment =
+    method === 'unpaid'
+      ? { name, status: 'unpaid', method: 'external', at }
+      : { name, status: 'paid', amount: fee!, method, at };
+  const action =
+    method !== 'unpaid'
+      ? 'payment'
+      : before?.status === 'paid'
+        ? 'reversal'
+        : 'unpaid';
+  const entry = {
+    sessionId: id,
+    name,
+    action,
+    method: action === 'reversal' ? before!.method : payment.method,
+    amount:
+      action === 'reversal' ? (before?.amount ?? 0) : (payment.amount ?? 0),
+    at,
+  } as const;
+  return {
+    ...ledger,
+    history: { ...ledger.history, [crypto.randomUUID()]: entry },
+    payments: {
+      ...ledger.payments,
+      [id]: { ...ledger.payments?.[id], [key]: payment },
+    },
+  };
+}

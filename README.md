@@ -90,9 +90,11 @@ npm run test:rules
 
 ### Weekly badminton
 
-Open **Weekly badminton** from the tournament home. Share `#/weekly` for a read-only club board with Stockholm session times, venues, court numbers, confirmed players and waitlist notes. The board refreshes the linked Google workbook every minute while sheet-backed. Its schedule tab must stay readable by link.
+Owners land in **Weekly badminton** at `#/weekly/manage` and can switch to **Tournaments** in the top navigation. Other signed-in roles land at `#/tournaments`. The permanent group link `#/weekly` is read-only, including when an owner opens it.
 
-Owners and admins can use `#/weekly/manage` to **Import and manage in app** after deploying the weekly database rules. This copies the current schedule once into `weeklyClub` in Firebase. From that point the same group link follows app edits in real time. Each new roster addition gets a timestamp. Imported names retain their original roster without an invented signup time. Waitlists and cancellations remain organizer-managed.
+The weekly workspace manages sessions, capacity, waitlists, player tiers, attendance statistics and payment reconciliation. Repeating a week copies bookings with empty rosters. Two-hour sessions default to 100 SEK per player. A session fee can be overridden. Direct payments and prepaid deductions are recorded in integer öre, and reversing a prepaid payment restores the original amount.
+
+Firebase exposes the public schedule at `weeklyClub` and paid/unpaid flags at `weeklyMoney/statuses`. Only club owners may modify them or read the ledger, prepaid balances and transaction history. The pre-import sheet fallback serves only schedule fields. Imported signups retain their roster without invented timestamps.
 
 ### Public Scoreboard Data
 

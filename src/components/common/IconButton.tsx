@@ -24,7 +24,7 @@ export function IconButton({ size = 'md', variant = 'ghost', className = '', typ
   return (
     <button
       type={type}
-      className={`inline-flex shrink-0 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none [&>svg]:shrink-0 ${sizes[size]} ${variants[variant]} ${className}`}
+      className={`neu-icon inline-flex shrink-0 items-center justify-center rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none [&>svg]:shrink-0 ${sizes[size]} ${variants[variant]} ${className}`}
       {...props}
     >
       {children}

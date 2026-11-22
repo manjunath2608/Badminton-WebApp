@@ -1,7 +1,7 @@
 export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'success';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
-const BASE = 'inline-flex items-center justify-center rounded-lg text-center font-semibold sm:whitespace-nowrap tracking-[-0.005em] transition-[background-color,border-color,box-shadow,color,transform] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:pointer-events-none disabled:opacity-50 active:translate-y-px active:scale-[0.985] motion-reduce:transition-none motion-reduce:active:transform-none [&>svg]:shrink-0';
+const BASE = 'neu-button inline-flex items-center justify-center rounded-lg text-center font-semibold sm:whitespace-nowrap tracking-[-0.005em] transition-[background-color,border-color,box-shadow,color,transform] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-white disabled:pointer-events-none disabled:opacity-50 active:translate-y-px active:scale-[0.985] motion-reduce:transition-none motion-reduce:active:transform-none [&>svg]:shrink-0';
 const VARIANTS: Record<ButtonVariant, string> = {
   primary: 'bg-primary-600 text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.14),0_1px_2px_rgb(15_23_42/0.16)] hover:bg-primary-700 active:bg-primary-800 focus-visible:ring-primary-500',
   secondary: 'border border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950 active:bg-slate-100 focus-visible:ring-primary-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-primary-700 dark:hover:text-slate-50',

@@ -74,7 +74,7 @@ export function Layout() {
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <div className="text-center">
           <h2 className="text-2xl font-bold text-slate-800 mb-2">Tournament not found</h2>
-          <button onClick={() => navigate('/')} className="text-primary-600 hover:text-primary-700 font-medium">Go back to home</button>
+          <button onClick={() => navigate('/tournaments')} className="text-primary-600 hover:text-primary-700 font-medium">Go back to home</button>
         </div>
       </div>
     );
@@ -144,7 +144,7 @@ export function Layout() {
       {/* Mobile top bar: one solid 56px row (+ safe area): back, title/status, bell, profile */}
       <div className="fixed left-0 right-0 top-0 z-40 flex items-center gap-2 border-b border-slate-200 bg-white px-2 safe-top-bar lg:hidden">
         <IconButton
-          onClick={() => navigate('/')}
+          onClick={() => navigate('/tournaments')}
           aria-label="All tournaments"
           className="text-slate-500 hover:text-slate-800"
         >
@@ -172,7 +172,7 @@ export function Layout() {
         <div className="shrink-0 border-b border-slate-200/70 p-4">
           <button
             type="button"
-            onClick={() => navigate('/')}
+            onClick={() => navigate('/tournaments')}
             className="inline-flex min-h-9 items-center gap-2 rounded-lg px-2.5 text-sm font-semibold text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-400"
           >
             <ChevronLeft size={16} /> All tournaments

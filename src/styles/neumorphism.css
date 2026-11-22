@@ -1,0 +1,36 @@
+/* Shared light source, raised controls and inset wells across club and tournament screens. */
+:root {
+  --neu-base: #e8eeeb;
+  --neu-ink: #183c32;
+  --neu-edge: #cad5ce;
+  --neu-light: #ffffff;
+  --neu-shade: #bac6bf;
+  --neu-raised: -5px -5px 12px #ffffffed, 6px 6px 14px #aab8ae85;
+  --neu-control: -3px -3px 7px #ffffffed, 3px 4px 8px #adbbb195;
+  --neu-inset: inset 2px 3px 6px #adbbb1a6, inset -3px -3px 7px #ffffffed;
+}
+@media screen {
+  body, .neu-backdrop, .min-h-screen.bg-slate-50, .min-h-screen.bg-gray-50 {background-color:var(--neu-base)}
+  .neu-backdrop {position:fixed;inset:0;pointer-events:none;z-index:-1}
+  .surface-glass, :is(section,article,div).bg-white:is(.rounded-xl,.rounded-2xl):is(.border,.shadow-sm,.shadow-md,.shadow-lg),
+  [role="dialog"].bg-white {
+    background:var(--neu-base);
+    border-color:var(--neu-edge);
+    box-shadow:var(--neu-raised);
+  }
+  .surface-glass.surface-interactive:hover {box-shadow:-6px -6px 14px var(--neu-light),7px 8px 18px #a6b8ad9c}
+  header.bg-white,aside.bg-white,nav.bg-white,.safe-top-bar.bg-white{background-color:var(--neu-base);border-color:var(--neu-edge)}
+  .neu-button,.neu-icon{box-shadow:var(--neu-control)}
+  .neu-button.bg-white,.neu-icon.bg-white {background-color:var(--neu-base);border-color:var(--neu-edge)}
+  .neu-button:active,.neu-icon:active{box-shadow:var(--neu-inset)}
+  .neu-button:is(.bg-primary-600,.bg-danger-600,.bg-emerald-600):active{box-shadow:inset 2px 3px 6px #0005,inset -2px -2px 4px #ffffff26}
+  :is(input,select,textarea):is(.border,.shadow-sm):not([type="checkbox"],[type="radio"],[type="range"],[type="color"]){
+    background-color:var(--neu-base);box-shadow:var(--neu-inset)
+  }
+  .neu-button:focus-visible,.neu-icon:focus-visible,:is(input,select,textarea):focus-visible{outline:3px solid #147155;outline-offset:2px}
+  .workspace-nav{display:flex;width:fit-content;gap:5px;align-items:center;padding:4px;margin:0 0 10px;background:var(--neu-base);border-radius:12px;box-shadow:var(--neu-inset)}
+  .workspace-nav a,.wk .workspace-nav a{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 13px;min-height:36px;border-radius:9px;color:#40584e;text-decoration:none;font-weight:680;font-size:.83rem}
+  .workspace-nav a[aria-current="page"]{color:#164b34;background:linear-gradient(145deg,#f5f9f5,#e2eae4);box-shadow:var(--neu-control)}
+  .workspace-nav a:focus-visible{outline:3px solid #147155;outline-offset:2px}
+  @media(max-width:540px){.workspace-nav{margin-bottom:8px}.workspace-nav a,.wk .workspace-nav a{font-size:.78rem;padding:6px 9px}}
+}

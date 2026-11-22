@@ -1,4 +1,5 @@
 import { useNavigate } from 'react-router-dom';
+import { WorkspaceNav } from './WorkspaceNav';
 import { Archive } from 'lucide-react';
 import { NotificationBell } from './NotificationBell';
 import { AccountMenu, AvatarImage, HEADER_ICON_BUTTON } from './AccountMenu';
@@ -19,7 +20,7 @@ export function HomeHeader({ onSignOut, maxWidthClass }: { onSignOut: () => void
       <div className={`${maxWidthClass} mx-auto flex h-14 items-center gap-2 px-4 sm:px-6`}>
         <button
           type="button"
-          onClick={() => navigate('/')}
+          onClick={() => navigate('/tournaments')}
           className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
           aria-label="All tournaments"
         >
@@ -39,6 +40,7 @@ export function HomeHeader({ onSignOut, maxWidthClass }: { onSignOut: () => void
           <AccountMenu onSignOut={onSignOut} />
         </div>
       </div>
+      <div className={`${maxWidthClass} mx-auto px-4 sm:px-6`}><WorkspaceNav /></div>
     </header>
   );
 }

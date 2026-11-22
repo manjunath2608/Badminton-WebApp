@@ -330,9 +330,6 @@ export function HomePage() {
 
       {/* ═══ Main content (single light flow over photo bg) ═══ */}
       <PageContainer gutter width="full" className="relative">
-        {!showCreate && <div className="mb-4">
-          <Button variant="secondary" onClick={() => navigate('/weekly/manage')}><Calendar size={16} /> Weekly badminton</Button>
-        </div>}
         {/* Phones: a compact header row (title + New tournament) and the list straight below; the hero is for sm and up. */}
         {!showCreate && (
           <div className="flex items-center justify-between gap-3 sm:hidden">
