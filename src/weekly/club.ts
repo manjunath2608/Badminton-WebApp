@@ -1,3 +1,4 @@
+import { sessionCapacity } from './courts';
 import { stockholmLocalToInstant } from '../utils/registrationWindow';
 import { playerNames, type Session, type Sessions } from './schedule';
 
@@ -8,7 +9,14 @@ export const tiers = [
   { code: 'L7', name: 'Court Commanders' },
   { code: 'L8+', name: 'Professional Tier' },
 ] as const;
-const tierColors = ['#397753', '#368779', '#ad7527', '#7667a5', '#b36c69', '#738078'];
+const tierColors = [
+  '#397753',
+  '#368779',
+  '#ad7527',
+  '#7667a5',
+  '#b36c69',
+  '#738078',
+];
 export const directoryTiers = [...tiers, { code: '', name: 'Unassigned' }].map(
   (tier, i) => ({ ...tier, color: tierColors[i] }),
 );
@@ -27,6 +35,15 @@ export function checkName(value: string) {
     throw Error('Enter one player name, up to 80 characters.');
   return name;
 }
+export function rosterNames(value: string) {
+  const unique = new Map<string, string>();
+  for (const name of playerNames(value)) {
+    const key = normalizeName(name);
+    if (!unique.has(key)) unique.set(key, name);
+  }
+  return [...unique.values()];
+}
+
 export function clubStats(sessions: Sessions, members: Members) {
   const all = Object.values(sessions);
   const active = all.filter((s) => !s.cancelled);
@@ -36,12 +53,11 @@ export function clubStats(sessions: Sessions, members: Members) {
   let slots = 0,
     populated = 0;
   for (const session of active) {
-    const unique = new Map(
-      playerNames(session.players).map((name) => [playerKey(name), name]),
-    );
-    if (unique.size) populated++;
-    slots += unique.size;
-    for (const [id, name] of unique) {
+    const names = rosterNames(session.players);
+    if (names.length) populated++;
+    slots += names.length;
+    for (const name of names) {
+      const id = playerKey(name);
       const player = players.get(id) ?? { name, tier: '', sessions: 0 };
       player.sessions++;
       players.set(id, player);
@@ -55,22 +71,18 @@ export function clubStats(sessions: Sessions, members: Members) {
     .sort(
       (a, b) => b.sessions - a.sessions || a.name.localeCompare(b.name, 'sv'),
     );
-  const venues = [...new Set(all.map((s) => s.venue))].sort();
+  const venues = [...new Set(active.map((s) => s.venue))].sort();
   return {
     directory,
     ranked,
     slots,
     populated,
-    total: all.length,
+    total: active.length,
     venues,
     average: populated ? slots / populated : 0,
   };
 }
 export type Stats = ReturnType<typeof clubStats>;
-export const stockholmDay = () =>
-  new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm' }).format(
-    new Date(),
-  );
 export const sessionDate = (s: Session, opts: Intl.DateTimeFormatOptions) =>
   new Date(s.startsAt + ':00Z').toLocaleDateString('en-GB', {
     ...opts,
@@ -97,20 +109,37 @@ export function recentActivity(
   sessions: Sessions,
   members: Members,
   now: number,
+  includeUpcoming = false,
 ) {
-  const recentSessions = Object.entries(sessions)
-    .filter(
-      ([, s]) => !s.cancelled && (sessionTimes(s)?.end ?? Infinity) <= now,
-    )
-    .sort(
-      ([idA, a], [idB, b]) =>
-        b.startsAt.localeCompare(a.startsAt) ||
-        a.venue.localeCompare(b.venue, 'sv') ||
-        idA.localeCompare(idB),
-    )
-    .slice(0, activityWindowSize);
-  const { ranked } = clubStats(Object.fromEntries(recentSessions), members);
-  return { window: recentSessions, ranked };
+  let completedCount = 0,
+    upcomingCount = 0;
+  const ordered = Object.entries(sessions).sort(
+    ([idA, a], [idB, b]) =>
+      b.startsAt.localeCompare(a.startsAt) ||
+      a.venue.localeCompare(b.venue, 'sv') ||
+      idA.localeCompare(idB),
+  );
+  const window = ordered.filter(([, s]) => {
+    if (s.cancelled) return false;
+    const times = sessionTimes(s);
+    if (!times) return false;
+    if (times.end <= now) {
+      if (completedCount >= activityWindowSize) return false;
+      completedCount++;
+      return true;
+    }
+    if (!includeUpcoming || s.archived || !rosterNames(s.players).length)
+      return false;
+    upcomingCount++;
+    return true;
+  });
+  const { ranked } = clubStats(Object.fromEntries(window), members);
+  return {
+    window,
+    ranked,
+    completedCount,
+    upcomingCount,
+  };
 }
 export type RecentActivity = ReturnType<typeof recentActivity>;
 
@@ -121,17 +150,19 @@ export function changeRoster(
 ) {
   const name = checkName(rawName);
   const match = (n: string) => normalizeName(n) === normalizeName(name);
-  let roster = playerNames(s.players),
-    queue = playerNames(s.waitlist ?? '');
+  let roster = rosterNames(s.players),
+    queue = rosterNames(s.waitlist ?? '');
   if (action === 'add' || action === 'wait' || action === 'promote') {
-    if (s.cancelled) throw Error('Reopen the session before adding players.');
+    if (s.cancelled || s.archived)
+      throw Error('Reopen the session before adding players.');
     if (roster.some(match) || (action !== 'promote' && queue.some(match)))
       throw Error('This player is already listed.');
     if (action === 'promote' && !queue.some(match))
       throw Error('This player is no longer on the waitlist.');
     if (action === 'wait') queue.push(name);
     else {
-      if (s.capacity && roster.length >= s.capacity)
+      const capacity = sessionCapacity(s);
+      if (capacity && roster.length >= capacity)
         throw Error('This session is full. Add the player to the waitlist.');
       roster.push(name);
       queue = queue.filter((n) => !match(n));
@@ -165,7 +196,8 @@ export function nextWeekBookings(sessions: Sessions) {
         revision: 1,
         cancelled: false,
       };
-      if (s.capacity) session.capacity = s.capacity;
+      const capacity = sessionCapacity(s);
+      if (capacity) session.capacity = capacity;
       return { sourceId: id, session };
     });
 }

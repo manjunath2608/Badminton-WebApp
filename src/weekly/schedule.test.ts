@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { courtCount, sessionCapacity } from './courts';
+import { changeRoster } from './club';
 import { readSchedule } from './readSchedule';
 import { reviseSession, type SessionDraft } from './schedule';
 
@@ -23,6 +25,29 @@ const draft: SessionDraft = {
 };
 
 describe('weekly schedule', () => {
+  it('derives five places per distinct court throughout a stale 19-place booking', () => {
+    for (const text of ['6,7,8,9', '6–9', '6, 7, 7, 8, 9', '4 courts'])
+      expect(courtCount(text)).toBe(4);
+    expect(courtCount('9')).toBe(1);
+    expect(sessionCapacity({ courts: 'TBC', capacity: 12 })).toBe(12);
+    const almostFull = {
+      ...draft,
+      courts: '6,7,8,9',
+      capacity: 19,
+      revision: 1,
+      players: Array.from({ length: 19 }, (_, i) => 'P' + i).join(', '),
+    };
+    const full = reviseSession(
+      changeRoster(almostFull, 'Last', 'add'),
+      almostFull,
+    );
+    expect(full.capacity).toBe(20);
+    expect(() => changeRoster(full, 'More', 'add')).toThrow('full');
+    expect(changeRoster(full, 'More', 'wait').waitlist).toBe('More');
+    expect(() =>
+      changeRoster({ ...full, waitlist: 'More' }, 'More', 'promote'),
+    ).toThrow('full');
+  });
   it('imports simultaneous venues, cancellation and waitlist notes, stopping before the dashboard', () => {
     const sessions = Object.values(
       readSchedule([
@@ -44,6 +69,7 @@ describe('weekly schedule', () => {
       startsAt: draft.startsAt,
       players: 'A, B',
       venue: 'North',
+      capacity: 10,
       notes: 'C - WL 1',
     });
     expect(sessions[0]).not.toHaveProperty('signups');

@@ -994,3 +994,10 @@
   .wk-credit-modes { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); width: 100%; }
   .wk-credit-modes button { flex-direction: column; justify-content: center; padding: 6px 2px; gap: 3px; }
 }
+
+.wk-list-controls, .wk-scope { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; font-size: .8rem; margin-top: 9px; }
+.wk-list-controls small { color: var(--muted); margin-right: auto; }
+.wk-directory-group .wk-list-controls { margin: 3px 13px 10px; }
+.wk-tier-groups { align-items: stretch; }
+.wk-directory-group { display: flex; flex-direction: column; }
+.wk-directory-group .wk-list-controls { margin-top: auto; padding-top: 4px; }

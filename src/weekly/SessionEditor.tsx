@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { courtCount, playersPerCourt } from './courts';
 import { Button } from '../components/common/Button';
 import { reviseSession, type Session, type SessionDraft } from './schedule';
 
@@ -31,6 +32,7 @@ export function SessionEditor({
       cancelled: false,
     },
   );
+  const courts = courtCount(draft.courts);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   async function submit(event: FormEvent) {
@@ -39,6 +41,10 @@ export function SessionEditor({
     setError('');
     try {
       if (!draft.venue.trim()) throw new Error('Choose a venue.');
+      if (!courts && (!initial || initial.courts !== draft.courts))
+        throw Error(
+          'Enter court numbers such as 6,7,8,9 or a count such as 4 courts.',
+        );
       await onSave(
         reviseSession({ ...draft, venue: draft.venue.trim() }, initial),
       );
@@ -90,19 +96,17 @@ export function SessionEditor({
           </label>
         ))}
       </div>
-      <label className="block text-sm font-semibold">
-        Player capacity (optional)
-        <input
-          type="number"
-          min={1}
-          max={500}
-          className={fieldClass}
-          value={draft.capacity || ''}
-          onChange={(e) =>
-            setDraft({ ...draft, capacity: Number(e.target.value) })
-          }
-        />
-      </label>
+      <p className="wk-sub">
+        {courts
+          ? courts +
+            (courts === 1 ? ' court' : ' courts') +
+            ' × ' +
+            playersPerCourt +
+            ' players = ' +
+            courts * playersPerCourt +
+            ' places'
+          : 'Enter court numbers (6,7,8,9) or a count (4 courts). Each court has 5 places.'}
+      </p>
       <label className="block text-sm font-semibold">
         Public session notes
         <textarea
