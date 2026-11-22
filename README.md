@@ -88,6 +88,12 @@ Run rules tests before deploying rules:
 npm run test:rules
 ```
 
+### Weekly badminton
+
+Open **Weekly badminton** from the tournament home. Share `#/weekly` for a read-only club board with Stockholm session times, venues, court numbers, confirmed players and waitlist notes. The board refreshes the linked Google workbook every minute while sheet-backed. Its schedule tab must stay readable by link.
+
+Owners and admins can use `#/weekly/manage` to **Import and manage in app** after deploying the weekly database rules. This copies the current schedule once into `weeklyClub` in Firebase. From that point the same group link follows app edits in real time. Each new roster addition gets a timestamp. Imported names retain their original roster without an invented signup time. Waitlists and cancellations remain organizer-managed.
+
 ### Public Scoreboard Data
 
 Public scoreboard and print links read from `publicTournaments/{tournamentId}`. Logged-in organizer sessions publish this mirror automatically from the private tournament stores.
