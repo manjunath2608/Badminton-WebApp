@@ -2,7 +2,7 @@
   "rules": {
     "weeklyClub": {
       ".read": true,
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'admin' || root.child('users').child(auth.uid).child('role').val() === 'owner') && newData.exists()",
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true)) && newData.exists()",
       ".validate": "newData.child('managed').val() === true",
       "managed": {
         ".validate": "newData.val() === true"
@@ -50,7 +50,126 @@
           },
           "$other": {
             ".validate": false
+          },
+          "waitlist": {
+            ".validate": "newData.isString() && newData.val().length <= 6000"
+          },
+          "archived": {
+            ".validate": "newData.isBoolean()"
+          },
+          "capacity": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 500 && newData.val() % 1 === 0"
           }
+        }
+      },
+      "$other": {
+        ".validate": false
+      },
+      "members": {
+        "$pid": {
+          ".validate": "newData.hasChildren(['name','tier'])",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 80"
+          },
+          "tier": {
+            ".validate": "newData.val() === '' || newData.val() === 'L1' || newData.val() === 'L3' || newData.val() === 'L5' || newData.val() === 'L7' || newData.val() === 'L8+'"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "weeklyMoney": {
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true))",
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true)) && newData.exists()",
+      "statuses": {
+        ".read": true,
+        "$sid": {
+          "$pid": {
+            ".validate": "(newData.val() === 'paid' || newData.val() === 'unpaid') && newData.val() === newData.parent().parent().parent().child('ledger').child('payments').child($sid).child($pid).child('status').val()"
+          }
+        }
+      },
+      "ledger": {
+        "history": {
+          "$id": {
+            ".validate": "newData.hasChildren(['sessionId','name','action','method','amount','at'])",
+            "sessionId": {
+              ".validate": "newData.isString()"
+            },
+            "name": {
+              ".validate": "newData.isString() && newData.val().length <= 80"
+            },
+            "method": {
+              ".validate": "newData.val() === 'sheet' || newData.val() === 'prepaid' || newData.val() === 'external'"
+            },
+            "action": {
+              ".validate": "newData.val() === 'payment' || newData.val() === 'reversal' || newData.val() === 'unpaid'"
+            },
+            "amount": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99999999 && newData.val() % 1 === 0"
+            },
+            "at": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "fees": {
+          "$sid": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99999999 && newData.val() % 1 === 0"
+          }
+        },
+        "payments": {
+          "$sid": {
+            "$pid": {
+              ".validate": "newData.hasChildren(['name','method','status']) && newData.child('status').val() === newData.parent().parent().parent().parent().child('statuses').child($sid).child($pid).val()",
+              "name": {
+                ".validate": "newData.isString() && newData.val().length <= 80"
+              },
+              "method": {
+                ".validate": "newData.val() === 'sheet' || newData.val() === 'prepaid' || newData.val() === 'external'"
+              },
+              "status": {
+                ".validate": "newData.val() === 'paid' || newData.val() === 'unpaid'"
+              },
+              "amount": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99999999 && newData.val() % 1 === 0"
+              },
+              "at": {
+                ".validate": "newData.isNumber()"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          }
+        },
+        "credits": {
+          "$id": {
+            ".validate": "newData.hasChildren(['name','amount','at','note'])",
+            "name": {
+              ".validate": "newData.isString() && newData.val().length <= 80"
+            },
+            "amount": {
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99999999 && newData.val() % 1 === 0"
+            },
+            "at": {
+              ".validate": "newData.isNumber()"
+            },
+            "note": {
+              ".validate": "newData.isString() && newData.val().length <= 200"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "$other": {
+          ".validate": false
         }
       },
       "$other": {

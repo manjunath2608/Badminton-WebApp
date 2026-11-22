@@ -1,115 +1,483 @@
 import { useState } from 'react';
-import { CalendarDays, Clock3, MapPin, Pencil, Plus, Share2, Users } from 'lucide-react';
+import {
+  Activity,
+  ArrowUpRight,
+  BarChart3,
+  CalendarDays,
+  CheckCheck,
+  Clock3,
+  MapPin,
+  Plus,
+  Repeat2,
+  Share2,
+  Users,
+  Wallet,
+} from 'lucide-react';
+import { WorkspaceNav } from '../components/WorkspaceNav';
+import { AccountMenu } from '../components/AccountMenu';
 import { useAuth } from '../components/AuthContext';
-import { Button } from '../components/common/Button';
-import { LinkButton } from '../components/common/LinkButton';
 import { getAppBaseUrl, shareOrCopyLink } from '../utils/shareLinks';
-import { playerNames, scheduleTabUrl, type Session } from '../weekly/schedule';
 import { SessionEditor } from '../weekly/SessionEditor';
 import { useWeeklySchedule } from '../weekly/useWeeklySchedule';
+import { useWeeklyStatuses } from '../weekly/useWeeklyMoney';
+import {
+  clubStats,
+  nextWeekBookings,
+  sessionDate,
+  stockholmDay,
+} from '../weekly/club';
+import { SessionRoster } from '../weekly/SessionRoster';
+import { Leaderboard, SkillMix, Statistics } from '../weekly/Statistics';
+import { MemberDirectory } from '../weekly/MemberDirectory';
+import { Payments } from '../weekly/Payments';
+import type { Session } from '../weekly/schedule';
+import '../weekly/weekly.css';
 
-const dateLabel = (startsAt: string, options: Intl.DateTimeFormatOptions) =>
-  new Date(startsAt + ':00Z').toLocaleDateString('en-GB', { ...options, timeZone: 'UTC' });
-
-function SessionCard({ session, onEdit }: { session: Session; onEdit?: () => void }) {
-  const names = playerNames(session.players);
-  return <article className="surface-glass overflow-hidden rounded-xl p-4 sm:p-5">
-    <div className="flex items-start gap-4">
-      <div className="w-14 shrink-0 rounded-lg bg-primary-50 py-2 text-center text-primary-800 dark:bg-primary-950 dark:text-primary-200">
-        <div className="text-xs font-bold uppercase">{dateLabel(session.startsAt, { month: 'short' })}</div>
-        <div className="text-2xl font-bold">{session.startsAt.slice(8, 10)}</div>
-      </div>
-      <div className="min-w-0 flex-1">
-        <h3 className="break-words text-lg font-bold">{session.venue}</h3>
-        <p className="text-sm">{dateLabel(session.startsAt, { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })} · {session.startsAt.slice(11)}</p>
-        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-600 dark:text-slate-300">
-          {session.duration && <span className="inline-flex items-center gap-1"><Clock3 size={14} /> {session.duration}</span>}
-          {session.courts && <span className="inline-flex items-center gap-1"><MapPin size={14} /> Courts {session.courts}</span>}
-        </div>
-      </div>
-      {onEdit && <Button size="sm" variant="secondary" onClick={onEdit} aria-label={'Edit ' + session.venue + ' ' + session.startsAt}><Pencil size={14} /> Edit</Button>}
-    </div>
-    <div className="mt-4 border-t border-slate-200 pt-3 dark:border-slate-700">
-      {session.cancelled ? <strong className="text-red-700 dark:text-red-300">Cancelled</strong> :
-        <><p className="flex items-center gap-2 text-sm font-bold"><Users size={16} /> {names.length} signed up</p>
-          {names.length > 0 && <p className="mt-1 break-words text-sm leading-6">{names.join(', ')}</p>}</>}
-      {session.notes && <p className="mt-2 whitespace-pre-line break-words text-sm"><span className="font-semibold">Notes &amp; waitlist</span> · {session.notes}</p>}
-    </div>
-  </article>;
-}
-
-export function WeeklyPage({ manage = false }: { manage?: boolean }) {
-  const board = useWeeklySchedule();
-  const { appUser } = useAuth();
-  const canManage = manage && (appUser?.role === 'owner' || appUser?.role === 'admin');
-  const [editing, setEditing] = useState<{ id: string; initial?: Session } | null>(null);
-  const [past, setPast] = useState(false);
-  const [importing, setImporting] = useState(false);
-  const [message, setMessage] = useState('');
-  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Stockholm' }).format(new Date());
-  const sessions = Object.entries(board.records ?? {}).sort(([, a], [, b]) =>
-    a.startsAt.localeCompare(b.startsAt) || a.venue.localeCompare(b.venue));
-  const upcoming = sessions.filter(([, s]) => s.startsAt.slice(0, 10) >= today);
-  const history = sessions.filter(([, s]) => s.startsAt.slice(0, 10) < today).reverse();
-  const shown = past ? history : upcoming;
-  const recent = sessions.flatMap(([id, session]) => session.cancelled ? [] : Object.entries(session.signups ?? {})
-    .map(([key, signup]) => ({ key: id + key, ...signup, session }))).sort((a, b) => b.at - a.at).slice(0, 5);
-  const publicUrl = getAppBaseUrl() + '#/weekly';
-
-  async function share() {
-    const result = await shareOrCopyLink({ url: publicUrl, title: 'Shuttle Smashers weekly badminton' });
-    setMessage(result === 'copied' ? 'Group link copied.' : result === 'failed' ? publicUrl : '');
+export function WeeklyPage({workspace=false}:{workspace?:boolean}) {
+  const board = useWeeklySchedule(),
+    { appUser, user, signOut } = useAuth(),
+    { statuses, error: statusError } = useWeeklyStatuses();
+  const admin =
+    workspace && !!user && appUser?.role === 'owner';
+  const editable = admin && board.source === 'app';
+  const [tab, setTab] = useState('Schedule'),
+    [range, setRange] = useState('upcoming'),
+    [venue, setVenue] = useState('');
+  const [expanded, setExpanded] = useState<string | null>(null),
+    [editing, setEditing] = useState<{ id: string; session?: Session } | null>(
+      null,
+    );
+  const [repeat, setRepeat] = useState<ReturnType<
+    typeof nextWeekBookings
+  > | null>(null);
+  const [busy, setBusy] = useState(false),
+    [message, setMessage] = useState(''),
+    [payId, setPayId] = useState('');
+  const all = board.records ?? {},
+    active = Object.fromEntries(
+      Object.entries(all).filter(([, s]) => !s.archived),
+    );
+  const stats = clubStats(active, board.members),
+    today = stockholmDay();
+  const sorted = Object.entries(active).sort(
+    ([, a], [, b]) =>
+      a.startsAt.localeCompare(b.startsAt) || a.venue.localeCompare(b.venue),
+  );
+  const upcoming = sorted.filter(([, s]) => s.startsAt.slice(0, 10) >= today);
+  const past = sorted
+    .filter(([, s]) => s.startsAt.slice(0, 10) < today)
+    .reverse();
+  const archived = Object.entries(all).filter(([, s]) => s.archived);
+  const items = (
+    range === 'past'
+      ? past
+      : range === 'archived' && admin
+        ? archived
+        : upcoming
+  ).filter(([, s]) => !venue || s.venue === venue);
+  const open =
+    expanded === null ? items.find(([, s]) => !s.cancelled)?.[0] : expanded;
+  const recent = sorted
+    .flatMap(([id, s]) =>
+      s.cancelled
+        ? []
+        : Object.entries(s.signups ?? {}).map(([key, p]) => ({
+            ...p,
+            key: id + key,
+            s,
+          })),
+    )
+    .sort((a, b) => b.at - a.at)
+    .slice(0, 5);
+  async function act(fn: () => Promise<unknown>, success: string) {
+    setBusy(true);
+    setMessage('');
+    try {
+      await fn();
+      setMessage(success);
+    } catch (e) {
+      setMessage(
+        e instanceof Error ? e.message : 'Could not save. Please try again.',
+      );
+    } finally {
+      setBusy(false);
+    }
   }
-  async function takeOver() {
-    setImporting(true); setMessage('');
-    try { await board.importSheet(); setMessage('Sessions imported. You can now edit them here.'); }
-    catch (err) { setMessage(err instanceof Error ? err.message : 'Could not import the sessions.'); }
-    finally { setImporting(false); }
-  }
-
-  return <main className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-    <div className="mx-auto max-w-3xl space-y-5 px-4 py-6 sm:px-6 sm:py-10">
-      {manage && <a href="#/" className="text-sm font-semibold text-primary-700 dark:text-primary-300">← Tournaments</a>}
-      <header className="rounded-2xl bg-slate-900 px-5 py-6 text-white sm:px-8 sm:py-8">
-        <div className="flex items-center gap-3 text-sm font-semibold"><img src={import.meta.env.BASE_URL + 'shuttle-smashers-logo.jpg'} alt="" width="36" height="36" className="rounded-full" />Shuttle Smashers Club</div>
-        <h1 className="my-3 text-3xl font-black sm:text-4xl">Weekly badminton</h1>
-        <p className="mb-4 text-sm text-slate-300">Session times in Stockholm</p>
-        <Button variant="secondary" onClick={share}><Share2 size={16} /> Share group link</Button>
-      </header>
-      {message && <p role="status" className="break-all text-sm">{message}</p>}
-      {manage && board.source === 'sheet' && <section className="surface-glass space-y-3 rounded-xl p-4">
-        <h2 className="font-bold">Schedule from Google Sheets</h2>
-        <p className="text-sm">The group page checks the sheet every minute.{canManage && ' Import the current sessions once to manage bookings and rosters here. Future sheet edits will no longer update the group page.'}</p>
-        <div className="flex flex-wrap gap-2"><LinkButton href={scheduleTabUrl} target="_blank">Open schedule sheet</LinkButton>
-          {canManage && <Button disabled={!board.canImport} loading={importing} onClick={takeOver}>Import and manage in app</Button>}</div>
-        {board.dbError && <p className="text-sm">{board.dbError}</p>}
-      </section>}
-      {board.source !== 'sheet' && board.dbError && <div role="alert" className="space-y-2">
-        <p>{board.dbError}</p><Button variant="secondary" onClick={board.retry}>Retry</Button>
-      </div>}
-      {board.sheetError && <div role="alert" className="surface-glass rounded-xl p-4">
-        <p>{board.records ? 'Showing the last loaded schedule.' : 'The schedule is unavailable.'} {board.sheetError}</p>
-        <Button variant="secondary" onClick={board.retry}>Retry</Button> <LinkButton href={scheduleTabUrl} target="_blank">View sheet</LinkButton>
-      </div>}
-      {canManage && board.source === 'app' && !editing && <Button onClick={() => setEditing({ id: crypto.randomUUID() })}><Plus size={16} /> New session</Button>}
-      {canManage && editing && <SessionEditor key={editing.id} initial={editing.initial} onClose={() => setEditing(null)}
-        onSave={value => board.saveSession(editing.id, value, editing.initial?.revision ?? 0)} />}
-      {board.records === null ? !board.sheetError && !board.dbError && <p role="status">Loading weekly sessions…</p> :
-        <><div className="flex flex-wrap gap-2" role="group" aria-label="Session dates">
-          <Button variant={!past ? 'primary' : 'secondary'} aria-pressed={!past} onClick={() => setPast(false)}><CalendarDays size={16} /> Today &amp; upcoming ({upcoming.length})</Button>
-          <Button variant={past ? 'primary' : 'secondary'} aria-pressed={past} onClick={() => setPast(true)}>Past sessions ({history.length})</Button>
+  const currentTab = tab === 'Payments' && !editable ? 'Schedule' : tab;
+  const tabs = [
+    { name: 'Schedule', icon: CalendarDays },
+    { name: 'Players', icon: Users },
+    { name: 'Statistics', icon: BarChart3 },
+    ...(editable ? [{ name: 'Payments', icon: Wallet }] : []),
+  ];
+  return (
+    <main className="wk">
+      <div className="wk-top">
+        <div className="wk-bound wk-top-inner">
+          <a href="#/weekly" className="wk-brand">
+            <img
+              src={import.meta.env.BASE_URL + 'shuttle-smashers-logo.jpg'}
+              alt=""
+            />
+            <span>
+              Shuttle Smashers <small>Badminton club</small>
+            </span>
+          </a>
+          <div className="wk-actions">
+            {admin ? <AccountMenu onSignOut={signOut}/> : user ? (
+              <a href="#/">
+                Club home <ArrowUpRight size={13} />
+              </a>
+            ) : (
+              <a href="#/login">
+                Owner sign in <ArrowUpRight size={13} />
+              </a>
+            )}
+            <button
+              className="wk-share"
+              onClick={async () => {
+                const url = getAppBaseUrl() + '#/weekly';
+                const result = await shareOrCopyLink({
+                  url,
+                  title: 'Shuttle Smashers weekly badminton',
+                });
+                setMessage(
+                  result === 'copied'
+                    ? 'Group link copied.'
+                    : result === 'failed'
+                      ? url
+                      : '',
+                );
+              }}
+            >
+              <Share2 size={15} />
+              Share
+            </button>
+          </div>
         </div>
-        <section className="space-y-3" aria-label={past ? 'Past sessions' : 'Today and upcoming sessions'}>
-          {shown.length === 0 && <p className="surface-glass rounded-lg p-4">{past ? 'No past sessions.' : 'No upcoming sessions scheduled.'}</p>}
-          {shown.map(([id, session]) => <SessionCard key={id} session={session}
-            onEdit={canManage && board.source === 'app' && !editing ? () => { setEditing({ id, initial: session }); window.scrollTo(0, 0); } : undefined} />)}
-        </section></>}
-      {recent.length > 0 && <section className="surface-glass rounded-xl p-4">
-        <h2 className="mb-2 text-lg font-bold">Recent signups</h2>
-        <ul className="divide-y divide-slate-200 dark:divide-slate-700">{recent.map(({ key, name, at, session }) =>
-          <li key={key} className="py-2 text-sm"><strong>{name}</strong> · {session.venue}, {dateLabel(session.startsAt, { month: 'short', day: 'numeric' })} at {session.startsAt.slice(11)}
-            <span className="block text-xs text-slate-500">Added {new Date(at).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Stockholm' })}</span></li>)}</ul>
-      </section>}
-    </div>
-  </main>;
+        {admin && <div className="wk-bound"><WorkspaceNav /></div>}
+      </div>
+      <div className="wk-bound wk-main">
+        <header className="wk-hero">
+          <div>
+            <p>
+              <MapPin size={14} /> Stockholm, Sweden
+            </p>
+            <h1>
+              Weekly badminton<span>.</span>
+            </h1>
+            <div className="wk-hero-meta">
+              <span>
+                <CalendarDays size={14} />
+                {new Intl.DateTimeFormat('en-GB', {
+                  month: 'long',
+                  year: 'numeric',
+                  timeZone: 'Europe/Stockholm',
+                }).format(new Date())}
+              </span>
+              <span>
+                <Clock3 size={14} /> Stockholm time
+              </span>
+            </div>
+          </div>
+        </header>
+        <div className="wk-kpis">
+          {[
+            {
+              label: 'Sessions',
+              value: stats.total,
+              icon: CalendarDays,
+              detail:
+                upcoming.filter(([, s]) => !s.cancelled).length + ' upcoming',
+            },
+            {
+              label: 'Player signups',
+              value: stats.slots,
+              icon: CheckCheck,
+              detail: 'Across all sessions',
+            },
+            {
+              label: 'Avg. attendance',
+              value: Number(stats.average.toFixed(1)),
+              icon: Activity,
+              detail: 'Per populated roster',
+            },
+            {
+              label: 'Active venues',
+              value: stats.venues.length,
+              icon: MapPin,
+              detail: stats.venues.join(' · '),
+            },
+          ].map((k) => (
+            <div key={k.label}>
+              <span className="wk-kpi-title">
+                <k.icon size={16} />
+                {k.label}
+              </span>
+              <strong>{board.records ? k.value : '—'}</strong>
+              <small>{board.records ? k.detail : 'Loading'}</small>
+            </div>
+          ))}
+        </div>
+        <nav className="wk-nav" aria-label="Weekly board">
+          {tabs.map((t) => (
+            <button
+              key={t.name}
+              aria-current={t.name === currentTab ? 'page' : undefined}
+              onClick={() => {
+                setTab(t.name);
+                setMessage('');
+              }}
+            >
+              <t.icon size={16} />
+              {t.name}
+            </button>
+          ))}
+        </nav>
+        {message && (
+          <p className="wk-notice" role="status">
+            {message}
+          </p>
+        )}
+        {(board.sheetError || board.dbError || statusError) && (
+          <p className="wk-notice" role="alert">
+            {board.sheetError || board.dbError || statusError}{' '}
+            <button onClick={board.retry}>Retry</button>
+          </p>
+        )}
+        {admin && board.source === 'sheet' && (
+          <div className="wk-notice">
+            The schedule is linked to Google Sheets. Import it once to manage
+            sessions here.{' '}
+            <button
+              disabled={busy || !board.canImport}
+              onClick={() => void act(board.importSheet, 'Schedule imported.')}
+            >
+              Import and manage in app
+            </button>
+          </div>
+        )}
+        {currentTab === 'Schedule' && (
+          <div className="wk-layout">
+            <div className="wk-stack">
+              <section className="wk-panel wk-schedule">
+                <div className="wk-section-title">
+                  <div>
+                    <h2>Session schedule</h2>
+                  </div>
+                  {editable && (
+                    <button
+                      className="wk-btn"
+                      onClick={() => {
+                        setRepeat(null);
+                        setEditing({ id: crypto.randomUUID() });
+                      }}
+                    >
+                      <Plus size={15} />
+                      New session
+                    </button>
+                  )}
+                </div>
+                {editable && editing && (
+                  <SessionEditor
+                    key={editing.id}
+                    initial={editing.session}
+                    onClose={() => setEditing(null)}
+                    onSave={async (s) => {
+                      await board.saveSession(
+                        editing.id,
+                        s,
+                        editing.session?.revision ?? 0,
+                      );
+                      setVenue('');
+                      setRange(
+                        s.startsAt.slice(0, 10) < today ? 'past' : 'upcoming',
+                      );
+                      setExpanded(editing.id);
+                    }}
+                  />
+                )}
+                <div className="wk-filters">
+                  <div className="wk-segment">
+                    {[
+                      ['upcoming', 'Upcoming'],
+                      ['past', 'Past'],
+                      ...(editable && archived.length
+                        ? [['archived', 'Archived']]
+                        : []),
+                    ].map(([key, label]) => (
+                      <button
+                        key={key}
+                        aria-pressed={range === key}
+                        onClick={() => {
+                          setRange(key);
+                          setExpanded(null);
+                        }}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <select
+                    aria-label="Filter by venue"
+                    value={venue}
+                    onChange={(e) => {
+                      setVenue(e.target.value);
+                      setExpanded(null);
+                    }}
+                  >
+                    <option value="">All venues</option>
+                    {stats.venues.map((v) => (
+                      <option key={v}>{v}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="wk-sessions">
+                  {items.map(([id, s]) => (
+                    <SessionRoster
+                      key={id}
+                      id={id}
+                      session={s}
+                      expanded={open === id}
+                      statuses={statuses}
+                      onToggle={() => setExpanded(open === id ? '' : id)}
+                      onSave={
+                        editable
+                          ? (value) => board.saveSession(id, value, s.revision)
+                          : undefined
+                      }
+                      onEdit={
+                        editable
+                          ? () => {
+                              setEditing({ id, session: s });
+                              setRepeat(null);
+                              document
+                                .querySelector('.wk-schedule')
+                                ?.scrollIntoView({ block: 'start' });
+                            }
+                          : undefined
+                      }
+                      onArchive={() =>
+                        void act(
+                          () =>
+                            board.saveSession(
+                              id,
+                              {
+                                ...s,
+                                archived: !s.archived,
+                                revision: s.revision + 1,
+                              },
+                              s.revision,
+                            ),
+                          s.archived
+                            ? 'Session restored.'
+                            : 'Session archived. Find it under Archived.',
+                        )
+                      }
+                      onPayments={() => {
+                        setPayId(id);
+                        setTab('Payments');
+                      }}
+                    />
+                  ))}
+                  {!items.length && (
+                    <p className="wk-empty">
+                      {board.records
+                        ? 'No sessions match this view.'
+                        : 'Loading sessions…'}
+                    </p>
+                  )}
+                </div>
+                {editable && sorted.length > 0 && (
+                  <div className="wk-repeat">
+                    {repeat ? (
+                      <>
+                        <p>
+                          Create {repeat.length} empty sessions for the week of{' '}
+                          {repeat.at(-1)?.session.startsAt.slice(0, 10)}?
+                        </p>
+                        <button
+                          className="wk-btn"
+                          disabled={busy}
+                          onClick={() =>
+                            void act(async () => {
+                              await board.repeatWeek(repeat);
+                              setRepeat(null);
+                              setRange('upcoming');
+                              setVenue('');
+                            }, 'Next week’s sessions created.')
+                          }
+                        >
+                          Create sessions
+                        </button>{' '}
+                        <button
+                          className="wk-mini"
+                          onClick={() => setRepeat(null)}
+                        >
+                          Cancel
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        className="wk-mini"
+                        onClick={() => {
+                          setEditing(null);
+                          setRepeat(nextWeekBookings(all));
+                        }}
+                      >
+                        <Repeat2 size={14} />
+                        Repeat latest week
+                      </button>
+                    )}
+                  </div>
+                )}
+              </section>
+            </div>
+            <aside className="wk-stack">
+              <Leaderboard stats={stats} compact />
+              <SkillMix stats={stats} />
+              {recent.length > 0 && (
+                <section className="wk-panel">
+                  <h2>Recent signups</h2>
+                  {recent.map((p) => (
+                    <div className="wk-history" key={p.key}>
+                      <strong>{p.name}</strong>
+                      <span>
+                        {p.s.venue} ·{' '}
+                        {sessionDate(p.s, { day: 'numeric', month: 'short' })}
+                      </span>
+                    </div>
+                  ))}
+                </section>
+              )}
+            </aside>
+          </div>
+        )}
+        {currentTab === 'Players' && (
+          <MemberDirectory
+            stats={stats}
+            members={board.members}
+            onSave={editable ? board.saveMember : undefined}
+          />
+        )}
+        {currentTab === 'Statistics' && (
+          <Statistics stats={stats} sessions={active} />
+        )}
+        {currentTab === 'Payments' && editable && (
+          <Payments
+            sessions={all}
+            stats={stats}
+            initialId={
+              payId || upcoming.find(([, s]) => !s.cancelled)?.[0] || ''
+            }
+          />
+        )}
+        <datalist id="weekly-player-list">
+          {stats.directory.map((p) => (
+            <option key={p.name}>{p.name}</option>
+          ))}
+        </datalist>
+      </div>
+    </main>
+  );
 }

@@ -1,6 +1,7 @@
 import { Suspense, useEffect } from 'react';
 import { Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { useAuth } from './components/AuthContext';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { CardSkeleton } from './components/common/Skeleton';
@@ -45,6 +46,13 @@ function TournamentHomeRedirect() {
   return <Navigate to={id ? `/tournament/${id}/dashboard` : '/'} replace />;
 }
 
+function ClubLanding({ weekly = false }: { weekly?: boolean }) {
+  const { appUser, user } = useAuth();
+  const owner = !!user && appUser?.role === 'owner';
+  if (weekly && owner) return <WeeklyPage workspace />;
+  return <Navigate to={owner ? '/weekly/manage' : '/tournaments'} replace />;
+}
+
 export default function App() {
   // Once we've successfully rendered, clear the reload flag so a future
   // deploy in this same browser session can recover again.
@@ -55,7 +63,7 @@ export default function App() {
       <Routes>
         {/* Public routes */}
         <Route path="/weekly" element={<WeeklyPage />} />
-        <Route path="/weekly/manage" element={<ProtectedRoute><WeeklyPage manage /></ProtectedRoute>} />
+        <Route path="/weekly/manage" element={<ProtectedRoute><ClubLanding weekly /></ProtectedRoute>} />
         <Route path="/login" element={<LoginPage />} />
         {/* Standalone pages — no sidebar, no auth required (spectator views) */}
         <Route path="/tournament/:id/follow" element={<ScoreboardPage />} />
@@ -64,7 +72,8 @@ export default function App() {
         <Route path="/tournament/:id/join" element={<PublicRegistrationPage />} />
 
         {/* Protected routes — require authentication */}
-        <Route path="/" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
+        <Route path="/" element={<ProtectedRoute><ClubLanding /></ProtectedRoute>} />
+        <Route path="/tournaments" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
         <Route path="/users" element={<ProtectedRoute><UserManagementPage /></ProtectedRoute>} />
         <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
         <Route path="/archives" element={<ProtectedRoute><ArchivesPage /></ProtectedRoute>} />

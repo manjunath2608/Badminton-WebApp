@@ -9,6 +9,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { isUserWorking, shouldReloadForUpdate } from './utils/swUpdate';
 import '@fontsource-variable/archivo';
 import './styles/globals.css';
+import './styles/neumorphism.css';
 
 // The service worker serves the cached version first and installs a new deploy in the background.
 // When that new version takes over within a minute of opening the page (the first visit after a

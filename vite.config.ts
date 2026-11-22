@@ -1,10 +1,16 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+import weeklySheet from './api/weekly-sheet'
 import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
   plugins: [
+    { name: 'weekly-sheet-dev', configureServer(server) {
+      server.middlewares.use('/api/weekly-sheet', weeklySheet)
+    }, configurePreviewServer(server) {
+      server.middlewares.use('/api/weekly-sheet', weeklySheet)
+    } },
     react(),
     tailwindcss(),
     VitePWA({
