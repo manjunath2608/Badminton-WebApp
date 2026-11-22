@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pencil, Search, UserPlus, X } from 'lucide-react';
+import { PagedList } from './PagedList';
 import { PlayerCharts } from './PlayerCharts';
 import {
   directoryTiers,
@@ -154,8 +155,11 @@ export function MemberDirectory({
                   {tier.code && <small>{tier.code}</small>}
                   <b>{players.length}</b>
                 </header>
-                <ul>
-                  {players.map((p) => (
+                <PagedList
+                  key={search}
+                  items={players}
+                  label={tier.name + ' players'}
+                  renderItem={(p) => (
                     <li key={p.name}>
                       <span
                         className={'wk-avatar tone-' + index}
@@ -205,8 +209,8 @@ export function MemberDirectory({
                           </button>
                         ))}
                     </li>
-                  ))}
-                </ul>
+                  )}
+                />
               </section>
             );
           })}

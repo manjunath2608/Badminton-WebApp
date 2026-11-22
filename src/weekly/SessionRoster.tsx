@@ -17,12 +17,15 @@ import {
   changeRoster,
   playerKey,
   sessionDate,
+  rosterNames,
   sessionTimes,
   type Stats,
 } from './club';
-import { playerNames, reviseSession, type Session } from './schedule';
+import { sessionCapacity } from './courts';
+import { reviseSession, type Session } from './schedule';
 import { buildIcs, downloadIcs, icsFileName } from '../utils/calendarInvite';
 import { copyTextToClipboard } from '../utils/shareLinks';
+import { PagedList } from './PagedList';
 import { PlayerPicker } from './PlayerPicker';
 import { money, type StatusMap } from './finance';
 
@@ -63,8 +66,9 @@ export function SessionRoster({
     [over, setOver] = useState(false);
   const target = useRef<HTMLDivElement>(null);
   const confirming = useRef(false);
-  const names = playerNames(s.players),
-    queue = playerNames(s.waitlist ?? '');
+  const capacity = sessionCapacity(s);
+  const names = rosterNames(s.players),
+    queue = rosterNames(s.waitlist ?? '');
   const status = (name: string) =>
     statuses?.[id]?.[playerKey(name)] ??
     (statuses &&
@@ -201,8 +205,10 @@ export function SessionRoster({
           {label} <span>{list.length}</span>
         </h4>
         {list.length ? (
-          <ul>
-            {list.map((n) => (
+          <PagedList
+            items={list}
+            label={label + ' players'}
+            renderItem={(n) => (
               <li
                 key={n}
                 draggable={color === 'unpaid' && canConfirm}
@@ -280,8 +286,8 @@ export function SessionRoster({
                   </div>
                 )}
               </li>
-            ))}
-          </ul>
+            )}
+          />
         ) : (
           <small>None</small>
         )}
@@ -317,7 +323,7 @@ export function SessionRoster({
             ? 'Archived'
             : s.cancelled
               ? 'Cancelled'
-              : names.length + (s.capacity ? ' / ' + s.capacity : ' signed up')}
+              : names.length + (capacity ? ' / ' + capacity : ' signed up')}
         </span>
         <ChevronDown size={16} className="wk-chevron" />
       </button>

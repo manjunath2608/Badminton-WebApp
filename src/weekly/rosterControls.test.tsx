@@ -50,7 +50,7 @@ describe('weekly session controls', () => {
       Date.parse('2026-11-30T08:00Z'),
     );
     render(<Leaderboard activity={activity} />);
-    expect(screen.getByText(/2 of 20 sessions/)).toBeTruthy();
+    expect(screen.getByText(/2 of 20 completed sessions/)).toBeTruthy();
     expect(screen.getByText('Sollentuna')).toBeTruthy();
     expect(
       within(screen.getByText('Ada').closest('li')!).getByText('2 / 2'),
@@ -58,6 +58,43 @@ describe('weekly session controls', () => {
     expect(
       within(screen.getByText('Bo').closest('li')!).getByText('1 / 2'),
     ).toBeTruthy();
+  });
+  it('keeps full totals while roster and ranking lists expand independently', () => {
+    const players = Array.from(
+      { length: 12 },
+      (_, i) => 'Player ' + String(i + 1).padStart(2, '0'),
+    ).join(', ');
+    const full = { ...session, courts: '6,7,8,9', capacity: 19, players };
+    const activity = recentActivity(
+      { game: full },
+      {},
+      Date.parse('2026-11-30T09:00Z'),
+    );
+    render(
+      <>
+        <SessionRoster {...base} session={full} />
+        <Leaderboard activity={activity} />
+      </>,
+    );
+    expect(screen.getByText('12 / 20')).toBeTruthy();
+    const group = screen.getByRole('heading', {
+      name: /Unpaid/,
+    }).parentElement!;
+    expect(within(group).getAllByRole('listitem')).toHaveLength(5);
+    fireEvent.click(within(group).getByRole('button', { name: /Load more/ }));
+    expect(within(group).getAllByRole('listitem')).toHaveLength(10);
+    fireEvent.click(within(group).getByRole('button', { name: /Load more/ }));
+    expect(within(group).getAllByRole('listitem')).toHaveLength(12);
+    const ranks = screen
+      .getByRole('heading', { name: 'Most active players' })
+      .closest('section')!;
+    expect(
+      within(ranks)
+        .getAllByRole('listitem')
+        .filter((row) => row.closest('ol')),
+    ).toHaveLength(5);
+    fireEvent.click(within(group).getByRole('button', { name: /Show fewer/ }));
+    expect(within(group).getAllByRole('listitem')).toHaveLength(5);
   });
   it('adds a typed new name directly to an imported Friday roster, retaining the name after a failed save', async () => {
     const save = vi
@@ -123,7 +160,13 @@ describe('weekly session controls', () => {
   });
   it('batches known and new players in one waitlist revision when the roster is too small', async () => {
     const save = vi.fn().mockResolvedValue(undefined);
-    render(<SessionRoster {...base} onSave={save} />);
+    render(
+      <SessionRoster
+        {...base}
+        session={{ ...session, courts: '1', players: 'Ada, Bo, C, D' }}
+        onSave={save}
+      />,
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Add players' }));
     fireEvent.click(screen.getByRole('button', { name: 'Charlie' }));
     const search = screen.getByRole('textbox', {
@@ -142,7 +185,7 @@ describe('weekly session controls', () => {
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
     expect(save.mock.calls[0][0]).toMatchObject({
       waitlist: 'Charlie, Devi',
-      players: session.players,
+      players: 'Ada, Bo, C, D',
       revision: 5,
     });
   });

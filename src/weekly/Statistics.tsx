@@ -1,23 +1,32 @@
 import { Medal } from 'lucide-react';
-import { playerNames, type Sessions } from './schedule';
+import { PagedList } from './PagedList';
+import type { Sessions } from './schedule';
 import {
   activityWindowSize,
   sessionDate,
-  tiers,
+  directoryTiers,
+  rosterNames,
   type RecentActivity,
   type Stats,
 } from './club';
 
 export function Leaderboard({
   activity,
-  onShowAll,
+  includeUpcoming = false,
+  onIncludeUpcoming,
 }: {
   activity: RecentActivity;
-  onShowAll?: () => void;
+  includeUpcoming?: boolean;
+  onIncludeUpcoming?: (value: boolean) => void;
 }) {
   const { window: sessions, ranked } = activity;
   const count = sessions.length;
-  const entries = onShowAll ? ranked.slice(0, 5) : ranked;
+  const rankByCount = new Map<number, number>();
+  ranked.forEach((player, index) => {
+    if (!rankByCount.has(player.sessions))
+      rankByCount.set(player.sessions, index + 1);
+  });
+
   const formatDate = (s: Sessions[string]) =>
     sessionDate(s, { day: 'numeric', month: 'short', year: 'numeric' });
   return (
@@ -27,14 +36,27 @@ export function Leaderboard({
         <Medal size={19} />
       </div>
       <p className="wk-sub">
-        Signups across the last {activityWindowSize} completed sessions at all
-        venues.
+        Each listed player counts once per session, including unpaid players.
       </p>
+      {onIncludeUpcoming && (
+        <label className="wk-scope">
+          <input
+            type="checkbox"
+            checked={includeUpcoming}
+            onChange={(e) => onIncludeUpcoming(e.target.checked)}
+          />{' '}
+          Include upcoming and ongoing signups
+        </label>
+      )}
       {count > 0 ? (
         <details className="wk-activity-window">
           <summary>
-            {count} of {activityWindowSize} sessions ·{' '}
-            {formatDate(sessions[count - 1][1])} – {formatDate(sessions[0][1])}
+            {activity.completedCount} of {activityWindowSize} completed sessions
+            {includeUpcoming
+              ? ' + ' + activity.upcomingCount + ' upcoming or ongoing'
+              : ''}{' '}
+            · {formatDate(sessions[count - 1][1])} –{' '}
+            {formatDate(sessions[0][1])}
           </summary>
           <ul>
             {sessions.map(([id, s]) => (
@@ -48,17 +70,21 @@ export function Leaderboard({
           </ul>
         </details>
       ) : (
-        <p className="wk-sub">
-          The ranking starts when the first recorded session ends.
-        </p>
+        <p className="wk-sub">No sessions in this ranking yet.</p>
       )}
-      {count > 0 && !entries.length && (
+      {count > 0 && !ranked.length && (
         <p>No signups recorded in these sessions.</p>
       )}
-      <ol className="wk-leaders">
-        {entries.map((p, i) => (
+      <PagedList
+        ordered
+        label="ranked players"
+        items={ranked}
+        className="wk-leaders"
+        renderItem={(p) => (
           <li key={p.name}>
-            <span className="wk-rank">{String(i + 1).padStart(2, '0')}</span>
+            <span className="wk-rank">
+              {String(rankByCount.get(p.sessions)).padStart(2, '0')}
+            </span>
             <div className="wk-leader-name">
               <strong>{p.name}</strong>
               <span className="wk-track">
@@ -74,13 +100,8 @@ export function Leaderboard({
               <small>sessions</small>
             </span>
           </li>
-        ))}
-      </ol>
-      {onShowAll && ranked.length > entries.length && (
-        <button className="wk-mini wk-all-ranks" onClick={onShowAll}>
-          View all {ranked.length} players
-        </button>
-      )}
+        )}
+      />
     </section>
   );
 }
@@ -89,9 +110,9 @@ export function SkillMix({ stats }: { stats: Stats }) {
     <section className="wk-panel">
       <h2>Skill tiers</h2>
       <div className="wk-tier-list">
-        {tiers.map((t, i) => (
+        {directoryTiers.map((t, i) => (
           <div key={t.code}>
-            <span className={'wk-level tone-' + i}>{t.code}</span>
+            <span className={'wk-level tone-' + i}>{t.code || '—'}</span>
             <span>{t.name}</span>
             <strong>
               {stats.directory.filter((p) => p.tier === t.code).length}
@@ -103,6 +124,8 @@ export function SkillMix({ stats }: { stats: Stats }) {
   );
 }
 export function Statistics({
+  includeUpcoming,
+  onIncludeUpcoming,
   activity,
   stats,
   sessions,
@@ -110,13 +133,19 @@ export function Statistics({
   stats: Stats;
   sessions: Sessions;
   activity: RecentActivity;
+  includeUpcoming: boolean;
+  onIncludeUpcoming: (v: boolean) => void;
 }) {
   return (
     <div className="wk-stats-grid">
-      <Leaderboard activity={activity} />
+      <Leaderboard
+        activity={activity}
+        includeUpcoming={includeUpcoming}
+        onIncludeUpcoming={onIncludeUpcoming}
+      />
       <div className="wk-stack">
         <section className="wk-panel">
-          <h2>Attendance by venue</h2>
+          <h2>Roster signups by venue</h2>
           <table className="wk-table">
             <thead>
               <tr>
@@ -136,7 +165,7 @@ export function Statistics({
                     <td>{played.length}</td>
                     <td>
                       {played.reduce(
-                        (n, s) => n + playerNames(s.players).length,
+                        (n, s) => n + rosterNames(s.players).length,
                         0,
                       )}
                     </td>

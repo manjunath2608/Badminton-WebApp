@@ -27,10 +27,11 @@ import {
   recentActivity,
   playerKey,
   sessionDate,
-  stockholmDay,
+  sessionTimes,
 } from '../weekly/club';
 import { SessionRoster } from '../weekly/SessionRoster';
 import { Leaderboard, SkillMix, Statistics } from '../weekly/Statistics';
+import { PagedList } from '../weekly/PagedList';
 import { MemberDirectory } from '../weekly/MemberDirectory';
 import { Payments } from '../weekly/Payments';
 import { recordPayment, sessionFee } from '../weekly/finance';
@@ -68,18 +69,23 @@ export function WeeklyPage({workspace=false}:{workspace?:boolean}) {
     active = Object.fromEntries(
       Object.entries(all).filter(([, s]) => !s.archived),
     );
-  const activity = recentActivity(all, board.members, now);
-  const stats = clubStats(active, board.members),
-    today = stockholmDay();
+  const [includeUpcoming, setIncludeUpcoming] = useState(true);
+  const activity = recentActivity(all, board.members, now, includeUpcoming);
+  const ended = (s: Session) => (sessionTimes(s)?.end ?? Infinity) <= now;
+  const counted = Object.fromEntries(
+    Object.entries(all).filter(([, s]) => !s.archived || ended(s)),
+  );
+  const stats = clubStats(counted, board.members);
   const sorted = Object.entries(active).sort(
     ([, a], [, b]) =>
       a.startsAt.localeCompare(b.startsAt) || a.venue.localeCompare(b.venue),
   );
-  const upcoming = sorted.filter(([, s]) => s.startsAt.slice(0, 10) >= today);
+  const upcoming = sorted.filter(([, s]) => !ended(s));
   const past = sorted
-    .filter(([, s]) => s.startsAt.slice(0, 10) < today)
+    .filter(([, s]) => ended(s))
     .reverse();
   const archived = Object.entries(all).filter(([, s]) => s.archived);
+  const scheduleVenues = [...new Set(Object.values(all).map(s => s.venue))].sort();
   const items = (
     range === 'past'
       ? past
@@ -99,8 +105,7 @@ export function WeeklyPage({workspace=false}:{workspace?:boolean}) {
             s,
           })),
     )
-    .sort((a, b) => b.at - a.at)
-    .slice(0, 5);
+    .sort((a, b) => b.at - a.at);
   async function act(fn: () => Promise<unknown>, success: string) {
     setBusy(true);
     setMessage('');
@@ -219,7 +224,7 @@ export function WeeklyPage({workspace=false}:{workspace?:boolean}) {
               detail: 'Across all sessions',
             },
             {
-              label: 'Avg. attendance',
+              label: 'Avg. roster size',
               value: Number(stats.average.toFixed(1)),
               icon: Activity,
               detail: 'Per populated roster',
@@ -313,7 +318,7 @@ export function WeeklyPage({workspace=false}:{workspace?:boolean}) {
                       );
                       setVenue('');
                       setRange(
-                        s.startsAt.slice(0, 10) < today ? 'past' : 'upcoming',
+                        ended(s) ? 'past' : 'upcoming',
                       );
                       setExpanded(editing.id);
                     }}
@@ -349,7 +354,7 @@ export function WeeklyPage({workspace=false}:{workspace?:boolean}) {
                     }}
                   >
                     <option value="">All venues</option>
-                    {stats.venues.map((v) => (
+                    {scheduleVenues.map((v) => (
                       <option key={v}>{v}</option>
                     ))}
                   </select>
@@ -460,20 +465,20 @@ export function WeeklyPage({workspace=false}:{workspace?:boolean}) {
               </section>
             </div>
             <aside className="wk-stack">
-              <Leaderboard activity={activity} onShowAll={() => setTab('Statistics')} />
+              <Leaderboard activity={activity} includeUpcoming={includeUpcoming} onIncludeUpcoming={setIncludeUpcoming} />
               <SkillMix stats={stats} />
               {recent.length > 0 && (
                 <section className="wk-panel">
                   <h2>Recent signups</h2>
-                  {recent.map((p) => (
-                    <div className="wk-history" key={p.key}>
+                  <PagedList items={recent} label="recent signups" renderItem={(p) => (
+                    <li className="wk-history" key={p.key}>
                       <strong>{p.name}</strong>
                       <span>
                         {p.s.venue} ·{' '}
                         {sessionDate(p.s, { day: 'numeric', month: 'short' })}
                       </span>
-                    </div>
-                  ))}
+                    </li>
+                  )}/>
                 </section>
               )}
             </aside>
@@ -487,7 +492,7 @@ export function WeeklyPage({workspace=false}:{workspace?:boolean}) {
           />
         )}
         {currentTab === 'Statistics' && (
-          <Statistics activity={activity} stats={stats} sessions={active} />
+          <Statistics activity={activity} stats={stats} sessions={counted} includeUpcoming={includeUpcoming} onIncludeUpcoming={setIncludeUpcoming} />
         )}
         {currentTab === 'Payments' && editable && (
           <Payments

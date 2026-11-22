@@ -1,3 +1,4 @@
+import { sessionCapacity } from './courts';
 export interface Session {
   startsAt: string; // Stockholm wall time, also used by datetime-local inputs
   duration: string;
@@ -53,8 +54,10 @@ export function reviseSession(
     if (!oldNames.has(normalize(name)))
       signups[crypto.randomUUID()] = { name, at };
   }
+  const capacity = sessionCapacity(draft);
   return {
     ...draft,
+    ...(capacity ? { capacity } : {}),
     players: names.join(', '),
     signups,
     revision: (previous?.revision ?? 0) + 1,

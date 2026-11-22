@@ -1,7 +1,14 @@
 import { useState } from 'react';
 import { Check, Plus, Search, UserPlus, X } from 'lucide-react';
-import { changeRoster, checkName, normalizeName, type Stats } from './club';
-import { playerNames, reviseSession, type Session } from './schedule';
+import {
+  changeRoster,
+  checkName,
+  normalizeName,
+  rosterNames,
+  type Stats,
+} from './club';
+import { sessionCapacity } from './courts';
+import { reviseSession, type Session } from './schedule';
 
 export function PlayerPicker({
   session,
@@ -16,20 +23,22 @@ export function PlayerPicker({
   onClose: () => void;
   onAdded: (message: string) => void;
 }) {
-  const remaining = session.capacity
-    ? Math.max(0, session.capacity - playerNames(session.players).length)
+  const capacity = sessionCapacity(session);
+  const remaining = capacity
+    ? Math.max(0, capacity - rosterNames(session.players).length)
     : undefined;
   const [destination, setDestination] = useState<'add' | 'wait'>(
     remaining === 0 ? 'wait' : 'add',
   );
   const [query, setQuery] = useState(''),
     [selected, setSelected] = useState<string[]>([]);
+  const [choiceLimit, setChoiceLimit] = useState(5);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   const taken = new Set(
     [
-      ...playerNames(session.players),
-      ...playerNames(session.waitlist ?? ''),
+      ...rosterNames(session.players),
+      ...rosterNames(session.waitlist ?? ''),
     ].map(normalizeName),
   );
   const term = normalizeName(query);
@@ -142,13 +151,14 @@ export function PlayerPicker({
             maxLength={80}
             value={query}
             onChange={(e) => {
+              setChoiceLimit(5);
               setQuery(e.target.value);
               setError('');
             }}
           />
         </label>
         <div className="wk-picker-choices">
-          {choices.slice(0, 8).map((p) => (
+          {choices.slice(0, choiceLimit).map((p) => (
             <button
               type="button"
               key={p.name}
@@ -163,6 +173,11 @@ export function PlayerPicker({
               {p.name}
             </button>
           ))}
+          {choices.length > choiceLimit && (
+            <button type="button" onClick={() => setChoiceLimit((n) => n + 5)}>
+              Load more players
+            </button>
+          )}
           {isNew && (
             <button type="button" onClick={() => toggle(query)}>
               <UserPlus size={14} /> Select “{query.trim()}” for batch

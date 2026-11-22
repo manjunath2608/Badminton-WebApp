@@ -1,3 +1,4 @@
+import { sessionCapacity } from './courts.js';
 import type { Sheet } from 'read-excel-file/node';
 type SheetSession = {
   startsAt: string;
@@ -8,6 +9,7 @@ type SheetSession = {
   cancelled: boolean;
   notes: string;
   revision: number;
+  capacity?: number;
 };
 type Sessions = Record<string, SheetSession>;
 
@@ -45,11 +47,14 @@ export function readSchedule(sheets: Sheet[]): Sessions {
       const cancelled = /^no game$|^cancelled$|^canceled$/i.test(
         String(roster).trim(),
       );
+      const courtNumbers = String(courts ?? '');
+      const capacity = sessionCapacity({ courts: courtNumbers });
       sessions['sheet-' + index] = {
         startsAt,
         venue: String(venue).trim(),
         duration: String(duration ?? ''),
-        courts: String(courts ?? ''),
+        ...(capacity ? { capacity } : {}),
+        courts: courtNumbers,
         players: cancelled
           ? ''
           : String(roster ?? '')

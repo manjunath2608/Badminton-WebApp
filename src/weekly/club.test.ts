@@ -37,13 +37,41 @@ describe('weekly club board', () => {
       stats.slots,
       stats.average,
       stats.ranked.length,
-    ]).toEqual([2, 2, 2, 2]);
-    expect(() => changeRoster({ ...session, capacity: 2 }, 'C', 'add')).toThrow(
-      'full',
-    );
+    ]).toEqual([1, 2, 2, 2]);
+    expect(() =>
+      changeRoster({ ...session, courts: '', capacity: 2 }, 'C', 'add'),
+    ).toThrow('full');
     expect(
       changeRoster({ ...session, players: 'A', waitlist: 'C' }, 'C', 'promote'),
     ).toMatchObject({ players: 'A, C', waitlist: '' });
+  });
+  it('counts unpaid and paid roster names for upcoming and ongoing games while retaining the completed window', () => {
+    const future = {
+      ...session,
+      startsAt: '2026-12-01T10:00',
+      players: 'A, C, c',
+      waitlist: 'Wait',
+    };
+    const ongoing = { ...future, startsAt: '2026-11-29T10:00', players: 'B' };
+    const all = {
+      past: session,
+      future,
+      ongoing,
+      empty: { ...future, players: '' },
+      cancelled: { ...future, cancelled: true },
+      archived: { ...future, archived: true },
+    };
+    const now = Date.parse('2026-11-29T10:00:00Z');
+    const result = recentActivity(all, {}, now, true);
+    expect([result.completedCount, result.upcomingCount]).toEqual([1, 2]);
+    expect(result.ranked.map((p) => [p.name, p.sessions])).toEqual([
+      ['A', 2],
+      ['B', 2],
+      ['C', 1],
+    ]);
+    expect(
+      recentActivity(all, {}, now, false).ranked.map((p) => p.sessions),
+    ).toEqual([1, 1]);
   });
   it('rolls over at 20 finished sessions across venues, including archived rosters', () => {
     const days = Object.fromEntries(
@@ -108,7 +136,12 @@ describe('weekly club board', () => {
     ).toBe(Date.parse('2026-07-22T09:30:00Z'));
   });
   it('repeats the latest calendar week with empty rosters and preserves concurrent venues', () => {
-    const a = { ...session, startsAt: '2026-12-27T10:00', capacity: 15 };
+    const a = {
+      ...session,
+      courts: '6-8',
+      startsAt: '2026-12-27T10:00',
+      capacity: 19,
+    };
     const copies = nextWeekBookings({
       a,
       b: { ...a, venue: 'Other' },
