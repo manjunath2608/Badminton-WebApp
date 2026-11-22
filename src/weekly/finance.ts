@@ -1,4 +1,4 @@
-import { playerKey } from './club';
+import { checkName, playerKey } from './club';
 import { playerNames, type Session } from './schedule';
 
 export interface Payment {
@@ -9,6 +9,7 @@ export interface Payment {
   at?: number;
 }
 export interface Credit {
+  kind?: 'adjustment';
   name: string;
   amount: number;
   at: number;
@@ -63,6 +64,41 @@ export function playerBalances(ledger: Ledger) {
   );
   return balances;
 }
+// Store corrections as a new signed entry so the original deposit and charges remain visible.
+export function updateCredit(
+  ledger: Ledger,
+  name: string,
+  input: string,
+  mode: 'topup' | 'balance',
+  expectedBalance: number,
+  note: string,
+  id: string,
+  at: number,
+): Ledger {
+  const who = checkName(name);
+  const current = playerBalances(ledger)[playerKey(who)]?.amount ?? 0;
+  const value = amountInOre(input);
+  if (mode === 'balance' && current !== expectedBalance)
+    throw Error(
+      'The balance changed. Reopen Set balance to review the current amount.',
+    );
+  const delta = mode === 'balance' ? value - current : value;
+  if (!delta)
+    throw Error(
+      mode === 'balance'
+        ? 'Enter a different balance.'
+        : 'Enter a positive top-up.',
+    );
+  const entry: Credit = {
+    name: who,
+    at,
+    amount: delta,
+    note: note.trim() || (mode === 'balance' ? 'Balance correction' : 'Top-up'),
+    ...(mode === 'balance' ? { kind: 'adjustment' as const } : {}),
+  };
+  return { ...ledger, credits: { ...ledger.credits, [id]: entry } };
+}
+
 export function paymentRows(id: string, session: Session, ledger: Ledger) {
   const payments = ledger.payments?.[id] ?? {};
   const names = new Map(
@@ -95,6 +131,7 @@ export function recordPayment(
   expected: Payment | undefined,
   at: number,
   session: Session,
+  expectedFee?: number,
 ): Ledger {
   const key = playerKey(name),
     before = ledger.payments?.[id]?.[key];
@@ -109,6 +146,15 @@ export function recordPayment(
   if (before?.status === 'paid' && method !== 'unpaid')
     throw Error('This player is already marked paid.');
   const fee = sessionFee(id, session, ledger);
+  if (
+    method === 'prepaid' &&
+    (session.cancelled ||
+      session.archived ||
+      !playerNames(session.players).some((n) => playerKey(n) === key))
+  )
+    throw Error('Choose an open session where the player is on the roster.');
+  if (method !== 'unpaid' && expectedFee !== undefined && fee !== expectedFee)
+    throw Error('The session fee changed. Review the new fee and try again.');
   if (method !== 'unpaid' && fee === undefined)
     throw Error('Set the session fee first.');
   if (

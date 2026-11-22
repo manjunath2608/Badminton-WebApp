@@ -157,8 +157,11 @@
             "name": {
               ".validate": "newData.isString() && newData.val().length <= 80"
             },
+            "kind": {
+              ".validate": "newData.val() === 'adjustment'"
+            },
             "amount": {
-              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 99999999 && newData.val() % 1 === 0"
+              ".validate": "newData.isNumber() && (newData.val() >= 0 || newData.parent().child('kind').val() === 'adjustment') && newData.val() >= -9007199254740991 && newData.val() <= 99999999 && newData.val() % 1 === 0"
             },
             "at": {
               ".validate": "newData.isNumber()"

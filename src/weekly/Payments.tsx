@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Wallet, Check, CircleDollarSign } from 'lucide-react';
-import { checkName, playerKey, sessionDate, type Stats } from './club';
+import { sessionDate, type Stats } from './club';
 import {
   amountInOre,
   money,
@@ -11,6 +11,7 @@ import {
   type Ledger,
 } from './finance';
 import type { useWeeklyLedger } from './useWeeklyMoney';
+import { CreditWallet } from './CreditWallet';
 import type { Sessions } from './schedule';
 
 export function Payments({
@@ -28,9 +29,6 @@ export function Payments({
   const [id, setId] = useState(initialId),
     [filter, setFilter] = useState('all'),
     [fee, setFee] = useState('');
-  const [name, setName] = useState(''),
-    [amount, setAmount] = useState(''),
-    [note, setNote] = useState('');
   const [busy, setBusy] = useState(false),
     [message, setMessage] = useState(''),
     [wallet, setWallet] = useState(false);
@@ -85,9 +83,6 @@ export function Payments({
     { collected: 0, due: 0 },
   );
   const totalCredit = Object.values(balances).reduce((n, p) => n + p.amount, 0);
-  const credits = Object.entries(ledger.credits ?? {}).sort(
-    ([, a], [, b]) => b.at - a.at,
-  );
   return (
     <div className="wk-stack">
       <div className="wk-money-totals">
@@ -107,7 +102,13 @@ export function Payments({
           <CircleDollarSign size={15} />
           Session payments
         </button>
-        <button aria-pressed={wallet} onClick={() => setWallet(true)}>
+        <button
+          aria-pressed={wallet}
+          onClick={() => {
+            setWallet(true);
+            setMessage('');
+          }}
+        >
           <Wallet size={15} />
           Prepaid balances
         </button>
@@ -247,8 +248,10 @@ export function Payments({
                         disabled={
                           busy ||
                           (method === 'prepaid' &&
-                            (balances[r.key]?.amount ?? 0) <
-                              (currentFee ?? Infinity))
+                            (session.cancelled ||
+                              session.archived ||
+                              (balances[r.key]?.amount ?? 0) <
+                                (currentFee ?? Infinity)))
                         }
                         className="wk-mini"
                         onClick={() => {
@@ -263,6 +266,7 @@ export function Payments({
                                 r.payment,
                                 at,
                                 session,
+                                currentFee,
                               ),
                             'Payment status updated for ' + r.name + '.',
                           );
@@ -316,105 +320,12 @@ export function Payments({
           )}
         </section>
       ) : (
-        <section className="wk-panel">
-          <h2>Prepaid balances</h2>
-          <form
-            className="wk-toolbar wk-add"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const creditId = crypto.randomUUID(),
-                at = Date.now();
-              if (
-                await apply((book) => {
-                  const who = checkName(name),
-                    value = amountInOre(amount);
-                  if (!value) throw Error('Enter a positive top-up.');
-                  return {
-                    ...book,
-                    credits: {
-                      ...book.credits,
-                      [creditId]: {
-                        name: who,
-                        amount: value,
-                        note: note.trim() || 'Top-up',
-                        at,
-                      },
-                    },
-                  };
-                }, 'Prepaid credit added.')
-              ) {
-                setAmount('');
-                setNote('');
-              }
-            }}
-          >
-            <label>
-              Player
-              <input
-                list="weekly-wallet-names"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </label>
-            <datalist id="weekly-wallet-names">
-              {[
-                ...new Set([
-                  ...stats.directory.map((p) => p.name),
-                  ...Object.values(balances).map((p) => p.name),
-                ]),
-              ].map((p) => (
-                <option key={p}>{p}</option>
-              ))}
-            </datalist>
-            <label>
-              Top-up (SEK)
-              <input
-                required
-                inputMode="decimal"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-              />
-            </label>
-            <label>
-              Note
-              <input
-                value={note}
-                maxLength={200}
-                onChange={(e) => setNote(e.target.value)}
-              />
-            </label>
-            <button className="wk-btn" disabled={busy}>
-              Add credit
-            </button>
-          </form>
-          <table className="wk-table">
-            <thead>
-              <tr>
-                <th>Player</th>
-                <th>Available credit</th>
-              </tr>
-            </thead>
-            <tbody>
-              {Object.values(balances)
-                .sort((a, b) => a.name.localeCompare(b.name))
-                .map((p) => (
-                  <tr key={playerKey(p.name)}>
-                    <td>{p.name}</td>
-                    <td>{money(p.amount)}</td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
-          <h3 className="wk-subheading">Credit history</h3>
-          {credits.map(([key, c]) => (
-            <div className="wk-history" key={key}>
-              <strong>{c.name}</strong>
-              <span>{c.note}</span>
-              <span>{money(c.amount)}</span>
-            </div>
-          ))}
-        </section>
+        <CreditWallet
+          ledger={ledger}
+          sessions={sessions}
+          stats={stats}
+          change={change}
+        />
       )}
     </div>
   );
