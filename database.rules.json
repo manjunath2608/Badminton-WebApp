@@ -1,5 +1,8 @@
 {
   "rules": {
+    "weeklyVenueAccess": {
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true))"
+    },
     "weeklyClub": {
       ".read": true,
       ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true)) && newData.exists()",

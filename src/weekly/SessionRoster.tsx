@@ -1,5 +1,8 @@
 import { useRef, useState, type PointerEvent } from 'react';
 import {
+  CalendarPlus,
+  Copy,
+  KeyRound,
   ChevronDown,
   Clock3,
   Layers,
@@ -10,8 +13,16 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { changeRoster, playerKey, sessionDate, type Stats } from './club';
+import {
+  changeRoster,
+  playerKey,
+  sessionDate,
+  sessionTimes,
+  type Stats,
+} from './club';
 import { playerNames, reviseSession, type Session } from './schedule';
+import { buildIcs, downloadIcs, icsFileName } from '../utils/calendarInvite';
+import { copyTextToClipboard } from '../utils/shareLinks';
 import { PlayerPicker } from './PlayerPicker';
 import { money, type StatusMap } from './finance';
 
@@ -26,6 +37,7 @@ export function SessionRoster({
   onPayments,
   onArchive,
   directory,
+  entranceCode,
   onConfirmPaid,
   fee,
 }: {
@@ -39,6 +51,7 @@ export function SessionRoster({
   onPayments?: () => void;
   onArchive?: () => void;
   directory: Stats['directory'];
+  entranceCode?: string;
   onConfirmPaid?: (name: string) => Promise<void>;
   fee?: number;
 }) {
@@ -130,6 +143,21 @@ export function SessionRoster({
       confirming.current = false;
       setBusy(false);
     }
+  }
+  function addToCalendar() {
+    const times = sessionTimes(s);
+    if (!times) return;
+    const title = 'Weekly badminton · ' + s.venue;
+    const invite = buildIcs({
+      uid: 'weekly-' + id,
+      title,
+      startsAt: times.start,
+      endsAt: new Date(times.end).toISOString(),
+      location: s.venue,
+      description: s.courts ? 'Courts ' + s.courts : undefined,
+    });
+    if (invite)
+      downloadIcs(icsFileName(s.startsAt.slice(0, 10) + ' ' + title), invite);
   }
   function list(label: string, list: string[], color: string, waiting = false) {
     return (
@@ -312,7 +340,34 @@ export function SessionRoster({
                 Courts {s.courts}
               </span>
             )}
+            {!s.cancelled && !s.archived && (
+              <button className="wk-mini" onClick={addToCalendar}>
+                <CalendarPlus size={15} /> Add to calendar
+              </button>
+            )}
           </div>
+          {entranceCode && !s.cancelled && (
+            <div className="wk-venue-access">
+              <KeyRound size={17} aria-hidden="true" />
+              <span>
+                Entrance code <strong>{entranceCode}</strong>
+              </span>
+              <button
+                className="wk-mini"
+                aria-label={'Copy ' + s.venue + ' entrance code'}
+                onClick={async () => {
+                  const result = await copyTextToClipboard(entranceCode);
+                  setNotice(
+                    result === 'copied'
+                      ? 'Entrance code copied.'
+                      : 'Select the entrance code to copy it.',
+                  );
+                }}
+              >
+                <Copy size={14} /> Copy
+              </button>
+            </div>
+          )}
           {onSave &&
             !s.cancelled &&
             !s.archived &&

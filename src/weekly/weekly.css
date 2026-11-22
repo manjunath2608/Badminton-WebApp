@@ -952,3 +952,14 @@
   .wk-drag-grip { min-width: 32px; min-height: 40px; }
   .wk-roster-col li .wk-actions button { min-width: 36px; min-height: 40px; }
 }
+
+.wk-activity-window { margin: 12px 0 6px; font-size: .8rem; }
+.wk-activity-window summary { color: var(--green); cursor: pointer; font-weight: 650; }
+.wk-activity-window summary:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+.wk-activity-window ul { margin: 8px 0; border-radius: 8px; box-shadow: var(--neu-inset); padding: 4px 10px; }
+.wk-activity-window li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; }
+.wk-activity-window li + li { border-top: 1px solid var(--line); }
+.wk-all-ranks { margin-top: 12px; }
+.wk-venue-access { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 8px 10px; background: #e4ede3; border-radius: 8px; font-size: .85rem; color: var(--ink); }
+.wk-venue-access strong { font-family: ui-monospace, monospace; margin-left: 6px; user-select: all; }
+.wk-venue-access button { margin-left: auto; }

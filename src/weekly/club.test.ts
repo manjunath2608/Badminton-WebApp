@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { changeRoster, clubStats, nextWeekBookings, playerKey } from './club';
+import {
+  changeRoster,
+  clubStats,
+  nextWeekBookings,
+  playerKey,
+  recentActivity,
+  sessionTimes,
+} from './club';
 import {
   amountInOre,
   paymentRows,
@@ -36,6 +43,68 @@ describe('weekly club board', () => {
     expect(
       changeRoster({ ...session, players: 'A', waitlist: 'C' }, 'C', 'promote'),
     ).toMatchObject({ players: 'A, C', waitlist: '' });
+  });
+  it('rolls over at 20 finished sessions across venues, including archived rosters', () => {
+    const days = Object.fromEntries(
+      Array.from({ length: 22 }, (_, i) => {
+        const day = String(i + 1).padStart(2, '0');
+        return [
+          day,
+          {
+            ...session,
+            startsAt: '2026-11-' + day + 'T10:00',
+            venue: i % 2 ? 'Sollentuna' : 'Frescati',
+            players: i === 0 ? 'Old' : 'Ada, ADA',
+            archived: i === 1,
+            waitlist: 'Waiting',
+          },
+        ];
+      }),
+    );
+    const sessions = {
+      ...days,
+      cancelled: { ...session, startsAt: '2026-11-20T11:00', cancelled: true },
+      later: { ...session, startsAt: '2026-11-22T20:00' },
+    };
+    const before = recentActivity(
+      sessions,
+      {},
+      Date.parse('2026-11-22T10:59:59Z'),
+    );
+    expect(before.window.map(([id]) => id)).toEqual(
+      Object.keys(days).sort().slice(1, 21).reverse(),
+    );
+    expect(
+      before.ranked.map((p) => [p.name.toLowerCase(), p.sessions]),
+    ).toEqual([['ada', 20]]);
+    const after = recentActivity(
+      sessions,
+      {},
+      Date.parse('2026-11-22T11:00:00Z'),
+    );
+    expect(after.window[0][0]).toBe('22');
+    expect(after.window.at(-1)?.[0]).toBe('03');
+  });
+  it('shows the actual sample size, counting simultaneous bookings and empty rosters separately', () => {
+    const at = Date.parse('2026-11-23T12:00Z');
+    const short = recentActivity(
+      { a: session, b: { ...session, venue: 'Other', players: '' } },
+      {},
+      at,
+    );
+    expect(short.window).toHaveLength(2);
+    expect(short.ranked.map((p) => p.sessions)).toEqual([1, 1]);
+    expect(recentActivity({}, {}, at).window).toEqual([]);
+    expect(sessionTimes({ ...session, duration: '1h 30min' })?.end).toBe(
+      Date.parse('2026-11-22T10:30:00Z'),
+    );
+    expect(
+      sessionTimes({
+        ...session,
+        startsAt: '2026-07-22T10:00',
+        duration: '90 min',
+      })?.end,
+    ).toBe(Date.parse('2026-07-22T09:30:00Z'));
   });
   it('repeats the latest calendar week with empty rosters and preserves concurrent venues', () => {
     const a = { ...session, startsAt: '2026-12-27T10:00', capacity: 15 };

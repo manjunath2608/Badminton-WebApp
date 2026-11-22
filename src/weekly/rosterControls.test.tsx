@@ -7,7 +7,8 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { clubStats, playerKey } from './club';
+import { Leaderboard } from './Statistics';
+import { clubStats, playerKey, recentActivity } from './club';
 import { MemberDirectory } from './MemberDirectory';
 import { SessionEditor } from './SessionEditor';
 import { SessionRoster } from './SessionRoster';
@@ -42,6 +43,22 @@ const base = {
 afterEach(cleanup);
 
 describe('weekly session controls', () => {
+  it('shows the ranking window, dated venue list and player signup fractions', () => {
+    const activity = recentActivity(
+      { a: session, b: { ...session, venue: 'Sollentuna', players: 'Ada' } },
+      {},
+      Date.parse('2026-11-30T08:00Z'),
+    );
+    render(<Leaderboard activity={activity} />);
+    expect(screen.getByText(/2 of 20 sessions/)).toBeTruthy();
+    expect(screen.getByText('Sollentuna')).toBeTruthy();
+    expect(
+      within(screen.getByText('Ada').closest('li')!).getByText('2 / 2'),
+    ).toBeTruthy();
+    expect(
+      within(screen.getByText('Bo').closest('li')!).getByText('1 / 2'),
+    ).toBeTruthy();
+  });
   it('batches known and new players in one waitlist revision when the roster is too small', async () => {
     const save = vi.fn().mockResolvedValue(undefined);
     render(<SessionRoster {...base} onSave={save} />);

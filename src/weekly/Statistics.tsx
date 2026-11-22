@@ -1,23 +1,60 @@
 import { Medal } from 'lucide-react';
 import { playerNames, type Sessions } from './schedule';
-import { tiers, type Stats } from './club';
+import {
+  activityWindowSize,
+  sessionDate,
+  tiers,
+  type RecentActivity,
+  type Stats,
+} from './club';
 
 export function Leaderboard({
-  stats,
-  compact = false,
+  activity,
+  onShowAll,
 }: {
-  stats: Stats;
-  compact?: boolean;
+  activity: RecentActivity;
+  onShowAll?: () => void;
 }) {
-  const entries = stats.ranked.slice(0, compact ? 5 : 10);
+  const { window: sessions, ranked } = activity;
+  const count = sessions.length;
+  const entries = onShowAll ? ranked.slice(0, 5) : ranked;
+  const formatDate = (s: Sessions[string]) =>
+    sessionDate(s, { day: 'numeric', month: 'short', year: 'numeric' });
   return (
     <section className="wk-panel">
       <div className="wk-section-title">
         <h2>Most active players</h2>
         <Medal size={19} />
       </div>
-      <p className="wk-sub">Ranked by session signups</p>
-      {entries.length === 0 && <p>No players signed up yet.</p>}
+      <p className="wk-sub">
+        Signups across the last {activityWindowSize} completed sessions at all
+        venues.
+      </p>
+      {count > 0 ? (
+        <details className="wk-activity-window">
+          <summary>
+            {count} of {activityWindowSize} sessions ·{' '}
+            {formatDate(sessions[count - 1][1])} – {formatDate(sessions[0][1])}
+          </summary>
+          <ul>
+            {sessions.map(([id, s]) => (
+              <li key={id}>
+                <span>
+                  {formatDate(s)} · {s.startsAt.slice(11)}
+                </span>
+                <strong>{s.venue}</strong>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : (
+        <p className="wk-sub">
+          The ranking starts when the first recorded session ends.
+        </p>
+      )}
+      {count > 0 && !entries.length && (
+        <p>No signups recorded in these sessions.</p>
+      )}
       <ol className="wk-leaders">
         {entries.map((p, i) => (
           <li key={p.name}>
@@ -27,18 +64,23 @@ export function Leaderboard({
               <span className="wk-track">
                 <i
                   style={{
-                    width: (100 * p.sessions) / entries[0].sessions + '%',
+                    width: (100 * p.sessions) / count + '%',
                   }}
                 />
               </span>
             </div>
             <span className="wk-score">
-              {p.sessions}
+              {p.sessions} / {count}
               <small>sessions</small>
             </span>
           </li>
         ))}
       </ol>
+      {onShowAll && ranked.length > entries.length && (
+        <button className="wk-mini wk-all-ranks" onClick={onShowAll}>
+          View all {ranked.length} players
+        </button>
+      )}
     </section>
   );
 }
@@ -61,15 +103,17 @@ export function SkillMix({ stats }: { stats: Stats }) {
   );
 }
 export function Statistics({
+  activity,
   stats,
   sessions,
 }: {
   stats: Stats;
   sessions: Sessions;
+  activity: RecentActivity;
 }) {
   return (
     <div className="wk-stats-grid">
-      <Leaderboard stats={stats} />
+      <Leaderboard activity={activity} />
       <div className="wk-stack">
         <section className="wk-panel">
           <h2>Attendance by venue</h2>

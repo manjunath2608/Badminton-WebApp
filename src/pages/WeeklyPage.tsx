@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Activity,
   ArrowUpRight,
@@ -18,11 +18,13 @@ import { AccountMenu } from '../components/AccountMenu';
 import { useAuth } from '../components/AuthContext';
 import { getAppBaseUrl, shareOrCopyLink } from '../utils/shareLinks';
 import { SessionEditor } from '../weekly/SessionEditor';
+import { useVenueAccess } from '../weekly/useVenueAccess';
 import { useWeeklySchedule } from '../weekly/useWeeklySchedule';
 import { useWeeklyLedger, useWeeklyStatuses } from '../weekly/useWeeklyMoney';
 import {
   clubStats,
   nextWeekBookings,
+  recentActivity,
   playerKey,
   sessionDate,
   stockholmDay,
@@ -43,6 +45,7 @@ export function WeeklyPage({workspace=false}:{workspace?:boolean}) {
     workspace && !!user && appUser?.role === 'owner';
   const editable = admin && board.source === 'app';
   const book = useWeeklyLedger(editable);
+  const venueCodes = useVenueAccess(admin);
   const [tab, setTab] = useState('Schedule'),
     [range, setRange] = useState('upcoming'),
     [venue, setVenue] = useState('');
@@ -56,10 +59,16 @@ export function WeeklyPage({workspace=false}:{workspace?:boolean}) {
   const [busy, setBusy] = useState(false),
     [message, setMessage] = useState(''),
     [payId, setPayId] = useState('');
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60000);
+    return () => window.clearInterval(timer);
+  }, []);
   const all = board.records ?? {},
     active = Object.fromEntries(
       Object.entries(all).filter(([, s]) => !s.archived),
     );
+  const activity = recentActivity(all, board.members, now);
   const stats = clubStats(active, board.members),
     today = stockholmDay();
   const sorted = Object.entries(active).sort(
@@ -353,6 +362,7 @@ export function WeeklyPage({workspace=false}:{workspace?:boolean}) {
                       session={s}
                       expanded={open === id}
                       statuses={statuses}
+                      entranceCode={venueCodes[s.venue.trim().toLowerCase()]}
                       directory={stats.directory}
                       fee={book.ledger ? sessionFee(id, s, book.ledger) : undefined}
                       onConfirmPaid={editable && book.ledger ? name => confirmPaid(id, s, name) : undefined}
@@ -450,7 +460,7 @@ export function WeeklyPage({workspace=false}:{workspace?:boolean}) {
               </section>
             </div>
             <aside className="wk-stack">
-              <Leaderboard stats={stats} compact />
+              <Leaderboard activity={activity} onShowAll={() => setTab('Statistics')} />
               <SkillMix stats={stats} />
               {recent.length > 0 && (
                 <section className="wk-panel">
@@ -477,7 +487,7 @@ export function WeeklyPage({workspace=false}:{workspace?:boolean}) {
           />
         )}
         {currentTab === 'Statistics' && (
-          <Statistics stats={stats} sessions={active} />
+          <Statistics activity={activity} stats={stats} sessions={active} />
         )}
         {currentTab === 'Payments' && editable && (
           <Payments

@@ -1471,3 +1471,12 @@ describe('weekly finance and club directory', () => {
     await assertSucceeds(get(ref(publicDb(),'weeklyClub/members')));
   });
 });
+
+describe('weekly venue access', () => {
+  it('allows club owners to read entrance details', async () => {
+    await assertSucceeds(get(ref(dbAs('owner'), 'weeklyVenueAccess')));
+    for (const db of [publicDb(), dbAs('viewer'), dbAs('editor'), dbAs('admin')]) {
+      await assertFails(get(ref(db, 'weeklyVenueAccess/frescati')));
+    }
+  });
+});

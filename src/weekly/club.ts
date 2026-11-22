@@ -1,3 +1,4 @@
+import { stockholmLocalToInstant } from '../utils/registrationWindow';
 import { playerNames, type Session, type Sessions } from './schedule';
 
 export const tiers = [
@@ -75,6 +76,43 @@ export const sessionDate = (s: Session, opts: Intl.DateTimeFormatOptions) =>
     ...opts,
     timeZone: 'UTC',
   });
+
+export const activityWindowSize = 20;
+
+// Two hours is the club's standard booking and the default for legacy free-text durations.
+export function sessionTimes(s: Session) {
+  const start = stockholmLocalToInstant(s.startsAt);
+  if (!start) return null;
+  const duration =
+    /^(?:(\d+(?:[.,]\d+)?)\s*(?:hours?|hrs?|h))?\s*(?:(\d+)\s*(?:minutes?|mins?|m))?$/i.exec(
+      s.duration.trim(),
+    );
+  const minutes =
+    Number((duration?.[1] ?? '0').replace(',', '.')) * 60 +
+    Number(duration?.[2] ?? 0);
+  return { start, end: Date.parse(start) + (minutes || 120) * 60000 };
+}
+
+export function recentActivity(
+  sessions: Sessions,
+  members: Members,
+  now: number,
+) {
+  const recentSessions = Object.entries(sessions)
+    .filter(
+      ([, s]) => !s.cancelled && (sessionTimes(s)?.end ?? Infinity) <= now,
+    )
+    .sort(
+      ([idA, a], [idB, b]) =>
+        b.startsAt.localeCompare(a.startsAt) ||
+        a.venue.localeCompare(b.venue, 'sv') ||
+        idA.localeCompare(idB),
+    )
+    .slice(0, activityWindowSize);
+  const { ranked } = clubStats(Object.fromEntries(recentSessions), members);
+  return { window: recentSessions, ranked };
+}
+export type RecentActivity = ReturnType<typeof recentActivity>;
 
 export function changeRoster(
   s: Session,
