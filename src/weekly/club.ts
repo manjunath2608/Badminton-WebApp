@@ -7,6 +7,10 @@ export const tiers = [
   { code: 'L7', name: 'Court Commanders' },
   { code: 'L8+', name: 'Professional Tier' },
 ] as const;
+const tierColors = ['#397753', '#368779', '#ad7527', '#7667a5', '#b36c69', '#738078'];
+export const directoryTiers = [...tiers, { code: '', name: 'Unassigned' }].map(
+  (tier, i) => ({ ...tier, color: tierColors[i] }),
+);
 export type Member = { name: string; tier: string };
 export type Members = Record<string, Member>;
 export const normalizeName = (name: string) =>

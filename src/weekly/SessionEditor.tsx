@@ -4,9 +4,9 @@ import { reviseSession, type Session, type SessionDraft } from './schedule';
 
 const fieldClass =
   'mt-1 block w-full rounded-lg border border-slate-300 bg-white p-2.5 text-base text-slate-900 dark:border-slate-600 dark:bg-slate-800 dark:text-white';
+const venues = ['Frescati', 'Sollentuna'];
 const fields = [
   ['startsAt', 'Date and time in Stockholm', 'datetime-local'],
-  ['venue', 'Venue', 'text'],
   ['duration', 'Duration', 'text'],
   ['courts', 'Court numbers', 'text'],
 ] as const;
@@ -38,7 +38,7 @@ export function SessionEditor({
     setSaving(true);
     setError('');
     try {
-      if (!draft.venue.trim()) throw new Error('Enter a venue.');
+      if (!draft.venue.trim()) throw new Error('Choose a venue.');
       await onSave(
         reviseSession({ ...draft, venue: draft.venue.trim() }, initial),
       );
@@ -57,13 +57,33 @@ export function SessionEditor({
         {initial ? 'Edit session' : 'New session'}
       </h2>
       <div className="grid gap-4 sm:grid-cols-2">
+        <label className="text-sm font-semibold">
+          Venue
+          <select
+            aria-label="Venue"
+            className={fieldClass}
+            required
+            value={draft.venue}
+            onChange={(e) => setDraft({ ...draft, venue: e.target.value })}
+          >
+            <option value="" disabled>
+              Choose a venue
+            </option>
+            {initial?.venue && !venues.includes(initial.venue) && (
+              <option>{initial.venue}</option>
+            )}
+            {venues.map((venue) => (
+              <option key={venue}>{venue}</option>
+            ))}
+          </select>
+        </label>
         {fields.map(([key, label, type]) => (
           <label key={key} className="text-sm font-semibold">
             {label}
             <input
               className={fieldClass}
               type={type}
-              required={key === 'startsAt' || key === 'venue'}
+              required={key === 'startsAt'}
               value={draft[key]}
               onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
             />

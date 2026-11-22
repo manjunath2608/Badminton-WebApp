@@ -1,16 +1,19 @@
-import { useState } from 'react';
+import { useRef, useState, type PointerEvent } from 'react';
 import {
   ChevronDown,
   Clock3,
   Layers,
   Pencil,
-  Plus,
+  Check,
+  GripVertical,
+  UserPlus,
   Users,
   X,
 } from 'lucide-react';
-import { changeRoster, playerKey, sessionDate } from './club';
+import { changeRoster, playerKey, sessionDate, type Stats } from './club';
 import { playerNames, reviseSession, type Session } from './schedule';
-import type { StatusMap } from './finance';
+import { PlayerPicker } from './PlayerPicker';
+import { money, type StatusMap } from './finance';
 
 export function SessionRoster({
   id,
@@ -22,6 +25,9 @@ export function SessionRoster({
   onSave,
   onPayments,
   onArchive,
+  directory,
+  onConfirmPaid,
+  fee,
 }: {
   id: string;
   session: Session;
@@ -32,11 +38,18 @@ export function SessionRoster({
   onSave?: (s: Session) => Promise<void>;
   onPayments?: () => void;
   onArchive?: () => void;
+  directory: Stats['directory'];
+  onConfirmPaid?: (name: string) => Promise<void>;
+  fee?: number;
 }) {
-  const [name, setName] = useState(''),
-    [wait, setWait] = useState(false),
-    [busy, setBusy] = useState(false),
-    [error, setError] = useState('');
+  const [picker, setPicker] = useState(false),
+    [busy, setBusy] = useState(false);
+  const [error, setError] = useState(''),
+    [notice, setNotice] = useState('');
+  const [dragging, setDragging] = useState(''),
+    [over, setOver] = useState(false);
+  const target = useRef<HTMLDivElement>(null);
+  const confirming = useRef(false);
   const names = playerNames(s.players),
     queue = playerNames(s.waitlist ?? '');
   const status = (name: string) =>
@@ -57,16 +70,104 @@ export function SessionRoster({
     setError('');
     try {
       await onSave(reviseSession(changeRoster(s, name, action), s));
-      setName('');
+      setNotice(
+        action === 'promote'
+          ? name + ' moved to the roster.'
+          : name + ' removed.',
+      );
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not update roster.');
     } finally {
       setBusy(false);
     }
   }
+  const canConfirm =
+    !!onConfirmPaid &&
+    fee !== undefined &&
+    !!statuses &&
+    !busy &&
+    !s.cancelled &&
+    !s.archived;
+  function clearDrag() {
+    setDragging('');
+    setOver(false);
+  }
+  function insideTarget(e: PointerEvent) {
+    const box = target.current?.getBoundingClientRect();
+    return (
+      !!box &&
+      e.clientX >= box.left &&
+      e.clientX <= box.right &&
+      e.clientY >= box.top &&
+      e.clientY <= box.bottom
+    );
+  }
+  async function confirm(name: string) {
+    clearDrag();
+    if (
+      !canConfirm ||
+      !onConfirmPaid ||
+      confirming.current ||
+      !names.includes(name) ||
+      status(name) !== 'unpaid'
+    )
+      return;
+    confirming.current = true;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await onConfirmPaid(name);
+      setNotice(
+        name +
+          ' confirmed as paid' +
+          (fee === undefined ? '' : ' · ' + money(fee)) +
+          '.',
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not confirm payment.');
+    } finally {
+      confirming.current = false;
+      setBusy(false);
+    }
+  }
   function list(label: string, list: string[], color: string, waiting = false) {
     return (
-      <div className={'wk-roster-col ' + color}>
+      <div
+        ref={color === 'paid' ? target : undefined}
+        className={
+          'wk-roster-col ' +
+          color +
+          (color === 'paid' && dragging ? ' drop-ready' : '') +
+          (color === 'paid' && over ? ' drop-over' : '')
+        }
+        onDragOver={(e) => {
+          if (color === 'paid' && dragging && canConfirm) {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            setOver(true);
+          }
+        }}
+        onDragLeave={(e) => {
+          if (
+            color === 'paid' &&
+            !e.currentTarget.contains(
+              e.relatedTarget instanceof Node ? e.relatedTarget : null,
+            )
+          )
+            setOver(false);
+        }}
+        onDrop={(e) => {
+          if (color === 'paid' && dragging) {
+            e.preventDefault();
+            if (
+              e.dataTransfer.getData('application/x-weekly-player') === dragging
+            )
+              void confirm(dragging);
+            else clearDrag();
+          }
+        }}
+      >
         <h4>
           <i />
           {label} <span>{list.length}</span>
@@ -74,10 +175,61 @@ export function SessionRoster({
         {list.length ? (
           <ul>
             {list.map((n) => (
-              <li key={n}>
-                <span>{n}</span>
+              <li
+                key={n}
+                draggable={color === 'unpaid' && canConfirm}
+                onDragStart={(e) => {
+                  if (color !== 'unpaid' || !canConfirm) return;
+                  e.dataTransfer.setData('application/x-weekly-player', n);
+                  e.dataTransfer.effectAllowed = 'move';
+                  setDragging(n);
+                }}
+                onDragEnd={clearDrag}
+              >
+                {color === 'unpaid' && canConfirm && (
+                  <span
+                    aria-hidden="true"
+                    className="wk-drag-grip"
+                    onPointerDown={(e) => {
+                      if (e.pointerType === 'mouse') return;
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      setDragging(n);
+                    }}
+                    onPointerMove={(e) => {
+                      if (e.currentTarget.hasPointerCapture(e.pointerId))
+                        setOver(insideTarget(e));
+                    }}
+                    onPointerUp={(e) => {
+                      if (!e.currentTarget.hasPointerCapture(e.pointerId))
+                        return;
+                      if (insideTarget(e)) void confirm(n);
+                      else clearDrag();
+                    }}
+                    onPointerCancel={clearDrag}
+                  >
+                    <GripVertical size={15} />
+                  </span>
+                )}
+                <span className="wk-roster-name">{n}</span>
                 {onSave && (
                   <div className="wk-actions">
+                    {color === 'unpaid' &&
+                      onConfirmPaid &&
+                      !s.cancelled &&
+                      !s.archived && (
+                        <button
+                          className="wk-confirm"
+                          disabled={!canConfirm}
+                          aria-label={'Confirm ' + n + ' as paid'}
+                          title={
+                            'Confirm direct payment' +
+                            (fee === undefined ? '' : ' · ' + money(fee))
+                          }
+                          onClick={() => void confirm(n)}
+                        >
+                          <Check size={17} strokeWidth={3} />
+                        </button>
+                      )}
                     {waiting && (
                       <button
                         disabled={busy}
@@ -161,6 +313,46 @@ export function SessionRoster({
               </span>
             )}
           </div>
+          {onSave &&
+            !s.cancelled &&
+            !s.archived &&
+            (picker ? (
+              <PlayerPicker
+                session={s}
+                directory={directory}
+                onSave={onSave}
+                onClose={() => setPicker(false)}
+                onAdded={setNotice}
+              />
+            ) : (
+              <button
+                className="wk-btn wk-add-roster"
+                onClick={() => {
+                  setPicker(true);
+                  setError('');
+                  setNotice('');
+                }}
+              >
+                <UserPlus size={16} /> Add players
+              </button>
+            ))}
+          {notice && (
+            <p className="wk-roster-notice" role="status">
+              {notice}
+            </p>
+          )}
+          {onConfirmPaid &&
+            unpaid.length > 0 &&
+            !s.cancelled &&
+            !s.archived && (
+              <p className="wk-roster-help">
+                {fee === undefined
+                  ? 'Set the session fee in Payments to confirm a player.'
+                  : 'Drag an unpaid player to Confirmed or tap ✓ to record a direct payment of ' +
+                    money(fee) +
+                    '.'}
+              </p>
+            )}
           {!s.cancelled && (
             <>
               <div className="wk-roster-grid">
@@ -178,36 +370,6 @@ export function SessionRoster({
             </>
           )}
           {s.notes && <p className="wk-note">{s.notes}</p>}
-          {onSave && !s.cancelled && !s.archived && (
-            <form
-              className="wk-roster-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                void write(name, wait ? 'wait' : 'add');
-              }}
-            >
-              <input
-                list="weekly-player-list"
-                aria-label="Player to add"
-                placeholder="Player name"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-              <select
-                aria-label="Roster or waitlist"
-                value={wait ? 'wait' : 'roster'}
-                onChange={(e) => setWait(e.target.value === 'wait')}
-              >
-                <option value="roster">Roster</option>
-                <option value="wait">Waitlist</option>
-              </select>
-              <button className="wk-btn" disabled={busy}>
-                <Plus size={14} />
-                Add
-              </button>
-            </form>
-          )}
           {error && <p role="alert">{error}</p>}
           {onEdit && (
             <div className="wk-actions wk-management">

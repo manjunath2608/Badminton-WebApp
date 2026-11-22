@@ -10,19 +10,21 @@ import {
   sessionFee,
   type Ledger,
 } from './finance';
-import { useWeeklyLedger } from './useWeeklyMoney';
+import type { useWeeklyLedger } from './useWeeklyMoney';
 import type { Sessions } from './schedule';
 
 export function Payments({
   sessions,
   stats,
   initialId,
+  book,
 }: {
   sessions: Sessions;
   stats: Stats;
   initialId: string;
+  book: ReturnType<typeof useWeeklyLedger>;
 }) {
-  const { ledger, error, change } = useWeeklyLedger();
+  const { ledger, error, change } = book;
   const [id, setId] = useState(initialId),
     [filter, setFilter] = useState('all'),
     [fee, setFee] = useState('');
