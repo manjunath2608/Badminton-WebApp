@@ -17,7 +17,7 @@ export function HomeHeader({ onSignOut, maxWidthClass }: { onSignOut: () => void
 
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white safe-area-pt">
-      <div className={`${maxWidthClass} mx-auto flex h-14 items-center gap-2 px-4 sm:px-6`}>
+      <div className={`${maxWidthClass} event-appbar mx-auto items-center gap-2 px-4 sm:px-6 lg:px-8`}>
         <button
           type="button"
           onClick={() => navigate('/tournaments')}
@@ -27,7 +27,8 @@ export function HomeHeader({ onSignOut, maxWidthClass }: { onSignOut: () => void
           <img src={shuttleSmashersLogo} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-slate-200" />
           <span className="hidden min-w-0 truncate text-sm font-extrabold tracking-[-0.01em] text-slate-950 min-[390px]:inline">Tournaments</span>
         </button>
-        <div className="flex shrink-0 items-center gap-2">
+        <WorkspaceNav />
+        <div className="event-appbar-actions flex shrink-0 items-center gap-2">
           <NotificationBell variant="outline" />
           {canManageUsers && (
             <IconButton aria-label="Tournament history" title="Tournament history" onClick={() => navigate('/archives')} className={HEADER_ICON_BUTTON}>
@@ -40,7 +41,6 @@ export function HomeHeader({ onSignOut, maxWidthClass }: { onSignOut: () => void
           <AccountMenu onSignOut={onSignOut} />
         </div>
       </div>
-      <div className={`${maxWidthClass} mx-auto px-4 sm:px-6`}><WorkspaceNav /></div>
     </header>
   );
 }

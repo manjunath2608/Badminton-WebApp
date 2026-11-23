@@ -1,0 +1,114 @@
+/* Tournament landing surfaces use explicit foreground and background pairs. */
+.tournament-home {
+  --event-ink: #102d30;
+  --event-secondary: #486062;
+  --event-paper: #fff;
+  --event-border: #d4dfdb;
+  background: #f5f7f4;
+  color: var(--event-ink);
+}
+.dark .tournament-home {
+  --event-ink: #f3faf4;
+  --event-secondary: #b7c8c6;
+  --event-paper: #172b2e;
+  --event-border: #384b4c;
+  background: #102024;
+}
+.tournament-home > header.safe-area-pt { background: var(--event-paper); border-color: var(--event-border); }
+.tournament-home .surface-glass-dark { background: #10282f; color: #fff; }
+.event-heading, .event-library > header, .event-controls, .event-filters, .event-entry-main,
+.event-actions, .event-entry-status, .event-kicker, .event-open, .event-create, .event-search {
+  display: flex; align-items: center;
+}
+.event-heading, .event-library > header { justify-content: space-between; gap: 12px; }
+.event-heading p, .event-kicker > span:first-child { font-size: .7rem; font-weight: 750; letter-spacing: .13em; text-transform: uppercase; }
+.event-heading p { color: var(--event-secondary); margin-bottom: 4px; }
+.event-heading h1, .event-poster h2, .event-library h2, .event-entry-label strong { font-family: 'Archivo Variable', system-ui, sans-serif; }
+.event-heading h1 { font-size: clamp(2rem,4vw,3.4rem); letter-spacing: -.06em; font-weight: 790; line-height: 1.04; }
+.event-create, .event-open { gap: 7px; width: fit-content; border-radius: 10px; padding: 10px 16px; min-height: 44px; font-size: .86rem; font-weight: 710; }
+.event-create { background: #144e46; color: white; }
+.event-create:hover { background: #0c3c35; }
+.event-poster {
+  display: grid; align-content: center; position: relative; isolation: isolate; overflow: hidden;
+  border-radius: 20px; min-height: clamp(240px,23vw,315px); padding: clamp(22px,3.4vw,48px);
+  background: #073337; color: #fff; box-shadow: 0 12px 28px -18px #042d32a6;
+}
+.event-poster::before {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(90deg,#032825ee 0%,#032825d9 33%,#03282538 64%,transparent 85%), url('../assets/tournament-rally.jpg') center 33% / cover no-repeat;
+}
+.event-poster-copy { width: min(66%,730px); }
+.event-kicker { gap: 10px; color: #e3ff99; }
+.event-stage { border: 1px solid #a5c7bb77; background: #0a3733; color: #f5fff7; padding: 3px 9px; border-radius: 99px; font-size: .72rem; font-weight: 630; }
+.event-poster h2 { margin: 10px 0 14px; font-size: clamp(1.9rem,3.65vw,3.65rem); line-height: 1.02; letter-spacing: -.052em; font-weight: 760; text-wrap: balance; overflow-wrap: anywhere; }
+.event-poster-empty h2 { max-width: 55%; }
+.event-facts { display: flex; flex-wrap: wrap; align-items: start; gap: 8px 16px; color: var(--event-secondary); font-size: .8rem; line-height: 1.4; }
+.event-facts span { display: inline-flex; align-items: baseline; gap: 6px; max-width: 100%; overflow-wrap: anywhere; }
+.event-facts svg { flex-shrink: 0; align-self: flex-start; margin-top: 1px; }
+.event-poster .event-facts { color: #f2fff7; }
+.event-open { margin-top: 21px; background: #d8f79c; color: #173c2d; text-decoration: none; }
+.event-open:hover { background: #ebffbf; }
+.event-library { margin-top: clamp(20px,3vw,38px); }
+.event-library h2 { font-weight: 755; font-size: clamp(1.4rem,2.3vw,2rem); line-height: 1.12; letter-spacing: -.045em; }
+.event-library > header > span { font-size: .81rem; color: var(--event-secondary); text-align: right; }
+.event-controls { justify-content: space-between; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
+.event-search { width: min(100%,340px); min-height: 44px; padding: 0 12px; gap: 8px; background: var(--event-paper); border: 1px solid var(--event-border); border-radius: 11px; color: var(--event-secondary); }
+.event-search input { min-width: 0; width: 100%; min-height: 42px; font-size: 16px; color: var(--event-ink); outline: none; background: transparent; }
+.event-search input::placeholder { color: var(--event-secondary); }
+.event-filters { gap: 3px; padding: 3px; }
+.event-filters button { white-space: nowrap; min-height: 40px; border-radius: 999px; padding: 6px 13px; font-size: .82rem; font-weight: 630; color: var(--event-secondary); }
+.event-filters button:hover { background: var(--event-paper); }
+.event-filters button[aria-pressed=true] { background: #153f3c; color: white; }
+.event-entries { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,340px),1fr)); gap: 14px; }
+.event-entry {
+  --stage-ink: #863d0b; --stage-fill: #ffecd2;
+  background: var(--event-paper); border: 1px solid var(--event-border); border-radius: 16px;
+  display: flex; flex-direction: column; min-width: 0; padding: clamp(15px,1.6vw,23px);
+  box-shadow: 0 2px 7px #0e342909;
+}
+.event-entry[data-stage=completed] { --stage-ink: #136044; --stage-fill: #ddf3df; }
+.event-entry:is([data-stage=knockout],[data-stage=group_stage]) { --stage-ink: #513a8c; --stage-fill: #eee7ff; }
+.event-entry-main { gap: 13px; width: 100%; text-align: left; color: var(--event-ink); border-radius: 9px; }
+.event-date-tile { display: grid; flex-shrink: 0; place-content: center; text-align: center; min-width: 55px; height: 61px; border-radius: 9px; background: var(--stage-fill); color: var(--stage-ink); }
+.event-date-tile small { font-size: .64rem; letter-spacing: .11em; text-transform: uppercase; font-weight: 750; }
+.event-date-tile b { font-size: 1.65rem; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.event-entry-label { display: grid; gap: 5px; min-width: 0; }
+.event-entry-label strong { font-size: clamp(1.05rem,1.45vw,1.32rem); line-height: 1.17; letter-spacing: -.035em; overflow-wrap: anywhere; }
+.event-entry-status { gap: 6px; flex-wrap: wrap; font-size: .77rem; font-weight: 650; color: var(--event-secondary); }
+.event-entry-status i { width: 8px; height: 8px; background: var(--stage-ink); border-radius: 100%; }
+.event-entry-status small { font-size: inherit; font-weight: 500; }
+.event-entry-arrow { flex: none; margin-left: auto; color: var(--event-secondary); }
+.event-entry-main:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.event-entry-bottom { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; border-top: 1px solid var(--event-border); margin-top: auto; padding-top: 12px; }
+.event-entry-main { margin-bottom: 14px; }
+.event-actions { flex: none; }
+.event-actions button { display: grid; place-items: center; width: 37px; height: 40px; color: var(--event-secondary); border-radius: 8px; }
+.event-actions button:hover { background: var(--stage-fill); color: var(--stage-ink); }
+.tournament-home :is(.event-create,.event-open,.event-entry-main,.event-filters button,.event-actions button):focus-visible, .event-search:focus-within { outline: 3px solid #179879; outline-offset: 2px; }
+.dark .tournament-home > header .text-slate-950 { color: var(--event-ink); }
+.dark .event-create, .dark .event-filters button[aria-pressed=true] { background: #d8f79c; color: #173c2d; }
+@media(max-width: 680px) {
+  .event-heading h1 { font-size: 2rem; }
+  .event-create { font-size: .8rem; padding-inline: 10px; }
+  .event-poster { min-height: 0; align-content: end; border-radius: 15px; padding: 104px 18px 19px; }
+  .event-poster::before { background: linear-gradient(0deg,#042d2e 9%,#042d2eed 42%,#042d2e73 65%,transparent 90%), url('../assets/tournament-rally.jpg') 75% top / auto 82% no-repeat; }
+  .event-poster-copy,.event-poster-empty h2 { width: 100%; max-width: 100%; }
+  .event-poster h2 { font-size: 1.95rem; text-wrap: pretty; }
+  .event-open { margin-top: 14px; }
+  .event-search,.event-controls > div { width: 100%; }
+  .event-controls { gap: 5px; }
+  .event-filters button { padding-inline: 10px; }
+  .event-entry-bottom { flex-wrap: wrap; }
+  .event-actions { margin-left: auto; }
+  .event-actions button { width: 44px; height: 44px; }
+}
+
+.event-appbar { display: flex; min-height: 60px; }
+.event-appbar > button { flex: 0 1 auto; }
+.event-appbar-actions { margin-left: auto; }
+.event-appbar .workspace-nav { margin: 0 0 0 12px; }
+@media (max-width: 680px) {
+  .event-appbar { display: grid; grid-template-columns: 1fr auto; padding-block: 5px; }
+  .event-appbar .workspace-nav { grid-column: 1/-1; grid-row: 2; margin: 0; }
+  .event-appbar-actions { grid-column: 2; grid-row: 1; }
+}
