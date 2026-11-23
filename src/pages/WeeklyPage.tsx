@@ -5,7 +5,6 @@ import {
   BarChart3,
   CalendarDays,
   CheckCheck,
-  Clock3,
   MapPin,
   Plus,
   Repeat2,
@@ -17,6 +16,7 @@ import { WorkspaceNav } from '../components/WorkspaceNav';
 import { AccountMenu } from '../components/AccountMenu';
 import { useAuth } from '../components/AuthContext';
 import { getAppBaseUrl, shareOrCopyLink } from '../utils/shareLinks';
+import { Modal } from '../components/common/Modal';
 import { SessionEditor } from '../weekly/SessionEditor';
 import { useVenueAccess } from '../weekly/useVenueAccess';
 import { useWeeklySchedule } from '../weekly/useWeeklySchedule';
@@ -29,6 +29,7 @@ import {
   sessionDate,
   sessionTimes,
 } from '../weekly/club';
+import { SessionBrowser } from '../weekly/SessionBrowser';
 import { SessionRoster } from '../weekly/SessionRoster';
 import { Leaderboard, SkillMix, Statistics } from '../weekly/Statistics';
 import { PagedList } from '../weekly/PagedList';
@@ -38,18 +39,18 @@ import { recordPayment, sessionFee } from '../weekly/finance';
 import type { Session } from '../weekly/schedule';
 import '../weekly/weekly.css';
 
-export function WeeklyPage({workspace=false}:{workspace?:boolean}) {
+export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
   const board = useWeeklySchedule(),
     { appUser, user, signOut } = useAuth(),
     { statuses, error: statusError } = useWeeklyStatuses();
-  const admin =
-    workspace && !!user && appUser?.role === 'owner';
+  const admin = workspace && !!user && appUser?.role === 'owner';
   const editable = admin && board.source === 'app';
   const book = useWeeklyLedger(editable);
   const venueCodes = useVenueAccess();
   const [tab, setTab] = useState('Schedule'),
     [range, setRange] = useState('upcoming'),
     [venue, setVenue] = useState('');
+  const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState<string | null>(null),
     [editing, setEditing] = useState<{ id: string; session?: Session } | null>(
       null,
@@ -81,20 +82,42 @@ export function WeeklyPage({workspace=false}:{workspace?:boolean}) {
       a.startsAt.localeCompare(b.startsAt) || a.venue.localeCompare(b.venue),
   );
   const upcoming = sorted.filter(([, s]) => !ended(s));
-  const past = sorted
-    .filter(([, s]) => ended(s))
-    .reverse();
-  const archived = Object.entries(all).filter(([, s]) => s.archived);
-  const scheduleVenues = [...new Set(Object.values(all).map(s => s.venue))].sort();
+  const past = sorted.filter(([, s]) => ended(s)).reverse();
+  const archived = Object.entries(all)
+    .filter(([, s]) => s.archived)
+    .sort(([, a], [, b]) => b.startsAt.localeCompare(a.startsAt));
+  const scheduleVenues = [
+    ...new Set(Object.values(editable ? all : active).map((s) => s.venue)),
+  ].sort();
+  const effectiveRange =
+    range === 'archived' && (!editable || !archived.length)
+      ? 'upcoming'
+      : range;
   const items = (
-    range === 'past'
+    effectiveRange === 'past'
       ? past
-      : range === 'archived' && admin
+      : effectiveRange === 'archived' && editable
         ? archived
         : upcoming
-  ).filter(([, s]) => !venue || s.venue === venue);
-  const open =
-    expanded === null ? items.find(([, s]) => !s.cancelled)?.[0] : expanded;
+  ).filter(([, s]) => {
+    if (venue && s.venue !== venue) return false;
+    const term = query.trim().toLocaleLowerCase('sv');
+    if (!term) return true;
+    const date = sessionDate(s, {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    });
+    return [s.venue, s.startsAt, date, s.players, s.waitlist ?? ''].some(
+      (value) => value.toLocaleLowerCase('sv').includes(term),
+    );
+  });
+  const selected =
+    items.find(([id]) => id === expanded) ??
+    items.find(([, s]) => !s.cancelled) ??
+    items[0];
+  const [id, s] = selected ?? [];
   const recent = sorted
     .flatMap(([id, s]) =>
       s.cancelled
@@ -121,13 +144,25 @@ export function WeeklyPage({workspace=false}:{workspace?:boolean}) {
     }
   }
   async function confirmPaid(id: string, session: Session, name: string) {
-    if (!editable || !book.ledger) throw Error('The payment ledger is unavailable.');
+    if (!editable || !book.ledger)
+      throw Error('The payment ledger is unavailable.');
     const expected = book.ledger.payments?.[id]?.[playerKey(name)];
     const fee = sessionFee(id, session, book.ledger);
     const at = Date.now();
-    await book.change(current => {
-      if (sessionFee(id, session, current) !== fee) throw Error('The fee changed. Please check the session fee and try again.');
-      return recordPayment(current, id, name, 'external', expected, at, session);
+    await book.change((current) => {
+      if (sessionFee(id, session, current) !== fee)
+        throw Error(
+          'The fee changed. Please check the session fee and try again.',
+        );
+      return recordPayment(
+        current,
+        id,
+        name,
+        'external',
+        expected,
+        at,
+        session,
+      );
     });
   }
   const currentTab = tab === 'Payments' && !editable ? 'Schedule' : tab;
@@ -150,8 +185,11 @@ export function WeeklyPage({workspace=false}:{workspace?:boolean}) {
               Shuttle Smashers <small>Badminton club</small>
             </span>
           </a>
+          {admin && <WorkspaceNav />}
           <div className="wk-actions">
-            {admin ? <AccountMenu onSignOut={signOut}/> : user ? (
+            {admin ? (
+              <AccountMenu onSignOut={signOut} />
+            ) : user ? (
               <a href="#/">
                 Club home <ArrowUpRight size={13} />
               </a>
@@ -182,85 +220,31 @@ export function WeeklyPage({workspace=false}:{workspace?:boolean}) {
             </button>
           </div>
         </div>
-        {admin && <div className="wk-bound"><WorkspaceNav /></div>}
       </div>
       <div className="wk-bound wk-main">
-        <header className="wk-hero">
+        <header className="wk-masthead">
           <div>
+            <h1>Weekly badminton</h1>
             <p>
-              <MapPin size={14} /> Stockholm, Sweden
+              <MapPin size={14} /> Stockholm <span>·</span> All times local
             </p>
-            <h1>
-              Weekly badminton<span>.</span>
-            </h1>
-            <div className="wk-hero-meta">
-              <span>
-                <CalendarDays size={14} />
-                {new Intl.DateTimeFormat('en-GB', {
-                  month: 'long',
-                  year: 'numeric',
-                  timeZone: 'Europe/Stockholm',
-                }).format(new Date())}
-              </span>
-              <span>
-                <Clock3 size={14} /> Stockholm time
-              </span>
-            </div>
           </div>
+          <nav className="wk-nav" aria-label="Weekly board">
+            {tabs.map((t) => (
+              <button
+                key={t.name}
+                aria-current={t.name === currentTab ? 'page' : undefined}
+                onClick={() => {
+                  setTab(t.name);
+                  setMessage('');
+                }}
+              >
+                <t.icon size={16} />
+                {t.name}
+              </button>
+            ))}
+          </nav>
         </header>
-        <div className="wk-kpis">
-          {[
-            {
-              label: 'Sessions',
-              value: stats.total,
-              icon: CalendarDays,
-              detail:
-                upcoming.filter(([, s]) => !s.cancelled).length + ' upcoming',
-            },
-            {
-              label: 'Player signups',
-              value: stats.slots,
-              icon: CheckCheck,
-              detail: 'Across all sessions',
-            },
-            {
-              label: 'Avg. roster size',
-              value: Number(stats.average.toFixed(1)),
-              icon: Activity,
-              detail: 'Per populated roster',
-            },
-            {
-              label: 'Active venues',
-              value: stats.venues.length,
-              icon: MapPin,
-              detail: stats.venues.join(' · '),
-            },
-          ].map((k) => (
-            <div key={k.label}>
-              <span className="wk-kpi-title">
-                <k.icon size={16} />
-                {k.label}
-              </span>
-              <strong>{board.records ? k.value : '—'}</strong>
-              <small>{board.records ? k.detail : 'Loading'}</small>
-            </div>
-          ))}
-        </div>
-        <nav className="wk-nav" aria-label="Weekly board">
-          {tabs.map((t) => (
-            <button
-              key={t.name}
-              aria-current={t.name === currentTab ? 'page' : undefined}
-              onClick={() => {
-                setTab(t.name);
-                setMessage('');
-              }}
-            >
-              <t.icon size={16} />
-              {t.name}
-            </button>
-          ))}
-        </nav>
         {message && (
           <p className="wk-notice" role="status">
             {message}
@@ -285,14 +269,71 @@ export function WeeklyPage({workspace=false}:{workspace?:boolean}) {
           </div>
         )}
         {currentTab === 'Schedule' && (
-          <div className="wk-layout">
-            <div className="wk-stack">
-              <section className="wk-panel wk-schedule">
-                <div className="wk-section-title">
-                  <div>
-                    <h2>Session schedule</h2>
+          <>
+            <section className="wk-schedule">
+              <div className="wk-schedule-toolbar">
+                <h2>Session schedule</h2>
+                <div className="wk-filters">
+                  <div
+                    className="wk-segment"
+                    role="group"
+                    aria-label="Session dates"
+                  >
+                    {[
+                      ['upcoming', 'Upcoming'],
+                      ['past', 'Past'],
+                      ...(editable && archived.length
+                        ? [['archived', 'Archived']]
+                        : []),
+                    ].map(([key, label]) => (
+                      <button
+                        key={key}
+                        aria-pressed={effectiveRange === key}
+                        onClick={() => {
+                          setRange(key);
+                          setExpanded(null);
+                        }}
+                      >
+                        {label}
+                      </button>
+                    ))}
                   </div>
-                  {editable && (
+                  <div
+                    className="wk-venue-choices"
+                    role="group"
+                    aria-label="Filter by venue"
+                  >
+                    {['', ...scheduleVenues].map((v) => (
+                      <button
+                        type="button"
+                        key={v}
+                        aria-pressed={venue === v}
+                        onClick={() => {
+                          setVenue(v);
+                          setExpanded(null);
+                        }}
+                      >
+                        {v || 'All venues'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {editable && (
+                  <div className="wk-actions wk-schedule-actions">
+                    {sorted.length > 0 && (
+                      <button
+                        className="wk-mini"
+                        type="button"
+                        title="Repeat latest week"
+                        aria-label="Repeat latest week"
+                        onClick={() => {
+                          setEditing(null);
+                          setRepeat(nextWeekBookings(all));
+                        }}
+                      >
+                        <Repeat2 size={16} />
+                      </button>
+                    )}
                     <button
                       className="wk-btn"
                       onClick={() => {
@@ -303,76 +344,100 @@ export function WeeklyPage({workspace=false}:{workspace?:boolean}) {
                       <Plus size={15} />
                       New session
                     </button>
-                  )}
-                </div>
-                {editable && editing && (
-                  <SessionEditor
-                    key={editing.id}
-                    initial={editing.session}
-                    onClose={() => setEditing(null)}
-                    onSave={async (s) => {
-                      await board.saveSession(
-                        editing.id,
-                        s,
-                        editing.session?.revision ?? 0,
-                      );
-                      setVenue('');
-                      setRange(
-                        ended(s) ? 'past' : 'upcoming',
-                      );
-                      setExpanded(editing.id);
-                    }}
-                  />
-                )}
-                <div className="wk-filters">
-                  <div className="wk-segment">
-                    {[
-                      ['upcoming', 'Upcoming'],
-                      ['past', 'Past'],
-                      ...(editable && archived.length
-                        ? [['archived', 'Archived']]
-                        : []),
-                    ].map(([key, label]) => (
-                      <button
-                        key={key}
-                        aria-pressed={range === key}
-                        onClick={() => {
-                          setRange(key);
-                          setExpanded(null);
-                        }}
-                      >
-                        {label}
-                      </button>
-                    ))}
                   </div>
-                  <select
-                    aria-label="Filter by venue"
-                    value={venue}
-                    onChange={(e) => {
-                      setVenue(e.target.value);
-                      setExpanded(null);
-                    }}
-                  >
-                    <option value="">All venues</option>
-                    {scheduleVenues.map((v) => (
-                      <option key={v}>{v}</option>
-                    ))}
-                  </select>
+                )}
+              </div>
+              {editable && repeat && (
+                <Modal
+                  isOpen
+                  onClose={() => {
+                    if (!busy) setRepeat(null);
+                  }}
+                  title="Repeat latest week"
+                >
+                  <div className="wk wk-form-sheet wk-repeat-sheet">
+                    <p>
+                      Create {repeat.length} empty sessions for the week of{' '}
+                      {repeat.at(-1)?.session.startsAt.slice(0, 10)}?
+                    </p>
+                    <button
+                      className="wk-btn"
+                      disabled={busy}
+                      onClick={() =>
+                        void act(async () => {
+                          await board.repeatWeek(repeat);
+                          setRepeat(null);
+                          setRange('upcoming');
+                          setVenue('');
+                          setQuery('');
+                        }, 'Next week’s sessions created.')
+                      }
+                    >
+                      Create sessions
+                    </button>{' '}
+                    <button
+                      className="wk-mini"
+                      disabled={busy}
+                      onClick={() => setRepeat(null)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </Modal>
+              )}
+              <div className="wk-planner">
+                <div className="wk-agenda-column">
+                  <SessionBrowser
+                    items={items}
+                    selected={selected?.[0]}
+                    onSelect={setExpanded}
+                    query={query}
+                    onQuery={setQuery}
+                    loaded={!!board.records}
+                  />
                 </div>
-                <div className="wk-sessions">
-                  {items.map(([id, s]) => (
+                <div className="wk-booking">
+                  {editable && editing && (
+                    <SessionEditor
+                      key={editing.id}
+                      initial={editing.session}
+                      onClose={() => setEditing(null)}
+                      onSave={async (s) => {
+                        await board.saveSession(
+                          editing.id,
+                          s,
+                          editing.session?.revision ?? 0,
+                        );
+                        setVenue('');
+                        setQuery('');
+                        setRange(
+                          s.archived
+                            ? 'archived'
+                            : ended(s)
+                              ? 'past'
+                              : 'upcoming',
+                        );
+                        setExpanded(editing.id);
+                      }}
+                    />
+                  )}
+                  {id && s && (
                     <SessionRoster
                       key={id}
                       id={id}
                       session={s}
-                      expanded={open === id}
                       statuses={statuses}
                       entranceCode={venueCodes[s.venue.trim().toLowerCase()]}
                       ownerId={editable ? user?.uid : undefined}
                       directory={stats.directory}
-                      fee={book.ledger ? sessionFee(id, s, book.ledger) : undefined}
-                      onConfirmPaid={editable && book.ledger ? name => confirmPaid(id, s, name) : undefined}
-                      onToggle={() => setExpanded(open === id ? '' : id)}
+                      fee={
+                        book.ledger ? sessionFee(id, s, book.ledger) : undefined
+                      }
+                      onConfirmPaid={
+                        editable && book.ledger
+                          ? (name) => confirmPaid(id, s, name)
+                          : undefined
+                      }
                       onSave={
                         editable
                           ? (value) => board.saveSession(id, value, s.revision)
@@ -383,9 +448,6 @@ export function WeeklyPage({workspace=false}:{workspace?:boolean}) {
                           ? () => {
                               setEditing({ id, session: s });
                               setRepeat(null);
-                              document
-                                .querySelector('.wk-schedule')
-                                ?.scrollIntoView({ block: 'start' });
                             }
                           : undefined
                       }
@@ -411,79 +473,57 @@ export function WeeklyPage({workspace=false}:{workspace?:boolean}) {
                         setTab('Payments');
                       }}
                     />
-                  ))}
-                  {!items.length && (
-                    <p className="wk-empty">
-                      {board.records
-                        ? 'No sessions match this view.'
-                        : 'Loading sessions…'}
-                    </p>
                   )}
-                </div>
-                {editable && sorted.length > 0 && (
-                  <div className="wk-repeat">
-                    {repeat ? (
-                      <>
-                        <p>
-                          Create {repeat.length} empty sessions for the week of{' '}
-                          {repeat.at(-1)?.session.startsAt.slice(0, 10)}?
-                        </p>
-                        <button
-                          className="wk-btn"
-                          disabled={busy}
-                          onClick={() =>
-                            void act(async () => {
-                              await board.repeatWeek(repeat);
-                              setRepeat(null);
-                              setRange('upcoming');
-                              setVenue('');
-                            }, 'Next week’s sessions created.')
-                          }
-                        >
-                          Create sessions
-                        </button>{' '}
+                  {!items.length && (
+                    <div className="wk-empty" role="status">
+                      <p>
+                        {board.records
+                          ? 'No sessions match this view.'
+                          : 'Loading sessions…'}
+                      </p>
+                      {board.records && (query || venue) && (
                         <button
                           className="wk-mini"
-                          onClick={() => setRepeat(null)}
+                          onClick={() => {
+                            setQuery('');
+                            setVenue('');
+                          }}
                         >
-                          Cancel
+                          Clear filters
                         </button>
-                      </>
-                    ) : (
-                      <button
-                        className="wk-mini"
-                        onClick={() => {
-                          setEditing(null);
-                          setRepeat(nextWeekBookings(all));
-                        }}
-                      >
-                        <Repeat2 size={14} />
-                        Repeat latest week
-                      </button>
-                    )}
-                  </div>
-                )}
-              </section>
-            </div>
-            <aside className="wk-stack">
-              <Leaderboard activity={activity} includeUpcoming={includeUpcoming} onIncludeUpcoming={setIncludeUpcoming} />
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </section>
+            <aside className="wk-insights" aria-label="Club activity">
+              <Leaderboard
+                activity={activity}
+                includeUpcoming={includeUpcoming}
+                onIncludeUpcoming={setIncludeUpcoming}
+              />
               <SkillMix stats={stats} />
               {recent.length > 0 && (
                 <section className="wk-panel">
                   <h2>Recent signups</h2>
-                  <PagedList items={recent} label="recent signups" renderItem={(p) => (
-                    <li className="wk-history" key={p.key}>
-                      <strong>{p.name}</strong>
-                      <span>
-                        {p.s.venue} ·{' '}
-                        {sessionDate(p.s, { day: 'numeric', month: 'short' })}
-                      </span>
-                    </li>
-                  )}/>
+                  <PagedList
+                    items={recent}
+                    label="recent signups"
+                    renderItem={(p) => (
+                      <li className="wk-history" key={p.key}>
+                        <strong>{p.name}</strong>
+                        <span>
+                          {p.s.venue} ·{' '}
+                          {sessionDate(p.s, { day: 'numeric', month: 'short' })}
+                        </span>
+                      </li>
+                    )}
+                  />
                 </section>
               )}
             </aside>
-          </div>
+          </>
         )}
         {currentTab === 'Players' && (
           <MemberDirectory
@@ -493,7 +533,54 @@ export function WeeklyPage({workspace=false}:{workspace?:boolean}) {
           />
         )}
         {currentTab === 'Statistics' && (
-          <Statistics activity={activity} stats={stats} sessions={counted} includeUpcoming={includeUpcoming} onIncludeUpcoming={setIncludeUpcoming} />
+          <>
+            <div className="wk-kpis">
+              {[
+                {
+                  label: 'Sessions',
+                  value: stats.total,
+                  icon: CalendarDays,
+                  detail:
+                    upcoming.filter(([, s]) => !s.cancelled).length +
+                    ' upcoming',
+                },
+                {
+                  label: 'Player signups',
+                  value: stats.slots,
+                  icon: CheckCheck,
+                  detail: 'Across all sessions',
+                },
+                {
+                  label: 'Avg. roster size',
+                  value: Number(stats.average.toFixed(1)),
+                  icon: Activity,
+                  detail: 'Per populated roster',
+                },
+                {
+                  label: 'Active venues',
+                  value: stats.venues.length,
+                  icon: MapPin,
+                  detail: stats.venues.join(' · '),
+                },
+              ].map((k) => (
+                <div key={k.label}>
+                  <span className="wk-kpi-title">
+                    <k.icon size={16} />
+                    {k.label}
+                  </span>
+                  <strong>{board.records ? k.value : '—'}</strong>
+                  <small>{board.records ? k.detail : 'Loading'}</small>
+                </div>
+              ))}
+            </div>
+            <Statistics
+              activity={activity}
+              stats={stats}
+              sessions={counted}
+              includeUpcoming={includeUpcoming}
+              onIncludeUpcoming={setIncludeUpcoming}
+            />
+          </>
         )}
         {currentTab === 'Payments' && editable && (
           <Payments

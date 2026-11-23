@@ -97,25 +97,27 @@ function LineupEditor({
   }
   return (
     <div className="wk-lineup-editor">
-      <label className="wk-lineup-mode">
-        Group players by
-        <select
-          value={draft.mode}
-          onChange={(e) => {
-            const mode = e.target.value as Grouping;
-            update({
-              mode,
-              groups: draftLineup(names, courts, directory, mode),
-            });
-          }}
-        >
-          {Object.entries(groupingLabels).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
+      <fieldset className="wk-choice-field">
+        <legend>Group players by</legend>
+        <div className="wk-radio-choices">
+          {(Object.keys(groupingLabels) as Grouping[]).map((mode) => (
+            <label key={mode}>
+              <input
+                type="radio"
+                name="lineup-grouping"
+                checked={draft.mode === mode}
+                onChange={() =>
+                  update({
+                    mode,
+                    groups: draftLineup(names, courts, directory, mode),
+                  })
+                }
+              />
+              <span>{groupingLabels[mode]}</span>
+            </label>
           ))}
-        </select>
-      </label>
+        </div>
+      </fieldset>
       <p className="wk-sub">
         {picked
           ? 'Select another player to swap with ' +
