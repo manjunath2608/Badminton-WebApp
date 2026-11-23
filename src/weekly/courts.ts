@@ -8,6 +8,11 @@ export function courtCount(value: string): number | undefined {
     const n = Number(count[1]);
     return n >= 1 && n <= 100 ? n : undefined;
   }
+  return numberedCourts(value)?.length;
+}
+
+export function numberedCourts(value: string): number[] | undefined {
+  const text = value.trim().toLowerCase();
   const numbers = new Set<number>();
   const parts = text
     .replace(/^courts?\s+/, '')
@@ -28,7 +33,7 @@ export function courtCount(value: string): number | undefined {
       return undefined;
     for (let n = first; n <= last; n++) numbers.add(n);
   }
-  return numbers.size && numbers.size <= 100 ? numbers.size : undefined;
+  return numbers.size && numbers.size <= 100 ? [...numbers] : undefined;
 }
 
 export function sessionCapacity(session: {

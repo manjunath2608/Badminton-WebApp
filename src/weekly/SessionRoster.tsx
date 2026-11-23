@@ -26,6 +26,7 @@ import { reviseSession, type Session } from './schedule';
 import { buildIcs, downloadIcs, icsFileName } from '../utils/calendarInvite';
 import { copyTextToClipboard } from '../utils/shareLinks';
 import { PagedList } from './PagedList';
+import { CourtLineup } from './CourtLineup';
 import { PlayerPicker } from './PlayerPicker';
 import { money, type StatusMap } from './finance';
 
@@ -40,6 +41,7 @@ export function SessionRoster({
   onPayments,
   onArchive,
   directory,
+  ownerId,
   entranceCode,
   onConfirmPaid,
   fee,
@@ -55,6 +57,7 @@ export function SessionRoster({
   onArchive?: () => void;
   directory: Stats['directory'];
   entranceCode?: string;
+  ownerId?: string;
   onConfirmPaid?: (name: string) => Promise<void>;
   fee?: number;
 }) {
@@ -397,6 +400,14 @@ export function SessionRoster({
                 <UserPlus size={16} /> Add players
               </button>
             ))}
+          {onSave && ownerId && !s.cancelled && !s.archived && (
+            <CourtLineup
+              id={id}
+              session={s}
+              ownerId={ownerId}
+              directory={directory}
+            />
+          )}
           {notice && (
             <p className="wk-roster-notice" role="status">
               {notice}

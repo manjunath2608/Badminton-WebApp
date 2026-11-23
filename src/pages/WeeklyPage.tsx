@@ -368,6 +368,7 @@ export function WeeklyPage({workspace=false}:{workspace?:boolean}) {
                       expanded={open === id}
                       statuses={statuses}
                       entranceCode={venueCodes[s.venue.trim().toLowerCase()]}
+                      ownerId={editable ? user?.uid : undefined}
                       directory={stats.directory}
                       fee={book.ledger ? sessionFee(id, s, book.ledger) : undefined}
                       onConfirmPaid={editable && book.ledger ? name => confirmPaid(id, s, name) : undefined}

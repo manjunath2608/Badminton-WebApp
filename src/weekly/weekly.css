@@ -1001,3 +1001,18 @@
 .wk-tier-groups { align-items: stretch; }
 .wk-directory-group { display: flex; flex-direction: column; }
 .wk-directory-group .wk-list-controls { margin-top: auto; padding-top: 4px; }
+
+.wk-lineup { margin: 0 0 12px; }
+.wk-lineup-editor { display: grid; gap: 12px; margin-top: 8px; padding: 14px; background: #f2f6f0; box-shadow: var(--neu-inset); border-radius: 10px; }
+.wk-lineup-mode, .wk-lineup-preview { display: grid; gap: 5px; font-size: .82rem; font-weight: 650; }
+.wk-lineup-mode { justify-self: start; }
+.wk-lineup-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.wk-lineup-grid section { border: 1px solid var(--line); padding: 9px; border-radius: 9px; min-width: 0; }
+.wk-lineup-grid h4, .wk-lineup-grid li button { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.wk-lineup-grid h4 { font-size: .84rem; font-weight: 720; }
+.wk-lineup-grid small { color: var(--muted); font-weight: 500; }
+.wk-lineup-grid ul { margin-top: 5px; }
+.wk-lineup-grid li button { width: 100%; text-align: left; padding: 5px; border-radius: 6px; font-size: .84rem; overflow-wrap: anywhere; }
+.wk-lineup-grid li button:is(:hover,[aria-pressed=true]) { background: #daeade; }
+.wk-lineup-preview textarea { resize: vertical; width: 100%; font-weight: 400; }
+.wk-lineup-editor a { text-decoration: none; }
