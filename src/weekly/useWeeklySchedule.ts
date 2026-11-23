@@ -128,7 +128,7 @@ export function useWeeklySchedule() {
     );
     if (!result.committed)
       throw Error(
-        'This member has changed. Check the directory and try again.',
+        'Another organizer changed this player. Close the editor and reopen it to see the current level.',
       );
   }
   async function repeatWeek(expected: ReturnType<typeof nextWeekBookings>) {

@@ -1,10 +1,13 @@
 import { useState } from 'react';
-import { Pencil, Search, UserPlus, X } from 'lucide-react';
+import { Pencil, Search, UserPlus } from 'lucide-react';
+import { ToastContainer } from '../components/common/Toast';
+import { useToastStore } from '../stores/toastStore';
+import { MemberEditor } from './MemberEditor';
 import { PagedList } from './PagedList';
 import { PlayerCharts } from './PlayerCharts';
 import {
   directoryTiers,
-  checkName,
+  normalizeName,
   playerKey,
   tiers,
   type Member,
@@ -22,46 +25,19 @@ export function MemberDirectory({
   onSave?: (member: Member, previous?: Member) => Promise<void>;
 }) {
   const [search, setSearch] = useState(''),
-    [filter, setFilter] = useState('*'),
-    [name, setName] = useState(''),
-    [tier, setTier] = useState('');
-  const [adding, setAdding] = useState(false),
-    [changing, setChanging] = useState('');
-  const [announcement, setAnnouncement] = useState('');
-  const [error, setError] = useState(''),
-    [busy, setBusy] = useState(false);
+    [filter, setFilter] = useState('*');
+  // Keep the stored record from the moment editing began for the transaction's conflict check.
+  const [editor, setEditor] = useState<{
+    player?: Member;
+    previous?: Member;
+  } | null>(null);
+  const addToast = useToastStore((s) => s.addToast);
+  const query = normalizeName(search);
   const visible = stats.directory.filter(
     (p) =>
-      p.name.toLocaleLowerCase().includes(search.toLocaleLowerCase()) &&
+      normalizeName(p.name).includes(query) &&
       (filter === '*' || p.tier === filter),
   );
-  async function save(value: Member, create = false) {
-    if (!onSave || busy) return;
-    setError('');
-    setBusy(true);
-    try {
-      value = { ...value, name: checkName(value.name) };
-      const id = playerKey(value.name);
-      if (create && stats.directory.some((p) => playerKey(p.name) === id))
-        throw Error('This player is already in the directory.');
-      await onSave(value, members[id]);
-      if (create) {
-        setName('');
-        setFilter(value.tier);
-        setSearch('');
-      }
-      setChanging('');
-      setAnnouncement(
-        create
-          ? value.name + ' added to the directory.'
-          : value.name + ' updated.',
-      );
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not save player.');
-    } finally {
-      setBusy(false);
-    }
-  }
   return (
     <div className="wk-stack wk-directory">
       <PlayerCharts stats={stats} filter={filter} onFilter={setFilter} />
@@ -70,55 +46,48 @@ export function MemberDirectory({
           <h2>Player directory</h2>
           {onSave && (
             <button
+              type="button"
               className="wk-btn"
-              aria-expanded={adding}
-              onClick={() => setAdding(!adding)}
+              aria-haspopup="dialog"
+              onClick={() => setEditor({})}
             >
-              {adding ? <X size={15} /> : <UserPlus size={15} />}{' '}
-              {adding ? 'Close' : 'New player'}
+              <UserPlus size={15} /> New player
             </button>
           )}
         </div>
-        {adding && onSave && (
-          <form
-            className="wk-toolbar wk-add"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void save({ name, tier }, true);
+        {editor && onSave && (
+          <MemberEditor
+            player={editor.player}
+            onClose={() => setEditor(null)}
+            onSave={async (value) => {
+              const creating = !editor.player;
+              if (
+                creating &&
+                stats.directory.some(
+                  (p) => playerKey(p.name) === playerKey(value.name),
+                )
+              )
+                throw Error(
+                  'This player is already in the directory. Use their pencil to edit their level.',
+                );
+              await onSave(value, editor.previous);
+              if (creating) {
+                setSearch('');
+                setFilter(value.tier);
+              }
+              const level = directoryTiers.find((t) => t.code === value.tier)!;
+              const label = level.code
+                ? level.code + ' · ' + level.name
+                : level.name;
+              addToast({
+                type: 'success',
+                message: creating
+                  ? value.name + ' added to ' + label + '.'
+                  : value.name + ' moved to ' + label + '.',
+              });
             }}
-          >
-            <label>
-              Player name
-              <input
-                required
-                autoFocus
-                maxLength={80}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </label>
-            <label>
-              Skill tier
-              <select value={tier} onChange={(e) => setTier(e.target.value)}>
-                <option value="">Unassigned</option>
-                {tiers.map((t) => (
-                  <option key={t.code} value={t.code}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button disabled={busy} className="wk-btn">
-              <UserPlus size={15} /> Add player
-            </button>
-          </form>
+          />
         )}
-        {announcement && (
-          <p role="status" className="wk-roster-notice">
-            {announcement}
-          </p>
-        )}
-        {error && <p role="alert">{error}</p>}
         <div className="wk-toolbar">
           <label className="wk-search">
             <Search size={16} />
@@ -179,35 +148,23 @@ export function MemberDirectory({
                           {p.sessions === 1 ? 'session' : 'sessions'}
                         </small>
                       </div>
-                      {onSave &&
-                        (changing === p.name ? (
-                          <select
-                            autoFocus
-                            aria-label={'Skill tier for ' + p.name}
-                            value={p.tier}
-                            disabled={busy}
-                            onBlur={() => setChanging('')}
-                            onChange={(e) =>
-                              void save({ name: p.name, tier: e.target.value })
-                            }
-                          >
-                            <option value="">Unassigned</option>
-                            {tiers.map((t) => (
-                              <option key={t.code} value={t.code}>
-                                {t.code} · {t.name}
-                              </option>
-                            ))}
-                          </select>
-                        ) : (
-                          <button
-                            className="wk-tier-edit"
-                            aria-label={'Change tier for ' + p.name}
-                            title="Change skill tier"
-                            onClick={() => setChanging(p.name)}
-                          >
-                            <Pencil size={14} />
-                          </button>
-                        ))}
+                      {onSave && (
+                        <button
+                          type="button"
+                          className="wk-tier-edit"
+                          aria-haspopup="dialog"
+                          aria-label={'Change tier for ' + p.name}
+                          title="Change skill level"
+                          onClick={() =>
+                            setEditor({
+                              player: { name: p.name, tier: p.tier },
+                              previous: members[playerKey(p.name)],
+                            })
+                          }
+                        >
+                          <Pencil size={16} />
+                        </button>
+                      )}
                     </li>
                   )}
                 />
@@ -217,6 +174,7 @@ export function MemberDirectory({
         </div>
         {!visible.length && <p className="wk-sub">No matching players.</p>}
       </section>
+      {onSave && <ToastContainer />}
     </div>
   );
 }
