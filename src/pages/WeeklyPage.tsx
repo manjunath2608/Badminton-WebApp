@@ -32,6 +32,7 @@ import {
 import { SessionBrowser } from '../weekly/SessionBrowser';
 import { SessionRoster } from '../weekly/SessionRoster';
 import { Leaderboard, SkillMix, Statistics } from '../weekly/Statistics';
+import { ActivityCardHeader } from '../weekly/ActivityCardHeader';
 import { PagedList } from '../weekly/PagedList';
 import { MemberDirectory } from '../weekly/MemberDirectory';
 import { Payments } from '../weekly/Payments';
@@ -505,8 +506,17 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
               />
               <SkillMix stats={stats} />
               {recent.length > 0 && (
-                <section className="wk-panel">
-                  <h2>Recent signups</h2>
+                <section className="wk-panel wk-activity-card wk-signups">
+                  <ActivityCardHeader
+                    title="Recent signups"
+                    icon={Activity}
+                    count={recent.length}
+                    unit={
+                      recent.length === 1
+                        ? 'recorded signup'
+                        : 'recorded signups'
+                    }
+                  />
                   <PagedList
                     items={recent}
                     label="recent signups"
@@ -515,7 +525,12 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
                         <strong>{p.name}</strong>
                         <span>
                           {p.s.venue} ·{' '}
-                          {sessionDate(p.s, { day: 'numeric', month: 'short' })}
+                          <time dateTime={p.s.startsAt.slice(0, 10)}>
+                            {sessionDate(p.s, {
+                              day: 'numeric',
+                              month: 'short',
+                            })}
+                          </time>
                         </span>
                       </li>
                     )}

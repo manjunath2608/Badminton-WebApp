@@ -14,7 +14,13 @@ import {
   formatTournamentType,
 } from '../utils/formatters';
 
-function EventFacts({ event }: { event: Tournament }) {
+function EventFacts({
+  event,
+  showFormat = true,
+}: {
+  event: Tournament;
+  showFormat?: boolean;
+}) {
   const fallback = /^\d{4}-\d{2}-\d{2}$/.test(event.date)
     ? event.date + 'T12:00:00'
     : event.date;
@@ -34,7 +40,7 @@ function EventFacts({ event }: { event: Tournament }) {
           {event.venue}
         </span>
       )}
-      {type && (
+      {showFormat && type && (
         <span>
           <Layers size={15} aria-hidden="true" />
           {type}
@@ -94,6 +100,7 @@ export function TournamentEntry({
   onDelete?: () => void;
 }) {
   const date = new Date(event.startsAt || event.date);
+  const format = formatTournamentType(event.tournamentType).label;
   const hasDate = Number.isFinite(date.getTime());
   const categories =
     event.tournyStyleCategories?.filter((c) => c.isActive).length || 0;
@@ -139,32 +146,42 @@ export function TournamentEntry({
         />
       </button>
       <div className="event-entry-bottom">
-        <EventFacts event={event} />
-        {(onDuplicate || onDelete) && (
-          <div className="event-actions">
-            {onDuplicate && (
-              <button
-                type="button"
-                onClick={onDuplicate}
-                title="Duplicate tournament"
-                aria-label={'Duplicate ' + event.name}
-              >
-                <Copy size={16} />
-              </button>
-            )}
-            {onDelete && (
-              <button
-                type="button"
-                onClick={onDelete}
-                title="Delete tournament"
-                aria-label={'Delete ' + event.name}
-              >
-                <Trash2 size={16} />
-              </button>
-            )}
-          </div>
-        )}
+        <EventFacts event={event} showFormat={false} />
       </div>
+      {(format || onDuplicate || onDelete) && (
+        <footer className="event-entry-footer">
+          {format && (
+            <span className="event-format">
+              <Layers size={15} aria-hidden="true" />
+              {format}
+            </span>
+          )}
+          {(onDuplicate || onDelete) && (
+            <div className="event-actions">
+              {onDuplicate && (
+                <button
+                  type="button"
+                  onClick={onDuplicate}
+                  title="Duplicate tournament"
+                  aria-label={'Duplicate ' + event.name}
+                >
+                  <Copy size={16} />
+                </button>
+              )}
+              {onDelete && (
+                <button
+                  type="button"
+                  onClick={onDelete}
+                  title="Delete tournament"
+                  aria-label={'Delete ' + event.name}
+                >
+                  <Trash2 size={16} />
+                </button>
+              )}
+            </div>
+          )}
+        </footer>
+      )}
     </article>
   );
 }

@@ -6,12 +6,14 @@ export function PagedList<T>({
   renderItem,
   ordered = false,
   className,
+  children,
 }: {
   items: T[];
   label: string;
   renderItem: (item: T, index: number) => ReactNode;
   ordered?: boolean;
   className?: string;
+  children?: ReactNode;
 }) {
   const pageSize = 5;
   const [limit, setLimit] = useState(pageSize);
@@ -20,9 +22,14 @@ export function PagedList<T>({
   const visible = Math.min(limit, items.length);
   return (
     <>
-      <List id={id} className={className}>
+      <List
+        id={id}
+        className={className}
+        data-expanded={visible > pageSize || undefined}
+      >
         {items.slice(0, visible).map(renderItem)}
       </List>
+      {children}
       {items.length > pageSize && (
         <div className="wk-list-controls">
           <small>

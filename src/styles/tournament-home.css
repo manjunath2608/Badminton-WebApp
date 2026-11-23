@@ -59,16 +59,23 @@
 .event-filters button { white-space: nowrap; min-height: 40px; border-radius: 999px; padding: 6px 13px; font-size: .82rem; font-weight: 630; color: var(--event-secondary); }
 .event-filters button:hover { background: var(--event-paper); }
 .event-filters button[aria-pressed=true] { background: #153f3c; color: white; }
-.event-entries { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,340px),1fr)); gap: 14px; }
+.event-entries { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
+@media (min-width: 1160px) {
+  .event-entries:has(> :nth-child(3)) { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
 .event-entry {
   --stage-ink: #863d0b; --stage-fill: #ffecd2;
   background: var(--event-paper); border: 1px solid var(--event-border); border-radius: 16px;
-  display: flex; flex-direction: column; min-width: 0; padding: clamp(15px,1.6vw,23px);
+  display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0;
+  min-width: 0; overflow: clip;
   box-shadow: 0 2px 7px #0e342909;
 }
 .event-entry[data-stage=completed] { --stage-ink: #136044; --stage-fill: #ddf3df; }
 .event-entry:is([data-stage=knockout],[data-stage=group_stage]) { --stage-ink: #513a8c; --stage-fill: #eee7ff; }
-.event-entry-main { gap: 13px; width: 100%; text-align: left; color: var(--event-ink); border-radius: 9px; }
+.event-entry-main { gap: 12px; align-items: start; padding: 20px 18px 9px; width: 100%; text-align: left; color: var(--event-ink); }
+.tournament-home .event-entry-main:focus-visible { outline-offset: -4px; }
+.event-entry:focus-within { border-color: #338669; }
+.event-entry:has(.event-entry-main:hover) { border-color: #8fae9f; box-shadow: 0 6px 20px -13px #234f37a6; }
 .event-date-tile { display: grid; flex-shrink: 0; place-content: center; text-align: center; min-width: 55px; height: 61px; border-radius: 9px; background: var(--stage-fill); color: var(--stage-ink); }
 .event-date-tile small { font-size: .64rem; letter-spacing: .11em; text-transform: uppercase; font-weight: 750; }
 .event-date-tile b { font-size: 1.65rem; line-height: 1.05; font-variant-numeric: tabular-nums; }
@@ -79,9 +86,17 @@
 .event-entry-status small { font-size: inherit; font-weight: 500; }
 .event-entry-arrow { flex: none; margin-left: auto; color: var(--event-secondary); }
 .event-entry-main:hover strong { text-decoration: underline; text-underline-offset: 3px; }
-.event-entry-bottom { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; border-top: 1px solid var(--event-border); margin-top: auto; padding-top: 12px; }
-.event-entry-main { margin-bottom: 14px; }
-.event-actions { flex: none; }
+.event-entry-bottom { padding: 5px 18px 16px; }
+.event-entry-bottom .event-facts { display: grid; gap: 6px; }
+.event-entry-footer {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+  gap: 4px 10px; padding: 4px 12px 4px 18px; min-height: 44px;
+  background: color-mix(in srgb, var(--event-paper) 92%, var(--event-border));
+  border-top: 1px solid var(--event-border);
+}
+.event-format { display: inline-flex; align-items: center; gap: 7px; font-size: .78rem; color: var(--event-secondary); }
+.event-format svg { flex: none; }
+.event-actions { flex: none; margin-left: auto; }
 .event-actions button { display: grid; place-items: center; width: 37px; height: 40px; color: var(--event-secondary); border-radius: 8px; }
 .event-actions button:hover { background: var(--stage-fill); color: var(--stage-ink); }
 .tournament-home :is(.event-create,.event-open,.event-entry-main,.event-filters button,.event-actions button):focus-visible, .event-search:focus-within { outline: 3px solid #179879; outline-offset: 2px; }
@@ -98,8 +113,7 @@
   .event-search,.event-controls > div { width: 100%; }
   .event-controls { gap: 5px; }
   .event-filters button { padding-inline: 10px; }
-  .event-entry-bottom { flex-wrap: wrap; }
-  .event-actions { margin-left: auto; }
+  .event-entries { grid-template-columns: minmax(0,1fr); }
   .event-actions button { width: 44px; height: 44px; }
 }
 
