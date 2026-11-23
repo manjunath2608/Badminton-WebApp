@@ -45,13 +45,26 @@ it('lets an owner correct a wallet and spend its credit on only the chosen sessi
   fireEvent.click(screen.getByRole('button', { name: 'Save balance' }));
   await screen.findByText(/Balance set to 250/);
   fireEvent.click(screen.getByRole('button', { name: 'Use for session' }));
-  const pick = screen.getByRole('combobox', { name: 'Session' });
-  expect(within(pick).getAllByRole('option')).toHaveLength(3);
-  fireEvent.change(pick, { target: { value: 'two' } });
+  const openPicker = () =>
+    fireEvent.click(document.querySelector('.wk-picker-trigger')!);
+  openPicker();
+  const picker = screen.getByRole('dialog', { name: 'Choose a session' });
+  expect(within(picker).getByRole('button', { name: /Frescati/ })).toBeTruthy();
+  fireEvent.change(within(picker).getByRole('searchbox'), {
+    target: { value: 'Soll' },
+  });
+  expect(within(picker).queryByRole('button', { name: /Frescati/ })).toBeNull();
+  fireEvent.click(within(picker).getByRole('button', { name: /Sollentuna/ }));
   fireEvent.click(screen.getByRole('button', { name: /Use 100.*for session/ }));
   await screen.findByText(/100.*used for.*Sollentuna/);
   expect(screen.getByRole('button', { name: /Ada.*150/ })).toBeTruthy();
-  expect(within(pick).queryByRole('option', { name: /Sollentuna/ })).toBeNull();
-  expect(within(pick).getByRole('option', { name: /Frescati/ })).toBeTruthy();
+  openPicker();
+  const remaining = screen.getByRole('dialog', { name: 'Choose a session' });
+  expect(
+    within(remaining).queryByRole('button', { name: /Sollentuna/ }),
+  ).toBeNull();
+  expect(
+    within(remaining).getByRole('button', { name: /Frescati/ }),
+  ).toBeTruthy();
   expect(screen.getAllByText('Session paid with credit')).toHaveLength(1);
 });

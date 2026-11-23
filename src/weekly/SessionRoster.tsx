@@ -3,7 +3,7 @@ import {
   CalendarPlus,
   Copy,
   KeyRound,
-  ChevronDown,
+  CalendarDays,
   Clock3,
   Layers,
   Pencil,
@@ -34,8 +34,6 @@ export function SessionRoster({
   id,
   session: s,
   statuses,
-  expanded,
-  onToggle,
   onEdit,
   onSave,
   onPayments,
@@ -49,8 +47,6 @@ export function SessionRoster({
   id: string;
   session: Session;
   statuses: StatusMap | null;
-  expanded: boolean;
-  onToggle: () => void;
   onEdit?: () => void;
   onSave?: (s: Session) => Promise<void>;
   onPayments?: () => void;
@@ -301,60 +297,46 @@ export function SessionRoster({
     paid = names.filter((n) => status(n) === 'paid'),
     unknown = names.filter((n) => status(n) === 'review');
   return (
-    <article className={'wk-session' + (expanded ? ' open' : '')}>
-      <button
-        className="wk-session-heading"
-        onClick={onToggle}
-        aria-expanded={expanded}
-      >
-        <span className="wk-date">
-          <small>{sessionDate(s, { month: 'short' })}</small>
-          <b>{s.startsAt.slice(8, 10)}</b>
-        </span>
-        <span className="wk-session-label">
-          <strong>{s.venue}</strong>
+    <article className="wk-fixture" aria-label={s.venue + ' session'}>
+      <header className="wk-fixture-head">
+        <div className="wk-fixture-date">
+          <CalendarDays size={15} />
+          {sessionDate(s, {
+            weekday: 'long',
+            day: 'numeric',
+            month: 'long',
+            year: 'numeric',
+          })}
+        </div>
+        <h2>{s.venue}</h2>
+        <div className="wk-fixture-facts">
           <span>
-            {sessionDate(s, { weekday: 'short' })} · {s.startsAt.slice(11)} ·{' '}
-            {s.duration}
+            <Clock3 size={16} />
+            {s.startsAt.slice(11)} · {s.duration}
           </span>
-        </span>
-        <span
-          className={'wk-pill ' + (s.cancelled || s.archived ? 'muted' : '')}
-        >
-          <Users size={13} />
-          {s.archived
-            ? 'Archived'
-            : s.cancelled
-              ? 'Cancelled'
-              : names.length + (capacity ? ' / ' + capacity : ' signed up')}
-        </span>
-        <ChevronDown size={16} className="wk-chevron" />
-      </button>
-      {expanded && (
-        <div className="wk-session-body">
-          <div className="wk-session-meta">
+          {s.courts && (
             <span>
-              <Clock3 size={14} />
-              {sessionDate(s, {
-                weekday: 'long',
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric',
-              })}{' '}
-              · {s.startsAt.slice(11)}
+              <Layers size={16} />
+              Courts {s.courts}
             </span>
-            {s.courts && (
-              <span>
-                <Layers size={14} />
-                Courts {s.courts}
-              </span>
-            )}
-            {!s.cancelled && !s.archived && (
-              <button className="wk-mini" onClick={addToCalendar}>
-                <CalendarPlus size={15} /> Add to calendar
-              </button>
-            )}
-          </div>
+          )}
+          <span>
+            <Users size={16} />
+            {s.archived
+              ? 'Archived'
+              : s.cancelled
+                ? 'Cancelled'
+                : names.length + (capacity ? ' / ' + capacity : ' signed up')}
+          </span>
+        </div>
+      </header>
+      <div className="wk-session-body">
+        <div className="wk-detail-tools">
+          {!s.cancelled && !s.archived && (
+            <button className="wk-mini" onClick={addToCalendar}>
+              <CalendarPlus size={15} /> Add to calendar
+            </button>
+          )}
           {entranceCode && !s.cancelled && (
             <div className="wk-venue-access">
               <KeyRound size={17} aria-hidden="true" />
@@ -408,57 +390,54 @@ export function SessionRoster({
               directory={directory}
             />
           )}
-          {notice && (
-            <p className="wk-roster-notice" role="status">
-              {notice}
-            </p>
-          )}
-          {onConfirmPaid &&
-            unpaid.length > 0 &&
-            !s.cancelled &&
-            !s.archived && (
-              <p className="wk-roster-help">
-                {fee === undefined
-                  ? 'Set the session fee in Payments to confirm a player.'
-                  : 'Drag an unpaid player to Confirmed or tap ✓ to record a direct payment of ' +
-                    money(fee) +
-                    '.'}
-              </p>
-            )}
-          {!s.cancelled && (
-            <>
-              <div className="wk-roster-grid">
-                {list('Confirmed · paid', paid, 'paid')}
-                {list('Unpaid', unpaid, 'unpaid')}
-                {unknown.length > 0 &&
-                  list(
-                    statuses ? 'Needs review' : 'Status unavailable',
-                    unknown,
-                    'unknown',
-                  )}
-              </div>
-              {(queue.length > 0 || onSave) &&
-                list('Waitlist', queue, 'waiting', true)}
-            </>
-          )}
-          {s.notes && <p className="wk-note">{s.notes}</p>}
-          {error && <p role="alert">{error}</p>}
-          {onEdit && (
-            <div className="wk-actions wk-management">
-              <button className="wk-mini" onClick={onEdit}>
-                <Pencil size={13} />
-                Edit session
-              </button>
-              <button className="wk-mini" onClick={onPayments}>
-                Payments
-              </button>
-              <button className="wk-mini" onClick={onArchive}>
-                {s.archived ? 'Restore session' : 'Archive session'}
-              </button>
-            </div>
-          )}
         </div>
-      )}
+        {notice && (
+          <p className="wk-roster-notice" role="status">
+            {notice}
+          </p>
+        )}
+        {onConfirmPaid && unpaid.length > 0 && !s.cancelled && !s.archived && (
+          <p className="wk-roster-help">
+            {fee === undefined
+              ? 'Set the session fee in Payments to confirm a player.'
+              : 'Drag an unpaid player to Confirmed or tap ✓ to record a direct payment of ' +
+                money(fee) +
+                '.'}
+          </p>
+        )}
+        {!s.cancelled && (
+          <>
+            <div className="wk-roster-grid">
+              {list('Confirmed · paid', paid, 'paid')}
+              {list('Unpaid', unpaid, 'unpaid')}
+              {unknown.length > 0 &&
+                list(
+                  statuses ? 'Needs review' : 'Status unavailable',
+                  unknown,
+                  'unknown',
+                )}
+            </div>
+            {(queue.length > 0 || onSave) &&
+              list('Waitlist', queue, 'waiting', true)}
+          </>
+        )}
+        {s.notes && <p className="wk-note">{s.notes}</p>}
+        {error && <p role="alert">{error}</p>}
+        {onEdit && (
+          <div className="wk-actions wk-management">
+            <button className="wk-mini" onClick={onEdit}>
+              <Pencil size={13} />
+              Edit session
+            </button>
+            <button className="wk-mini" onClick={onPayments}>
+              Payments
+            </button>
+            <button className="wk-mini" onClick={onArchive}>
+              {s.archived ? 'Restore session' : 'Archive session'}
+            </button>
+          </div>
+        )}
+      </div>
     </article>
   );
 }

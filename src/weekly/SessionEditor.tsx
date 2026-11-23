@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { courtCount, playersPerCourt } from './courts';
+import { Modal } from '../components/common/Modal';
 import { Button } from '../components/common/Button';
 import { reviseSession, type Session, type SessionDraft } from './schedule';
 
@@ -58,85 +59,95 @@ export function SessionEditor({
     }
   }
   return (
-    <form onSubmit={submit} className="surface-glass space-y-4 rounded-xl p-5">
-      <h2 className="text-xl font-bold">
-        {initial ? 'Edit session' : 'New session'}
-      </h2>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <label className="text-sm font-semibold">
-          Venue
-          <select
-            aria-label="Venue"
-            className={fieldClass}
-            required
-            value={draft.venue}
-            onChange={(e) => setDraft({ ...draft, venue: e.target.value })}
-          >
-            <option value="" disabled>
-              Choose a venue
-            </option>
-            {initial?.venue && !venues.includes(initial.venue) && (
-              <option>{initial.venue}</option>
-            )}
-            {venues.map((venue) => (
-              <option key={venue}>{venue}</option>
+    <Modal
+      isOpen
+      onClose={() => {
+        if (!saving) onClose();
+      }}
+      title={initial ? 'Edit session' : 'New session'}
+    >
+      <form onSubmit={submit} className="wk wk-form-sheet space-y-4">
+        <fieldset className="wk-choice-field">
+          <legend>Venue</legend>
+          <div className="wk-radio-choices">
+            {[
+              ...venues,
+              ...(initial?.venue && !venues.includes(initial.venue)
+                ? [initial.venue]
+                : []),
+            ].map((venue) => (
+              <label key={venue}>
+                <input
+                  type="radio"
+                  name="venue"
+                  required
+                  value={venue}
+                  checked={draft.venue === venue}
+                  onChange={() => setDraft({ ...draft, venue })}
+                />
+                <span>{venue}</span>
+              </label>
             ))}
-          </select>
+          </div>
+        </fieldset>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {fields.map(([key, label, type]) => (
+            <label key={key} className="text-sm font-semibold">
+              {label}
+              <input
+                className={fieldClass}
+                type={type}
+                required={key === 'startsAt'}
+                value={draft[key]}
+                onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
+              />
+            </label>
+          ))}
+        </div>
+        <p className="wk-sub">
+          {courts
+            ? courts +
+              (courts === 1 ? ' court' : ' courts') +
+              ' × ' +
+              playersPerCourt +
+              ' players = ' +
+              courts * playersPerCourt +
+              ' places'
+            : 'Enter court numbers (6,7,8,9) or a count (4 courts). Each court has 5 places.'}
+        </p>
+        <label className="block text-sm font-semibold">
+          Public session notes
+          <textarea
+            className={fieldClass}
+            value={draft.notes}
+            onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
+          />
         </label>
-        {fields.map(([key, label, type]) => (
-          <label key={key} className="text-sm font-semibold">
-            {label}
-            <input
-              className={fieldClass}
-              type={type}
-              required={key === 'startsAt'}
-              value={draft[key]}
-              onChange={(e) => setDraft({ ...draft, [key]: e.target.value })}
-            />
-          </label>
-        ))}
-      </div>
-      <p className="wk-sub">
-        {courts
-          ? courts +
-            (courts === 1 ? ' court' : ' courts') +
-            ' × ' +
-            playersPerCourt +
-            ' players = ' +
-            courts * playersPerCourt +
-            ' places'
-          : 'Enter court numbers (6,7,8,9) or a count (4 courts). Each court has 5 places.'}
-      </p>
-      <label className="block text-sm font-semibold">
-        Public session notes
-        <textarea
-          className={fieldClass}
-          value={draft.notes}
-          onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
-        />
-      </label>
-      <label className="flex items-center gap-2">
-        <input
-          type="checkbox"
-          checked={draft.cancelled}
-          onChange={(e) => setDraft({ ...draft, cancelled: e.target.checked })}
-        />{' '}
-        Session cancelled
-      </label>
-      {error && <p role="alert">{error}</p>}
-      <div className="flex gap-2">
-        <Button type="submit" loading={saving}>
-          Save session
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          disabled={saving}
-          onClick={onClose}
-        >
-          Close
-        </Button>
-      </div>
-    </form>
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={draft.cancelled}
+            onChange={(e) =>
+              setDraft({ ...draft, cancelled: e.target.checked })
+            }
+          />{' '}
+          Session cancelled
+        </label>
+        {error && <p role="alert">{error}</p>}
+        <div className="flex gap-2">
+          <Button type="submit" loading={saving}>
+            Save session
+          </Button>
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={saving}
+            onClick={onClose}
+          >
+            Close
+          </Button>
+        </div>
+      </form>
+    </Modal>
   );
 }

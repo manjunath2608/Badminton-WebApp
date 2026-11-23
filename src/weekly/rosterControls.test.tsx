@@ -36,8 +36,6 @@ const base = {
   session,
   directory: stats.directory,
   statuses: {},
-  expanded: true,
-  onToggle: () => {},
   fee: 10000,
 };
 afterEach(cleanup);
@@ -230,9 +228,10 @@ describe('weekly session controls', () => {
     const { unmount } = render(
       <SessionEditor onSave={vi.fn()} onClose={vi.fn()} />,
     );
-    const venue = screen.getByLabelText('Venue') as HTMLSelectElement;
     expect(
-      [...venue.options].filter((o) => !o.disabled).map((o) => o.value),
+      screen
+        .getAllByRole('radio')
+        .map((input) => (input as HTMLInputElement).value),
     ).toEqual(['Frescati', 'Sollentuna']);
     unmount();
     render(
@@ -242,9 +241,9 @@ describe('weekly session controls', () => {
         onClose={vi.fn()}
       />,
     );
-    expect((screen.getByLabelText('Venue') as HTMLSelectElement).value).toBe(
-      'Old venue',
-    );
+    expect(
+      screen.getByRole('radio', { name: 'Old venue', checked: true }),
+    ).toBeTruthy();
   });
   it('filters the grouped directory from the chart and includes zero-signup players', () => {
     render(<MemberDirectory stats={stats} members={{}} />);

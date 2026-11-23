@@ -1,3 +1,4 @@
+import { SessionPicker } from './SessionPicker';
 import { useEffect, useRef, useState } from 'react';
 import { CalendarCheck, Pencil, Plus, Wallet, X } from 'lucide-react';
 import { checkName, playerKey, sessionDate, type Stats } from './club';
@@ -301,24 +302,15 @@ function AccountEditor({
         <fieldset disabled={busy}>
           {mode === 'session' ? (
             <>
-              <label>
-                Session
-                <select
-                  value={selected ? id : ''}
-                  onChange={(e) => {
-                    setId(e.target.value);
-                    setStatus('');
-                    setError('');
-                  }}
-                >
-                  <option value="">Choose a session</option>
-                  {options.map(([sid, s]) => (
-                    <option key={sid} value={sid}>
-                      {sessionLabel(s)}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <SessionPicker
+                sessions={options}
+                value={selected ? id : ''}
+                onChange={(key) => {
+                  setId(key);
+                  setStatus('');
+                  setError('');
+                }}
+              />
               {!options.length && (
                 <p className="wk-sub">
                   No sessions to pay for. Add the player to a session roster if

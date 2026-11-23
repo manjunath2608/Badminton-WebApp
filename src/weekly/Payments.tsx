@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Wallet, Check, CircleDollarSign } from 'lucide-react';
-import { sessionDate, type Stats } from './club';
+import { SessionPicker } from './SessionPicker';
+import { type Stats } from './club';
 import {
   amountInOre,
   money,
@@ -122,30 +123,15 @@ export function Payments({
         <section className="wk-panel">
           <h2>Session payments</h2>
           <div className="wk-toolbar">
-            <label>
-              Session
-              <select
-                value={selected ?? ''}
-                onChange={(e) => {
-                  setId(e.target.value);
-                  setFee('');
-                  setMessage('');
-                }}
-              >
-                {ordered.map(([key, s]) => (
-                  <option key={key} value={key}>
-                    {sessionDate(s, {
-                      year: 'numeric',
-                      month: 'short',
-                      day: 'numeric',
-                    })}{' '}
-                    · {s.startsAt.slice(11)} · {s.venue}
-                    {s.cancelled ? ' (cancelled)' : ''}
-                    {s.archived ? ' (archived)' : ''}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <SessionPicker
+              sessions={ordered}
+              value={selected ?? ''}
+              onChange={(key) => {
+                setId(key);
+                setFee('');
+                setMessage('');
+              }}
+            />
             {session && (
               <form
                 className="wk-inline"
