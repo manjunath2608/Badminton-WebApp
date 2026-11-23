@@ -6,7 +6,6 @@ import { useCourtStore } from '../stores/courtStore';
 import { Button } from '../components/common/Button';
 import { TournamentEntry, TournamentPoster } from '../components/TournamentEvents';
 import '../styles/tournament-home.css';
-import { HorizontalScroller } from '../components/common/HorizontalScroller';
 import { Card } from '../components/common/Card';
 import { PageContainer } from '../components/layout/index';
 import { Select } from '../components/common/Select';
@@ -824,7 +823,7 @@ export function HomePage() {
                   onChange={(e) => setSearch(e.target.value)}
                 />
               </label>
-              <HorizontalScroller label="Filter tournaments by status" innerClassName="event-filters">
+              <div className="event-filters" role="group" aria-label="Filter tournaments by status">
                 {statusFilters.map((f) => (
                   <button
                     key={f.key}
@@ -835,7 +834,7 @@ export function HomePage() {
                     {f.label}
                   </button>
                 ))}
-              </HorizontalScroller>
+              </div>
             </div>
             {filtered.length ? (
               <div className="event-entries">

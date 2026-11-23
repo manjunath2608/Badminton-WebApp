@@ -55,7 +55,7 @@
 .event-search { width: min(100%,340px); min-height: 44px; padding: 0 12px; gap: 8px; background: var(--event-paper); border: 1px solid var(--event-border); border-radius: 11px; color: var(--event-secondary); }
 .event-search input { min-width: 0; width: 100%; min-height: 42px; font-size: 16px; color: var(--event-ink); outline: none; background: transparent; }
 .event-search input::placeholder { color: var(--event-secondary); }
-.event-filters { gap: 3px; padding: 3px; }
+.event-filters { flex-wrap: wrap; gap: 3px; padding: 3px; }
 .event-filters button { white-space: nowrap; min-height: 40px; border-radius: 999px; padding: 6px 13px; font-size: .82rem; font-weight: 630; color: var(--event-secondary); }
 .event-filters button:hover { background: var(--event-paper); }
 .event-filters button[aria-pressed=true] { background: #153f3c; color: white; }
@@ -112,3 +112,8 @@
   .event-appbar .workspace-nav { grid-column: 1/-1; grid-row: 2; margin: 0; }
   .event-appbar-actions { grid-column: 2; grid-row: 1; }
 }
+
+.dark .event-appbar .workspace-nav { background: #0f2021; box-shadow: inset 0 1px 4px #051719; }
+.dark .event-appbar .workspace-nav a { color: #bcd2cc; }
+.dark .event-appbar .workspace-nav a[aria-current] { background: #28473f; color: #f3fff0; box-shadow: none; }
+.dark .event-appbar-actions > button { background: #203436; color: #e5f1ed; border-color: #45605d; box-shadow: 0 2px 4px #07151944; }
