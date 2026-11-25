@@ -1,6 +1,7 @@
+import { ActivityCardHeader } from './ActivityCardHeader';
 import { SessionPicker } from './SessionPicker';
 import { useEffect, useRef, useState } from 'react';
-import { CalendarCheck, Pencil, Plus, Wallet, X } from 'lucide-react';
+import { CalendarCheck, History, Pencil, Plus, Wallet, X } from 'lucide-react';
 import { checkName, playerKey, sessionDate, type Stats } from './club';
 import {
   amountInOre,
@@ -85,8 +86,11 @@ function CreditHistory({
     .filter((m) => !account || playerKey(m.name) === account)
     .sort((a, b) => b.at - a.at || a.id.localeCompare(b.id));
   return (
-    <section className="wk-panel">
-      <h2>{account ? 'Player credit history' : 'Credit history'}</h2>
+    <section className="wk-panel wk-activity-card wk-signups">
+      <ActivityCardHeader
+        title={account ? 'Player credit history' : 'Credit history'}
+        icon={History}
+      />
       {!visible.length && <p className="wk-sub">No credit activity yet.</p>}
       <ul className="wk-credit-history">
         {visible.map((m) => (
@@ -255,14 +259,15 @@ function AccountEditor({
     }
   }
   return (
-    <section className="wk-panel wk-credit-editor">
-      <header className="wk-section-title">
+    <section className="wk-panel wk-activity-card wk-skills wk-credit-editor">
+      <header className="wk-activity-head">
         <div>
           <h2 ref={title} tabIndex={-1}>
             {name}
           </h2>
-          <p className="wk-sub">Available credit</p>
-          <b className="wk-wallet-amount">{money(balance)}</b>
+          <p>
+            <strong>{money(balance)}</strong> available credit
+          </p>
         </div>
         <button
           className="wk-mini"
@@ -428,6 +433,7 @@ export function CreditWallet({
   change: Change;
 }) {
   const balances = playerBalances(ledger);
+  const opener = useRef<HTMLElement | null>(null);
   const [player, setPlayer] = useState(''),
     [query, setQuery] = useState(''),
     [error, setError] = useState('');
@@ -440,6 +446,10 @@ export function CreditWallet({
   function open(raw: string) {
     try {
       const name = checkName(raw);
+      opener.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
       setPlayer(names.get(playerKey(name)) ?? name);
       setQuery('');
       setError('');
@@ -450,8 +460,8 @@ export function CreditWallet({
   return (
     <div className="wk-stack">
       <div className="wk-wallet-layout">
-        <section className="wk-panel">
-          <h2>Prepaid balances</h2>
+        <section className="wk-panel wk-activity-card wk-skills wk-credit-accounts">
+          <ActivityCardHeader title="Prepaid balances" icon={Wallet} />
           <form
             className="wk-credit-search"
             onSubmit={(e) => {
@@ -476,7 +486,7 @@ export function CreditWallet({
                   <option key={n}>{n}</option>
                 ))}
             </datalist>
-            <button className="wk-mini">Open player</button>
+            <button className="wk-btn secondary">Open player</button>
           </form>
           {error && <p role="alert">{error}</p>}
           <ul className="wk-wallet-accounts">
@@ -505,13 +515,17 @@ export function CreditWallet({
             ledger={ledger}
             sessions={sessions}
             change={change}
-            close={() => setPlayer('')}
+            close={() => {
+              setPlayer('');
+              opener.current?.focus();
+            }}
           />
         ) : (
-          <section className="wk-panel wk-wallet-empty">
-            <Wallet size={26} />
-            <h2>Player credit</h2>
-            <p>Select a player to edit their balance or pay for a session.</p>
+          <section className="wk-panel wk-activity-card wk-wallet-empty">
+            <ActivityCardHeader title="Player credit" icon={Wallet} />
+            <p className="wk-sub">
+              Select a player to edit their balance or pay for a session.
+            </p>
           </section>
         )}
       </div>

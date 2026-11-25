@@ -39,10 +39,10 @@ export function MemberDirectory({
       (filter === '*' || p.tier === filter),
   );
   return (
-    <div className="wk-stack wk-directory">
+    <div className="wk-stack wk-directory wk-workspace-tab">
       <PlayerCharts stats={stats} filter={filter} onFilter={setFilter} />
-      <section className="wk-panel">
-        <div className="wk-section-title">
+      <section className="wk-panel wk-member-directory">
+        <header className="wk-section-title wk-workspace-heading">
           <h2>Player directory</h2>
           {onSave && (
             <button
@@ -54,7 +54,7 @@ export function MemberDirectory({
               <UserPlus size={15} /> New player
             </button>
           )}
-        </div>
+        </header>
         {editor && onSave && (
           <MemberEditor
             player={editor.player}
@@ -71,10 +71,8 @@ export function MemberDirectory({
                   'This player is already in the directory. Use their pencil to edit their level.',
                 );
               await onSave(value, editor.previous);
-              if (creating) {
-                setSearch('');
-                setFilter(value.tier);
-              }
+              if (creating) setSearch('');
+              if (creating || filter !== '*') setFilter(value.tier);
               const level = directoryTiers.find((t) => t.code === value.tier)!;
               const label = level.code
                 ? level.code + ' · ' + level.name
@@ -88,7 +86,7 @@ export function MemberDirectory({
             }}
           />
         )}
-        <div className="wk-toolbar">
+        <div className="wk-toolbar wk-directory-tools">
           <label className="wk-search">
             <Search size={16} />
             <input
@@ -121,8 +119,19 @@ export function MemberDirectory({
                 <header>
                   <i style={{ background: tier.color }} />
                   <h3>{tier.name}</h3>
-                  {tier.code && <small>{tier.code}</small>}
-                  <b>{players.length}</b>
+                  {tier.code && (
+                    <small className={'wk-level tone-' + index}>
+                      {tier.code}
+                    </small>
+                  )}
+                  <b
+                    aria-label={
+                      players.length +
+                      (players.length === 1 ? ' player' : ' players')
+                    }
+                  >
+                    {players.length}
+                  </b>
                 </header>
                 <PagedList
                   key={search}
@@ -174,7 +183,7 @@ export function MemberDirectory({
         </div>
         {!visible.length && <p className="wk-sub">No matching players.</p>}
       </section>
-      {onSave && <ToastContainer />}
+      {onSave && !editor && <ToastContainer />}
     </div>
   );
 }

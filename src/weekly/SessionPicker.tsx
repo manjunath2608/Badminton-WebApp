@@ -49,7 +49,7 @@ export function SessionPicker({
         }}
       >
         <CalendarDays size={16} />
-        {selected ? label(selected[1]) : 'Choose a session'}
+        <span>{selected ? label(selected[1]) : 'Choose a session'}</span>
         <ChevronDown size={15} />
       </button>
       {open && (
@@ -77,7 +77,7 @@ export function SessionPicker({
                     setOpen(false);
                   }}
                 >
-                  {label(s)}
+                  <span>{label(s)}</span>
                   {value === id && <Check size={15} />}
                 </button>
               ))}

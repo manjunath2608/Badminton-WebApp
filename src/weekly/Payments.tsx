@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Wallet, Check, CircleDollarSign } from 'lucide-react';
+import { Wallet, Check, CircleDollarSign, Clock3 } from 'lucide-react';
+import { ActivityCardHeader } from './ActivityCardHeader';
 import { SessionPicker } from './SessionPicker';
 import { type Stats } from './club';
 import {
@@ -84,21 +85,46 @@ export function Payments({
     { collected: 0, due: 0 },
   );
   const totalCredit = Object.values(balances).reduce((n, p) => n + p.amount, 0);
+  const visibleRows = rows.filter(
+    (r) => filter === 'all' || r.status === filter,
+  );
   return (
-    <div className="wk-stack">
-      <div className="wk-money-totals">
+    <div className="wk-stack wk-payments wk-workspace-tab">
+      <div className="wk-metric-grid wk-payment-metrics">
         {[
-          ['Session payments', totals.collected],
-          ['Outstanding fees', totals.due],
-          ['Prepaid credit', totalCredit],
-        ].map(([label, value]) => (
-          <div key={label}>
-            <span>{label}</span>
-            <strong>{money(Number(value))}</strong>
-          </div>
+          {
+            title: 'Session payments',
+            value: totals.collected,
+            icon: CircleDollarSign,
+            tone: 'wk-ranking',
+          },
+          {
+            title: 'Outstanding fees',
+            value: totals.due,
+            icon: Clock3,
+            tone: 'wk-outstanding',
+          },
+          {
+            title: 'Prepaid credit',
+            value: totalCredit,
+            icon: Wallet,
+            tone: 'wk-skills',
+          },
+        ].map(({ title, value, icon, tone }) => (
+          <section className={'wk-panel wk-activity-card ' + tone} key={title}>
+            <ActivityCardHeader
+              title={title}
+              icon={icon}
+              count={money(value)}
+            />
+          </section>
         ))}
       </div>
-      <div className="wk-segment">
+      <div
+        className="wk-segment wk-payment-switch"
+        role="group"
+        aria-label="Payment view"
+      >
         <button aria-pressed={!wallet} onClick={() => setWallet(false)}>
           <CircleDollarSign size={15} />
           Session payments
@@ -120,9 +146,12 @@ export function Payments({
         </p>
       )}
       {!wallet ? (
-        <section className="wk-panel">
-          <h2>Session payments</h2>
-          <div className="wk-toolbar">
+        <section className="wk-panel wk-activity-card wk-session-payments">
+          <ActivityCardHeader
+            title="Session payments"
+            icon={CircleDollarSign}
+          />
+          <div className="wk-payment-settings">
             <SessionPicker
               sessions={ordered}
               value={selected ?? ''}
@@ -134,7 +163,7 @@ export function Payments({
             />
             {session && (
               <form
-                className="wk-inline"
+                className="wk-fee-form"
                 onSubmit={async (e) => {
                   e.preventDefault();
                   if (
@@ -172,7 +201,7 @@ export function Payments({
               </form>
             )}
           </div>
-          <div className="wk-toolbar">
+          <div className="wk-payment-filters">
             <strong>
               {paid.length} paid · {due.length} unpaid
             </strong>
@@ -195,91 +224,98 @@ export function Payments({
               ))}
             </select>
           </div>
-          <div className="wk-payrows">
-            {rows
-              .filter((r) => filter === 'all' || r.status === filter)
-              .map((r) => (
-                <div key={r.key}>
-                  <div>
-                    <strong>{r.name}</strong>
-                    <small>
-                      {r.active ? '' : 'Withdrawn · '}
-                      {r.status === 'paid'
-                        ? r.payment?.method === 'prepaid'
-                          ? 'Prepaid credit'
-                          : r.payment?.method === 'sheet'
-                            ? 'Sheet payment'
-                            : 'Direct payment'
-                        : r.status === 'unpaid'
-                          ? 'Unpaid'
-                          : 'Needs review'}
-                      {r.payment?.amount !== undefined
-                        ? ' · ' + money(r.payment.amount)
-                        : ''}
-                    </small>
-                  </div>
-                  <div className="wk-actions">
-                    {(r.status === 'paid'
-                      ? (['unpaid'] as const)
-                      : ([
-                          'external',
-                          'prepaid',
-                          ...(r.status === 'review'
-                            ? (['unpaid'] as const)
-                            : []),
-                        ] as const)
-                    ).map((method) => (
-                      <button
-                        key={method}
-                        disabled={
-                          busy ||
-                          (method === 'prepaid' &&
-                            (session.cancelled ||
-                              session.archived ||
-                              (balances[r.key]?.amount ?? 0) <
-                                (currentFee ?? Infinity)))
-                        }
-                        className="wk-mini"
-                        onClick={() => {
-                          const at = Date.now();
-                          void apply(
-                            (book) =>
-                              recordPayment(
-                                book,
-                                selected,
-                                r.name,
-                                method,
-                                r.payment,
-                                at,
-                                session,
-                                currentFee,
-                              ),
-                            'Payment status updated for ' + r.name + '.',
-                          );
-                        }}
-                      >
-                        {method === 'prepaid' ? (
-                          'Use credit'
-                        ) : method === 'external' ? (
-                          <>
-                            <Check size={13} />
-                            Mark paid
-                          </>
-                        ) : r.status === 'paid' ? (
-                          'Reverse payment'
-                        ) : (
-                          'Mark unpaid'
-                        )}
-                      </button>
-                    ))}
-                  </div>
+          <ul className="wk-payrows">
+            {visibleRows.map((r) => (
+              <li key={r.key} data-status={r.status}>
+                <div className="wk-payment-player">
+                  <strong>{r.name}</strong>
+                  <small className="wk-payment-status">
+                    {r.active ? '' : 'Withdrawn · '}
+                    {r.status === 'paid'
+                      ? r.payment?.method === 'prepaid'
+                        ? 'Prepaid credit'
+                        : r.payment?.method === 'sheet'
+                          ? 'Sheet payment'
+                          : 'Direct payment'
+                      : r.status === 'unpaid'
+                        ? 'Unpaid'
+                        : 'Needs review'}
+                    {r.payment?.amount !== undefined
+                      ? ' · ' + money(r.payment.amount)
+                      : ''}
+                  </small>
                 </div>
-              ))}
-          </div>
+                <div className="wk-actions wk-payment-actions">
+                  {(r.status === 'paid'
+                    ? (['unpaid'] as const)
+                    : ([
+                        'external',
+                        'prepaid',
+                        ...(r.status === 'review' ? (['unpaid'] as const) : []),
+                      ] as const)
+                  ).map((method) => (
+                    <button
+                      key={method}
+                      disabled={
+                        busy ||
+                        (method === 'prepaid' &&
+                          (session.cancelled ||
+                            session.archived ||
+                            (balances[r.key]?.amount ?? 0) <
+                              (currentFee ?? Infinity)))
+                      }
+                      className={
+                        method === 'external'
+                          ? 'wk-mini wk-mark-paid'
+                          : 'wk-mini'
+                      }
+                      onClick={() => {
+                        const at = Date.now();
+                        void apply(
+                          (book) =>
+                            recordPayment(
+                              book,
+                              selected,
+                              r.name,
+                              method,
+                              r.payment,
+                              at,
+                              session,
+                              currentFee,
+                            ),
+                          'Payment status updated for ' + r.name + '.',
+                        );
+                      }}
+                    >
+                      {method === 'prepaid' ? (
+                        'Use credit'
+                      ) : method === 'external' ? (
+                        <>
+                          <Check size={13} />
+                          Mark paid
+                        </>
+                      ) : r.status === 'paid' ? (
+                        'Reverse payment'
+                      ) : (
+                        'Mark unpaid'
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ul>
+          {!visibleRows.length && (
+            <p className="wk-sub">
+              {rows.length
+                ? 'No players match this status.'
+                : 'No players for this session.'}
+            </p>
+          )}
           {Object.values(ledger.history ?? {}).some(
             (h) => h.sessionId === selected,
           ) && (
-            <details className="wk-subheading">
+            <details className="wk-activity-window wk-payment-history">
               <summary>Payment history</summary>
               {Object.entries(ledger.history ?? {})
                 .filter(([, h]) => h.sessionId === selected)
@@ -300,9 +336,6 @@ export function Payments({
                   </div>
                 ))}
             </details>
-          )}
-          {!rows.length && (
-            <p className="wk-sub">No players for this session.</p>
           )}
         </section>
       ) : (

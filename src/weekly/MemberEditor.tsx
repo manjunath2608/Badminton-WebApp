@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { Modal } from '../components/common/Modal';
 import { checkName, directoryTiers, type Member } from './club';
 
@@ -11,6 +11,7 @@ export function MemberEditor({
   onClose: () => void;
   onSave: (value: Member) => Promise<void>;
 }) {
+  const formId = useId();
   const [name, setName] = useState(player?.name ?? '');
   const [tier, setTier] = useState(player?.tier ?? '');
   const [busy, setBusy] = useState(false);
@@ -38,11 +39,35 @@ export function MemberEditor({
       isOpen
       size="sm"
       title={player ? 'Edit level for ' + player.name : 'New player'}
+      footer={
+        <div className="wk wk-editor-footer">
+          <button
+            type="button"
+            className="wk-mini"
+            disabled={busy}
+            onClick={onClose}
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            form={formId}
+            className="wk-btn"
+            disabled={busy || (player ? tier === player.tier : !name.trim())}
+          >
+            {busy ? 'Saving…' : player ? 'Save level' : 'Add player'}
+          </button>
+        </div>
+      }
       onClose={() => {
         if (!busy) onClose();
       }}
     >
-      <form className="wk wk-form-sheet wk-member-form" onSubmit={submit}>
+      <form
+        id={formId}
+        className="wk wk-form-sheet wk-member-form"
+        onSubmit={submit}
+      >
         <fieldset disabled={busy}>
           {!player && (
             <label className="wk-member-name">
@@ -76,23 +101,6 @@ export function MemberEditor({
           </fieldset>
         </fieldset>
         {error && <p role="alert">{error}</p>}
-        <div className="wk-actions">
-          <button
-            type="submit"
-            className="wk-btn"
-            disabled={busy || (player ? tier === player.tier : !name.trim())}
-          >
-            {busy ? 'Saving…' : player ? 'Save level' : 'Add player'}
-          </button>
-          <button
-            type="button"
-            className="wk-mini"
-            disabled={busy}
-            onClick={onClose}
-          >
-            Cancel
-          </button>
-        </div>
       </form>
     </Modal>
   );

@@ -5,19 +5,25 @@ export function ActivityCardHeader({
   icon: Icon,
   count,
   unit,
+  description,
 }: {
   title: string;
   icon: LucideIcon;
-  count: number;
-  unit: string;
+  count?: number | string;
+  unit?: string;
+  description?: string;
 }) {
   return (
     <header className="wk-activity-head">
       <h2>{title}</h2>
       <Icon size={18} aria-hidden="true" />
-      <p>
-        <strong>{count}</strong> {unit}
-      </p>
+      {count !== undefined && (
+        <p>
+          <strong>{count}</strong>
+          {unit && ' ' + unit}
+        </p>
+      )}
+      {description && <p>{description}</p>}
     </header>
   );
 }
