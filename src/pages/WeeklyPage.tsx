@@ -549,7 +549,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
         )}
         {currentTab === 'Statistics' && (
           <>
-            <div className="wk-kpis">
+            <div className="wk-metric-grid wk-stat-metrics">
               {[
                 {
                   label: 'Sessions',
@@ -578,14 +578,14 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
                   detail: stats.venues.join(' · '),
                 },
               ].map((k) => (
-                <div key={k.label}>
-                  <span className="wk-kpi-title">
-                    <k.icon size={16} />
-                    {k.label}
-                  </span>
-                  <strong>{board.records ? k.value : '—'}</strong>
-                  <small>{board.records ? k.detail : 'Loading'}</small>
-                </div>
+                <section className="wk-panel wk-activity-card" key={k.label}>
+                  <ActivityCardHeader
+                    title={k.label}
+                    icon={k.icon}
+                    count={board.records ? k.value : '—'}
+                    description={board.records ? k.detail : 'Loading…'}
+                  />
+                </section>
               ))}
             </div>
             <Statistics

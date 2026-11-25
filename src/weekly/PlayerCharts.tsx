@@ -1,3 +1,5 @@
+import { Activity, Layers } from 'lucide-react';
+import { ActivityCardHeader } from './ActivityCardHeader';
 import { useId, type CSSProperties } from 'react';
 import { directoryTiers, type Stats } from './club';
 export function PlayerCharts({
@@ -31,8 +33,8 @@ export function PlayerCharts({
   const largest = Math.max(1, ...frequencies);
   return (
     <div className="wk-player-charts">
-      <section className="wk-panel">
-        <h2>Players by skill tier</h2>
+      <section className="wk-panel wk-activity-card wk-skills">
+        <ActivityCardHeader title="Players by skill tier" icon={Layers} />
         <div className="wk-skill-chart">
           <div
             className="wk-donut"
@@ -66,8 +68,8 @@ export function PlayerCharts({
           </div>
         </div>
       </section>
-      <section className="wk-panel">
-        <h2>Session participation</h2>
+      <section className="wk-panel wk-activity-card wk-signups">
+        <ActivityCardHeader title="Session participation" icon={Activity} />
         <p className="wk-sub" id={countId}>
           Players grouped by number of session signups
         </p>
