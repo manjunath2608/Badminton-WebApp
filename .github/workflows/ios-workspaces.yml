@@ -1,0 +1,57 @@
+name: iOS workspace switch
+
+on:
+  pull_request:
+    paths:
+      - 'src/components/WorkspaceNav.tsx'
+      - 'src/components/HomeHeader.tsx'
+      - 'src/pages/HomePage.tsx'
+      - 'src/pages/WeeklyPage.tsx'
+      - 'src/App.tsx'
+      - 'src/styles/*.css'
+      - 'src/weekly/weekly.css'
+      - 'e2e/ios/**'
+      - '.github/workflows/ios-workspaces.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  safari:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Start iPhone 16 Pro and test server
+        run: |
+          udid=$(xcrun simctl list devices available -j | jq -er '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name == "iPhone 16 Pro")] | first.udid')
+          echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          node e2e/ios/serve.mjs > "$RUNNER_TEMP/ios-vite.log" 2>&1 &
+          curl -fsS --retry 20 --retry-delay 1 --retry-connrefused http://127.0.0.1:4179/ > /dev/null
+      - name: Test Mobile Safari
+        run: |
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate --spec e2e/ios/project.yml
+          xcodebuild test -project e2e/ios/WorkspaceSafari.xcodeproj -scheme WorkspaceSafari \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" -parallel-testing-enabled NO \
+            -resultBundlePath "$RUNNER_TEMP/WorkspaceSafari.xcresult" CODE_SIGNING_ALLOWED=NO
+      - name: Collect simulator captures
+        if: always()
+        run: |
+          mkdir -p ios-screenshots
+          xcrun simctl io "$SIMULATOR_UDID" screenshot ios-screenshots/device.png
+          if [ -d "$RUNNER_TEMP/WorkspaceSafari.xcresult" ]; then
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/WorkspaceSafari.xcresult" --output-path ios-screenshots
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-workspace-screenshots
+          path: ios-screenshots
