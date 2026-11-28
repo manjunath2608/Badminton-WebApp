@@ -1,4 +1,5 @@
 import React from 'react';
+import { recordSiteVisit } from './utils/siteVisits';
 import ReactDOM from 'react-dom/client';
 import { HashRouter } from 'react-router-dom';
 import App from './App';
@@ -29,6 +30,13 @@ if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
     reloading = true;
     window.location.reload();
   });
+}
+
+if (import.meta.env.PROD) {
+  void recordSiteVisit();
+  document.addEventListener('visibilitychange', recordSiteVisit);
+  window.addEventListener('pageshow', recordSiteVisit);
+  window.setInterval(recordSiteVisit, 60000);
 }
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

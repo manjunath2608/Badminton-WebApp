@@ -22,6 +22,10 @@ const server = await createServer({
     name: 'simulator-schedule',
     enforce: 'pre',
     configureServer(dev) {
+      dev.middlewares.use('/api/site-visits', (_req, res) => {
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify({ day: 3, week: 11, month: 23 }));
+      });
       dev.middlewares.use('/api/weekly-sheet', (_req, res) => {
         res.setHeader('Content-Type', 'application/json');
         res.end(JSON.stringify(sessions));

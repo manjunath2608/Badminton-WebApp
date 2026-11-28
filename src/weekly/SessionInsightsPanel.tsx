@@ -1,3 +1,4 @@
+import { SiteVisitors } from './SiteVisitors';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { CalendarDays, Layers, Users } from 'lucide-react';
 import { sessionInsights, type InsightPeriod } from './sessionInsights';
@@ -180,6 +181,7 @@ export function Statistics({
           ))}
         </div>
       </header>
+      <SiteVisitors />
       {!sessions ? (
         <p role="status">Loading session history…</p>
       ) : !data.sessions ? (
