@@ -12,6 +12,7 @@ import { clubStats, playerKey, recentActivity } from './club';
 import { MemberDirectory } from './MemberDirectory';
 import { SessionEditor } from './SessionEditor';
 import { SessionRoster } from './SessionRoster';
+import { mockViewportWidth } from '../test/matchMedia';
 import type { Session } from './schedule';
 
 const session: Session = {
@@ -41,6 +42,43 @@ const base = {
 afterEach(cleanup);
 
 describe('weekly session controls', () => {
+  it('opens unpaid on phones and lets the owner inspect paid players and the waitlist independently', async () => {
+    const restore = mockViewportWidth(402);
+    try {
+      const save = vi.fn().mockResolvedValue(undefined);
+      const payment = vi.fn();
+      render(
+        <SessionRoster
+          {...base}
+          session={{ ...session, waitlist: 'Charlie' }}
+          statuses={{ game: { [playerKey('Bo')]: 'paid' } }}
+          onSave={save}
+          onPaymentChange={payment}
+        />,
+      );
+      const groups = screen.getByRole('group', { name: 'Roster groups' });
+      expect(
+        within(groups)
+          .getByRole('button', { name: 'Unpaid 1' })
+          .getAttribute('aria-pressed'),
+      ).toBe('true');
+      expect(screen.queryByRole('button', { name: 'Remove Bo' })).toBeNull();
+      fireEvent.click(within(groups).getByRole('button', { name: 'Paid 1' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Remove Bo' }));
+      await screen.findByText('Bo removed.');
+      expect(save.mock.calls[0][0]).toMatchObject({
+        players: 'Ada',
+        waitlist: 'Charlie',
+      });
+      expect(payment).not.toHaveBeenCalled();
+      fireEvent.click(
+        within(groups).getByRole('button', { name: 'Waitlist 1' }),
+      );
+      expect(screen.getByRole('button', { name: 'Promote' })).toBeTruthy();
+    } finally {
+      restore();
+    }
+  });
   it('shows the ranking window, dated venue list and player signup fractions', () => {
     const activity = recentActivity(
       { a: session, b: { ...session, venue: 'Sollentuna', players: 'Ada' } },
