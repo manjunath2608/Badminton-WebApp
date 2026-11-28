@@ -10,7 +10,7 @@ final class WorkspaceSwitchTests: XCTestCase {
         add(image)
     }
 
-    func testScrollRosterAndExploreStatistics() throws {
+    func testScrollThroughSessionRoster() throws {
         continueAfterFailure = false
         safari.open(URL(string: "http://127.0.0.1:4179/#/weekly/manage")!)
         let web = safari.webViews.firstMatch
@@ -25,9 +25,16 @@ final class WorkspaceSwitchTests: XCTestCase {
             start.press(forDuration: 0.05, thenDragTo: point)
         }
         XCTAssertTrue(last.isHittable, safari.debugDescription)
+    }
+
+    func testExplorePublicSessionStatistics() throws {
+        continueAfterFailure = false
+        safari.open(URL(string: "http://127.0.0.1:4179/#/weekly")!)
+        let web = safari.webViews.firstMatch
         let statistics = web.buttons["Statistics"].firstMatch
+        XCTAssertTrue(statistics.waitForExistence(timeout: 45), safari.debugDescription)
         statistics.tap()
-        XCTAssertTrue(web.buttons["Last 20"].firstMatch.waitForExistence(timeout: 15))
+        XCTAssertTrue(web.buttons["Last 20"].firstMatch.waitForExistence(timeout: 15), safari.debugDescription)
         screenshot("Session insights")
         web.buttons["Last 8"].firstMatch.tap()
         let scope = web.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '8 completed sessions'")).firstMatch
