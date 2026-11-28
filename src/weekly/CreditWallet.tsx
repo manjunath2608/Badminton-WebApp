@@ -434,12 +434,14 @@ export function CreditWallet({
 }) {
   const balances = playerBalances(ledger);
   const opener = useRef<HTMLElement | null>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
   const [player, setPlayer] = useState(''),
     [query, setQuery] = useState(''),
     [error, setError] = useState('');
-  const accounts = Object.values(balances).sort((a, b) =>
-    a.name.localeCompare(b.name, 'sv'),
-  );
+  const accounts = Object.values(balances);
+  const visibleAccounts = accounts
+    .filter((account) => account.amount !== 0)
+    .sort((a, b) => a.name.localeCompare(b.name, 'sv'));
   const names = new Map(
     [...stats.directory, ...accounts].map((p) => [playerKey(p.name), p.name]),
   );
@@ -472,6 +474,7 @@ export function CreditWallet({
             <label>
               Find or add a player
               <input
+                ref={searchInput}
                 required
                 maxLength={80}
                 list="wk-wallet-players"
@@ -490,7 +493,7 @@ export function CreditWallet({
           </form>
           {error && <p role="alert">{error}</p>}
           <ul className="wk-wallet-accounts">
-            {accounts.map((a) => (
+            {visibleAccounts.map((a) => (
               <li key={playerKey(a.name)}>
                 <button
                   aria-pressed={playerKey(player) === playerKey(a.name)}
@@ -503,8 +506,10 @@ export function CreditWallet({
               </li>
             ))}
           </ul>
-          {!accounts.length && (
-            <p className="wk-sub">Open a player to add their first credit.</p>
+          {!visibleAccounts.length && (
+            <p className="wk-sub">
+              No prepaid balances to show. Open a player to add credit.
+            </p>
           )}
         </section>
         {player ? (
@@ -517,7 +522,10 @@ export function CreditWallet({
             change={change}
             close={() => {
               setPlayer('');
-              opener.current?.focus();
+              (opener.current?.isConnected
+                ? opener.current
+                : searchInput.current
+              )?.focus();
             }}
           />
         ) : (
