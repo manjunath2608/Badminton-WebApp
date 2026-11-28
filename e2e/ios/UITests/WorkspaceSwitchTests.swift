@@ -14,17 +14,17 @@ final class WorkspaceSwitchTests: XCTestCase {
         continueAfterFailure = false
         safari.open(URL(string: "http://127.0.0.1:4179/#/weekly/manage")!)
         let web = safari.webViews.firstMatch
-        let tournaments = web.links["Tournaments"].firstMatch
-        let weekly = web.links["Weekly badminton"].firstMatch
+        let tournaments = web.buttons["Tournaments"].firstMatch
+        let weekly = web.buttons["Weekly badminton"].firstMatch
         let schedule = web.buttons["Schedule"].firstMatch
         let newTournament = web.buttons["Create tournament"].firstMatch
         XCTAssertTrue(schedule.waitForExistence(timeout: 45), safari.debugDescription)
         let original = tournaments.frame
 
         for _ in 0..<2 {
+            screenshot("Weekly schedule")
             XCTAssertTrue(tournaments.isHittable)
             XCTAssertGreaterThanOrEqual(tournaments.frame.height, 44)
-            screenshot("Weekly schedule")
             tournaments.tap()
             XCTAssertTrue(newTournament.waitForExistence(timeout: 15), safari.debugDescription)
             XCTAssertTrue(weekly.isHittable)

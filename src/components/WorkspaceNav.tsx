@@ -1,12 +1,15 @@
 import { useLayoutEffect } from 'react';
-import { NavLink, useLocation, useNavigationType } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { CalendarDays, Trophy } from 'lucide-react';
+import { useIsAtLeast } from './layout/breakpoints';
 import { useAuth } from './AuthContext';
 
 export function WorkspaceNav() {
   const { appUser, user } = useAuth();
   const owner = !!user && appUser?.role === 'owner';
   const { pathname } = useLocation();
+  const desktop = useIsAtLeast(761);
+  const navigate = useNavigate();
   const navigation = useNavigationType();
   useLayoutEffect(() => {
     if (owner && navigation === 'PUSH') {
@@ -14,8 +17,21 @@ export function WorkspaceNav() {
     }
   }, [pathname, navigation, owner]);
   if (!owner) return null;
-  return <nav className="workspace-nav" aria-label="Club workspaces">
-    <NavLink to="/tournaments"><Trophy size={16} aria-hidden="true" /><span>Tournaments</span></NavLink>
-    <NavLink to="/weekly/manage" aria-label="Weekly badminton"><CalendarDays size={16} aria-hidden="true" /><span>Weekly<span className="workspace-sport"> badminton</span></span></NavLink>
-  </nav>;
+  return (
+    <nav className="workspace-nav" aria-label="Club workspaces">
+      {[
+        { to: '/tournaments', label: 'Tournaments', icon: Trophy },
+        { to: '/weekly/manage', label: 'Weekly badminton', icon: CalendarDays },
+      ].map(({ to, label, icon: Icon }) => {
+        const content = <><Icon size={16} aria-hidden="true" /><span>{label}</span></>;
+        if (desktop) return <NavLink key={to} to={to}>{content}</NavLink>;
+        return (
+          <button key={to} type="button" aria-current={pathname === to ? 'page' : undefined}
+            onClick={() => { if (pathname !== to) navigate(to); }}>
+            {content}
+          </button>
+        );
+      })}
+    </nav>
+  );
 }
