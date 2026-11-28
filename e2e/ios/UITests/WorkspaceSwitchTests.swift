@@ -34,12 +34,16 @@ final class WorkspaceSwitchTests: XCTestCase {
         let statistics = web.buttons["Statistics"].firstMatch
         XCTAssertTrue(statistics.waitForExistence(timeout: 45), safari.debugDescription)
         statistics.tap()
-        XCTAssertTrue(web.switches["Last 20"].firstMatch.waitForExistence(timeout: 15), safari.debugDescription)
+        // Safari can expose a pressed HTML button as a native switch.
+        let filters = web.otherElements["Sessions to analyse"].firstMatch.descendants(matching: .any)
+        XCTAssertTrue(filters["Last 20"].firstMatch.waitForExistence(timeout: 15), safari.debugDescription)
+        let defaultScope = web.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '10 completed sessions'")).firstMatch
+        XCTAssertTrue(defaultScope.waitForExistence(timeout: 15))
         screenshot("Session insights")
-        web.switches["Last 8"].firstMatch.tap()
+        filters["Last 8"].firstMatch.tap()
         let scope = web.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '8 completed sessions'")).firstMatch
         XCTAssertTrue(scope.waitForExistence(timeout: 10))
-        web.switches["Upcoming"].firstMatch.tap()
+        filters["Upcoming"].firstMatch.tap()
         XCTAssertTrue(web.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '1 upcoming or ongoing session'")).firstMatch.waitForExistence(timeout: 10))
     }
 

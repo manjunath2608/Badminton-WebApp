@@ -16,6 +16,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ios-workspaces-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   safari:
     runs-on: macos-15
