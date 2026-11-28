@@ -1,0 +1,49 @@
+name: iOS workspace switch
+
+on:
+  pull_request:
+    paths:
+      - 'src/components/WorkspaceNav.tsx'
+      - 'src/components/HomeHeader.tsx'
+      - 'src/pages/HomePage.tsx'
+      - 'src/pages/WeeklyPage.tsx'
+      - 'src/App.tsx'
+      - 'src/styles/*.css'
+      - 'src/weekly/weekly.css'
+      - 'e2e/ios/**'
+      - '.github/workflows/ios-workspaces.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  safari:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Start iPhone 16 Pro and test server
+        run: |
+          udid=$(xcrun simctl list devices available -j | jq -er '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name == "iPhone 16 Pro")] | first.udid')
+          echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          sudo safaridriver --enable
+          xcrun simctl spawn "$udid" defaults write com.apple.mobilesafari AllowRemoteAutomation -bool YES
+          node e2e/ios/serve.mjs > "$RUNNER_TEMP/ios-vite.log" 2>&1 &
+          curl -fsS --retry 20 --retry-delay 1 --retry-connrefused http://127.0.0.1:4179/ > /dev/null
+      - name: Test Mobile Safari
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ios-python"
+          "$RUNNER_TEMP/ios-python/bin/pip" install 'selenium>=4.28,<5'
+          "$RUNNER_TEMP/ios-python/bin/python" e2e/ios/workspaces.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-workspace-screenshots
+          path: ios-screenshots

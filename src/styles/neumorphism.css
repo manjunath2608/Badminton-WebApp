@@ -34,3 +34,24 @@
   .workspace-nav a:focus-visible{outline:3px solid #147155;outline-offset:2px}
   @media(max-width:540px){.workspace-nav{margin-bottom:8px}.workspace-nav a,.wk .workspace-nav a{font-size:.78rem;padding:6px 9px}}
 }
+
+@media (max-width: 760px) {
+  .workspace-nav[aria-label] {
+    display: grid; grid-template-columns: 1fr 1fr; width: 100%; max-width: 320px;
+    min-width: 0; padding: 2px; gap: 2px; border: 1px solid #c9d5cd;
+    background: #e9eeea; border-radius: 12px; box-shadow: none;
+  }
+  .workspace-nav[aria-label] a, .wk .workspace-nav[aria-label] a {
+    min-width: 0; min-height: 44px; padding: 4px; text-align: center;
+    font-size: .82rem; line-height: 1.15; font-weight: 650; color: #355448;
+    border-radius: 9px; touch-action: manipulation;
+  }
+  .workspace-nav[aria-label] a[aria-current="page"] { background: #194e3e; color: white; box-shadow: none; }
+  .workspace-nav svg { flex: none; }
+}
+@media (max-width: 540px) {
+  .workspace-nav svg { display: none; }
+}
+@media (max-width: 374px) {
+  .workspace-nav .workspace-sport { display: none; }
+}

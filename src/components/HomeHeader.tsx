@@ -31,11 +31,11 @@ export function HomeHeader({ onSignOut, maxWidthClass }: { onSignOut: () => void
         <div className="event-appbar-actions flex shrink-0 items-center gap-2">
           <NotificationBell variant="outline" />
           {canManageUsers && (
-            <IconButton aria-label="Tournament history" title="Tournament history" onClick={() => navigate('/archives')} className={HEADER_ICON_BUTTON}>
+            <IconButton aria-label="Tournament history" title="Tournament history" onClick={() => navigate('/archives')} className={`${HEADER_ICON_BUTTON} event-account-shortcut`}>
               <Archive size={19} aria-hidden="true" />
             </IconButton>
           )}
-          <IconButton aria-label="Profile" title="Profile" onClick={() => navigate('/profile')} className={HEADER_ICON_BUTTON}>
+          <IconButton aria-label="Profile" title="Profile" onClick={() => navigate('/profile')} className={`${HEADER_ICON_BUTTON} event-account-shortcut`}>
             <AvatarImage size={28} />
           </IconButton>
           <AccountMenu onSignOut={onSignOut} />

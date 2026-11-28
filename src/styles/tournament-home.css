@@ -131,3 +131,16 @@
 .dark .event-appbar .workspace-nav a { color: #bcd2cc; }
 .dark .event-appbar .workspace-nav a[aria-current] { background: #28473f; color: #f3fff0; box-shadow: none; }
 .dark .event-appbar-actions > button { background: #203436; color: #e5f1ed; border-color: #45605d; box-shadow: 0 2px 4px #07151944; }
+
+@media (max-width: 760px) {
+  .event-appbar:has(.workspace-nav) {
+    display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px;
+    min-height: 56px; padding-block: 4px;
+    padding-left: max(16px, 3.6vw, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, 3.6vw, env(safe-area-inset-right, 0px));
+  }
+  .event-appbar:has(.workspace-nav) > button,
+  .event-appbar:has(.workspace-nav) .event-account-shortcut { display: none; }
+  .event-appbar .workspace-nav { grid-column: 1; grid-row: 1; margin: 0; }
+  .event-appbar:has(.workspace-nav) .event-appbar-actions { grid-column: 2; grid-row: 1; gap: 4px; }
+}

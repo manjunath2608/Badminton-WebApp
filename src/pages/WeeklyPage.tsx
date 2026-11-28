@@ -194,9 +194,9 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
       <div className="wk-top">
         <div className="wk-bound wk-top-inner">
           <a
-            href="#/weekly"
+            href={admin ? '#/weekly/manage' : '#/weekly'}
             className="wk-brand"
-            aria-label="Shuttle Smashers group schedule"
+            aria-label={admin ? 'Weekly badminton workspace' : 'Shuttle Smashers group schedule'}
           >
             <img
               src={import.meta.env.BASE_URL + 'shuttle-smashers-logo.jpg'}
