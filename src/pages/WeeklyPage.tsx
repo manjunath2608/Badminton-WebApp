@@ -10,6 +10,7 @@ import {
   Plus,
   Repeat2,
   Share2,
+  SlidersHorizontal,
   Users,
   Wallet,
 } from 'lucide-react';
@@ -52,6 +53,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
   const [tab, setTab] = useState('Schedule'),
     [range, setRange] = useState('upcoming'),
     [venue, setVenue] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState<string | null>(null),
     [editing, setEditing] = useState<{ id: string; session?: Session } | null>(
@@ -95,13 +97,13 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
     range === 'archived' && (!editable || !archived.length)
       ? 'upcoming'
       : range;
-  const items = (
+  const rangeItems =
     effectiveRange === 'past'
       ? past
       : effectiveRange === 'archived' && editable
         ? archived
-        : upcoming
-  ).filter(([, s]) => {
+        : upcoming;
+  const items = rangeItems.filter(([, s]) => {
     if (venue && s.venue !== venue) return false;
     const term = query.trim().toLocaleLowerCase('sv');
     if (!term) return true;
@@ -188,10 +190,14 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
     ...(editable ? [{ name: 'Payments', icon: Wallet }] : []),
   ];
   return (
-    <main className="wk">
+    <main className={admin ? 'wk wk-owner' : 'wk'}>
       <div className="wk-top">
         <div className="wk-bound wk-top-inner">
-          <a href="#/weekly" className="wk-brand">
+          <a
+            href="#/weekly"
+            className="wk-brand"
+            aria-label="Shuttle Smashers group schedule"
+          >
             <img
               src={import.meta.env.BASE_URL + 'shuttle-smashers-logo.jpg'}
               alt=""
@@ -215,6 +221,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
             )}
             <button
               className="wk-share"
+              aria-label="Share group link"
               onClick={async () => {
                 const url = getAppBaseUrl() + '#/weekly';
                 const result = await shareOrCopyLink({
@@ -231,7 +238,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
               }}
             >
               <Share2 size={15} />
-              Share
+              <span>Share</span>
             </button>
           </div>
         </div>
@@ -288,7 +295,26 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
             <section className="wk-schedule">
               <div className="wk-schedule-toolbar">
                 <h2>Session schedule</h2>
-                <div className="wk-filters">
+                <button
+                  type="button"
+                  className="wk-filter-toggle"
+                  aria-expanded={filtersOpen}
+                  aria-controls="wk-session-filters"
+                  onClick={() => setFiltersOpen(!filtersOpen)}
+                >
+                  <SlidersHorizontal size={16} />
+                  {effectiveRange === 'past'
+                    ? 'Past'
+                    : effectiveRange === 'archived'
+                      ? 'Archived'
+                      : 'Upcoming'}
+                  {venue && <span> · {venue}</span>}
+                  <ChevronDown size={14} />
+                </button>
+                <div
+                  id="wk-session-filters"
+                  className={'wk-filters' + (filtersOpen ? ' is-open' : '')}
+                >
                   <div
                     className="wk-segment"
                     role="group"
@@ -412,7 +438,12 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
                   </div>
                 </Modal>
               )}
-              <div className="wk-planner">
+              <div
+                className={
+                  'wk-planner' +
+                  (rangeItems.length <= 4 ? ' wk-short-agenda' : '')
+                }
+              >
                 <div className="wk-agenda-column">
                   <SessionBrowser
                     items={items}

@@ -1199,3 +1199,123 @@
   .wk-player-charts .wk-skill-chart { flex-direction: column; }
   .wk-chart-legend { width: 100%; }
 }
+
+/* A short schedule is a switcher. Keep the sidebar for browsing longer schedules. */
+@media (min-width: 761px) {
+  .wk-short-agenda { grid-template-columns: minmax(0, 1fr); }
+  .wk-short-agenda .wk-agenda-column { border: 0; border-bottom: 1px solid var(--line); padding: 8px 16px; }
+  .wk-short-agenda .wk-agenda { position: static; display: flex; align-items: center; gap: 16px; }
+  .wk-short-agenda .wk-agenda header { gap: 6px; margin: 0; }
+  .wk-short-agenda .wk-agenda-list { display: flex; flex: 1; min-width: 0; overflow: auto hidden; }
+  .wk-short-agenda .wk-agenda-list button { flex: none; width: auto; gap: 8px; padding: 5px 10px; }
+  .wk-short-agenda .wk-ticket { flex-basis: 32px; min-height: 36px; }
+  .wk-short-agenda .wk-ticket b { font-size: 1.05rem; }
+  .wk-short-agenda .wk-agenda-label { grid-template-columns: auto auto; gap: 0 6px; }
+  .wk-short-agenda .wk-agenda-label strong { grid-column: 1/-1; }
+  .wk-short-agenda .wk-agenda-label small { margin: 0; }
+  .wk-short-agenda .wk-agenda-arrow { display: none; }
+  .wk-short-agenda .wk-agenda-search { order: 1; width: clamp(160px, 18vw, 260px); margin: 0; }
+}
+
+.wk-fixture-head {
+  display: grid; grid-template-columns: minmax(0,1fr) auto;
+  grid-template-areas: "date tools" "venue tools" "facts tools";
+  align-items: center; gap: 4px 12px; padding: 16px clamp(14px, 2vw, 26px);
+}
+.wk-fixture-date { grid-area: date; }
+.wk .wk-fixture-head h2 { grid-area: venue; margin: 0; font-size: clamp(1.65rem, 2.6vw, 2.5rem); }
+.wk-fixture-facts { grid-area: facts; }
+.wk-fixture-utilities { grid-area: tools; display: flex; align-items: center; gap: 6px; }
+.wk-fixture-utilities button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-width: 44px; min-height: 44px; padding: 0 11px; color: #fff; background: #163e34;
+  border: 1px solid #91a99d; border-radius: 10px; font-size: .85rem;
+}
+.wk-fixture-utilities button:hover { background: #245645; }
+.wk-filter-toggle { display: none; }
+.wk-detail-tools { gap: 6px; margin-bottom: 10px; }
+.wk-roster-title { margin-right: auto; }
+.wk-roster-title h3 { font-size: 1.15rem; font-weight: 730; letter-spacing: -.035em; }
+.wk-roster-title small { color: var(--muted); }
+.wk-roster-section { display: grid; min-width: 0; container-type: inline-size; }
+.wk-booking { container-type: inline-size; }
+.wk-fixture .wk-roster-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.wk-roster-section:is(.waiting,.unknown) { grid-column: 1/-1; }
+@container (max-width: 610px) {
+  .wk-fixture .wk-roster-grid { grid-template-columns: minmax(0,1fr); }
+}
+.wk-roster-section .wk-roster-col.waiting { margin: 0; }
+.wk-roster-section .wk-roster-col { min-width: 0; }
+.wk-roster-col li { margin: 0; }
+.wk-roster-col li + li { padding-top: 0; }
+.wk-roster-col li .wk-actions { gap: 6px; padding-block: 2px; }
+.wk-roster-col li .wk-actions .wk-remove-player {
+  display: inline-flex; justify-content: center; align-items: center; gap: 6px;
+  min-width: 44px; min-height: 44px; padding: 0 9px; border: 1px solid #d6beb8;
+  border-radius: 9px; background: #fffcfa; color: #85483b; font-size: .8rem; font-weight: 630;
+}
+.wk-roster-col li .wk-remove-player:hover:enabled { background: #f8e6df; border-color: #b88072; }
+.wk-roster-col li .wk-actions :is(.wk-set-paid, .wk-set-unpaid) { min-height: 44px; }
+@container (max-width: 340px) {
+  .wk-roster-col li .wk-remove-player span { display: none; }
+}
+@media (max-width: 760px) {
+  .wk-owner .wk-top-inner { grid-template-columns: auto minmax(0,1fr) auto; gap: 4px; padding-block: 4px; min-height: 52px; }
+  .wk-owner .wk-brand span, .wk-owner .wk-share span { display: none; }
+  .wk-owner .wk-top .workspace-nav { grid-column: auto; order: 0; margin: 0; gap: 1px; padding: 0; background: transparent; box-shadow: none; }
+  .wk-owner .workspace-nav a { padding-inline: 7px; min-height: 44px; }
+  .wk-owner .wk-top-inner > .wk-actions { gap: 4px; flex-wrap: nowrap; }
+  .wk-owner .wk-share { width: 44px; padding: 0; }
+  .wk-owner .wk-masthead > div, .wk-schedule-toolbar h2 {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .wk-owner .wk-masthead { padding: 4px 0; }
+  .wk-schedule { padding-top: 6px; }
+  .wk-schedule-toolbar { grid-template-columns: minmax(0,1fr) auto; grid-template-areas: "toggle action" "filters filters"; gap: 0 6px; margin-bottom: 6px; }
+  .wk-filter-toggle {
+    grid-area: toggle; justify-self: start; display: inline-flex; align-items: center; gap: 6px;
+    min-height: 44px; padding: 4px 8px; color: var(--ink); font-size: .86rem; font-weight: 650;
+  }
+  .wk-filter-toggle span { max-width: 8ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .wk-schedule-toolbar .wk-filters:not(.is-open) { display: none; }
+  .wk-schedule-toolbar .wk-filters.is-open { margin: 5px 0; }
+  .wk .wk-fixture-head {
+    grid-template-areas: "date date" "venue tools" "facts facts"; gap: 1px 6px;
+    padding: 9px 12px; background-position: center, 76% 48%;
+  }
+  .wk-fixture-utilities { gap: 4px; }
+  .wk-fixture-utilities button { padding-inline: 7px; }
+  .wk-fixture-utilities .wk-calendar span { display: none; }
+  .wk-fixture .wk-session-body { padding: 7px 8px 12px; }
+  .wk-detail-tools { display: flex; margin-bottom: 4px; }
+  .wk-detail-tools > .wk-roster-title { flex: 1; }
+  .wk-roster-title h3 { font-size: .96rem; }
+  .wk-roster-title small { display: block; font-size: .72rem; }
+  .wk-detail-tools :is(.wk-add-roster, .wk-lineup > button) { padding: 5px 8px; font-size: .8rem; gap: 4px; }
+  .wk-roster-filters {
+    display: flex; flex-wrap: wrap; border-bottom: 1px solid var(--line); gap: 4px; margin-top: 4px;
+  }
+  .wk-roster-filters button {
+    flex: 1 1 auto; display: inline-flex; justify-content: center; align-items: center; gap: 5px;
+    min-height: 48px; padding: 0 5px; border-bottom: 3px solid transparent; color: var(--muted);
+    font-size: .85rem; font-weight: 650;
+  }
+  .wk-roster-filters b { padding: 0 5px; background: #e8eee8; border-radius: 5px; font-size: .75rem; }
+  .wk-roster-filters button[aria-pressed=true] { color: #174e37; border-bottom-color: currentColor; }
+  .wk-roster-filters button[aria-pressed=true] b { background: #d5e8d8; }
+  .wk-fixture .wk-roster-grid { grid-template-columns: minmax(0,1fr); }
+  .wk-fixture .wk-roster-section .wk-roster-col { padding: 3px 3px 6px; background: transparent; border: 0; }
+  .wk-fixture .wk-roster-col h4 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .wk-roster-col li .wk-actions button, .wk-roster-col li .wk-actions :is(.wk-remove-player,.wk-set-paid,.wk-set-unpaid) { min-height: 48px; min-width: 48px; }
+
+  .wk-roster-section .wk-roster-name { font-weight: 600; }
+}
+@media (max-width: 430px) {
+  .wk-owner .workspace-nav svg { display: none; }
+}
+@media (max-width: 390px) {
+  .wk-owner .workspace-nav .workspace-sport { display: none; }
+}
+@media (max-width: 350px) {
+  .wk-filter-toggle { flex-wrap: wrap; gap: 3px; }
+}

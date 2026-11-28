@@ -11,7 +11,8 @@ import {
   GripVertical,
   UserPlus,
   Users,
-  X,
+  UserMinus,
+  KeyRound,
 } from 'lucide-react';
 import {
   changeRoster,
@@ -25,6 +26,7 @@ import { sessionCapacity } from './courts';
 import { reviseSession, type Session } from './schedule';
 import { buildIcs, downloadIcs, icsFileName } from '../utils/calendarInvite';
 import { copyTextToClipboard } from '../utils/shareLinks';
+import { useIsAtLeast } from '../components/layout/breakpoints';
 import { PagedList } from './PagedList';
 import { CourtLineup } from './CourtLineup';
 import { PlayerPicker } from './PlayerPicker';
@@ -66,6 +68,8 @@ export function SessionRoster({
   const [dragging, setDragging] = useState(''),
     [over, setOver] = useState(false);
   const target = useRef<HTMLDivElement>(null);
+  const wide = useIsAtLeast(761);
+  const [chosenGroup, setChosenGroup] = useState<string | null>(null);
   const confirming = useRef(false);
   const entranceCode = venueCodes[s.venue.trim().toLowerCase()];
   const capacity = sessionCapacity(s);
@@ -212,7 +216,7 @@ export function SessionRoster({
             renderItem={(n) => (
               <li
                 key={n}
-                draggable={color === 'unpaid' && canConfirm}
+                draggable={color === 'unpaid' && wide && canConfirm}
                 onDragStart={(e) => {
                   if (color !== 'unpaid' || !canConfirm) return;
                   e.dataTransfer.setData('application/x-weekly-player', n);
@@ -221,7 +225,7 @@ export function SessionRoster({
                 }}
                 onDragEnd={clearDrag}
               >
-                {color === 'unpaid' && canConfirm && (
+                {color === 'unpaid' && wide && canConfirm && (
                   <span
                     aria-hidden="true"
                     className="wk-drag-grip"
@@ -290,6 +294,7 @@ export function SessionRoster({
                       </button>
                     )}
                     <button
+                      className="wk-remove-player"
                       disabled={busy}
                       aria-label={'Remove ' + n}
                       title={'Remove ' + n}
@@ -297,7 +302,8 @@ export function SessionRoster({
                         void write(n, waiting ? 'unwait' : 'remove')
                       }
                     >
-                      <X size={14} />
+                      <UserMinus size={20} aria-hidden="true" />
+                      <span>Remove</span>
                     </button>
                   </div>
                 )}
@@ -313,6 +319,35 @@ export function SessionRoster({
   const unpaid = names.filter((n) => status(n) === 'unpaid'),
     paid = names.filter((n) => status(n) === 'paid'),
     unknown = names.filter((n) => status(n) === 'review');
+  const groups = [
+    { id: 'paid', label: 'Confirmed · paid', short: 'Paid', players: paid },
+    { id: 'unpaid', label: 'Unpaid', short: 'Unpaid', players: unpaid },
+    ...(unknown.length
+      ? [
+          {
+            id: 'unknown',
+            label: statuses ? 'Needs review' : 'Status unavailable',
+            short: statuses ? 'Review' : 'Unverified',
+            players: unknown,
+          },
+        ]
+      : []),
+    ...(queue.length || onSave
+      ? [
+          {
+            id: 'waiting',
+            label: 'Waitlist',
+            short: 'Waitlist',
+            players: queue,
+          },
+        ]
+      : []),
+  ];
+  const currentGroup =
+    groups.find((group) => group.id === chosenGroup) ??
+    (onSave && unpaid.length
+      ? groups[1]
+      : (groups.find((group) => group.players.length) ?? groups[0]));
   return (
     <article className="wk-fixture" aria-label={s.venue + ' session'}>
       <header className="wk-fixture-head">
@@ -327,7 +362,7 @@ export function SessionRoster({
         </div>
         <h2>{s.venue}</h2>
         <div className="wk-fixture-facts">
-          <span>
+          <span title="Stockholm time">
             <Clock3 size={16} />
             {s.startsAt.slice(11)} · {s.duration}
           </span>
@@ -346,18 +381,23 @@ export function SessionRoster({
                 : names.length + (capacity ? ' / ' + capacity : ' signed up')}
           </span>
         </div>
-      </header>
-      <div className="wk-session-body">
-        <div className="wk-detail-tools">
+        <div className="wk-fixture-utilities">
           {!s.cancelled && !s.archived && (
-            <button className="wk-mini" onClick={addToCalendar}>
-              <CalendarPlus size={15} /> Add to calendar
+            <button
+              className="wk-calendar"
+              aria-label="Add to calendar"
+              title="Add to calendar"
+              onClick={addToCalendar}
+            >
+              <CalendarPlus size={18} />
+              <span>Calendar</span>
             </button>
           )}
           {entranceCode && !s.cancelled && (
             <button
               type="button"
-              className="wk-mini wk-venue-access"
+              className="wk-door-code"
+              title="Copy entrance code"
               aria-label={'Copy ' + s.venue + ' entrance code ' + entranceCode}
               onClick={async () => {
                 const result = await copyTextToClipboard(entranceCode);
@@ -368,11 +408,24 @@ export function SessionRoster({
                 );
               }}
             >
-              <span>
-                Door code <strong>{entranceCode}</strong>
-              </span>
+              <KeyRound size={15} aria-hidden="true" />
+              <strong>{entranceCode}</strong>
               <Copy size={14} aria-hidden="true" />
             </button>
+          )}
+        </div>
+      </header>
+      <div className="wk-session-body">
+        <div className="wk-detail-tools">
+          {!s.cancelled && (
+            <div className="wk-roster-title">
+              <h3>Player roster</h3>
+              {onPaymentChange && fee !== undefined && (
+                <small title="Direct payment per player">
+                  {money(fee)} / player
+                </small>
+              )}
+            </div>
           )}
           {onSave &&
             !s.cancelled &&
@@ -414,29 +467,46 @@ export function SessionRoster({
           </p>
         )}
         {onPaymentChange &&
+          fee === undefined &&
           unpaid.length > 0 &&
           !s.cancelled &&
           !s.archived && (
             <p className="wk-roster-help">
-              {fee === undefined
-                ? 'Set the session fee in Payments to confirm a player.'
-                : 'Mark paid records a direct payment of ' + money(fee) + '.'}
+              Set the session fee in Payments to confirm a player.
             </p>
           )}
         {!s.cancelled && (
           <>
+            {!wide && (
+              <div
+                className="wk-roster-filters"
+                role="group"
+                aria-label="Roster groups"
+              >
+                {groups.map((group) => (
+                  <button
+                    key={group.id}
+                    type="button"
+                    aria-pressed={group.id === currentGroup.id}
+                    onClick={() => setChosenGroup(group.id)}
+                  >
+                    {group.short} <b>{group.players.length}</b>
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="wk-roster-grid">
-              {list('Confirmed · paid', paid, 'paid')}
-              {list('Unpaid', unpaid, 'unpaid')}
-              {unknown.length > 0 &&
-                list(
-                  statuses ? 'Needs review' : 'Status unavailable',
-                  unknown,
-                  'unknown',
-                )}
+              {(wide ? groups : [currentGroup]).map((group) => (
+                <div key={group.id} className={'wk-roster-section ' + group.id}>
+                  {list(
+                    group.label,
+                    group.players,
+                    group.id,
+                    group.id === 'waiting',
+                  )}
+                </div>
+              ))}
             </div>
-            {(queue.length > 0 || onSave) &&
-              list('Waitlist', queue, 'waiting', true)}
           </>
         )}
         {s.notes && <p className="wk-note">{s.notes}</p>}

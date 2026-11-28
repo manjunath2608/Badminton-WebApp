@@ -308,9 +308,8 @@ export function CourtLineup({
   directory: Stats['directory'];
 }) {
   const tomorrow = isDayBefore(session.startsAt);
-  const [expanded, setOpen] = useState<boolean | null>(null);
+  const [open, setOpen] = useState(false);
   const wide = useIsAtLeast(761);
-  const open = expanded ?? (tomorrow && wide);
   const courts = numberedCourts(session.courts),
     names = rosterNames(session.players);
   return (
