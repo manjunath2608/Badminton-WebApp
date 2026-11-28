@@ -10,6 +10,39 @@ final class WorkspaceSwitchTests: XCTestCase {
         add(image)
     }
 
+    func testScrollThroughSessionRoster() throws {
+        continueAfterFailure = false
+        safari.open(URL(string: "http://127.0.0.1:4179/#/weekly/manage")!)
+        let web = safari.webViews.firstMatch
+        let player = web.staticTexts["Roster 01"].firstMatch
+        XCTAssertTrue(player.waitForExistence(timeout: 45))
+        player.tap()
+        let point = player.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        let start = point.withOffset(CGVector(dx: 0, dy: 110))
+        let last = web.staticTexts["Roster 16"].firstMatch
+        for _ in 0..<6 {
+            if last.isHittable { break }
+            start.press(forDuration: 0.05, thenDragTo: point)
+        }
+        XCTAssertTrue(last.isHittable, safari.debugDescription)
+    }
+
+    func testExplorePublicSessionStatistics() throws {
+        continueAfterFailure = false
+        safari.open(URL(string: "http://127.0.0.1:4179/#/weekly")!)
+        let web = safari.webViews.firstMatch
+        let statistics = web.buttons["Statistics"].firstMatch
+        XCTAssertTrue(statistics.waitForExistence(timeout: 45), safari.debugDescription)
+        statistics.tap()
+        XCTAssertTrue(web.switches["Last 20"].firstMatch.waitForExistence(timeout: 15), safari.debugDescription)
+        screenshot("Session insights")
+        web.switches["Last 8"].firstMatch.tap()
+        let scope = web.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '8 completed sessions'")).firstMatch
+        XCTAssertTrue(scope.waitForExistence(timeout: 10))
+        web.switches["Upcoming"].firstMatch.tap()
+        XCTAssertTrue(web.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '1 upcoming or ongoing session'")).firstMatch.waitForExistence(timeout: 10))
+    }
+
     func testOwnerCanSwitchWorkspaces() throws {
         continueAfterFailure = false
         safari.open(URL(string: "http://127.0.0.1:4179/#/weekly/manage")!)

@@ -27,7 +27,7 @@ import { reviseSession, type Session } from './schedule';
 import { buildIcs, downloadIcs, icsFileName } from '../utils/calendarInvite';
 import { copyTextToClipboard } from '../utils/shareLinks';
 import { useIsAtLeast } from '../components/layout/breakpoints';
-import { PagedList } from './PagedList';
+import { ScrollableList } from './ScrollableList';
 import { CourtLineup } from './CourtLineup';
 import { PlayerPicker } from './PlayerPicker';
 import { money, type StatusMap } from './finance';
@@ -210,7 +210,7 @@ export function SessionRoster({
           {label} <span>{list.length}</span>
         </h4>
         {list.length ? (
-          <PagedList
+          <ScrollableList
             items={list}
             label={label + ' players'}
             renderItem={(n) => (
