@@ -3,7 +3,7 @@ import { Pencil, Search, UserPlus } from 'lucide-react';
 import { ToastContainer } from '../components/common/Toast';
 import { useToastStore } from '../stores/toastStore';
 import { MemberEditor } from './MemberEditor';
-import { PagedList } from './PagedList';
+import { ScrollableList } from './ScrollableList';
 import { PlayerCharts } from './PlayerCharts';
 import {
   directoryTiers,
@@ -133,7 +133,7 @@ export function MemberDirectory({
                     {players.length}
                   </b>
                 </header>
-                <PagedList
+                <ScrollableList
                   key={search}
                   items={players}
                   label={tier.name + ' players'}

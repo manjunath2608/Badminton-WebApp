@@ -95,7 +95,7 @@ describe('weekly session controls', () => {
       within(screen.getByText('Bo').closest('li')!).getByText('1 / 2'),
     ).toBeTruthy();
   });
-  it('keeps full totals while roster and ranking lists expand independently', () => {
+  it('renders complete independently scrollable roster and ranking lists', () => {
     const players = Array.from(
       { length: 12 },
       (_, i) => 'Player ' + String(i + 1).padStart(2, '0'),
@@ -116,21 +116,12 @@ describe('weekly session controls', () => {
     const group = screen.getByRole('heading', {
       name: /Unpaid/,
     }).parentElement!;
-    expect(within(group).getAllByRole('listitem')).toHaveLength(5);
-    fireEvent.click(within(group).getByRole('button', { name: /Load more/ }));
-    expect(within(group).getAllByRole('listitem')).toHaveLength(10);
-    fireEvent.click(within(group).getByRole('button', { name: /Load more/ }));
-    expect(within(group).getAllByRole('listitem')).toHaveLength(12);
-    const ranks = screen
-      .getByRole('heading', { name: 'Most active players' })
-      .closest('section')!;
-    expect(
-      within(ranks)
-        .getAllByRole('listitem')
-        .filter((row) => row.closest('ol')),
-    ).toHaveLength(5);
-    fireEvent.click(within(group).getByRole('button', { name: /Show fewer/ }));
-    expect(within(group).getAllByRole('listitem')).toHaveLength(5);
+    const roster = within(group).getByRole('list', { name: /Unpaid/i });
+    const ranking = screen.getByRole('list', { name: 'ranked players' });
+    for (const list of [roster, ranking]) {
+      expect(within(list).getAllByRole('listitem')).toHaveLength(12);
+      expect(list.tabIndex).toBe(0);
+    }
   });
   it('adds a typed new name directly to an imported Friday roster, retaining the name after a failed save', async () => {
     const save = vi

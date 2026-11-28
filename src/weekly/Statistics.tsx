@@ -1,12 +1,11 @@
-import { Layers, MapPin, Medal } from 'lucide-react';
+import { Layers, Medal } from 'lucide-react';
 import { ActivityCardHeader } from './ActivityCardHeader';
-import { PagedList } from './PagedList';
+import { ScrollableList } from './ScrollableList';
 import type { Sessions } from './schedule';
 import {
   activityWindowSize,
   sessionDate,
   directoryTiers,
-  rosterNames,
   type RecentActivity,
   type Stats,
 } from './club';
@@ -42,7 +41,7 @@ export function Leaderboard({
       {count > 0 && !ranked.length && (
         <p>No signups recorded in these sessions.</p>
       )}
-      <PagedList
+      <ScrollableList
         ordered
         label="ranked players"
         items={ranked}
@@ -110,7 +109,7 @@ export function Leaderboard({
             </>
           )}
         </details>
-      </PagedList>
+      </ScrollableList>
     </section>
   );
 }
@@ -139,67 +138,5 @@ export function SkillMix({ stats }: { stats: Stats }) {
         ))}
       </div>
     </section>
-  );
-}
-export function Statistics({
-  includeUpcoming,
-  onIncludeUpcoming,
-  activity,
-  stats,
-  sessions,
-}: {
-  stats: Stats;
-  sessions: Sessions;
-  activity: RecentActivity;
-  includeUpcoming: boolean;
-  onIncludeUpcoming: (v: boolean) => void;
-}) {
-  return (
-    <div className="wk-stats-grid wk-workspace-tab">
-      <Leaderboard
-        activity={activity}
-        includeUpcoming={includeUpcoming}
-        onIncludeUpcoming={onIncludeUpcoming}
-      />
-      <section className="wk-panel wk-activity-card wk-signups wk-venue-stats">
-        <ActivityCardHeader title="Roster signups by venue" icon={MapPin} />
-        <div className="wk-venue-table">
-          {stats.venues.length ? (
-            <table className="wk-table">
-              <thead>
-                <tr>
-                  <th>Venue</th>
-                  <th>Sessions</th>
-                  <th>Signups</th>
-                </tr>
-              </thead>
-              <tbody>
-                {stats.venues.map((venue) => {
-                  const played = Object.values(sessions).filter(
-                    (s) => s.venue === venue && !s.cancelled,
-                  );
-                  return (
-                    <tr key={venue}>
-                      <td>{venue}</td>
-                      <td>{played.length}</td>
-                      <td>
-                        {played.reduce(
-                          (n, s) => n + rosterNames(s.players).length,
-                          0,
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          ) : (
-            <p className="wk-sub">No venue activity yet.</p>
-          )}
-          <p className="wk-sub">Cancelled sessions are excluded.</p>
-        </div>
-      </section>
-      <SkillMix stats={stats} />
-    </div>
   );
 }

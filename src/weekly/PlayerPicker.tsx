@@ -32,7 +32,6 @@ export function PlayerPicker({
   );
   const [query, setQuery] = useState(''),
     [selected, setSelected] = useState<string[]>([]);
-  const [choiceLimit, setChoiceLimit] = useState(5);
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   const taken = new Set(
@@ -151,14 +150,18 @@ export function PlayerPicker({
             maxLength={80}
             value={query}
             onChange={(e) => {
-              setChoiceLimit(5);
               setQuery(e.target.value);
               setError('');
             }}
           />
         </label>
-        <div className="wk-picker-choices">
-          {choices.slice(0, choiceLimit).map((p) => (
+        <div
+          className="wk-picker-choices wk-scroll-list"
+          key={term}
+          role="group"
+          aria-label="Matching players"
+        >
+          {choices.map((p) => (
             <button
               type="button"
               key={p.name}
@@ -173,11 +176,8 @@ export function PlayerPicker({
               {p.name}
             </button>
           ))}
-          {choices.length > choiceLimit && (
-            <button type="button" onClick={() => setChoiceLimit((n) => n + 5)}>
-              Load more players
-            </button>
-          )}
+        </div>
+        <div className="wk-picker-feedback">
           {isNew && (
             <button type="button" onClick={() => toggle(query)}>
               <UserPlus size={14} /> Select “{query.trim()}” for batch

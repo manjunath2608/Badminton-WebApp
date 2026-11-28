@@ -4,7 +4,6 @@ import {
   ArrowUpRight,
   BarChart3,
   CalendarDays,
-  CheckCheck,
   ChevronDown,
   MapPin,
   Plus,
@@ -33,9 +32,10 @@ import {
 } from '../weekly/club';
 import { SessionBrowser } from '../weekly/SessionBrowser';
 import { SessionRoster } from '../weekly/SessionRoster';
-import { Leaderboard, SkillMix, Statistics } from '../weekly/Statistics';
+import { Leaderboard, SkillMix } from '../weekly/Statistics';
+import { Statistics } from '../weekly/SessionInsightsPanel';
 import { ActivityCardHeader } from '../weekly/ActivityCardHeader';
-import { PagedList } from '../weekly/PagedList';
+import { ScrollableList } from '../weekly/ScrollableList';
 import { MemberDirectory } from '../weekly/MemberDirectory';
 import { Payments } from '../weekly/Payments';
 import { recordPayment, sessionFee } from '../weekly/finance';
@@ -576,7 +576,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
                         : 'recorded signups'
                     }
                   />
-                  <PagedList
+                  <ScrollableList
                     items={recent}
                     label="recent signups"
                     renderItem={(p) => (
@@ -607,54 +607,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
           />
         )}
         {currentTab === 'Statistics' && (
-          <>
-            <div className="wk-metric-grid wk-stat-metrics">
-              {[
-                {
-                  label: 'Sessions',
-                  value: stats.total,
-                  icon: CalendarDays,
-                  detail:
-                    upcoming.filter(([, s]) => !s.cancelled).length +
-                    ' upcoming',
-                },
-                {
-                  label: 'Player signups',
-                  value: stats.slots,
-                  icon: CheckCheck,
-                  detail: 'Across all sessions',
-                },
-                {
-                  label: 'Avg. roster size',
-                  value: Number(stats.average.toFixed(1)),
-                  icon: Activity,
-                  detail: 'Per populated roster',
-                },
-                {
-                  label: 'Active venues',
-                  value: stats.venues.length,
-                  icon: MapPin,
-                  detail: stats.venues.join(' · '),
-                },
-              ].map((k) => (
-                <section className="wk-panel wk-activity-card" key={k.label}>
-                  <ActivityCardHeader
-                    title={k.label}
-                    icon={k.icon}
-                    count={board.records ? k.value : '—'}
-                    description={board.records ? k.detail : 'Loading…'}
-                  />
-                </section>
-              ))}
-            </div>
-            <Statistics
-              activity={activity}
-              stats={stats}
-              sessions={counted}
-              includeUpcoming={includeUpcoming}
-              onIncludeUpcoming={setIncludeUpcoming}
-            />
-          </>
+          <Statistics sessions={board.records} now={now} />
         )}
         {currentTab === 'Payments' && editable && (
           <Payments
