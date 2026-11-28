@@ -80,10 +80,7 @@ function WeeklyDemand({
                     }}
                   >
                     <b>{number(week.roster + week.waiting)}</b>
-                    <i
-                      className="wk-wait-bar"
-                      style={{ flexGrow: week.waiting }}
-                    />
+                    {week.waiting > 0 && <i className="wk-wait-bar" style={{flexGrow: week.waiting}} />}
                     <i
                       className="wk-roster-bar"
                       style={{ flexGrow: week.roster }}
