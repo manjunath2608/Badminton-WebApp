@@ -11,50 +11,117 @@ import {
   validLineup,
   type CourtGroup,
   type Grouping,
+  type VenueLineup,
 } from './lineup';
 import type { Session } from './schedule';
 
 type Draft = { mode: Grouping; groups: CourtGroup[] };
+type SharingContext = {
+  ownerId: string;
+  venueCodes: Record<string, string>;
+  otherSessions: [string, Session][];
+};
+function draftKey(ownerId: string, id: string) {
+  return 'weekly-lineup:' + JSON.stringify([ownerId, id]);
+}
+function restoreDraft(
+  storageKey: string,
+  names: string[],
+  courts: number[],
+  directory: Stats['directory'],
+) {
+  const fresh: Draft = {
+    mode: 'similar',
+    groups: draftLineup(names, courts, directory, 'similar'),
+  };
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (!raw) return { draft: fresh, notice: '' };
+    const draft = JSON.parse(raw);
+    if (
+      draft &&
+      Object.hasOwn(groupingLabels, draft.mode) &&
+      validLineup(draft.groups, courts, names)
+    )
+      return { draft: draft as Draft, notice: '' };
+    return {
+      draft: fresh,
+      notice: 'The courts or roster changed. Review the updated lineup.',
+    };
+  } catch {
+    return { draft: fresh, notice: '' };
+  }
+}
+
 function LineupEditor({
+  id,
   session,
   courts,
   names,
   directory,
-  storageKey,
-}: {
+  ownerId,
+  venueCodes,
+  otherSessions,
+}: SharingContext & {
+  id: string;
   session: Session;
   courts: number[];
   names: string[];
   directory: Stats['directory'];
-  storageKey: string;
 }) {
-  const [restored] = useState(() => {
-    const fresh: Draft = {
-      mode: 'similar',
-      groups: draftLineup(names, courts, directory, 'similar'),
-    };
-    try {
-      const raw = localStorage.getItem(storageKey);
-      if (!raw) return { draft: fresh, notice: '' };
-      const draft = JSON.parse(raw);
-      if (
-        draft &&
-        Object.hasOwn(groupingLabels, draft.mode) &&
-        validLineup(draft.groups, courts, names)
-      )
-        return { draft: draft as Draft, notice: '' };
-      return {
-        draft: fresh,
-        notice: 'The courts or roster changed. Review the updated lineup.',
-      };
-    } catch {
-      return { draft: fresh, notice: '' };
-    }
-  });
+  const storageKey = draftKey(ownerId, id);
+  const [restored] = useState(() =>
+    restoreDraft(storageKey, names, courts, directory),
+  );
+  const [combine, setCombine] = useState(true);
   const [draft, setDraft] = useState(restored.draft),
     [picked, setPicked] = useState(''),
     [notice, setNotice] = useState(restored.notice);
-  const text = lineupMessage(session, draft.groups);
+  const bookings: [string, Session][] = [
+    [id, session],
+    ...(combine ? otherSessions : []),
+  ];
+  bookings.sort(
+    ([aId, a], [bId, b]) =>
+      a.venue.localeCompare(b.venue, 'sv') || aId.localeCompare(bId),
+  );
+  const lineups: VenueLineup[] = [];
+  const issues: string[] = [];
+  const regrouped: string[] = [];
+  for (const [key, booking] of bookings) {
+    const code = venueCodes[booking.venue.trim().toLowerCase()]?.trim();
+    if (!code) {
+      issues.push('Entrance code unavailable for ' + booking.venue + '.');
+      continue;
+    }
+    let groups = draft.groups;
+    if (key !== id) {
+      const booked = numberedCourts(booking.courts);
+      const roster = rosterNames(booking.players);
+      if (
+        !booked ||
+        !roster.length ||
+        roster.length > booked.length * playersPerCourt
+      ) {
+        issues.push(
+          'Review the courts and roster for ' +
+            booking.venue +
+            ' before sharing both lineups.',
+        );
+        continue;
+      }
+      const saved = restoreDraft(
+        draftKey(ownerId, key),
+        roster,
+        booked,
+        directory,
+      );
+      if (saved.notice) regrouped.push(booking.venue);
+      groups = saved.draft.groups;
+    }
+    lineups.push({ session: booking, groups, code });
+  }
+  const text = issues.length ? '' : lineupMessage(lineups);
   function update(next: Draft) {
     setDraft(next);
     setPicked('');
@@ -162,35 +229,63 @@ function LineupEditor({
           </section>
         ))}
       </div>
-      <label className="wk-lineup-preview">
-        WhatsApp message
-        <textarea readOnly rows={7} value={text} />
-      </label>
-      <div className="wk-actions">
-        <button
-          type="button"
-          className="wk-mini"
-          onClick={async () =>
-            setNotice(
-              (await copyTextToClipboard(text)) === 'copied'
-                ? 'Lineup copied.'
-                : 'Select the message above to copy it.',
-            )
-          }
-        >
-          <Copy size={14} />
-          Copy message
-        </button>
-        <a
-          className="wk-btn"
-          href={'https://wa.me/?text=' + encodeURIComponent(text)}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <ExternalLink size={14} />
-          Open WhatsApp
-        </a>
-      </div>
+      {otherSessions.length > 0 && (
+        <label className="wk-scope">
+          <input
+            type="checkbox"
+            checked={combine}
+            onChange={(e) => setCombine(e.target.checked)}
+          />
+          Include simultaneous sessions (
+          {otherSessions.map(([, s]) => s.venue).join(', ')})
+        </label>
+      )}
+      {combine && otherSessions.length > 0 && (
+        <p className="wk-sub">
+          Open each session to adjust its groups. New lineups use similar skill
+          levels.
+        </p>
+      )}
+      {regrouped.length > 0 && (
+        <p className="wk-sub" role="status">
+          Review the updated groups for {regrouped.join(', ')}. The courts or
+          roster changed.
+        </p>
+      )}
+      {issues.length > 0 && <p role="status">{issues.join(' ')}</p>}
+      {text && (
+        <>
+          <label className="wk-lineup-preview">
+            WhatsApp message
+            <textarea readOnly rows={7} value={text} />
+          </label>
+          <div className="wk-actions">
+            <button
+              type="button"
+              className="wk-mini"
+              onClick={async () =>
+                setNotice(
+                  (await copyTextToClipboard(text)) === 'copied'
+                    ? 'Lineup copied.'
+                    : 'Select the message above to copy it.',
+                )
+              }
+            >
+              <Copy size={14} />
+              Copy message
+            </button>
+            <a
+              className="wk-btn"
+              href={'https://wa.me/?text=' + encodeURIComponent(text)}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <ExternalLink size={14} />
+              Open WhatsApp
+            </a>
+          </div>
+        </>
+      )}
       {notice && (
         <p className="wk-sub" role="status">
           {notice}
@@ -204,10 +299,11 @@ export function CourtLineup({
   session,
   ownerId,
   directory,
-}: {
+  otherSessions,
+  venueCodes,
+}: SharingContext & {
   id: string;
   session: Session;
-  ownerId: string;
   directory: Stats['directory'];
 }) {
   const tomorrow = isDayBefore(session.startsAt);
@@ -248,7 +344,10 @@ export function CourtLineup({
             courts={courts}
             names={names}
             directory={directory}
-            storageKey={'weekly-lineup:' + JSON.stringify([ownerId, id])}
+            id={id}
+            ownerId={ownerId}
+            otherSessions={otherSessions}
+            venueCodes={venueCodes}
           />
         ))}
     </div>

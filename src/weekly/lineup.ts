@@ -76,32 +76,38 @@ export function validLineup(
   );
 }
 
-export function lineupMessage(session: Session, groups: CourtGroup[]) {
-  const day = sessionDate(session, { weekday: 'long' }),
-    date = sessionDate(session, { day: 'numeric', month: 'long' });
-  const venue =
-    session.venue.trim().toLowerCase() === 'frescati'
-      ? 'Frescati rackethall'
-      : session.venue;
-  return [
+export interface VenueLineup {
+  session: Session;
+  groups: CourtGroup[];
+  code: string;
+}
+
+export function lineupMessage(lineups: VenueLineup[]) {
+  const day = sessionDate(lineups[0].session, { weekday: 'long' });
+  const title =
     day +
-      '’s lineup is ready! We play at ' +
-      venue +
-      ' on ' +
-      date +
-      ' at ' +
-      session.startsAt.slice(11) +
-      '. Courts ' +
-      groups.map((g) => g.court).join(', ') +
-      '.',
-    ...groups.map(
-      (g) =>
-        '*Court ' +
-        g.court +
-        ':*\n' +
-        (g.players.join(', ') || 'No players assigned'),
-    ),
-  ].join('\n\n');
+    (lineups.length === 1 ? '’s lineup is ready!' : '’s lineups are ready!');
+  const blocks = lineups.map(({ session, groups, code }) => {
+    const venue =
+      session.venue.trim().toLowerCase() === 'frescati'
+        ? 'Frescati rackethall'
+        : session.venue;
+    const heading = '*' + venue + ' · ' + session.startsAt.slice(11, 16) + '*';
+    const courts =
+      (groups.length === 1 ? 'Court ' : 'Courts ') +
+      groups.map((g) => g.court).join(', ');
+    return [
+      [heading, courts, 'Entrance code: ' + code].join('\n'),
+      ...groups.map(
+        (g) =>
+          '*Court ' +
+          g.court +
+          ':*\n' +
+          (g.players.join(', ') || 'No players assigned'),
+      ),
+    ].join('\n\n');
+  });
+  return [title, ...blocks].join('\n\n');
 }
 
 export function isDayBefore(startsAt: string, now = new Date()) {

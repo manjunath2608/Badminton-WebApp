@@ -400,7 +400,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
                 <div className="wk-booking">
                   {editable && editing && (
                     <SessionEditor
-                      key={editing.id}
+                      key={'editor:' + editing.id}
                       initial={editing.session}
                       onClose={() => setEditing(null)}
                       onSave={async (s) => {
@@ -424,11 +424,17 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
                   )}
                   {id && s && (
                     <SessionRoster
-                      key={id}
+                      key={'roster:' + id}
                       id={id}
                       session={s}
                       statuses={statuses}
-                      entranceCode={venueCodes[s.venue.trim().toLowerCase()]}
+                      venueCodes={venueCodes}
+                      otherSessions={sorted.filter(
+                        ([key, booking]) =>
+                          key !== id &&
+                          !booking.cancelled &&
+                          booking.startsAt === s.startsAt,
+                      )}
                       ownerId={editable ? user?.uid : undefined}
                       directory={stats.directory}
                       fee={
