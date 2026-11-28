@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { get, onValue, ref, runTransaction, update } from 'firebase/database';
-import { getFirebaseDatabase } from '../lib/firebase';
+import { saveWeeklySession } from './saveSession';
+import { getFirebaseAuth, getFirebaseDatabase } from '../lib/firebase';
 import { fetchSchedule, type Session, type Sessions } from './schedule';
 
 import { type Member, type Members, playerKey, nextWeekBookings } from './club';
@@ -103,16 +104,17 @@ export function useWeeklySchedule() {
     expectedRevision: number,
   ) {
     if (!db || source !== 'app') throw new Error('App storage is unavailable.');
-    const result = await runTransaction(
-      ref(db, boardPath + '/sessions/' + id),
-      (current: Session | null) =>
-        (current?.revision ?? 0) === expectedRevision ? value : undefined,
-      { applyLocally: false },
+    const user = getFirebaseAuth()?.currentUser;
+    if (!user) throw Error('Sign in as an owner to save a session.');
+    const url = new URL(ref(db, boardPath + '/sessions/' + id).toString());
+    url.pathname += '.json';
+    await saveWeeklySession(url, value, expectedRevision, () => user.getIdToken());
+    // The HTTP acknowledgement may arrive before the realtime listener catches up.
+    setAppRecords((latest) =>
+      (latest?.[id]?.revision ?? 0) < value.revision
+        ? { ...latest, [id]: value }
+        : latest,
     );
-    if (!result.committed)
-      throw new Error(
-        'Another organizer changed this session. Close the editor and reopen it to use the latest roster.',
-      );
   }
 
   async function saveMember(member: Member, previous?: Member) {

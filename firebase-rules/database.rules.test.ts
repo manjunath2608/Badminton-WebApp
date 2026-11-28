@@ -1,7 +1,9 @@
 // @vitest-environment node
 
 import { readFileSync } from 'node:fs';
-import { afterAll, beforeAll, beforeEach, describe, it } from 'vitest';
+import { createMockUserToken } from '@firebase/util';
+import { saveWeeklySession } from '../src/weekly/saveSession';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   RulesTestEnvironment,
   assertFails,
@@ -1439,6 +1441,19 @@ describe('Realtime Database tournament data rules', () => {
 describe('weekly club schedule', () => {
   const session = { startsAt: '2026-11-29T10:00', duration: '2hrs', venue: 'Hall',
     courts: '1,2', players: '', notes: '', cancelled: false, revision: 1 };
+  it('confirms a court edit through the conditional session writer', async () => {
+    const db = dbAs('owner');
+    await set(ref(db, 'weeklyClub'), { managed: true });
+    const path = 'weeklyClub/sessions/sunday';
+    const url = new URL('http://127.0.0.1:9000/' + path + '.json?ns=' + PROJECT_ID);
+    const token = async () => createMockUserToken({ sub: 'owner' }, PROJECT_ID);
+    const booking = { ...session, venue: 'Sollentuna', players: 'Ada, Bo' };
+    await saveWeeklySession(url, booking, 0, token);
+    const edit = { ...booking, courts: '6,7', capacity: 10, revision: 2 };
+    await saveWeeklySession(url, edit, 1, token);
+    expect((await get(ref(db, path))).val()).toMatchObject(edit);
+    await expect(saveWeeklySession(url, booking, 1, token)).rejects.toThrow(/Another organizer/);
+  });
   it('permits public viewing and reserves schedule changes for club owners', async () => {
     const path = 'weeklyClub/sessions/example';
     await assertSucceeds(set(ref(dbAs('owner'), 'weeklyClub'), { managed: true, sessions: { example: session } }));

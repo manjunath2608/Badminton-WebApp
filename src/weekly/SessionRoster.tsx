@@ -40,7 +40,8 @@ export function SessionRoster({
   onArchive,
   directory,
   ownerId,
-  entranceCode,
+  venueCodes = {},
+  otherSessions = [],
   onConfirmPaid,
   fee,
 }: {
@@ -52,7 +53,8 @@ export function SessionRoster({
   onPayments?: () => void;
   onArchive?: () => void;
   directory: Stats['directory'];
-  entranceCode?: string;
+  venueCodes?: Record<string, string>;
+  otherSessions?: [string, Session][];
   ownerId?: string;
   onConfirmPaid?: (name: string) => Promise<void>;
   fee?: number;
@@ -65,6 +67,7 @@ export function SessionRoster({
     [over, setOver] = useState(false);
   const target = useRef<HTMLDivElement>(null);
   const confirming = useRef(false);
+  const entranceCode = venueCodes[s.venue.trim().toLowerCase()];
   const capacity = sessionCapacity(s);
   const names = rosterNames(s.players),
     queue = rosterNames(s.waitlist ?? '');
@@ -387,6 +390,8 @@ export function SessionRoster({
               id={id}
               session={s}
               ownerId={ownerId}
+              venueCodes={venueCodes}
+              otherSessions={otherSessions}
               directory={directory}
             />
           )}

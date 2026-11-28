@@ -428,7 +428,13 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
                       id={id}
                       session={s}
                       statuses={statuses}
-                      entranceCode={venueCodes[s.venue.trim().toLowerCase()]}
+                      venueCodes={venueCodes}
+                      otherSessions={sorted.filter(
+                        ([key, booking]) =>
+                          key !== id &&
+                          !booking.cancelled &&
+                          booking.startsAt === s.startsAt,
+                      )}
                       ownerId={editable ? user?.uid : undefined}
                       directory={stats.directory}
                       fee={

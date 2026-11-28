@@ -17,7 +17,14 @@ const session = {
   revision: 1,
   notes: '',
 };
-const props = { session, id: 'fri', ownerId: 'owner', directory: [] };
+const props = {
+  session,
+  id: 'fri',
+  ownerId: 'owner',
+  directory: [],
+  otherSessions: [],
+  venueCodes: { frescati: '1111#', sollentuna: '2222E' },
+};
 afterEach(() => {
   cleanup();
   localStorage.clear();
@@ -91,7 +98,7 @@ describe('weekly court lineups', () => {
       (screen.getByLabelText('WhatsApp message') as HTMLTextAreaElement).value;
     const text = message();
     expect(text).toContain(
-      'Friday’s lineup is ready! We play at Frescati rackethall on 26 November at 18:00. Courts 6, 7, 8, 9.',
+      'Friday’s lineup is ready!\n\n*Frescati rackethall · 18:00*\nCourts 6, 7, 8, 9\nEntrance code: 1111#',
     );
     expect(text).toContain('*Court 6:*\nF, B');
     expect(text).not.toContain('Waiting');
@@ -116,5 +123,61 @@ describe('weekly court lineups', () => {
     expect(message()).toContain('New');
     expect(message()).not.toContain('F, B');
     expect(screen.getByRole('status').textContent).toMatch(/roster changed/);
+  });
+  it('combines simultaneous venues using their own codes and saved court assignments', () => {
+    const other = {
+      ...session,
+      venue: 'Sollentuna',
+      courts: '6,7',
+      players: 'Ada, Bo',
+    };
+    localStorage.setItem(
+      'weekly-lineup:["owner","second"]',
+      JSON.stringify({
+        mode: 'roster',
+        groups: [
+          { court: 6, players: ['Bo'] },
+          { court: 7, players: ['Ada'] },
+        ],
+      }),
+    );
+    const view = render(
+      <CourtLineup {...props} otherSessions={[['second', other]]} />,
+    );
+    const toggle = screen.getByRole('button', { name: /court lineup/i });
+    if (toggle.getAttribute('aria-expanded') === 'false')
+      fireEvent.click(toggle);
+    const message = () =>
+      (screen.getByLabelText('WhatsApp message') as HTMLTextAreaElement).value;
+    expect(message()).toContain('Friday’s lineups are ready!');
+    expect(message()).toContain(
+      '*Sollentuna · 18:00*\nCourts 6, 7\nEntrance code: 2222E\n\n*Court 6:*\nBo',
+    );
+    expect(message()).not.toMatch(/November|2032/);
+    const combined = message();
+    fireEvent.click(screen.getByRole('checkbox', { name: /simultaneous/ }));
+    expect(message()).not.toContain('Sollentuna');
+    fireEvent.click(screen.getByRole('checkbox', { name: /simultaneous/ }));
+    expect(message()).toBe(combined);
+    view.rerender(
+      <CourtLineup
+        {...props}
+        id="second"
+        session={other}
+        otherSessions={[['fri', session]]}
+      />,
+    );
+    expect(message()).toBe(combined);
+    view.rerender(
+      <CourtLineup
+        {...props}
+        otherSessions={[['second', other]]}
+        venueCodes={{ frescati: '1111#' }}
+      />,
+    );
+    expect(screen.queryByRole('link', { name: 'Open WhatsApp' })).toBeNull();
+    expect(
+      screen.getByText(/Entrance code unavailable for Sollentuna/),
+    ).toBeTruthy();
   });
 });
