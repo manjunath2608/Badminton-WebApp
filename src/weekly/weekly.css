@@ -1382,3 +1382,15 @@
   .wk-analytics-period { flex: 1 0 100%; }
   .wk-analytics-period button { flex: 1; padding-inline: 3px; }
 }
+
+.wk-analytics .wk-site-visits { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 14px 20px; }
+.wk-site-visits h3 { display: flex; align-items: center; gap: 8px; }
+.wk-site-visits dl { display: flex; flex: 1 1 240px; max-width: 420px; margin: 0; }
+.wk-site-visits dl > div { flex: 1; padding-inline: 12px; border-inline-start: 1px solid var(--line); }
+.wk-site-visits dt, .wk-site-visits small { font-size: .8rem; color: var(--muted); }
+.wk-site-visits dd { margin: 2px 0 0; font-weight: 720; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.wk-site-visits small { flex-basis: 100%; }
+@media (max-width: 600px) {
+  .wk-site-visits dl { flex-basis: 100%; max-width: none; }
+  .wk-site-visits dl > div:first-child { padding-inline-start: 0; border: 0; }
+}
