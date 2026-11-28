@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CalendarDays, ChevronRight, Search, Users } from 'lucide-react';
 import { rosterNames, sessionDate } from './club';
 import { sessionCapacity } from './courts';
@@ -21,6 +21,20 @@ export function SessionBrowser({
 }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const field = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const strip = list.current;
+    if (!strip || strip.scrollWidth <= strip.clientWidth) return;
+    const active = strip
+      .querySelector('button[aria-current]')
+      ?.getBoundingClientRect();
+    if (!active) return;
+    const bounds = strip.getBoundingClientRect();
+    if (active.left < bounds.left)
+      strip.scrollLeft += active.left - bounds.left - 3;
+    else if (active.right > bounds.right)
+      strip.scrollLeft += active.right - bounds.right + 3;
+  }, [selected]);
   return (
     <section className="wk-agenda" aria-label="Session browser">
       <header>
@@ -60,17 +74,54 @@ export function SessionBrowser({
           onChange={(e) => onQuery(e.target.value)}
         />
       </label>
-      <div className="wk-agenda-list">
+      <div className="wk-agenda-list" ref={list}>
         {items.map(([id, s]) => {
           const places = sessionCapacity(s);
           const count = rosterNames(s.players).length;
+          const status = s.archived
+            ? 'Archived'
+            : s.cancelled
+              ? 'Cancelled'
+              : '';
+          const time = s.startsAt.slice(11, 16);
+          const date = sessionDate(s, {
+            weekday: 'short',
+            day: 'numeric',
+            month: 'short',
+          });
+          const venueKey = s.venue.trim().toLowerCase();
+          const shortVenue =
+            venueKey === 'frescati'
+              ? 'F'
+              : venueKey === 'sollentuna'
+                ? 'S'
+                : s.venue;
           return (
             <button
               type="button"
               key={id}
+              aria-label={[
+                date,
+                s.venue,
+                time,
+                status ||
+                  count + (places ? ' of ' + places + ' places' : ' signed up'),
+              ].join(', ')}
               aria-current={selected === id ? 'true' : undefined}
               onClick={() => onSelect(id)}
             >
+              <span className="wk-phone-session" aria-hidden="true">
+                <b data-venue={venueKey}>{shortVenue}</b>
+                <span>
+                  <strong>
+                    {sessionDate(s, { day: 'numeric', month: 'short' })}
+                  </strong>
+                  <small>
+                    {time}
+                    {status && ' · ' + status}
+                  </small>
+                </span>
+              </span>
               <span className="wk-ticket">
                 <small>{sessionDate(s, { month: 'short' })}</small>
                 <b>{s.startsAt.slice(8, 10)}</b>
@@ -83,11 +134,7 @@ export function SessionBrowser({
                 </span>
                 <small>
                   <Users size={12} />
-                  {s.archived
-                    ? 'Archived'
-                    : s.cancelled
-                      ? 'Cancelled'
-                      : count + (places ? ' / ' + places : ' signed up')}
+                  {status || count + (places ? ' / ' + places : ' signed up')}
                 </small>
               </span>
               <ChevronRight className="wk-agenda-arrow" size={16} />
