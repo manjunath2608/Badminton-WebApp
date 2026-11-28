@@ -2,12 +2,12 @@ import { useRef, useState, type PointerEvent } from 'react';
 import {
   CalendarPlus,
   Copy,
-  KeyRound,
   CalendarDays,
   Clock3,
   Layers,
   Pencil,
   Check,
+  Undo2,
   GripVertical,
   UserPlus,
   Users,
@@ -42,7 +42,7 @@ export function SessionRoster({
   ownerId,
   venueCodes = {},
   otherSessions = [],
-  onConfirmPaid,
+  onPaymentChange,
   fee,
 }: {
   id: string;
@@ -56,7 +56,7 @@ export function SessionRoster({
   venueCodes?: Record<string, string>;
   otherSessions?: [string, Session][];
   ownerId?: string;
-  onConfirmPaid?: (name: string) => Promise<void>;
+  onPaymentChange?: (name: string, status: 'paid' | 'unpaid') => Promise<void>;
   fee?: number;
 }) {
   const [picker, setPicker] = useState(false),
@@ -100,13 +100,9 @@ export function SessionRoster({
       setBusy(false);
     }
   }
-  const canConfirm =
-    !!onConfirmPaid &&
-    fee !== undefined &&
-    !!statuses &&
-    !busy &&
-    !s.cancelled &&
-    !s.archived;
+  const canEditPayment =
+    !!onPaymentChange && !!statuses && !busy && !s.cancelled && !s.archived;
+  const canConfirm = canEditPayment && fee !== undefined;
   function clearDrag() {
     setDragging('');
     setOver(false);
@@ -121,14 +117,15 @@ export function SessionRoster({
       e.clientY <= box.bottom
     );
   }
-  async function confirm(name: string) {
+  async function changePayment(name: string, next: 'paid' | 'unpaid') {
     clearDrag();
     if (
-      !canConfirm ||
-      !onConfirmPaid ||
+      !canEditPayment ||
+      (next === 'paid' && fee === undefined) ||
+      !onPaymentChange ||
       confirming.current ||
       !names.includes(name) ||
-      status(name) !== 'unpaid'
+      status(name) !== (next === 'paid' ? 'unpaid' : 'paid')
     )
       return;
     confirming.current = true;
@@ -136,15 +133,17 @@ export function SessionRoster({
     setError('');
     setNotice('');
     try {
-      await onConfirmPaid(name);
+      await onPaymentChange(name, next);
       setNotice(
-        name +
-          ' confirmed as paid' +
-          (fee === undefined ? '' : ' · ' + money(fee)) +
-          '.',
+        next === 'unpaid'
+          ? name + ' marked unpaid.'
+          : name +
+              ' confirmed as paid' +
+              (fee === undefined ? '' : ' · ' + money(fee)) +
+              '.',
       );
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not confirm payment.');
+      setError(e instanceof Error ? e.message : 'Could not update payment.');
     } finally {
       confirming.current = false;
       setBusy(false);
@@ -197,7 +196,7 @@ export function SessionRoster({
             if (
               e.dataTransfer.getData('application/x-weekly-player') === dragging
             )
-              void confirm(dragging);
+              void changePayment(dragging, 'paid');
             else clearDrag();
           }
         }}
@@ -238,7 +237,7 @@ export function SessionRoster({
                     onPointerUp={(e) => {
                       if (!e.currentTarget.hasPointerCapture(e.pointerId))
                         return;
-                      if (insideTarget(e)) void confirm(n);
+                      if (insideTarget(e)) void changePayment(n, 'paid');
                       else clearDrag();
                     }}
                     onPointerCancel={clearDrag}
@@ -249,21 +248,36 @@ export function SessionRoster({
                 <span className="wk-roster-name">{n}</span>
                 {onSave && (
                   <div className="wk-actions">
-                    {color === 'unpaid' &&
-                      onConfirmPaid &&
+                    {(color === 'unpaid' || color === 'paid') &&
+                      onPaymentChange &&
                       !s.cancelled &&
                       !s.archived && (
                         <button
-                          className="wk-confirm"
-                          disabled={!canConfirm}
-                          aria-label={'Confirm ' + n + ' as paid'}
-                          title={
-                            'Confirm direct payment' +
-                            (fee === undefined ? '' : ' · ' + money(fee))
+                          type="button"
+                          className={
+                            color === 'unpaid' ? 'wk-set-paid' : 'wk-set-unpaid'
                           }
-                          onClick={() => void confirm(n)}
+                          disabled={
+                            color === 'unpaid' ? !canConfirm : !canEditPayment
+                          }
+                          aria-label={
+                            (color === 'unpaid'
+                              ? 'Mark paid for '
+                              : 'Mark unpaid for ') + n
+                          }
+                          onClick={() =>
+                            void changePayment(
+                              n,
+                              color === 'unpaid' ? 'paid' : 'unpaid',
+                            )
+                          }
                         >
-                          <Check size={17} strokeWidth={3} />
+                          {color === 'unpaid' ? (
+                            <Check size={15} />
+                          ) : (
+                            <Undo2 size={15} />
+                          )}
+                          {color === 'unpaid' ? 'Mark paid' : 'Mark unpaid'}
                         </button>
                       )}
                     {waiting && (
@@ -341,26 +355,24 @@ export function SessionRoster({
             </button>
           )}
           {entranceCode && !s.cancelled && (
-            <div className="wk-venue-access">
-              <KeyRound size={17} aria-hidden="true" />
+            <button
+              type="button"
+              className="wk-mini wk-venue-access"
+              aria-label={'Copy ' + s.venue + ' entrance code ' + entranceCode}
+              onClick={async () => {
+                const result = await copyTextToClipboard(entranceCode);
+                setNotice(
+                  result === 'copied'
+                    ? 'Entrance code copied.'
+                    : 'Select the entrance code to copy it.',
+                );
+              }}
+            >
               <span>
-                Entrance code <strong>{entranceCode}</strong>
+                Door code <strong>{entranceCode}</strong>
               </span>
-              <button
-                className="wk-mini"
-                aria-label={'Copy ' + s.venue + ' entrance code'}
-                onClick={async () => {
-                  const result = await copyTextToClipboard(entranceCode);
-                  setNotice(
-                    result === 'copied'
-                      ? 'Entrance code copied.'
-                      : 'Select the entrance code to copy it.',
-                  );
-                }}
-              >
-                <Copy size={14} /> Copy
-              </button>
-            </div>
+              <Copy size={14} aria-hidden="true" />
+            </button>
           )}
           {onSave &&
             !s.cancelled &&
@@ -401,15 +413,16 @@ export function SessionRoster({
             {notice}
           </p>
         )}
-        {onConfirmPaid && unpaid.length > 0 && !s.cancelled && !s.archived && (
-          <p className="wk-roster-help">
-            {fee === undefined
-              ? 'Set the session fee in Payments to confirm a player.'
-              : 'Drag an unpaid player to Confirmed or tap ✓ to record a direct payment of ' +
-                money(fee) +
-                '.'}
-          </p>
-        )}
+        {onPaymentChange &&
+          unpaid.length > 0 &&
+          !s.cancelled &&
+          !s.archived && (
+            <p className="wk-roster-help">
+              {fee === undefined
+                ? 'Set the session fee in Payments to confirm a player.'
+                : 'Mark paid records a direct payment of ' + money(fee) + '.'}
+            </p>
+          )}
         {!s.cancelled && (
           <>
             <div className="wk-roster-grid">

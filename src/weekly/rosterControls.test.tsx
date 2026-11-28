@@ -187,10 +187,10 @@ describe('weekly session controls', () => {
       revision: 5,
     });
   });
-  it('confirms only the dragged player or the player whose checkmark was pressed', async () => {
+  it('confirms only the dragged player or the player whose payment button was pressed', async () => {
     const confirm = vi.fn().mockResolvedValue(undefined);
     const { container } = render(
-      <SessionRoster {...base} onSave={vi.fn()} onConfirmPaid={confirm} />,
+      <SessionRoster {...base} onSave={vi.fn()} onPaymentChange={confirm} />,
     );
     const store = new Map<string, string>();
     const transfer = {
@@ -203,9 +203,34 @@ describe('weekly session controls', () => {
     fireEvent.dragOver(target, { dataTransfer: transfer });
     fireEvent.drop(target, { dataTransfer: transfer });
     await screen.findByText(/Ada confirmed as paid/);
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Bo as paid' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mark paid for Bo' }));
     await screen.findByText(/Bo confirmed as paid/);
-    expect(confirm.mock.calls).toEqual([['Ada'], ['Bo']]);
+    expect(confirm.mock.calls).toEqual([
+      ['Ada', 'paid'],
+      ['Bo', 'paid'],
+    ]);
+  });
+  it('lets an organizer mark a paid player unpaid even if the current fee is unset', async () => {
+    const change = vi.fn().mockResolvedValue(undefined);
+    render(
+      <SessionRoster
+        {...base}
+        fee={undefined}
+        onSave={vi.fn()}
+        onPaymentChange={change}
+        statuses={{ game: { [playerKey('Ada')]: 'paid' } }}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Mark unpaid for Ada' }),
+    );
+    await screen.findByText('Ada marked unpaid.');
+    expect(change).toHaveBeenCalledWith('Ada', 'unpaid');
+    expect(
+      screen
+        .getByRole('button', { name: 'Mark paid for Bo' })
+        .hasAttribute('disabled'),
+    ).toBe(true);
   });
   it('shows the group status without payment and signup controls', () => {
     const { container } = render(
@@ -219,7 +244,7 @@ describe('weekly session controls', () => {
     ).toBeTruthy();
     expect(
       screen.queryByRole('button', {
-        name: /Add players|Confirm .* as paid|Remove/,
+        name: /Add players|Mark (un)?paid for|Remove/,
       }),
     ).toBeNull();
     expect(container.querySelector('[draggable="true"]')).toBeNull();

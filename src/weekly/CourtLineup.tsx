@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useIsAtLeast } from '../components/layout/breakpoints';
 import { Check, Copy, ExternalLink, LayoutGrid } from 'lucide-react';
 import { copyTextToClipboard } from '../utils/shareLinks';
 import { rosterNames, type Stats } from './club';
@@ -308,7 +309,8 @@ export function CourtLineup({
 }) {
   const tomorrow = isDayBefore(session.startsAt);
   const [expanded, setOpen] = useState<boolean | null>(null);
-  const open = expanded ?? tomorrow;
+  const wide = useIsAtLeast(761);
+  const open = expanded ?? (tomorrow && wide);
   const courts = numberedCourts(session.courts),
     names = rosterNames(session.players);
   return (
@@ -320,7 +322,7 @@ export function CourtLineup({
         onClick={() => setOpen(!open)}
       >
         <LayoutGrid size={15} />
-        {tomorrow ? 'Tomorrow’s court lineup' : 'Court lineup'}
+        {tomorrow && wide ? 'Tomorrow’s court lineup' : 'Court lineup'}
       </button>
       {open &&
         (!courts ? (

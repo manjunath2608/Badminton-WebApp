@@ -5,6 +5,7 @@ import {
   BarChart3,
   CalendarDays,
   CheckCheck,
+  ChevronDown,
   MapPin,
   Plus,
   Repeat2,
@@ -144,14 +145,27 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
       setBusy(false);
     }
   }
-  async function confirmPaid(id: string, session: Session, name: string) {
+  function filterVenue(value: string) {
+    setVenue(value);
+    setExpanded(null);
+  }
+  async function changeRosterPayment(
+    id: string,
+    session: Session,
+    name: string,
+    status: 'paid' | 'unpaid',
+  ) {
     if (!editable || !book.ledger)
       throw Error('The payment ledger is unavailable.');
     const expected = book.ledger.payments?.[id]?.[playerKey(name)];
     const fee = sessionFee(id, session, book.ledger);
+    if (status === 'unpaid' && expected?.status !== 'paid')
+      throw Error(
+        'Check the latest payment status before reversing this payment.',
+      );
     const at = Date.now();
     await book.change((current) => {
-      if (sessionFee(id, session, current) !== fee)
+      if (status === 'paid' && sessionFee(id, session, current) !== fee)
         throw Error(
           'The fee changed. Please check the session fee and try again.',
         );
@@ -159,7 +173,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
         current,
         id,
         name,
-        'external',
+        status === 'paid' ? 'external' : 'unpaid',
         expected,
         at,
         session,
@@ -227,7 +241,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
           <div>
             <h1>Weekly badminton</h1>
             <p>
-              <MapPin size={14} /> Stockholm <span>·</span> All times local
+              <MapPin size={14} /> Stockholm time
             </p>
           </div>
           <nav className="wk-nav" aria-label="Weekly board">
@@ -309,15 +323,27 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
                         type="button"
                         key={v}
                         aria-pressed={venue === v}
-                        onClick={() => {
-                          setVenue(v);
-                          setExpanded(null);
-                        }}
+                        onClick={() => filterVenue(v)}
                       >
                         {v || 'All venues'}
                       </button>
                     ))}
                   </div>
+                  <label className="wk-mobile-venue">
+                    <select
+                      aria-label="Filter by venue"
+                      value={venue}
+                      onChange={(e) => filterVenue(e.target.value)}
+                    >
+                      <option value="">All venues</option>
+                      {scheduleVenues.map((v) => (
+                        <option key={v} value={v}>
+                          {v}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown size={15} aria-hidden="true" />
+                  </label>
                 </div>
                 {editable && (
                   <div className="wk-actions wk-schedule-actions">
@@ -440,9 +466,10 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
                       fee={
                         book.ledger ? sessionFee(id, s, book.ledger) : undefined
                       }
-                      onConfirmPaid={
+                      onPaymentChange={
                         editable && book.ledger
-                          ? (name) => confirmPaid(id, s, name)
+                          ? (name, status) =>
+                              changeRosterPayment(id, s, name, status)
                           : undefined
                       }
                       onSave={
