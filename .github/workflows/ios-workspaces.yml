@@ -33,15 +33,23 @@ jobs:
           echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b
-          sudo safaridriver --enable
-          xcrun simctl spawn "$udid" defaults write com.apple.mobilesafari AllowRemoteAutomation -bool YES
           node e2e/ios/serve.mjs > "$RUNNER_TEMP/ios-vite.log" 2>&1 &
           curl -fsS --retry 20 --retry-delay 1 --retry-connrefused http://127.0.0.1:4179/ > /dev/null
       - name: Test Mobile Safari
         run: |
-          python3 -m venv "$RUNNER_TEMP/ios-python"
-          "$RUNNER_TEMP/ios-python/bin/pip" install 'selenium>=4.28,<5'
-          "$RUNNER_TEMP/ios-python/bin/python" e2e/ios/workspaces.py
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate --spec e2e/ios/project.yml
+          xcodebuild test -project e2e/ios/WorkspaceSafari.xcodeproj -scheme WorkspaceSafari \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" -parallel-testing-enabled NO \
+            -resultBundlePath "$RUNNER_TEMP/WorkspaceSafari.xcresult" CODE_SIGNING_ALLOWED=NO
+      - name: Collect simulator captures
+        if: always()
+        run: |
+          mkdir -p ios-screenshots
+          xcrun simctl io "$SIMULATOR_UDID" screenshot ios-screenshots/device.png
+          if [ -d "$RUNNER_TEMP/WorkspaceSafari.xcresult" ]; then
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/WorkspaceSafari.xcresult" --output-path ios-screenshots
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:

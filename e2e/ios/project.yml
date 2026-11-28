@@ -1,0 +1,17 @@
+name: WorkspaceSafari
+targets:
+  WorkspaceSafari:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: '18.0'
+    sources: [UITests]
+    settings:
+      GENERATE_INFOPLIST_FILE: YES
+      PRODUCT_BUNDLE_IDENTIFIER: club.shuttlesmashers.WorkspaceSafari
+schemes:
+  WorkspaceSafari:
+    build:
+      targets:
+        WorkspaceSafari: test
+    test:
+      targets: [WorkspaceSafari]
