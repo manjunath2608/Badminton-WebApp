@@ -34,12 +34,12 @@ final class WorkspaceSwitchTests: XCTestCase {
         let statistics = web.buttons["Statistics"].firstMatch
         XCTAssertTrue(statistics.waitForExistence(timeout: 45), safari.debugDescription)
         statistics.tap()
-        XCTAssertTrue(web.buttons["Last 20"].firstMatch.waitForExistence(timeout: 15), safari.debugDescription)
+        XCTAssertTrue(web.switches["Last 20"].firstMatch.waitForExistence(timeout: 15), safari.debugDescription)
         screenshot("Session insights")
-        web.buttons["Last 8"].firstMatch.tap()
+        web.switches["Last 8"].firstMatch.tap()
         let scope = web.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '8 completed sessions'")).firstMatch
         XCTAssertTrue(scope.waitForExistence(timeout: 10))
-        web.buttons["Upcoming"].firstMatch.tap()
+        web.switches["Upcoming"].firstMatch.tap()
         XCTAssertTrue(web.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '1 upcoming or ongoing session'")).firstMatch.waitForExistence(timeout: 10))
     }
 
