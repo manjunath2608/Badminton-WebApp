@@ -348,6 +348,50 @@ export function SessionRoster({
     (onSave && unpaid.length
       ? groups[1]
       : (groups.find((group) => group.players.length) ?? groups[0]));
+  const utilities = (
+    <div className="wk-fixture-utilities">
+      {!s.cancelled && !s.archived && (
+        <button
+          className="wk-calendar"
+          aria-label="Add to calendar"
+          title="Add to calendar"
+          onClick={addToCalendar}
+        >
+          <CalendarPlus size={18} />
+          <span>{wide ? 'Add to calendar' : 'Calendar'}</span>
+        </button>
+      )}
+      {entranceCode && !s.cancelled && (
+        <button
+          type="button"
+          className="wk-door-code"
+          title="Copy entrance code"
+          aria-label={'Copy ' + s.venue + ' entrance code ' + entranceCode}
+          onClick={async () => {
+            const result = await copyTextToClipboard(entranceCode);
+            setNotice(
+              result === 'copied'
+                ? 'Entrance code copied.'
+                : 'Select the entrance code to copy it.',
+            );
+          }}
+        >
+          <KeyRound size={15} aria-hidden="true" />
+          {wide && <span>Door code</span>}
+          <strong>{entranceCode}</strong>
+          <Copy size={14} aria-hidden="true" />
+        </button>
+      )}
+    </div>
+  );
+  const rosterTitle = !s.cancelled && (
+    <div className="wk-roster-title">
+      <h3>Player roster</h3>
+      {onPaymentChange && fee !== undefined && (
+        <small title="Direct payment per player">{money(fee)} / player</small>
+      )}
+    </div>
+  );
   return (
     <article className="wk-fixture" aria-label={s.venue + ' session'}>
       <header className="wk-fixture-head">
@@ -381,52 +425,11 @@ export function SessionRoster({
                 : names.length + (capacity ? ' / ' + capacity : ' signed up')}
           </span>
         </div>
-        <div className="wk-fixture-utilities">
-          {!s.cancelled && !s.archived && (
-            <button
-              className="wk-calendar"
-              aria-label="Add to calendar"
-              title="Add to calendar"
-              onClick={addToCalendar}
-            >
-              <CalendarPlus size={18} />
-              <span>Calendar</span>
-            </button>
-          )}
-          {entranceCode && !s.cancelled && (
-            <button
-              type="button"
-              className="wk-door-code"
-              title="Copy entrance code"
-              aria-label={'Copy ' + s.venue + ' entrance code ' + entranceCode}
-              onClick={async () => {
-                const result = await copyTextToClipboard(entranceCode);
-                setNotice(
-                  result === 'copied'
-                    ? 'Entrance code copied.'
-                    : 'Select the entrance code to copy it.',
-                );
-              }}
-            >
-              <KeyRound size={15} aria-hidden="true" />
-              <strong>{entranceCode}</strong>
-              <Copy size={14} aria-hidden="true" />
-            </button>
-          )}
-        </div>
+        {!wide && utilities}
       </header>
       <div className="wk-session-body">
         <div className="wk-detail-tools">
-          {!s.cancelled && (
-            <div className="wk-roster-title">
-              <h3>Player roster</h3>
-              {onPaymentChange && fee !== undefined && (
-                <small title="Direct payment per player">
-                  {money(fee)} / player
-                </small>
-              )}
-            </div>
-          )}
+          {wide ? utilities : rosterTitle}
           {onSave &&
             !s.cancelled &&
             !s.archived &&
@@ -477,6 +480,7 @@ export function SessionRoster({
           )}
         {!s.cancelled && (
           <>
+            {wide && rosterTitle}
             {!wide && (
               <div
                 className="wk-roster-filters"

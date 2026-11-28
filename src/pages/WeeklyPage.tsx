@@ -438,12 +438,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
                   </div>
                 </Modal>
               )}
-              <div
-                className={
-                  'wk-planner' +
-                  (rangeItems.length <= 4 ? ' wk-short-agenda' : '')
-                }
-              >
+              <div className="wk-planner">
                 <div className="wk-agenda-column">
                   <SessionBrowser
                     items={items}
