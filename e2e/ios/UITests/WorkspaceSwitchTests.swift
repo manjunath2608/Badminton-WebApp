@@ -32,6 +32,23 @@ final class WorkspaceSwitchTests: XCTestCase {
         wait(for: [closed], timeout: 15)
     }
 
+    func testPaidRemovalOffersRefundOrPrepaid() throws {
+        continueAfterFailure = false
+        safari.open(URL(string: "http://127.0.0.1:4179/?edit-fixture&settlement-fixture#/weekly/manage")!)
+        let web = safari.webViews.firstMatch
+        let paid = web.descendants(matching: .any)["Paid 1"].firstMatch
+        XCTAssertTrue(paid.waitForExistence(timeout: 45))
+        paid.tap()
+        let remove = web.buttons["Remove Roster 01"].firstMatch
+        remove.tap()
+        XCTAssertTrue(web.buttons["Refund"].firstMatch.waitForExistence(timeout: 10))
+        let credit = web.buttons["Add to prepaid"].firstMatch
+        XCTAssertTrue(credit.isHittable)
+        screenshot("Paid player removal")
+        credit.tap()
+        XCTAssertTrue(web.staticTexts.matching(NSPredicate(format: "label CONTAINS 'added to prepaid'")).firstMatch.waitForExistence(timeout: 15))
+    }
+
     func testScrollThroughSessionRoster() throws {
         continueAfterFailure = false
         safari.open(URL(string: "http://127.0.0.1:4179/#/weekly/manage")!)

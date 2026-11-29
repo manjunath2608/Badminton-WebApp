@@ -47,11 +47,21 @@ describe('weekly session controls', () => {
     try {
       const save = vi.fn().mockResolvedValue(undefined);
       const payment = vi.fn();
+      const remove = vi.fn().mockResolvedValue(undefined);
       render(
         <SessionRoster
           {...base}
           session={{ ...session, waitlist: 'Charlie' }}
           statuses={{ game: { [playerKey('Bo')]: 'paid' } }}
+          removalPayments={{
+            [playerKey('Bo')]: {
+              name: 'Bo',
+              status: 'paid',
+              method: 'external',
+              amount: 10000,
+            },
+          }}
+          onRemovePlayer={remove}
           onSave={save}
           onPaymentChange={payment}
         />,
@@ -65,11 +75,18 @@ describe('weekly session controls', () => {
       expect(screen.queryByRole('button', { name: 'Remove Bo' })).toBeNull();
       fireEvent.click(within(groups).getByRole('button', { name: 'Paid 1' }));
       fireEvent.click(screen.getByRole('button', { name: 'Remove Bo' }));
-      await screen.findByText('Bo removed.');
-      expect(save.mock.calls[0][0]).toMatchObject({
-        players: 'Ada',
-        waitlist: 'Charlie',
-      });
+      const dialog = screen.getByRole('dialog', { name: 'Remove Bo?' });
+      expect(remove).not.toHaveBeenCalled();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      expect(save).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Remove Bo' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Add to prepaid' }));
+      await screen.findByText(/Bo removed.*added to prepaid/);
+      expect(remove).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'Bo', refundAmount: 10000 }),
+        'prepaid',
+      );
+      expect(save).not.toHaveBeenCalled();
       expect(payment).not.toHaveBeenCalled();
       fireEvent.click(
         within(groups).getByRole('button', { name: 'Waitlist 1' }),

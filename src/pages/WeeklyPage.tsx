@@ -494,6 +494,8 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
                       fee={
                         book.ledger ? sessionFee(id, s, book.ledger) : undefined
                       }
+                      removalPayments={editable ? book.ledger ? book.ledger.payments?.[id] ?? {} : null : undefined}
+                      onRemovePlayer={editable ? (request, choice) => book.removePlayer(id, request, choice) : undefined}
                       onPaymentChange={
                         editable && book.ledger
                           ? (name, status) =>

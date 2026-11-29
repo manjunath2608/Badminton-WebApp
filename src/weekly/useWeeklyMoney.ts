@@ -1,6 +1,12 @@
+import {
+  saveRosterRemoval,
+  rosterRemovalPatch,
+  type RemovalChoice,
+  type RemovalRequest,
+} from './rosterRemoval';
 import { useEffect, useState } from 'react';
 import { onValue, ref, runTransaction } from 'firebase/database';
-import { getFirebaseDatabase } from '../lib/firebase';
+import { getFirebaseAuth, getFirebaseDatabase } from '../lib/firebase';
 import type { Ledger, StatusMap } from './finance';
 
 type MoneyBook = { ledger?: Ledger; statuses?: StatusMap };
@@ -44,7 +50,8 @@ export function useWeeklyLedger(enabled: boolean) {
   }, [enabled]);
   async function change(mutate: (current: Ledger) => Ledger) {
     const db = getFirebaseDatabase();
-    if (!enabled || !db || !ledger) throw Error('The payment ledger is still loading.');
+    if (!enabled || !db || !ledger)
+      throw Error('The payment ledger is still loading.');
     const result = await runTransaction(
       ref(db, 'weeklyMoney'),
       (book: MoneyBook | null) => {
@@ -61,5 +68,32 @@ export function useWeeklyLedger(enabled: boolean) {
     if (!result.committed)
       throw Error('Payment was not saved. Please try again.');
   }
-  return { ledger: enabled ? ledger : null, error: enabled ? error : '', change };
+  async function removePlayer(
+    id: string,
+    request: RemovalRequest,
+    choice: RemovalChoice,
+  ) {
+    const db = getFirebaseDatabase();
+    const user = getFirebaseAuth()?.currentUser;
+    if (!enabled || !db || !ledger || !user)
+      throw Error('Open the owner workspace to remove a player.');
+    const patch = rosterRemovalPatch(
+      id,
+      request,
+      choice,
+      crypto.randomUUID(),
+      Date.now(),
+    );
+    await saveRosterRemoval(
+      new URL('.json', ref(db).toString()),
+      user.getIdToken(),
+      patch,
+    );
+  }
+  return {
+    ledger: enabled ? ledger : null,
+    error: enabled ? error : '',
+    change,
+    removePlayer,
+  };
 }

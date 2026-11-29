@@ -15,6 +15,7 @@ const server = await createServer({
   envPrefix: 'IOS_TEST_',
   resolve: {
     alias: {
+      '../weekly/useWeeklyMoney': fileURLToPath(new URL('./simulatorMoney.js', import.meta.url)),
       '../weekly/useWeeklySchedule': fileURLToPath(new URL('./simulatorSchedule.js', import.meta.url)),
       './components/AuthProvider': fileURLToPath(new URL('./OwnerProvider.jsx', import.meta.url)),
     },

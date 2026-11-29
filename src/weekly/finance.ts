@@ -1,3 +1,4 @@
+import type { RemovalChoice } from './rosterRemoval';
 import { checkName, playerKey } from './club';
 import { playerNames, type Session } from './schedule';
 
@@ -30,6 +31,9 @@ export interface Ledger {
     {
       sessionId: string;
       name: string;
+      removal?: RemovalChoice;
+      priorAt?: number;
+      priorAmount?: number;
       action: 'payment' | 'reversal' | 'unpaid';
       method: Payment['method'];
       amount: number;
