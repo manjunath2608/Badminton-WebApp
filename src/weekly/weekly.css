@@ -1394,3 +1394,27 @@
   .wk-site-visits dl { flex-basis: 100%; max-width: none; }
   .wk-site-visits dl > div:first-child { padding-inline-start: 0; border: 0; }
 }
+
+.wk.wk-form-sheet.wk-session-form { padding: 0; background: transparent; }
+.wk-session-fields { display: grid; min-width: 0; gap: 14px; }
+.wk-session-form legend, .wk-session-pair label, .wk-session-notes summary { font-size: .88rem; font-weight: 660; }
+.wk-session-form legend { margin-bottom: 6px; }
+.wk-session-form legend small { font-weight: 450; color: var(--muted); margin-left: 5px; }
+.wk-session-form .wk-radio-choices label span { display: flex; align-items: center; min-height: 44px; padding-inline: 16px; }
+.wk-slot-options, .wk-session-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.wk-slot-options button { text-align: left; display: grid; gap: 2px; padding: 10px 14px; border-radius: 12px; color: var(--ink); background: var(--surface); border: 1px solid #bdcdc3; }
+.wk-slot-options button[aria-pressed=true] { background: #184e3c; color: white; border-color: #184e3c; }
+.wk-slot-options span { display: flex; justify-content: space-between; align-items: center; font-size: .88rem; font-weight: 650; }
+.wk-slot-options strong { font-size: 1.5rem; font-variant-numeric: tabular-nums; line-height: 1.25; }
+.wk-slot-options small { font-size: .8rem; }
+.wk-custom-slot, .wk-use-courts { min-height: 44px; display: inline-flex; align-items: center; gap: 7px; font-weight: 650; color: #24583f; font-size: .85rem; }
+.wk-use-courts, .wk-capacity-note { justify-self: start; margin-top: -9px; }
+.wk-session-pair label { min-width: 0; }
+.wk-session-pair :is(input, select), .wk-session-notes textarea { display: block; width: 100%; min-width: 0; min-height: 44px; margin-top: 4px; border: 1px solid #bdcdc3; border-radius: 9px; padding: 8px 10px; font-size: 16px; color: var(--ink); background-color: var(--surface); box-sizing: border-box; }
+.wk-session-pair input[type=date] { appearance: none; }
+.wk-session-notes { border-top: 1px solid var(--line); }
+.wk-session-notes summary { cursor: pointer; padding-block: 13px; }
+.wk-session-cancel { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.wk-capacity-note { font-size: .83rem; color: var(--muted); }
+.wk-session-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.wk-session-actions button { min-height: 44px; }

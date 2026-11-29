@@ -10,6 +10,28 @@ final class WorkspaceSwitchTests: XCTestCase {
         add(image)
     }
 
+    func testCreateRegularSession() throws {
+        continueAfterFailure = false
+        safari.open(URL(string: "http://127.0.0.1:4179/?edit-fixture=1#/weekly/manage")!)
+        let web = safari.webViews.firstMatch
+        let newSession = web.buttons["New session"].firstMatch
+        XCTAssertTrue(newSession.waitForExistence(timeout: 45))
+        newSession.tap()
+        let custom = web.buttons["Custom date and time"].firstMatch
+        XCTAssertTrue(custom.waitForExistence(timeout: 15))
+        custom.tap()
+        XCTAssertTrue(web.descendants(matching: .any)["Session date"].firstMatch.exists)
+        let friday = web.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Friday' AND label CONTAINS '18:00'")).firstMatch
+        friday.tap()
+        let reuse = web.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Use previous courts'")).firstMatch
+        XCTAssertTrue(reuse.waitForExistence(timeout: 15))
+        reuse.tap()
+        screenshot("Friday session booking")
+        web.buttons["Create session"].firstMatch.tap()
+        let closed = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: custom)
+        wait(for: [closed], timeout: 15)
+    }
+
     func testScrollThroughSessionRoster() throws {
         continueAfterFailure = false
         safari.open(URL(string: "http://127.0.0.1:4179/#/weekly/manage")!)

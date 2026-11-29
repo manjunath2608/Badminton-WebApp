@@ -454,6 +454,8 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
                     <SessionEditor
                       key={'editor:' + editing.id}
                       initial={editing.session}
+                      defaultVenue={venue}
+                      sessions={all}
                       onClose={() => setEditing(null)}
                       onSave={async (s) => {
                         await board.saveSession(

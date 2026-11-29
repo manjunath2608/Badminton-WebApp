@@ -1,6 +1,7 @@
+import { validateSessionStart } from './sessionSlots';
 import { sessionCapacity } from './courts';
 export interface Session {
-  startsAt: string; // Stockholm wall time, also used by datetime-local inputs
+  startsAt: string; // Stockholm wall time
   duration: string;
   venue: string;
   courts: string;
@@ -38,6 +39,7 @@ export function reviseSession(
   draft: SessionDraft,
   previous?: Session,
 ): Session {
+  if (draft.startsAt !== previous?.startsAt) validateSessionStart(draft.startsAt);
   const names = playerNames(draft.players);
   const normalize = (name: string) => name.toLocaleLowerCase('sv');
   const currentNames = new Set(names.map(normalize));
