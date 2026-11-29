@@ -118,6 +118,18 @@
             },
             "$other": {
               ".validate": false
+            },
+            "removal": {
+              ".validate": "(newData.val() === 'swish' || newData.val() === 'prepaid' || newData.val() === 'unpaid') && (data.exists() || (newData.parent().child('playerKey').isString() && root.child('weeklyMoney').child('ledger').child('payments').child(newData.parent().child('sessionId').val()).child(newData.parent().child('playerKey').val()).child('at').val() === newData.parent().child('priorAt').val() && root.child('weeklyMoney').child('ledger').child('payments').child(newData.parent().child('sessionId').val()).child(newData.parent().child('playerKey').val()).child('amount').val() === newData.parent().child('priorAmount').val() && (newData.val() === 'unpaid' ? root.child('weeklyMoney').child('ledger').child('payments').child(newData.parent().child('sessionId').val()).child(newData.parent().child('playerKey').val()).child('status').val() !== 'paid' : (root.child('weeklyMoney').child('ledger').child('payments').child(newData.parent().child('sessionId').val()).child(newData.parent().child('playerKey').val()).child('status').val() === 'paid' && root.child('weeklyMoney').child('ledger').child('payments').child(newData.parent().child('sessionId').val()).child(newData.parent().child('playerKey').val()).child('method').val() === newData.parent().child('method').val()))))"
+            },
+            "playerKey": {
+              ".validate": "newData.isString()"
+            },
+            "priorAt": {
+              ".validate": "newData.isNumber()"
+            },
+            "priorAmount": {
+              ".validate": "newData.isNumber()"
             }
           }
         },

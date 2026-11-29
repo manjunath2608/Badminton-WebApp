@@ -2,6 +2,9 @@
 
 import { readFileSync } from 'node:fs';
 import { createMockUserToken } from '@firebase/util';
+import { rosterRemovalPatch, removalCredit, saveRosterRemoval } from '../src/weekly/rosterRemoval';
+import { playerBalances, type Payment } from '../src/weekly/finance';
+import { playerKey } from '../src/weekly/club';
 import { saveWeeklySession } from '../src/weekly/saveSession';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -1478,6 +1481,30 @@ describe('weekly finance and club directory', () => {
     await assertFails(set(ref(dbAs('owner'), path), { ...correction, amount: -0.5 }));
   });
 
+  it.each([
+    ['external','swish',15000], ['external','prepaid',25000],
+    ['prepaid','swish',5000], ['prepaid','prepaid',15000],
+    ['sheet','prepaid',25000],
+  ] as const)('settles %s via %s atomically and rejects a replay', async (method, choice, balance) => {
+    const db = dbAs('owner'), key = playerKey('Ada');
+    const session = { venue:'Frescati', startsAt:'2026-11-29T10:00', courts:'6',duration:'2hrs',notes:'',players:'Ada, Bo',cancelled:false,revision:1 };
+    const payment: Payment = {name:'Ada',status:'paid',method,...(method !== 'sheet' && { amount:10000, at:10 })};
+    await set(ref(db,'weeklyClub'),{managed:true,sessions:{s:session}});
+    await set(ref(db,'weeklyMoney'), {ledger:{credits:{initial:{name:'Ada',amount:15000,at:1,note:'Opening'}},payments:{s:{[key]:payment}}},statuses:{s:{[key]:'paid'}}});
+    const request = {session, name:'Ada', waiting:false, payment, refundAmount:removalCredit};
+    const patch = rosterRemovalPatch('s',request,choice,'receipt',20);
+    const stale = rosterRemovalPatch('s',{...request,payment:undefined},'unpaid','stale',20);
+    await assertFails(update(ref(db),stale));
+    await assertFails(update(ref(dbAs('viewer')),patch));
+    const url = new URL('http://127.0.0.1:9000/.json?ns=' + PROJECT_ID);
+    await saveRosterRemoval(url, Promise.resolve(createMockUserToken({ sub: 'owner' }, PROJECT_ID)), patch);
+    await assertFails(update(ref(db),patch));
+    const ledger = (await get(ref(db,'weeklyMoney/ledger'))).val();
+    expect(playerBalances(ledger)[key].amount).toBe(balance);
+    expect(ledger.history.receipt.removal).toBe(choice);
+    expect((await get(ref(publicDb(),'weeklyMoney/statuses/s/'+key))).val()).toBe('unpaid');
+    expect((await get(ref(publicDb(),'weeklyClub/sessions/s/players'))).val()).toBe('Bo');
+  });
   it('shares settlement flags with spectators and reserves the ledger and mutations for owners', async () => {
     const paid = {name:'Ada',status:'paid',method:'external',amount:10000,at:100};
     const book = {statuses:{s:{ada:'paid'}},ledger:{payments:{s:{ada:paid}},credits:{opening:{name:'Ada',amount:20000,at:1,note:'Opening'}}}};

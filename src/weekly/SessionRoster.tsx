@@ -30,7 +30,13 @@ import { useIsAtLeast } from '../components/layout/breakpoints';
 import { ScrollableList } from './ScrollableList';
 import { CourtLineup } from './CourtLineup';
 import { PlayerPicker } from './PlayerPicker';
-import { money, type StatusMap } from './finance';
+import { Modal } from '../components/common/Modal';
+import {
+  removalCredit,
+  type RemovalChoice,
+  type RemovalRequest,
+} from './rosterRemoval';
+import { money, type Payment, type StatusMap } from './finance';
 
 export function SessionRoster({
   id,
@@ -44,6 +50,8 @@ export function SessionRoster({
   ownerId,
   venueCodes = {},
   otherSessions = [],
+  removalPayments,
+  onRemovePlayer,
   onPaymentChange,
   fee,
 }: {
@@ -58,6 +66,11 @@ export function SessionRoster({
   venueCodes?: Record<string, string>;
   otherSessions?: [string, Session][];
   ownerId?: string;
+  removalPayments?: Record<string, Payment> | null;
+  onRemovePlayer?: (
+    request: RemovalRequest,
+    choice: RemovalChoice,
+  ) => Promise<void>;
   onPaymentChange?: (name: string, status: 'paid' | 'unpaid') => Promise<void>;
   fee?: number;
 }) {
@@ -75,7 +88,9 @@ export function SessionRoster({
   const capacity = sessionCapacity(s);
   const names = rosterNames(s.players),
     queue = rosterNames(s.waitlist ?? '');
+  const [removal, setRemoval] = useState<RemovalRequest | null>(null);
   const status = (name: string) =>
+    removalPayments?.[playerKey(name)]?.status ??
     statuses?.[id]?.[playerKey(name)] ??
     (statuses &&
     (!id.startsWith('sheet-') ||
@@ -103,6 +118,55 @@ export function SessionRoster({
     } finally {
       setBusy(false);
     }
+  }
+  async function settle(request: RemovalRequest, choice: RemovalChoice) {
+    if (!onRemovePlayer || confirming.current) return;
+    confirming.current = true;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await onRemovePlayer(request, choice);
+      setRemoval(null);
+      setNotice(
+        request.name +
+          ' removed.' +
+          (choice === 'swish'
+            ? ' Manual Swish refund recorded.'
+            : choice === 'prepaid'
+              ? ' ' + money(removalCredit) + ' added to prepaid.'
+              : ''),
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Could not confirm removal. Check the roster before retrying.',
+      );
+    } finally {
+      confirming.current = false;
+      setBusy(false);
+    }
+  }
+  function remove(name: string, waiting: boolean) {
+    if (!onRemovePlayer) {
+      if (status(name) !== 'paid')
+        void write(name, waiting ? 'unwait' : 'remove');
+      return;
+    }
+    if (!removalPayments) return;
+    const payment = removalPayments[playerKey(name)];
+    const request = {
+      session: s,
+      name,
+      waiting,
+      payment,
+      refundAmount: payment?.amount ?? fee ?? removalCredit,
+    };
+    if (payment?.status === 'paid') {
+      setError('');
+      setRemoval(request);
+    } else void settle(request, 'unpaid');
   }
   const canEditPayment =
     !!onPaymentChange && !!statuses && !busy && !s.cancelled && !s.archived;
@@ -295,12 +359,17 @@ export function SessionRoster({
                     )}
                     <button
                       className="wk-remove-player"
-                      disabled={busy}
+                      disabled={
+                        busy ||
+                        (onRemovePlayer
+                          ? !removalPayments ||
+                            (status(n) === 'paid' &&
+                              removalPayments[playerKey(n)]?.status !== 'paid')
+                          : status(n) === 'paid')
+                      }
                       aria-label={'Remove ' + n}
                       title={'Remove ' + n}
-                      onClick={() =>
-                        void write(n, waiting ? 'unwait' : 'remove')
-                      }
+                      onClick={() => remove(n, waiting)}
                     >
                       <UserMinus size={20} aria-hidden="true" />
                       <span>Remove</span>
@@ -514,7 +583,71 @@ export function SessionRoster({
           </>
         )}
         {s.notes && <p className="wk-note">{s.notes}</p>}
-        {error && <p role="alert">{error}</p>}
+        {error && !removal && <p role="alert">{error}</p>}
+        {removal && (
+          <Modal
+            isOpen
+            title={'Remove ' + removal.name + '?'}
+            onClose={() => {
+              if (!busy) {
+                setRemoval(null);
+                setError('');
+              }
+            }}
+          >
+            <div className="wk wk-form-sheet wk-removal">
+              <p>
+                {removal.name} is paid for {removal.session.venue} on{' '}
+                {sessionDate(removal.session, {
+                  day: 'numeric',
+                  month: 'short',
+                })}
+                . Choose what to do with the payment.
+              </p>
+              <button
+                type="button"
+                disabled={busy}
+                className="wk-removal-option"
+                aria-label="Refund"
+                aria-describedby="wk-refund-description"
+                onClick={() => void settle(removal, 'swish')}
+              >
+                <strong>Refund</strong>
+                <span id="wk-refund-description">
+                  Record {money(removal.refundAmount)} you already sent back via
+                  Swish.
+                </span>
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                className="wk-removal-option"
+                aria-label="Add to prepaid"
+                aria-describedby="wk-credit-description"
+                onClick={() => void settle(removal, 'prepaid')}
+              >
+                <strong>Add to prepaid</strong>
+                <span id="wk-credit-description">
+                  Return {money(removalCredit)} to {removal.name}’s prepaid
+                  balance.
+                </span>
+              </button>
+              {error && <p role="alert">{error}</p>}
+              {busy && <p role="status">Saving removal…</p>}
+              <button
+                type="button"
+                className="wk-btn secondary"
+                disabled={busy}
+                onClick={() => {
+                  setRemoval(null);
+                  setError('');
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+          </Modal>
+        )}
         {onEdit && (
           <div className="wk-actions wk-management">
             <button className="wk-mini" onClick={onEdit}>

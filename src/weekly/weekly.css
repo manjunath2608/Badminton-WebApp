@@ -1418,3 +1418,9 @@
 .wk-capacity-note { font-size: .83rem; color: var(--muted); }
 .wk-session-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .wk-session-actions button { min-height: 44px; }
+
+.wk.wk-form-sheet.wk-removal { display: grid; gap: 12px; padding: 0; background: transparent; }
+.wk-removal-option { display: grid; text-align: left; padding: 12px 16px; gap: 3px; color: var(--ink); border: 1px solid #b9cabe; background: var(--surface); border-radius: 12px; }
+.wk-removal-option:is(:hover,:focus-visible) { background: #e7f2e9; border-color: #438266; }
+.wk-removal-option span { font-size: .86rem; color: var(--muted); }
+.wk-removal > .wk-btn { min-height: 44px; justify-self: end; }

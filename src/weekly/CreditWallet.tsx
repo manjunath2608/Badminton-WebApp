@@ -1,3 +1,4 @@
+import { removalCredit } from './rosterRemoval';
 import { ActivityCardHeader } from './ActivityCardHeader';
 import { SessionPicker } from './SessionPicker';
 import { useEffect, useRef, useState } from 'react';
@@ -36,19 +37,68 @@ function CreditHistory({
   sessions: Sessions;
   account?: string;
 }) {
-  const movements = Object.entries(ledger.credits ?? {}).map(([id, c]) => ({
-    id: 'credit-' + id,
-    name: c.name,
-    amount: c.amount,
-    at: c.at,
-    label: c.kind === 'adjustment' ? 'Balance correction' : 'Credit added',
-    detail: c.note,
-  }));
-  const charges = new Set<string>();
+  const movements: {
+    id: string;
+    name: string;
+    amount: number;
+    at: number;
+    label: string;
+    detail: string;
+    cashRefund?: number;
+  }[] = Object.entries(ledger.credits ?? {})
+    .filter(([id]) => !ledger.history?.[id]?.removal)
+    .map(([id, c]) => ({
+      id: 'credit-' + id,
+      name: c.name,
+      amount: c.amount,
+      at: c.at,
+      label: c.kind === 'adjustment' ? 'Balance correction' : 'Credit added',
+      detail: c.note,
+    }));
+  const charges = new Set(
+    Object.values(ledger.history ?? {})
+      .filter((h) => h.method === 'prepaid' && h.action === 'payment')
+      .map((h) => JSON.stringify([h.sessionId, playerKey(h.name), h.at])),
+  );
   for (const [id, h] of Object.entries(ledger.history ?? {})) {
+    if (h.removal === 'swish' || h.removal === 'prepaid') {
+      const booking = sessions[h.sessionId]
+        ? sessionLabel(sessions[h.sessionId])
+        : 'Session ' + h.sessionId;
+      if (
+        h.method === 'prepaid' &&
+        h.priorAmount &&
+        !charges.has(
+          JSON.stringify([h.sessionId, playerKey(h.name), h.priorAt]),
+        )
+      ) {
+        movements.push({
+          id: 'original-' + id,
+          name: h.name,
+          at: h.priorAt ?? 0,
+          amount: -h.priorAmount,
+          label: 'Session paid with credit',
+          detail: booking,
+        });
+      }
+      movements.push({
+        id: 'history-' + id,
+        name: h.name,
+        at: h.at,
+        amount: h.removal === 'prepaid' ? removalCredit : 0,
+        ...(h.removal === 'swish' && { cashRefund: h.amount }),
+        label:
+          h.removal === 'prepaid'
+            ? 'Returned to prepaid'
+            : 'Manual Swish refund',
+        detail:
+          h.removal === 'swish'
+            ? 'Prepaid balance unchanged · ' + booking
+            : booking,
+      });
+      continue;
+    }
     if (h.method !== 'prepaid' || h.action === 'unpaid') continue;
-    if (h.action === 'payment')
-      charges.add(JSON.stringify([h.sessionId, playerKey(h.name), h.at]));
     movements.push({
       id: 'history-' + id,
       name: h.name,
@@ -108,9 +158,13 @@ function CreditHistory({
                 </small>
               )}
             </div>
-            <b className={m.amount < 0 ? 'out' : 'in'}>
+            <b
+              className={
+                m.cashRefund !== undefined ? '' : m.amount < 0 ? 'out' : 'in'
+              }
+            >
               {m.amount > 0 ? '+' : ''}
-              {money(m.amount)}
+              {money(m.cashRefund ?? m.amount)}
             </b>
           </li>
         ))}
