@@ -1,3 +1,4 @@
+import { validateSessionStart } from './sessionSlots';
 import { useEffect, useState } from 'react';
 import { get, onValue, ref, runTransaction, update } from 'firebase/database';
 import { saveWeeklySession } from './saveSession';
@@ -141,6 +142,7 @@ export function useWeeklySchedule() {
     if (!latest || JSON.stringify(nextWeekBookings(latest)) !== JSON.stringify(expected)) {
       throw Error('The schedule changed. Review the week before repeating it.');
     }
+    for (const { session } of expected) validateSessionStart(session.startsAt);
     // Stable target IDs make simultaneous repeats idempotent. Update only the new
     // sessions so existing rosters and revision checks are untouched.
     const additions: Sessions = {};
