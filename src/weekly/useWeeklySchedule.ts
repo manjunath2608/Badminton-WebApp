@@ -106,7 +106,7 @@ export function useWeeklySchedule() {
   ) {
     if (!db || source !== 'app') throw new Error('App storage is unavailable.');
     const user = getFirebaseAuth()?.currentUser;
-    if (!user) throw Error('Sign in as an owner to save a session.');
+    if (!user) throw Error('Sign in as a club admin or owner to save a session.');
     const url = new URL(ref(db, boardPath + '/sessions/' + id).toString());
     url.pathname += '.json';
     await saveWeeklySession(url, value, expectedRevision, () => user.getIdToken());

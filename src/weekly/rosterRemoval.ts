@@ -107,7 +107,7 @@ export async function saveRosterRemoval(
     });
     if (!response.ok)
       throw Error(
-        'Removal was not saved. Check your owner access and reopen the player to review the latest roster and payment.',
+        'Removal was not saved. Check that you are signed in as a club admin or owner, then reopen the player to review the latest roster and payment.',
       );
   }
   await Promise.race([deadline, save()]);

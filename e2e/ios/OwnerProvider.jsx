@@ -2,12 +2,13 @@ import { useContext } from 'react';
 import { AuthContext } from '../../src/components/AuthContext';
 
 // Only the simulator's Vite server imports this fixture.
-const owner = { uid: 'simulator-owner', displayName: 'Test organizer', role: 'owner' };
+const role = new URLSearchParams(location.search).get('role') ?? 'owner';
+const organizer = { uid: 'simulator-' + role, displayName: 'Test organizer', role };
 
 export function AuthProvider({ children }) {
   const defaults = useContext(AuthContext);
   return (
-    <AuthContext.Provider value={{ ...defaults, user: owner, appUser: owner, isConfigured: true, loading: false }}>
+    <AuthContext.Provider value={{ ...defaults, user: organizer, appUser: organizer, isConfigured: true, loading: false }}>
       {children}
     </AuthContext.Provider>
   );

@@ -54,7 +54,7 @@ export async function saveWeeklySession(
     if (result.status === 412) throw Error(conflict);
     if (result.status === 401 || result.status === 403)
       throw Error(
-        'The save was denied. Check that you are signed in as an owner and reopen the session.',
+        'The save was denied. Check that you are signed in as a club admin or owner and reopen the session.',
       );
     if (!result.ok)
       throw Error(

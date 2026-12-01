@@ -82,7 +82,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, {
   admin: {
     label: 'Admin',
     emoji: '👑',
-    description: 'Tournament admin — create and manage tournaments, no user access',
+    description: 'Club admin — manages tournaments and weekly badminton',
     canCreateTournament: true,
     canDeleteTournament: true,
     canEditSettings: true,
@@ -156,6 +156,10 @@ export const ROLE_PERMISSIONS: Record<UserRole, {
     canShareTournament: false,
   },
 };
+
+export function canManageWeeklyGames(role: UserRole | undefined): boolean {
+  return role === 'owner' || role === 'admin';
+}
 
 export function normalizeUserRole(role: unknown, isOwner?: unknown): UserRole {
   if (isOwner === true || role === 'owner') return 'owner';
