@@ -76,7 +76,7 @@ export function useWeeklyLedger(enabled: boolean) {
     const db = getFirebaseDatabase();
     const user = getFirebaseAuth()?.currentUser;
     if (!enabled || !db || !ledger || !user)
-      throw Error('Open the owner workspace to remove a player.');
+      throw Error('Open the weekly management workspace to remove a player.');
     const patch = rosterRemovalPatch(
       id,
       request,

@@ -1,3 +1,4 @@
+import { canManageWeeklyGames } from '../types/auth';
 import { useLayoutEffect } from 'react';
 import { NavLink, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { CalendarDays, Trophy } from 'lucide-react';
@@ -6,17 +7,17 @@ import { useAuth } from './AuthContext';
 
 export function WorkspaceNav() {
   const { appUser, user } = useAuth();
-  const owner = !!user && appUser?.role === 'owner';
+  const canSwitch = !!user && canManageWeeklyGames(appUser?.role);
   const { pathname } = useLocation();
   const desktop = useIsAtLeast(761);
   const navigate = useNavigate();
   const navigation = useNavigationType();
   useLayoutEffect(() => {
-    if (owner && navigation === 'PUSH') {
+    if (canSwitch && navigation === 'PUSH') {
       window.scrollTo({ top: 0, behavior: 'instant' });
     }
-  }, [pathname, navigation, owner]);
-  if (!owner) return null;
+  }, [pathname, navigation, canSwitch]);
+  if (!canSwitch) return null;
   return (
     <nav className="workspace-nav" aria-label="Club workspaces">
       {[

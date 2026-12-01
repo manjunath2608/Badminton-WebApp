@@ -1457,14 +1457,14 @@ describe('weekly club schedule', () => {
     expect((await get(ref(db, path))).val()).toMatchObject(edit);
     await expect(saveWeeklySession(url, booking, 1, token)).rejects.toThrow(/Another organizer/);
   });
-  it('permits public viewing and reserves schedule changes for club owners', async () => {
+  it.each(['owner','legacyOwner','admin'])('permits public viewing and schedule changes by a club %s', async role => {
     const path = 'weeklyClub/sessions/example';
-    await assertSucceeds(set(ref(dbAs('owner'), 'weeklyClub'), { managed: true, sessions: { example: session } }));
+    await assertSucceeds(set(ref(dbAs(role), 'weeklyClub'), { managed: true, sessions: { example: session } }));
     await assertSucceeds(get(ref(publicDb(), 'weeklyClub')));
-    for (const db of [publicDb(), dbAs('viewer'), dbAs('editor'), dbAs('admin')]) {
+    for (const db of [publicDb(), dbAs('viewer'), dbAs('editor'), dbAs('scorekeeper'), dbAs('tournamentAdmin')]) {
       await assertFails(update(ref(db, path), { players: 'Player', revision: 2 }));
     }
-    await assertSucceeds(update(ref(dbAs('owner'), path), { players: 'Player', revision: 2 }));
+    await assertSucceeds(update(ref(dbAs(role), path), { players: 'Player', revision: 2 }));
     await assertFails(update(ref(dbAs('owner'), path), { players: '', revision: 2 }));
     await assertFails(update(ref(dbAs('owner'), path), { privateEmail: 'test@example.com', revision: 3 }));
   });
@@ -1486,7 +1486,8 @@ describe('weekly finance and club directory', () => {
     ['prepaid','swish',5000], ['prepaid','prepaid',15000],
     ['sheet','prepaid',25000],
   ] as const)('settles %s via %s atomically and rejects a replay', async (method, choice, balance) => {
-    const db = dbAs('owner'), key = playerKey('Ada');
+    const role = choice === 'prepaid' ? 'admin' : 'owner';
+    const db = dbAs(role), key = playerKey('Ada');
     const session = { venue:'Frescati', startsAt:'2026-11-29T10:00', courts:'6',duration:'2hrs',notes:'',players:'Ada, Bo',cancelled:false,revision:1 };
     const payment: Payment = {name:'Ada',status:'paid',method,...(method !== 'sheet' && { amount:10000, at:10 })};
     await set(ref(db,'weeklyClub'),{managed:true,sessions:{s:session}});
@@ -1497,7 +1498,7 @@ describe('weekly finance and club directory', () => {
     await assertFails(update(ref(db),stale));
     await assertFails(update(ref(dbAs('viewer')),patch));
     const url = new URL('http://127.0.0.1:9000/.json?ns=' + PROJECT_ID);
-    await saveRosterRemoval(url, Promise.resolve(createMockUserToken({ sub: 'owner' }, PROJECT_ID)), patch);
+    await saveRosterRemoval(url, Promise.resolve(createMockUserToken({ sub: role }, PROJECT_ID)), patch);
     await assertFails(update(ref(db),patch));
     const ledger = (await get(ref(db,'weeklyMoney/ledger'))).val();
     expect(playerBalances(ledger)[key].amount).toBe(balance);
@@ -1505,21 +1506,21 @@ describe('weekly finance and club directory', () => {
     expect((await get(ref(publicDb(),'weeklyMoney/statuses/s/'+key))).val()).toBe('unpaid');
     expect((await get(ref(publicDb(),'weeklyClub/sessions/s/players'))).val()).toBe('Bo');
   });
-  it('shares settlement flags with spectators and reserves the ledger and mutations for owners', async () => {
+  it.each(['owner','legacyOwner','admin'])('shares settlement flags publicly while granting the ledger and member writes to a club %s', async role => {
     const paid = {name:'Ada',status:'paid',method:'external',amount:10000,at:100};
     const book = {statuses:{s:{ada:'paid'}},ledger:{payments:{s:{ada:paid}},credits:{opening:{name:'Ada',amount:20000,at:1,note:'Opening'}}}};
-    await assertSucceeds(set(ref(dbAs('owner'),'weeklyMoney'), book));
+    await assertSucceeds(set(ref(dbAs(role),'weeklyMoney'), book));
     await assertSucceeds(get(ref(publicDb(),'weeklyMoney/statuses')));
-    await assertSucceeds(get(ref(dbAs('owner'),'weeklyMoney/ledger')));
-    for(const db of [publicDb(),dbAs('viewer'),dbAs('editor'),dbAs('scorekeeper'),dbAs('admin')]){
+    await assertSucceeds(get(ref(dbAs(role),'weeklyMoney/ledger')));
+    for(const db of [publicDb(),dbAs('viewer'),dbAs('editor'),dbAs('scorekeeper'),dbAs('tournamentAdmin')]){
       await assertFails(get(ref(db,'weeklyMoney')));
       await assertFails(get(ref(db,'weeklyMoney/ledger/credits')));
       await assertFails(set(ref(db,'weeklyMoney'),book));
       await assertFails(set(ref(db,'weeklyClub/members/ada'),{name:'Ada',tier:'L1'}));
     }
-    await assertFails(set(ref(dbAs('owner'),'weeklyMoney/statuses/s/ada'),'unpaid'));
-    await assertFails(set(ref(dbAs('owner'),'weeklyMoney/statuses/s/ada'),{amount:10000}));
-    await assertSucceeds(set(ref(dbAs('owner'),'weeklyClub'),{managed:true,members:{ada:{name:'Ada',tier:'L1'}}}));
+    await assertFails(set(ref(dbAs(role),'weeklyMoney/statuses/s/ada'),'unpaid'));
+    await assertFails(set(ref(dbAs(role),'weeklyMoney/statuses/s/ada'),{amount:10000}));
+    await assertSucceeds(set(ref(dbAs(role),'weeklyClub'),{managed:true,members:{ada:{name:'Ada',tier:'L1'}}}));
     await assertSucceeds(get(ref(publicDb(),'weeklyClub/members')));
   });
 });

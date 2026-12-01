@@ -10,10 +10,13 @@ final class WorkspaceSwitchTests: XCTestCase {
         add(image)
     }
 
-    func testCreateRegularSession() throws {
+    func testClubAdminCanCreateRegularSession() throws {
         continueAfterFailure = false
-        safari.open(URL(string: "http://127.0.0.1:4179/?edit-fixture=1#/weekly/manage")!)
+        safari.open(URL(string: "http://127.0.0.1:4179/?edit-fixture=1&role=admin#/")!)
         let web = safari.webViews.firstMatch
+        let weekly = web.buttons["Weekly badminton"].firstMatch
+        XCTAssertTrue(web.buttons["Create tournament"].firstMatch.waitForExistence(timeout: 45))
+        weekly.tap()
         let newSession = web.buttons["New session"].firstMatch
         XCTAssertTrue(newSession.waitForExistence(timeout: 45))
         newSession.tap()

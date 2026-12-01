@@ -1,3 +1,4 @@
+import { canManageWeeklyGames } from './types/auth';
 import { Suspense, useEffect } from 'react';
 import { Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
@@ -48,9 +49,8 @@ function TournamentHomeRedirect() {
 
 function ClubLanding({ weekly = false }: { weekly?: boolean }) {
   const { appUser, user } = useAuth();
-  const owner = !!user && appUser?.role === 'owner';
-  if (weekly && owner) return <WeeklyPage workspace />;
-  return <Navigate to={owner ? '/weekly/manage' : '/tournaments'} replace />;
+  if (weekly && user && canManageWeeklyGames(appUser?.role)) return <WeeklyPage workspace />;
+  return <Navigate to={user && appUser?.role === 'owner' ? '/weekly/manage' : '/tournaments'} replace />;
 }
 
 export default function App() {

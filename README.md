@@ -90,11 +90,11 @@ npm run test:rules
 
 ### Weekly badminton
 
-Owners land in **Weekly badminton** at `#/weekly/manage` and can switch to **Tournaments** in the top navigation. Other signed-in roles land at `#/tournaments`. The permanent group link `#/weekly` is read-only, including when an owner opens it.
+Owners land in **Weekly badminton** at `#/weekly/manage` and can switch to **Tournaments** in the top navigation. Club admins land at `#/tournaments` and can use the same workspace switch to manage weekly games. Other signed-in roles also land at Tournaments. The permanent group link `#/weekly` is read-only, including when an owner or club admin opens it.
 
 The weekly workspace manages sessions, capacity, waitlists, player tiers, attendance statistics and payment reconciliation. Repeating a week copies bookings with empty rosters. Two-hour sessions default to 100 SEK per player. A session fee can be overridden. Direct payments and prepaid deductions are recorded in integer öre, and reversing a prepaid payment restores the original amount.
 
-Firebase exposes the public schedule at `weeklyClub` and paid/unpaid flags at `weeklyMoney/statuses`. Only club owners may modify them or read the ledger, prepaid balances and transaction history. The pre-import sheet fallback serves only schedule fields. Imported signups retain their roster without invented timestamps.
+Firebase exposes the public schedule at `weeklyClub` and paid/unpaid flags at `weeklyMoney/statuses`. Club admins and owners may modify them and read the private ledger, prepaid balances and transaction history. The pre-import sheet fallback serves only schedule fields. Imported signups retain their roster without invented timestamps.
 
 ### Public Scoreboard Data
 

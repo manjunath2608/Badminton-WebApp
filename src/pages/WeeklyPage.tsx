@@ -1,3 +1,4 @@
+import { canManageWeeklyGames } from '../types/auth';
 import { useEffect, useState } from 'react';
 import {
   Activity,
@@ -46,7 +47,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
   const board = useWeeklySchedule(),
     { appUser, user, signOut } = useAuth(),
     { statuses, error: statusError } = useWeeklyStatuses();
-  const admin = workspace && !!user && appUser?.role === 'owner';
+  const admin = workspace && !!user && canManageWeeklyGames(appUser?.role);
   const editable = admin && board.source === 'app';
   const book = useWeeklyLedger(editable);
   const venueCodes = useVenueAccess();
