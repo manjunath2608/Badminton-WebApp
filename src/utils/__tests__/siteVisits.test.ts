@@ -16,14 +16,16 @@ beforeEach(() => {
   vi.clearAllMocks();
   stored = undefined;
   version = 0;
-  vi.mocked(get).mockImplementation(async () =>
+  vi.mocked(get).mockImplementation(async (_, options) =>
     stored
       ? {
           statusCode: 200,
           stream: new Response(stored).body!,
           headers: new Headers(),
           blob: {
-            etag: String(version),
+            etag: stored.length >= 1024 && new Headers(options.headers).get('accept-encoding') !== 'identity'
+              ? 'W/"' + version + '"'
+              : '"' + version + '"',
             size: stored.length,
             contentType: 'application/json',
             url: '',
@@ -37,12 +39,12 @@ beforeEach(() => {
       : null,
   );
   vi.mocked(put).mockImplementation(async (_, body, options) => {
-    if (stored && options.ifMatch !== String(version))
+    if (stored && options.ifMatch !== '"' + version + '"')
       throw new BlobPreconditionFailedError();
     stored = String(body);
     version++;
     return {
-      etag: String(version),
+      etag: '"' + version + '"',
       url: '',
       downloadUrl: '',
       pathname: '',
@@ -53,6 +55,14 @@ beforeEach(() => {
 });
 
 describe('site visitors', () => {
+  it('keeps counting after the blob grows large enough for compressed responses', async () => {
+    const now = new Date('2026-12-02T12:00Z');
+    for (let i = 0; i < 16; i++) {
+      await recordVisitor(now, 'secret', '192.0.2.' + i, 'Browser');
+    }
+    expect(stored!.length).toBeGreaterThan(1024);
+    expect(await getVisitCounts(now)).toEqual({ day: 16, week: 16, month: 16 });
+  });
   it('uses Stockholm midnight, Monday weeks, and the calendar month across year boundaries', () => {
     expect(visitPeriods(new Date('2027-01-01T00:30:00+01:00'))).toEqual({
       day: '2027-01-01',

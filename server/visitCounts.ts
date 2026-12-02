@@ -9,7 +9,12 @@ type Windows = Partial<
 >;
 
 async function readWindows(): Promise<{ windows: Windows; etag?: string }> {
-  const file = await get(path, { access: 'private', useCache: false });
+  const file = await get(path, {
+    access: 'private',
+    useCache: false,
+    // Compressed reads return a weak ETag that Blob rejects for conditional writes.
+    headers: { 'Accept-Encoding': 'identity' },
+  });
   if (!file) return { windows: {} };
   if (file.statusCode !== 200)
     throw new Error('Could not read current visitors');
