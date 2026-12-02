@@ -105,6 +105,17 @@ final class WorkspaceSwitchTests: XCTestCase {
         XCTAssertTrue(scope.waitForExistence(timeout: 10))
         filters["Upcoming"].firstMatch.tap()
         XCTAssertTrue(web.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '1 upcoming or ongoing session'")).firstMatch.waitForExistence(timeout: 10))
+        // Safari exposes these dialog triggers as accessibility elements of type Other.
+        let totals = web.otherElements["Player totals"].firstMatch.descendants(matching: .any)
+        let players = totals.matching(NSPredicate(format: "label BEGINSWITH 'Distinct players'")).firstMatch
+        XCTAssertTrue(players.waitForExistence(timeout: 10))
+        players.tap()
+        let close = web.buttons["Close dialog"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 10))
+        close.tap()
+        let views = web.otherElements["Statistics views"].firstMatch.descendants(matching: .any)
+        views["Active players"].firstMatch.tap()
+        XCTAssertTrue(web.textFields["Find active player"].firstMatch.waitForExistence(timeout: 10))
     }
 
     func testOwnerCanSwitchWorkspaces() throws {
