@@ -12,6 +12,9 @@ export function useWeeklySchedule() {
   if (!new URLSearchParams(location.search).has('edit-fixture')) return board;
   return {
     ...board,
+    members: new URLSearchParams(location.search).has('picker-fixture')
+      ? { alex: { name: 'Alex', tier: '' }, alexander: { name: 'Alexander', tier: '' } }
+      : board.members,
     source: 'app',
     records: { ...board.records, ...saved },
     saveSession: async (id, session) => setSaved(existing => ({ ...existing, [id]: session })),

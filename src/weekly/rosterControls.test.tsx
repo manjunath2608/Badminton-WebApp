@@ -202,6 +202,49 @@ describe('weekly session controls', () => {
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
     expect(save.mock.calls[0][0].players).toBe('Ada, Bo, Charlie');
   });
+  it('keeps a pressed suggestion attached across a search update and submits the chosen full name', async () => {
+    const save = vi.fn().mockResolvedValue(undefined);
+    const directory = ['Alex', 'Alexander'].map((name) => ({
+      name,
+      tier: '',
+      sessions: 1,
+    }));
+    render(<SessionRoster {...base} directory={directory} onSave={save} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Add players' }));
+    const input = screen.getByRole('textbox', {
+      name: 'Find or create a player',
+    });
+    fireEvent.change(input, { target: { value: 'Ale' } });
+    const longerName = screen.getByRole('button', {
+      name: 'Alexander',
+    });
+    fireEvent.pointerDown(longerName, { button: 0 });
+    fireEvent.change(input, { target: { value: 'Alex' } });
+    expect(screen.getByRole('button', { name: 'Alexander' })).toBe(longerName);
+    fireEvent.pointerUp(longerName);
+    fireEvent.click(longerName);
+    expect(
+      within(screen.getByRole('group', { name: 'Selected players' })).getByRole(
+        'button',
+        { name: 'Deselect Alexander' },
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('group', { name: 'Matching players' }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Browse players' }));
+    expect(
+      within(screen.getByRole('group', { name: 'Matching players' })).getByRole(
+        'button',
+        { name: 'Alex' },
+      ),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Add Alexander to roster' }),
+    );
+    await screen.findByText('1 player added to the roster.');
+    expect(save.mock.calls[0][0].players).toBe('Ada, Bo, Alexander');
+  });
   it('batches known and new players in one waitlist revision when the roster is too small', async () => {
     const save = vi.fn().mockResolvedValue(undefined);
     render(

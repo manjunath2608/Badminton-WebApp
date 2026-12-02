@@ -595,7 +595,9 @@
   padding: 6px 9px; border: 1px solid #c9d7ca; border-radius: 9px; font-size: .81rem; min-height: 34px; overflow-wrap: anywhere;
 }
 .wk-picker-choices button[aria-pressed=true], .wk-picker-selection button { background: #deecdd; border-color: #99b6a1; }
-.wk-picker-selection { border-top: 1px solid var(--line); padding-top: 10px; }
+.wk-picker-selection { align-items: center; }
+.wk-picker-selection > span { font-size: .8rem; font-weight: 650; color: var(--muted); }
+.wk-picker .wk-browse-players { justify-self: start; }
 .wk-picker fieldset > .wk-btn { justify-self: start; }
 .wk-player-charts, .wk-tier-groups { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
 .wk-skill-chart { display: flex; gap: clamp(12px,2vw,30px); align-items: center; margin-top: 16px; }
@@ -1244,6 +1246,7 @@
   }
 }
 @media (max-width: 760px) {
+  .wk .wk-picker .wk-search input { font-size: 16px; }
   .wk-owner .wk-top { position: sticky; top: 0; z-index: 30; }
   .wk-owner .wk-top-inner:has(.workspace-nav) {
     grid-template-columns: minmax(0,1fr) auto; gap: 8px; min-height: 56px; padding-block: 4px;

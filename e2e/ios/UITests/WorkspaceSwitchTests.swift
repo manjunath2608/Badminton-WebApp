@@ -35,6 +35,24 @@ final class WorkspaceSwitchTests: XCTestCase {
         wait(for: [closed], timeout: 15)
     }
 
+    func testTapPlayerSuggestionWithKeyboardOpen() throws {
+        continueAfterFailure = false
+        safari.open(URL(string: "http://127.0.0.1:4179/?edit-fixture&picker-fixture#/weekly/manage")!)
+        let web = safari.webViews.firstMatch
+        let add = web.buttons["Add players"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 45))
+        add.tap()
+        let field = web.textFields["Find or create a player"].firstMatch
+        field.tap()
+        field.typeText("Alex")
+        let candidate = web.descendants(matching: .any)["Alexander"].firstMatch
+        XCTAssertTrue(candidate.waitForExistence(timeout: 10))
+        candidate.tap()
+        XCTAssertTrue(web.buttons["Deselect Alexander"].firstMatch.waitForExistence(timeout: 10))
+        web.buttons["Add Alexander to roster"].firstMatch.tap()
+        XCTAssertTrue(web.staticTexts["1 player added to the roster."].firstMatch.waitForExistence(timeout: 15))
+    }
+
     func testPaidRemovalOffersRefundOrPrepaid() throws {
         continueAfterFailure = false
         safari.open(URL(string: "http://127.0.0.1:4179/?edit-fixture&settlement-fixture#/weekly/manage")!)

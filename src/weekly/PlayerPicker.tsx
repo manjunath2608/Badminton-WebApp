@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Check, Plus, Search, UserPlus, X } from 'lucide-react';
 import {
   changeRoster,
@@ -30,6 +30,8 @@ export function PlayerPicker({
   const [destination, setDestination] = useState<'add' | 'wait'>(
     remaining === 0 ? 'wait' : 'add',
   );
+  const search = useRef<HTMLInputElement>(null);
+  const [browse, setBrowse] = useState(true);
   const [query, setQuery] = useState(''),
     [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false),
@@ -76,6 +78,10 @@ export function PlayerPicker({
           : [...previous, name],
       );
       setError('');
+      if (term) {
+        setBrowse(false);
+        search.current?.focus({ preventScroll: true });
+      }
       setQuery('');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Check the player name.');
@@ -141,9 +147,32 @@ export function PlayerPicker({
             </button>
           ))}
         </div>
+        {selected.length > 0 && (
+          <div
+            className="wk-picker-selection"
+            role="group"
+            aria-label="Selected players"
+          >
+            <span>Selected</span>
+            {selected.map((n) => (
+              <button
+                type="button"
+                key={n}
+                onClick={() => toggle(n)}
+                aria-label={'Deselect ' + n}
+              >
+                {n} <X size={12} />
+              </button>
+            ))}
+          </div>
+        )}
         <label className="wk-search">
           <Search size={16} />
           <input
+            ref={search}
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
             autoFocus
             aria-label="Find or create a player"
             placeholder="Search players or enter a new name"
@@ -155,28 +184,45 @@ export function PlayerPicker({
             }}
           />
         </label>
-        <div
-          className="wk-picker-choices wk-scroll-list"
-          key={term}
-          role="group"
-          aria-label="Matching players"
-        >
-          {choices.map((p) => (
-            <button
-              type="button"
-              key={p.name}
-              aria-pressed={chosen.has(normalizeName(p.name))}
-              onClick={() => toggle(p.name)}
-            >
-              {chosen.has(normalizeName(p.name)) ? (
-                <Check size={14} />
-              ) : (
-                <Plus size={14} />
-              )}{' '}
-              {p.name}
-            </button>
-          ))}
-        </div>
+        {!term && selected.length > 0 && !browse ? (
+          <button
+            type="button"
+            className="wk-mini wk-browse-players"
+            onClick={() => setBrowse(true)}
+          >
+            Browse players
+          </button>
+        ) : (
+          <div
+            className="wk-picker-choices wk-scroll-list"
+            role="group"
+            aria-label="Matching players"
+          >
+            {choices.map((p) => (
+              <button
+                type="button"
+                key={p.name}
+                aria-pressed={chosen.has(normalizeName(p.name))}
+                onMouseDown={(event) => {
+                  // Keep the keyboard from rewriting the query between a press and its click.
+                  if (
+                    document.activeElement === search.current &&
+                    event.button === 0
+                  )
+                    event.preventDefault();
+                }}
+                onClick={() => toggle(p.name)}
+              >
+                {chosen.has(normalizeName(p.name)) ? (
+                  <Check size={14} />
+                ) : (
+                  <Plus size={14} />
+                )}{' '}
+                {p.name}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="wk-picker-feedback">
           {isNew && (
             <button type="button" onClick={() => toggle(query)}>
@@ -194,20 +240,6 @@ export function PlayerPicker({
             </small>
           )}
         </div>
-        {selected.length > 0 && (
-          <div className="wk-picker-selection" aria-label="Selected players">
-            {selected.map((n) => (
-              <button
-                type="button"
-                key={n}
-                onClick={() => toggle(n)}
-                aria-label={'Deselect ' + n}
-              >
-                {n} <X size={12} />
-              </button>
-            ))}
-          </div>
-        )}
         {overCapacity && (
           <p role="alert">
             Only {remaining} spaces available. Select fewer players or choose
