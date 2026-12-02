@@ -31,7 +31,7 @@ export function PlayerPicker({
     remaining === 0 ? 'wait' : 'add',
   );
   const search = useRef<HTMLInputElement>(null);
-  const [browse, setBrowse] = useState(true);
+  const [list, setList] = useState<'quick' | 'all' | 'closed'>('quick');
   const [query, setQuery] = useState(''),
     [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false),
@@ -66,6 +66,13 @@ export function PlayerPicker({
     destination === 'add' &&
     remaining !== undefined &&
     players.length > remaining;
+  const showResults =
+    choices.length > 0 && (!!term || list !== 'closed' || !selected.length);
+  const quickPick = !term && list !== 'all';
+  const visibleChoices = quickPick
+    ? [...choices].sort((a, b) => b.sessions - a.sessions).slice(0, 4)
+    : choices;
+
   function toggle(raw: string) {
     try {
       const name = checkName(raw),
@@ -79,7 +86,7 @@ export function PlayerPicker({
       );
       setError('');
       if (term) {
-        setBrowse(false);
+        setList('closed');
         search.current?.focus({ preventScroll: true });
       }
       setQuery('');
@@ -120,32 +127,63 @@ export function PlayerPicker({
         void add();
       }}
     >
-      <div className="wk-section-title">
+      <header className="wk-picker-head">
         <h3>
-          <UserPlus size={16} /> Add players
+          <UserPlus size={19} aria-hidden="true" /> Add players
         </h3>
-        <button
-          type="button"
-          aria-label="Close player picker"
-          className="wk-mini"
-          disabled={busy}
-          onClick={onClose}
-        >
-          <X size={15} />
-        </button>
-      </div>
+        <div>
+          {remaining !== undefined && (
+            <span className="wk-picker-capacity">
+              {remaining === 0
+                ? 'Roster full'
+                : remaining === 1
+                  ? '1 spot open'
+                  : remaining + ' spots open'}
+            </span>
+          )}
+          <button
+            type="button"
+            className="wk-picker-icon"
+            aria-label="Close player picker"
+            disabled={busy}
+            onClick={onClose}
+          >
+            <X size={18} />
+          </button>
+        </div>
+      </header>
       <fieldset disabled={busy}>
-        <div className="wk-segment" aria-label="Add players to">
-          {(['add', 'wait'] as const).map((value) => (
+        <div className="wk-search">
+          <Search size={16} />
+          <input
+            ref={search}
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            autoFocus
+            aria-label="Find or create a player"
+            placeholder="Find or add a player"
+            maxLength={80}
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setError('');
+            }}
+          />
+          {query && (
             <button
               type="button"
-              key={value}
-              aria-pressed={destination === value}
-              onClick={() => setDestination(value)}
+              className="wk-picker-icon"
+              aria-label="Clear player search"
+              onClick={() => {
+                setQuery('');
+                setError('');
+                search.current?.focus();
+              }}
             >
-              {value === 'add' ? 'Unpaid roster' : 'Waitlist'}
+              <X size={16} />
             </button>
-          ))}
+          )}
         </div>
         {selected.length > 0 && (
           <div
@@ -166,39 +204,30 @@ export function PlayerPicker({
             ))}
           </div>
         )}
-        <label className="wk-search">
-          <Search size={16} />
-          <input
-            ref={search}
-            autoComplete="off"
-            autoCorrect="off"
-            spellCheck={false}
-            autoFocus
-            aria-label="Find or create a player"
-            placeholder="Search players or enter a new name"
-            maxLength={80}
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setError('');
-            }}
-          />
-        </label>
-        {!term && selected.length > 0 && !browse ? (
-          <button
-            type="button"
-            className="wk-mini wk-browse-players"
-            onClick={() => setBrowse(true)}
-          >
-            Browse players
-          </button>
-        ) : (
+        {!term && choices.length > 0 && (
+          <div className="wk-picker-list-head">
+            {showResults && (
+              <span>{quickPick ? 'Quick picks' : 'Available players'}</span>
+            )}
+            {(!showResults || choices.length > visibleChoices.length) && (
+              <button
+                className="wk-picker-link"
+                type="button"
+                aria-label="Browse players"
+                onClick={() => setList('all')}
+              >
+                Browse all {choices.length}
+              </button>
+            )}
+          </div>
+        )}
+        {showResults && (
           <div
             className="wk-picker-choices wk-scroll-list"
             role="group"
             aria-label="Matching players"
           >
-            {choices.map((p) => (
+            {visibleChoices.map((p) => (
               <button
                 type="button"
                 key={p.name}
@@ -213,12 +242,12 @@ export function PlayerPicker({
                 }}
                 onClick={() => toggle(p.name)}
               >
+                <span>{p.name}</span>
                 {chosen.has(normalizeName(p.name)) ? (
-                  <Check size={14} />
+                  <Check size={16} />
                 ) : (
-                  <Plus size={14} />
-                )}{' '}
-                {p.name}
+                  <Plus size={16} />
+                )}
               </button>
             ))}
           </div>
@@ -226,17 +255,17 @@ export function PlayerPicker({
         <div className="wk-picker-feedback">
           {isNew && (
             <button type="button" onClick={() => toggle(query)}>
-              <UserPlus size={14} /> Select “{query.trim()}” for batch
+              <UserPlus size={14} />{' '}
+              {choices.length
+                ? 'Use new name “' + query.trim() + '”'
+                : 'Select and enter another name'}
             </button>
-          )}
-          {term && !resolved && choices.length > 0 && !taken.has(term) && (
-            <small>Choose a matching player or select the typed name.</small>
           )}
           {(taken.has(term) || (!choices.length && !isNew)) && (
             <small>
               {taken.has(term)
                 ? 'Already on this session’s roster or waitlist.'
-                : 'No matching players.'}
+                : 'Enter a name to add someone new.'}
             </small>
           )}
         </div>
@@ -247,18 +276,32 @@ export function PlayerPicker({
           </p>
         )}
         {error && <p role="alert">{error}</p>}
-        <button
-          className="wk-btn"
-          type="submit"
-          disabled={!canSubmit || overCapacity || busy}
-        >
-          <UserPlus size={15} />{' '}
-          {busy
-            ? 'Saving…'
-            : players.length
-              ? 'Add ' + playerLabel + ' to ' + destinationLabel
-              : 'Add to ' + destinationLabel}
-        </button>
+        <div className="wk-picker-footer">
+          <div className="wk-segment" role="group" aria-label="Add players to">
+            {(['add', 'wait'] as const).map((value) => (
+              <button
+                type="button"
+                key={value}
+                aria-pressed={destination === value}
+                onClick={() => setDestination(value)}
+              >
+                {value === 'add' ? 'Unpaid roster' : 'Waitlist'}
+              </button>
+            ))}
+          </div>
+          <button
+            className="wk-btn"
+            type="submit"
+            disabled={!canSubmit || overCapacity || busy}
+          >
+            <UserPlus size={15} />{' '}
+            {busy
+              ? 'Saving…'
+              : players.length
+                ? 'Add ' + playerLabel + ' to ' + destinationLabel
+                : 'Add to ' + destinationLabel}
+          </button>
+        </div>
       </fieldset>
     </form>
   );
