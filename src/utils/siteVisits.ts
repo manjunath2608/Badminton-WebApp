@@ -1,7 +1,7 @@
 import { visitDay } from './visitPeriods';
 
 let recordedDay = '';
-let pending: Promise<void> | undefined;
+let pending: Promise<boolean> | undefined;
 
 export function recordSiteVisit() {
   if (
@@ -22,8 +22,9 @@ export function recordSiteVisit() {
     })
       .then((response) => {
         if (response.ok) recordedDay = day;
+        return response.ok;
       })
-      .catch(() => {})
+      .catch(() => false)
       .finally(() => {
         pending = undefined;
       });

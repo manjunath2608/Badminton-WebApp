@@ -21,7 +21,6 @@ export default async function siteVisits(
       res
         .writeHead(200, {
           'Content-Type': 'application/json',
-          'Vercel-CDN-Cache-Control': 'public, max-age=30',
         })
         .end(JSON.stringify(counts));
       return;

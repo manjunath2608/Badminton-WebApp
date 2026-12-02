@@ -20,7 +20,7 @@ export function SiteVisitors() {
       if (document.hidden || busy) return;
       busy = true;
       try {
-        await recordSiteVisit();
+        if ((await recordSiteVisit()) === false) throw new Error();
         const response = await fetch('/api/site-visits', {
           signal: AbortSignal.timeout(10000),
         });
