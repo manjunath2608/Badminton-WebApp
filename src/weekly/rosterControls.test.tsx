@@ -202,6 +202,54 @@ describe('weekly session controls', () => {
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
     expect(save.mock.calls[0][0].players).toBe('Ada, Bo, Charlie');
   });
+  it('suggests frequent available players and searches beyond the quick picks on a full roster', () => {
+    const directory = [
+      'Ada',
+      'Bo',
+      'C',
+      'D',
+      'E',
+      'F',
+      'G',
+      'H',
+      'I',
+      'J',
+      'K',
+    ].map((name, sessions) => ({ name, tier: '', sessions }));
+    render(
+      <SessionRoster
+        {...base}
+        session={{
+          ...session,
+          courts: '1',
+          players: 'Ada, Bo, C, D, K',
+          waitlist: 'J',
+        }}
+        directory={directory}
+        onSave={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Add players' }));
+    const form = within(screen.getByRole('form', { name: 'Add players' }));
+    const matches = () =>
+      within(form.getByRole('group', { name: 'Matching players' }));
+    expect(form.getByText('Roster full')).toBeTruthy();
+    expect(
+      form
+        .getByRole('button', { name: 'Waitlist' })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    expect(
+      matches()
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['I', 'H', 'G', 'F']);
+    fireEvent.change(form.getByRole('textbox'), { target: { value: 'E' } });
+    expect(matches().getByRole('button', { name: 'E' })).toBeTruthy();
+    fireEvent.click(form.getByRole('button', { name: 'Clear player search' }));
+    fireEvent.click(form.getByRole('button', { name: 'Browse players' }));
+    expect(matches().getAllByRole('button')).toHaveLength(5);
+  });
   it('keeps a pressed suggestion attached across a search update and submits the chosen full name', async () => {
     const save = vi.fn().mockResolvedValue(undefined);
     const directory = ['Alex', 'Alexander'].map((name) => ({
