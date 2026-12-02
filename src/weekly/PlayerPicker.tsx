@@ -73,7 +73,18 @@ export function PlayerPicker({
     ? [...choices].sort((a, b) => b.sessions - a.sessions).slice(0, 4)
     : choices;
 
-  function toggle(raw: string) {
+  const browseButton = (
+    <button
+      className="wk-picker-link"
+      type="button"
+      aria-label="Browse players"
+      onClick={() => setList('all')}
+    >
+      Browse all {choices.length}
+    </button>
+  );
+
+  function toggle(raw: string, dismissKeyboard = false) {
     try {
       const name = checkName(raw),
         key = normalizeName(name);
@@ -87,7 +98,8 @@ export function PlayerPicker({
       setError('');
       if (term) {
         setList('closed');
-        search.current?.focus({ preventScroll: true });
+        if (dismissKeyboard) search.current?.blur();
+        else search.current?.focus({ preventScroll: true });
       }
       setQuery('');
     } catch (e) {
@@ -202,23 +214,13 @@ export function PlayerPicker({
                 {n} <X size={12} />
               </button>
             ))}
+            {!term && choices.length > 0 && !showResults && browseButton}
           </div>
         )}
-        {!term && choices.length > 0 && (
+        {!term && showResults && (
           <div className="wk-picker-list-head">
-            {showResults && (
-              <span>{quickPick ? 'Quick picks' : 'Available players'}</span>
-            )}
-            {(!showResults || choices.length > visibleChoices.length) && (
-              <button
-                className="wk-picker-link"
-                type="button"
-                aria-label="Browse players"
-                onClick={() => setList('all')}
-              >
-                Browse all {choices.length}
-              </button>
-            )}
+            <span>{quickPick ? 'Quick picks' : 'Available players'}</span>
+            {choices.length > visibleChoices.length && browseButton}
           </div>
         )}
         {showResults && (
@@ -240,7 +242,13 @@ export function PlayerPicker({
                   )
                     event.preventDefault();
                 }}
-                onClick={() => toggle(p.name)}
+                onClick={(event) =>
+                  toggle(
+                    p.name,
+                    event.detail > 0 &&
+                      window.matchMedia('(pointer: coarse)').matches,
+                  )
+                }
               >
                 <span>{p.name}</span>
                 {chosen.has(normalizeName(p.name)) ? (

@@ -622,10 +622,11 @@
   justify-content: space-between; text-align: start; color: #204835; border: 1px solid #d6e1d8; background: #f5f8f4;
 }
 .wk-picker-choices svg { flex: none; color: #3a7450; }
-.wk-picker-choices button[aria-pressed=true], .wk-picker-selection button { background: #e1efdf; color: #16482d; }
+.wk-picker-choices button[aria-pressed=true], .wk-picker-selection button:not(.wk-picker-link) { background: #e1efdf; color: #16482d; }
 .wk-picker-feedback { display: grid; justify-items: start; gap: 4px; }
 .wk-picker-feedback button { color: #16583b; background: #eef5eb; }
 .wk-picker-selection { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.wk-picker-selection .wk-picker-link { margin-inline-start: auto; font-size: .8rem; }
 .wk-picker-footer { flex-wrap: wrap; padding-top: 10px; margin-top: 2px; border-top: 1px solid var(--line); }
 .wk-picker-footer .wk-btn { min-height: 44px; max-width: 100%; overflow-wrap: anywhere; }
 @media (max-width: 600px) {
