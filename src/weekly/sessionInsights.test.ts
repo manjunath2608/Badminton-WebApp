@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { sessionInsights } from './sessionInsights';
+import {
+  sessionInsights,
+  fourWeekWindow,
+  rankPlayers,
+} from './sessionInsights';
 import type { Session } from './schedule';
 
 const now = Date.parse('2026-11-28T09:00:00Z');
@@ -72,6 +76,44 @@ describe('weekly session insights', () => {
     expect(data.sessions).toBe(1);
     expect(data.venues[0]).toMatchObject({ capacity: 1, filled: 1 });
     expect(data.signups).toBe(2);
+  });
+  it('uses 28 Stockholm calendar days across a clock change, with no last-20 cap', () => {
+    const clock = Date.parse('2026-03-29T22:30:00Z');
+    expect(fourWeekWindow(clock)).toEqual({
+      start: '2026-03-03',
+      end: '2026-03-30',
+    });
+    const inside = Object.fromEntries(
+      Array.from({ length: 22 }, (_, i) => [
+        's' + i,
+        {
+          ...base,
+          startsAt: '2026-03-' + String(3 + i).padStart(2, '0') + 'T18:00',
+          archived: i === 0,
+        },
+      ]),
+    );
+    const data = sessionInsights(
+      {
+        ...inside,
+        before: { ...base, startsAt: '2026-03-02T18:00' },
+        ongoing: { ...base, startsAt: '2026-03-30T00:00' },
+        cancelled: { ...base, startsAt: '2026-03-28T10:00', cancelled: true },
+        future: { ...base, startsAt: '2026-04-04T10:00' },
+      },
+      clock,
+      'fourWeeks',
+    );
+    expect(data.sessions).toBe(22);
+    expect(data.ranked.map((p) => [p.name, p.games.length])).toEqual([
+      ['Ada', 22],
+      ['BO', 22],
+    ]);
+    expect(
+      rankPlayers(data.games, 'waiting').map((p) => [p.name, p.games.length]),
+    ).toEqual([['Cara', 22]]);
+    expect(data.weeks.flatMap((w) => w.games)).toEqual(data.games);
+    expect(data.venues[0].games).toEqual(data.games);
   });
   it('limits the period after excluding cancelled and upcoming sessions', () => {
     const history = Object.fromEntries(
