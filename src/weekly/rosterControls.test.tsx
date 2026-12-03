@@ -398,6 +398,38 @@ describe('weekly session controls', () => {
         .hasAttribute('disabled'),
     ).toBe(true);
   });
+  it('keeps Pay and confirms unpaid cancellations without settling any money', async () => {
+    const remove = vi.fn().mockResolvedValue(undefined);
+    render(
+      <SessionRoster
+        {...base}
+        removalPayments={{}}
+        onSave={vi.fn()}
+        onRemovePlayer={remove}
+        onConfirmPayment={vi.fn()}
+      />,
+    );
+    const row = within(screen.getByText('Ada').closest('li')!);
+    expect(row.getByRole('button', { name: 'Pay for Ada' })).toBeTruthy();
+    const cancel = row.getByRole('button', { name: 'Cancel booking for Ada' });
+    expect(cancel.textContent).toBe('Cancel');
+    fireEvent.click(cancel);
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.queryByRole('button', { name: /Refund|prepaid/ })).toBeNull();
+    fireEvent.click(dialog.getByRole('button', { name: 'Keep booking' }));
+    expect(remove).not.toHaveBeenCalled();
+    fireEvent.click(cancel);
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Cancel booking',
+      }),
+    );
+    await screen.findByText('Ada removed.');
+    expect(remove).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'Ada', waiting: false }),
+      'unpaid',
+    );
+  });
   it('shows the group status without payment and signup controls', () => {
     const { container } = render(
       <SessionRoster

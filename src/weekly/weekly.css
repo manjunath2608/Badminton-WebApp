@@ -1488,3 +1488,37 @@
 .wk-directory-group .wk-member-remove { color: #874738; }
 .wk-member-remove:hover:enabled { background: #f6e8e2; }
 .wk-editor-footer .wk-btn.wk-confirm-remove { background: #903e30; color: white; }
+
+.wk-schedule-filter-control { display: contents; }
+@media (min-width: 761px) {
+  .wk-schedule-filter-control { display: block; position: relative; grid-area: filters; justify-self: start; max-width: 100%; }
+  .wk-schedule-filter-control .wk-filter-toggle {
+    display: inline-flex; align-items: center; gap: 9px; max-width: 100%; min-height: 44px;
+    padding: 0 13px; border: 1px solid var(--line); border-radius: 12px;
+    background: var(--surface); color: var(--ink); font-size: .88rem; font-weight: 650;
+  }
+  .wk-schedule-filter-control .wk-filter-toggle:hover,
+  .wk-schedule-filter-control .wk-filter-toggle[aria-expanded=true] { border-color: #82a492; background: #edf4ee; }
+  .wk-filter-toggle[aria-expanded=true] > svg:last-child { transform: rotate(180deg); }
+  .wk-schedule-filter-panel {
+    position: absolute; z-index: 20; inset: calc(100% + 6px) auto auto 0;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px;
+    width: 340px; max-height: min(60vh, 440px); overflow: auto; padding: 14px;
+    border: 1px solid var(--line); border-radius: 15px; background: var(--surface);
+    box-shadow: 0 12px 32px rgb(22 46 40 / 14%);
+  }
+  .wk-schedule-filter-panel fieldset { min-width: 0; padding: 0; border: 0; }
+  .wk-schedule-filter-panel legend { margin: 0 8px 5px; font-size: .78rem; font-weight: 650; color: var(--muted); }
+  .wk-schedule-option {
+    position: relative; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    min-height: 40px; padding: 6px 9px; border-radius: 8px; font-size: .88rem; cursor: pointer; overflow-wrap: anywhere;
+  }
+  .wk-schedule-option input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .wk-schedule-option:hover { background: #f0f4ee; }
+  .wk-schedule-option:has(:checked) { background: #e4efe5; color: #174e37; font-weight: 650; }
+  .wk-schedule-option:has(:focus-visible) { outline: 2px solid #34734d; outline-offset: -2px; }
+  .wk-schedule-filter-panel .wk-filter-done {
+    grid-column: 1 / -1; justify-self: end; padding: 6px 17px; min-height: 36px;
+    border-radius: 8px; background: #18563e; color: white; font-size: .85rem; font-weight: 650;
+  }
+}
