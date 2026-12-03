@@ -88,6 +88,7 @@ export function MemberEditor({
                   <input
                     type="radio"
                     name="skill-level"
+                    aria-label={t.code ? t.code + ' · ' + t.name : t.name}
                     checked={tier === t.code}
                     onChange={() => setTier(t.code)}
                   />

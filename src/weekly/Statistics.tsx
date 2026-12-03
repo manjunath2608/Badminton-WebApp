@@ -127,9 +127,9 @@ export function SkillMix({ stats }: { stats: Stats }) {
         }
       />
       <div className="wk-tier-list">
-        {directoryTiers.map((t, i) => (
+        {directoryTiers.map((t) => (
           <div key={t.code}>
-            <span className={'wk-level tone-' + i}>{t.code || '—'}</span>
+            <span className={'wk-level tone-' + t.tone}>{t.code || '—'}</span>
             <span>{t.name}</span>
             <strong>
               {stats.directory.filter((p) => p.tier === t.code).length}
