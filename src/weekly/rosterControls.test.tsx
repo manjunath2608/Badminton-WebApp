@@ -63,7 +63,7 @@ describe('weekly session controls', () => {
           }}
           onRemovePlayer={remove}
           onSave={save}
-          onPaymentChange={payment}
+          onConfirmPayment={payment}
         />,
       );
       const groups = screen.getByRole('group', { name: 'Roster groups' });
@@ -72,14 +72,24 @@ describe('weekly session controls', () => {
           .getByRole('button', { name: 'Unpaid 1' })
           .getAttribute('aria-pressed'),
       ).toBe('true');
-      expect(screen.queryByRole('button', { name: 'Remove Bo' })).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Cancel booking for Bo' }),
+      ).toBeNull();
       fireEvent.click(within(groups).getByRole('button', { name: 'Paid 1' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Remove Bo' }));
-      const dialog = screen.getByRole('dialog', { name: 'Remove Bo?' });
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Cancel booking for Bo' }),
+      );
+      const dialog = screen.getByRole('dialog', {
+        name: 'Cancel Bo’s booking?',
+      });
       expect(remove).not.toHaveBeenCalled();
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: 'Keep booking' }),
+      );
       expect(save).not.toHaveBeenCalled();
-      fireEvent.click(screen.getByRole('button', { name: 'Remove Bo' }));
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Cancel booking for Bo' }),
+      );
       fireEvent.click(screen.getByRole('button', { name: 'Add to prepaid' }));
       await screen.findByText(/Bo removed.*added to prepaid/);
       expect(remove).toHaveBeenCalledWith(
@@ -327,7 +337,7 @@ describe('weekly session controls', () => {
   it('confirms only the dragged player or the player whose payment button was pressed', async () => {
     const confirm = vi.fn().mockResolvedValue(undefined);
     const { container } = render(
-      <SessionRoster {...base} onSave={vi.fn()} onPaymentChange={confirm} />,
+      <SessionRoster {...base} onSave={vi.fn()} onConfirmPayment={confirm} />,
     );
     const store = new Map<string, string>();
     const transfer = {
@@ -342,27 +352,46 @@ describe('weekly session controls', () => {
     await screen.findByText(/Ada confirmed as paid/);
     fireEvent.click(screen.getByRole('button', { name: 'Pay for Bo' }));
     await screen.findByText(/Bo confirmed as paid/);
-    expect(confirm.mock.calls).toEqual([
-      ['Ada', 'paid'],
-      ['Bo', 'paid'],
-    ]);
+    expect(confirm.mock.calls).toEqual([['Ada'], ['Bo']]);
   });
-  it('lets an organizer mark a paid player unpaid even if the current fee is unset', async () => {
-    const change = vi.fn().mockResolvedValue(undefined);
+  it('offers one cancellation action and settles a manual refund without a current session fee', async () => {
+    const remove = vi.fn().mockResolvedValue(undefined);
+    const change = vi.fn();
+    const recorded = {
+      name: 'Ada',
+      status: 'paid',
+      method: 'external',
+      amount: 10000,
+    } as const;
     render(
       <SessionRoster
         {...base}
         fee={undefined}
         onSave={vi.fn()}
-        onPaymentChange={change}
+        onConfirmPayment={change}
+        onRemovePlayer={remove}
+        removalPayments={{ [playerKey('Ada')]: recorded }}
         statuses={{ game: { [playerKey('Ada')]: 'paid' } }}
       />,
     );
+    const row = within(screen.getByText('Ada').closest('li')!);
+    expect(row.getAllByRole('button')).toHaveLength(1);
     fireEvent.click(
-      screen.getByRole('button', { name: 'Refund for Ada' }),
+      row.getByRole('button', { name: 'Cancel booking for Ada' }),
     );
-    await screen.findByText('Ada marked unpaid.');
-    expect(change).toHaveBeenCalledWith('Ada', 'unpaid');
+    expect(remove).not.toHaveBeenCalled();
+    const dialog = within(screen.getByRole('dialog'));
+    fireEvent.click(dialog.getByRole('button', { name: 'Refund' }));
+    await screen.findByText(/Ada removed.*Manual Swish refund recorded/);
+    expect(remove).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Ada',
+        payment: recorded,
+        refundAmount: 10000,
+      }),
+      'swish',
+    );
+    expect(change).not.toHaveBeenCalled();
     expect(
       screen
         .getByRole('button', { name: 'Pay for Bo' })
@@ -381,7 +410,7 @@ describe('weekly session controls', () => {
     ).toBeTruthy();
     expect(
       screen.queryByRole('button', {
-        name: /Add players|(?:Pay|Refund) for|Remove/,
+        name: /Add players|Pay for|Cancel booking for|Remove/,
       }),
     ).toBeNull();
     expect(container.querySelector('[draggable="true"]')).toBeNull();
