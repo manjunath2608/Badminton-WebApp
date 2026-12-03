@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { CourtLineup } from './CourtLineup';
 import { numberedCourts } from './courts';
-import { draftLineup, isDayBefore, validLineup } from './lineup';
+import { draftLineup, isDayBefore, lineupMessage, validLineup } from './lineup';
 
 const courts = [6, 7, 8, 9];
 const names = Array.from({ length: 20 }, (_, i) => 'Player ' + (i + 1));
@@ -97,11 +97,15 @@ describe('weekly court lineups', () => {
     const message = () =>
       (screen.getByLabelText('WhatsApp message') as HTMLTextAreaElement).value;
     const text = message();
-    expect(text).toContain(
-      '*Friday badminton · 18:00*\n*Frescati rackethall* · Entrance code: 1111#',
+    expect(text).toBe(
+      [
+        'Friday’s Line up is ready - we play at Frescati rackethall 18:00 - Courts 6,7,8,9 - Entrance 1111#',
+        '*Court 6:*\nF, B',
+        '*Court 7:*\nC, D',
+        '*Court 8:*\nE',
+        '*Court 9:*\nA',
+      ].join('\n\n'),
     );
-    expect(text).not.toContain('\n\n');
-    expect(text).toContain('*Court 6:* F, B');
     expect(text).not.toContain('Waiting');
     expect(
       new URL(
@@ -117,13 +121,30 @@ describe('weekly court lineups', () => {
     expect(message()).toBe(text);
     fireEvent.click(screen.getByRole('button', { name: 'A' }));
     fireEvent.click(screen.getAllByRole('button', { name: 'Move A here' })[0]);
-    expect(message()).toContain('*Court 6:* F, B, A');
+    expect(message()).toContain('*Court 6:*\nF, B, A');
     view.rerender(
       <CourtLineup {...props} session={{ ...session, players: 'A, B, New' }} />,
     );
     expect(message()).toContain('New');
     expect(message()).not.toContain('F, B');
     expect(screen.getByRole('status').textContent).toMatch(/roster changed/);
+  });
+  it('uses the booked courts and weekday when a fifth court is added', () => {
+    const groups = [6, 7, 8, 9, 10].map((court) => ({
+      court,
+      players: ['Player ' + court],
+    }));
+    const message = lineupMessage([
+      {
+        session: { ...session, startsAt: '2032-11-28T10:00' },
+        groups,
+        code: '1111#',
+      },
+    ]);
+    expect(message.split('\n')[0]).toBe(
+      'Sunday’s Line up is ready - we play at Frescati rackethall 10:00 - Courts 6,7,8,9,10 - Entrance 1111#',
+    );
+    expect(message.endsWith('*Court 10:*\nPlayer 10')).toBe(true);
   });
   it('combines simultaneous venues using their own codes and saved court assignments', () => {
     const other = {
@@ -151,9 +172,9 @@ describe('weekly court lineups', () => {
     const message = () =>
       (screen.getByLabelText('WhatsApp message') as HTMLTextAreaElement).value;
     expect(message().match(/18:00/g)).toHaveLength(1);
-    expect(message().split('\n\n')).toHaveLength(2);
+    expect(message().match(/Line up is ready/g)).toHaveLength(1);
     expect(message()).toContain(
-      '\n\n*Sollentuna* · Entrance code: 2222E\n*Court 6:* Bo\n*Court 7:* Ada',
+      '\n\nSollentuna - Courts 6,7 - Entrance 2222E\n\n*Court 6:*\nBo\n\n*Court 7:*\nAda',
     );
     expect(message()).not.toMatch(/November|2032/);
     const combined = message();

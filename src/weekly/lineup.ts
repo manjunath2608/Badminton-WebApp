@@ -83,23 +83,28 @@ export interface VenueLineup {
 }
 
 export function lineupMessage(lineups: VenueLineup[]) {
-  const { session } = lineups[0];
-  const day = sessionDate(session, { weekday: 'long' });
-  const heading = `*${day} badminton · ${session.startsAt.slice(11, 16)}*`;
-  const blocks = lineups.map(({ session, groups, code }) => {
-    const venue =
-      session.venue.trim().toLowerCase() === 'frescati'
-        ? 'Frescati rackethall'
-        : session.venue;
-    return [
-      `*${venue}* · Entrance code: ${code}`,
-      ...groups.map(
-        ({ court, players }) =>
-          `*Court ${court}:* ${players.join(', ') || 'No players assigned'}`,
-      ),
-    ].join('\n');
-  });
-  return heading + '\n' + blocks.join('\n\n');
+  return lineups
+    .map(({ session, groups, code }, index) => {
+      const venue =
+        session.venue.trim().toLowerCase() === 'frescati'
+          ? 'Frescati rackethall'
+          : session.venue;
+      const day = sessionDate(session, { weekday: 'long' });
+      const introduction =
+        index === 0
+          ? `${day}’s Line up is ready - we play at ${venue} ${session.startsAt.slice(11, 16)}`
+          : venue;
+      const courtNumbers = groups.map(({ court }) => court).join(',');
+      const courtLabel = groups.length === 1 ? 'Court' : 'Courts';
+      return [
+        `${introduction} - ${courtLabel} ${courtNumbers} - Entrance ${code}`,
+        ...groups.map(
+          ({ court, players }) =>
+            `*Court ${court}:*\n${players.join(', ') || 'No players assigned'}`,
+        ),
+      ].join('\n\n');
+    })
+    .join('\n\n');
 }
 
 export function isDayBefore(startsAt: string, now = new Date()) {
