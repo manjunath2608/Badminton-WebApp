@@ -359,7 +359,7 @@ describe('weekly session controls', () => {
       />,
     );
     fireEvent.click(
-      screen.getByRole('button', { name: 'Unpay for Ada' }),
+      screen.getByRole('button', { name: 'Refund for Ada' }),
     );
     await screen.findByText('Ada marked unpaid.');
     expect(change).toHaveBeenCalledWith('Ada', 'unpaid');
@@ -381,7 +381,7 @@ describe('weekly session controls', () => {
     ).toBeTruthy();
     expect(
       screen.queryByRole('button', {
-        name: /Add players|(?:Pay|Unpay) for|Remove/,
+        name: /Add players|(?:Pay|Refund) for|Remove/,
       }),
     ).toBeNull();
     expect(container.querySelector('[draggable="true"]')).toBeNull();

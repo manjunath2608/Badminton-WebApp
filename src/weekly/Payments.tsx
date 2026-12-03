@@ -295,7 +295,7 @@ export function Payments({
                           Pay
                         </>
                       ) : (
-                        'Unpay'
+                        'Refund'
                       )}
                     </button>
                   ))}
