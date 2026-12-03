@@ -5,12 +5,10 @@ import {
   ArrowUpRight,
   BarChart3,
   CalendarDays,
-  ChevronDown,
   MapPin,
   Plus,
   Repeat2,
   Share2,
-  SlidersHorizontal,
   Users,
   Wallet,
 } from 'lucide-react';
@@ -31,6 +29,7 @@ import {
   sessionDate,
   sessionTimes,
 } from '../weekly/club';
+import { ScheduleFilters } from '../weekly/ScheduleFilters';
 import { SessionBrowser } from '../weekly/SessionBrowser';
 import { SessionRoster } from '../weekly/SessionRoster';
 import { Leaderboard, SkillMix } from '../weekly/Statistics';
@@ -54,7 +53,6 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
   const [tab, setTab] = useState('Schedule'),
     [range, setRange] = useState('upcoming'),
     [venue, setVenue] = useState('');
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [expanded, setExpanded] = useState<string | null>(null),
     [editing, setEditing] = useState<{ id: string; session?: Session } | null>(
@@ -95,7 +93,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
     ...new Set(Object.values(editable ? all : active).map((s) => s.venue)),
   ].sort();
   const effectiveRange =
-    range === 'archived' && (!editable || !archived.length)
+    range === 'archived' && !editable
       ? 'upcoming'
       : range;
   const rangeItems =
@@ -291,82 +289,17 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
             <section className="wk-schedule">
               <div className="wk-schedule-toolbar">
                 <h2>Session schedule</h2>
-                <button
-                  type="button"
-                  className="wk-filter-toggle"
-                  aria-expanded={filtersOpen}
-                  aria-controls="wk-session-filters"
-                  onClick={() => setFiltersOpen(!filtersOpen)}
-                >
-                  <SlidersHorizontal size={16} />
-                  {effectiveRange === 'past'
-                    ? 'Past'
-                    : effectiveRange === 'archived'
-                      ? 'Archived'
-                      : 'Upcoming'}
-                  {venue && <span> · {venue}</span>}
-                  <ChevronDown size={14} />
-                </button>
-                <div
-                  id="wk-session-filters"
-                  className={'wk-filters' + (filtersOpen ? ' is-open' : '')}
-                >
-                  <div
-                    className="wk-segment"
-                    role="group"
-                    aria-label="Session dates"
-                  >
-                    {[
-                      ['upcoming', 'Upcoming'],
-                      ['past', 'Past'],
-                      ...(editable && archived.length
-                        ? [['archived', 'Archived']]
-                        : []),
-                    ].map(([key, label]) => (
-                      <button
-                        key={key}
-                        aria-pressed={effectiveRange === key}
-                        onClick={() => {
-                          setRange(key);
-                          setExpanded(null);
-                        }}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                  <div
-                    className="wk-venue-choices"
-                    role="group"
-                    aria-label="Filter by venue"
-                  >
-                    {['', ...scheduleVenues].map((v) => (
-                      <button
-                        type="button"
-                        key={v}
-                        aria-pressed={venue === v}
-                        onClick={() => filterVenue(v)}
-                      >
-                        {v || 'All venues'}
-                      </button>
-                    ))}
-                  </div>
-                  <label className="wk-mobile-venue">
-                    <select
-                      aria-label="Filter by venue"
-                      value={venue}
-                      onChange={(e) => filterVenue(e.target.value)}
-                    >
-                      <option value="">All venues</option>
-                      {scheduleVenues.map((v) => (
-                        <option key={v} value={v}>
-                          {v}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown size={15} aria-hidden="true" />
-                  </label>
-                </div>
+                <ScheduleFilters
+                  range={effectiveRange}
+                  venue={venue}
+                  venues={scheduleVenues}
+                  canViewArchive={editable}
+                  onRange={(value) => {
+                    setRange(value);
+                    setExpanded(null);
+                  }}
+                  onVenue={filterVenue}
+                />
                 {editable && (
                   <div className="wk-actions wk-schedule-actions">
                     {sorted.length > 0 && (

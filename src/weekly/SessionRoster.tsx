@@ -119,13 +119,26 @@ export function SessionRoster({
     }
   }
   async function settle(request: RemovalRequest, choice: RemovalChoice) {
-    if (!onRemovePlayer || confirming.current) return;
+    if (
+      confirming.current ||
+      (!onRemovePlayer && (!onSave || choice !== 'unpaid'))
+    )
+      return;
     confirming.current = true;
     setBusy(true);
     setError('');
     setNotice('');
     try {
-      await onRemovePlayer(request, choice);
+      if (onRemovePlayer) await onRemovePlayer(request, choice);
+      else if (onSave) {
+        const { session, name, waiting } = request;
+        await onSave(
+          reviseSession(
+            changeRoster(session, name, waiting ? 'unwait' : 'remove'),
+            session,
+          ),
+        );
+      }
       setRemoval(null);
       setNotice(
         request.name +
@@ -148,13 +161,14 @@ export function SessionRoster({
     }
   }
   function remove(name: string, waiting: boolean) {
-    if (!onRemovePlayer) {
-      if (status(name) !== 'paid')
-        void write(name, waiting ? 'unwait' : 'remove');
+    if (onRemovePlayer && !removalPayments) return;
+    const playerStatus = status(name);
+    const payment = removalPayments?.[playerKey(name)];
+    if (
+      playerStatus === 'paid' &&
+      (!onRemovePlayer || payment?.status !== 'paid')
+    )
       return;
-    }
-    if (!removalPayments) return;
-    const payment = removalPayments[playerKey(name)];
     const request = {
       session: s,
       name,
@@ -162,7 +176,7 @@ export function SessionRoster({
       payment,
       refundAmount: payment?.amount ?? fee ?? removalCredit,
     };
-    if (payment?.status === 'paid') {
+    if (playerStatus === 'paid' || (!waiting && playerStatus === 'unpaid')) {
       setError('');
       setRemoval(request);
     } else void settle(request, 'unpaid');
@@ -224,6 +238,7 @@ export function SessionRoster({
       downloadIcs(icsFileName(s.startsAt.slice(0, 10) + ' ' + title), invite);
   }
   function list(label: string, list: string[], color: string, waiting = false) {
+    const booking = color === 'paid' || color === 'unpaid';
     return (
       <div
         ref={color === 'paid' ? target : undefined}
@@ -333,9 +348,7 @@ export function SessionRoster({
                     <button
                       type="button"
                       className={
-                        color === 'paid'
-                          ? 'wk-cancel-player'
-                          : 'wk-remove-player'
+                        booking ? 'wk-cancel-player' : 'wk-remove-player'
                       }
                       disabled={
                         busy ||
@@ -346,13 +359,12 @@ export function SessionRoster({
                           : status(n) === 'paid')
                       }
                       aria-label={
-                        (color === 'paid' ? 'Cancel booking for ' : 'Remove ') +
-                        n
+                        (booking ? 'Cancel booking for ' : 'Remove ') + n
                       }
-                      title={color === 'paid' ? undefined : 'Remove ' + n}
+                      title={booking ? undefined : 'Remove ' + n}
                       onClick={() => remove(n, waiting)}
                     >
-                      {color === 'paid' ? (
+                      {booking ? (
                         'Cancel'
                       ) : (
                         <>
@@ -584,41 +596,56 @@ export function SessionRoster({
           >
             <div className="wk wk-form-sheet wk-removal">
               <p>
-                {removal.name} is paid for {removal.session.venue} on{' '}
+                {removal.name} is booked at {removal.session.venue} on{' '}
                 {sessionDate(removal.session, {
                   day: 'numeric',
                   month: 'short',
                 })}
-                . Choose how to settle the payment to cancel this booking.
+                {removal.payment?.status === 'paid'
+                  ? '. Choose how to settle the payment to cancel this booking.'
+                  : '. Cancelling releases their place. There is no payment to refund.'}
               </p>
-              <button
-                type="button"
-                disabled={busy}
-                className="wk-removal-option"
-                aria-label="Refund"
-                aria-describedby="wk-refund-description"
-                onClick={() => void settle(removal, 'swish')}
-              >
-                <strong>Refund</strong>
-                <span id="wk-refund-description">
-                  Record {money(removal.refundAmount)} you already sent back via
-                  Swish.
-                </span>
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                className="wk-removal-option"
-                aria-label="Add to prepaid"
-                aria-describedby="wk-credit-description"
-                onClick={() => void settle(removal, 'prepaid')}
-              >
-                <strong>Add to prepaid</strong>
-                <span id="wk-credit-description">
-                  Return {money(removalCredit)} to {removal.name}’s prepaid
-                  balance.
-                </span>
-              </button>
+              {removal.payment?.status === 'paid' ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    className="wk-removal-option"
+                    aria-label="Refund"
+                    aria-describedby="wk-refund-description"
+                    onClick={() => void settle(removal, 'swish')}
+                  >
+                    <strong>Refund</strong>
+                    <span id="wk-refund-description">
+                      Record {money(removal.refundAmount)} you already sent back
+                      via Swish.
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    className="wk-removal-option"
+                    aria-label="Add to prepaid"
+                    aria-describedby="wk-credit-description"
+                    onClick={() => void settle(removal, 'prepaid')}
+                  >
+                    <strong>Add to prepaid</strong>
+                    <span id="wk-credit-description">
+                      Return {money(removalCredit)} to {removal.name}’s prepaid
+                      balance.
+                    </span>
+                  </button>
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="wk-btn"
+                  disabled={busy}
+                  onClick={() => void settle(removal, 'unpaid')}
+                >
+                  Cancel booking
+                </button>
+              )}
               {error && <p role="alert">{error}</p>}
               {busy && <p role="status">Cancelling booking…</p>}
               <button
