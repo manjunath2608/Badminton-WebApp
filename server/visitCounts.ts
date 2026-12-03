@@ -1,12 +1,20 @@
 import { createHmac } from 'node:crypto';
 import { BlobPreconditionFailedError, get, put } from '@vercel/blob';
-import { visitPeriods, type VisitPeriod } from '../src/utils/visitPeriods.js';
+import {
+  visitPeriods,
+  type VisitPeriod,
+  type VisitDetail,
+  type VisitBreakdown,
+} from '../src/utils/visitPeriods.js';
 
 const path = 'site-visitors/current.json';
 const periods: VisitPeriod[] = ['day', 'week', 'month'];
-type Windows = Partial<
-  Record<VisitPeriod, { start: string; visitors: string[] }>
->;
+interface VisitWindow {
+  start: string;
+  visitors: string[];
+  details?: Record<string, VisitDetail>;
+}
+type Windows = Partial<Record<VisitPeriod, VisitWindow>>;
 
 async function readWindows(): Promise<{ windows: Windows; etag?: string }> {
   const file = await get(path, {
@@ -29,8 +37,10 @@ export async function recordVisitor(
   secret: string,
   ip: string,
   agent: string,
+  location: Omit<VisitDetail, 'at'> = {},
 ) {
   const starts = visitPeriods(now);
+  const detail: VisitDetail = { ...location, at: now.toISOString() };
   for (let attempt = 0; attempt < 4; attempt++) {
     const { windows, etag } = await readWindows();
     let changed = false;
@@ -39,7 +49,7 @@ export async function recordVisitor(
       const previous = windows[period];
       // A delayed request crossing midnight must never turn back a newer window.
       if (previous && previous.start > start) continue;
-      const window: { start: string; visitors: string[] } =
+      const window: VisitWindow =
         previous?.start === start ? previous : { start, visitors: [] };
       const id = createHmac('sha256', secret)
         .update(JSON.stringify([period, start, ip, agent]))
@@ -48,6 +58,11 @@ export async function recordVisitor(
       if (!window.visitors.includes(id)) {
         window.visitors.push(id);
         windows[period] = window;
+        changed = true;
+      }
+      const latest = window.details?.[id];
+      if (!latest || latest.at < detail.at) {
+        (window.details ??= {})[id] = detail;
         changed = true;
       }
     }
@@ -85,4 +100,19 @@ export async function getVisitCounts(now: Date) {
       counts[period] = window.visitors.length;
   }
   return counts;
+}
+
+export async function getVisitBreakdown(
+  now: Date,
+  period: VisitPeriod,
+): Promise<VisitBreakdown> {
+  const { windows } = await readWindows();
+  const start = visitPeriods(now)[period];
+  const window = windows[period];
+  if (!window || window.start !== start)
+    return { period, start, total: 0, visitors: [] };
+  const visitors = Object.values(window.details ?? {}).sort((a, b) =>
+    b.at.localeCompare(a.at),
+  );
+  return { period, start, total: window.visitors.length, visitors };
 }

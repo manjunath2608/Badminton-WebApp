@@ -152,11 +152,13 @@ function WeeklyDemand({
 }
 
 export function Statistics({
+  workspace = false,
   sessions,
   now,
 }: {
   sessions: Sessions | null;
   now: number;
+  workspace?: boolean;
 }) {
   const [period, setPeriod] = useState<InsightPeriod>('20');
   const [view, setView] = useState<'overview' | 'active'>('overview');
@@ -226,7 +228,7 @@ export function Statistics({
           ))}
         </div>
       )}
-      {view === 'overview' && <SiteVisitors />}
+      {view === 'overview' && <SiteVisitors workspace={workspace} />}
       {!sessions ? (
         <p role="status">Loading session history…</p>
       ) : view === 'active' ? (
