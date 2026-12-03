@@ -340,7 +340,7 @@ describe('weekly session controls', () => {
     fireEvent.dragOver(target, { dataTransfer: transfer });
     fireEvent.drop(target, { dataTransfer: transfer });
     await screen.findByText(/Ada confirmed as paid/);
-    fireEvent.click(screen.getByRole('button', { name: 'Mark paid for Bo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pay for Bo' }));
     await screen.findByText(/Bo confirmed as paid/);
     expect(confirm.mock.calls).toEqual([
       ['Ada', 'paid'],
@@ -359,13 +359,13 @@ describe('weekly session controls', () => {
       />,
     );
     fireEvent.click(
-      screen.getByRole('button', { name: 'Mark unpaid for Ada' }),
+      screen.getByRole('button', { name: 'Unpay for Ada' }),
     );
     await screen.findByText('Ada marked unpaid.');
     expect(change).toHaveBeenCalledWith('Ada', 'unpaid');
     expect(
       screen
-        .getByRole('button', { name: 'Mark paid for Bo' })
+        .getByRole('button', { name: 'Pay for Bo' })
         .hasAttribute('disabled'),
     ).toBe(true);
   });
@@ -381,7 +381,7 @@ describe('weekly session controls', () => {
     ).toBeTruthy();
     expect(
       screen.queryByRole('button', {
-        name: /Add players|Mark (un)?paid for|Remove/,
+        name: /Add players|(?:Pay|Unpay) for|Remove/,
       }),
     ).toBeNull();
     expect(container.querySelector('[draggable="true"]')).toBeNull();

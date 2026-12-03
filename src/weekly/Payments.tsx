@@ -292,12 +292,10 @@ export function Payments({
                       ) : method === 'external' ? (
                         <>
                           <Check size={13} />
-                          Mark paid
+                          Pay
                         </>
-                      ) : r.status === 'paid' ? (
-                        'Reverse payment'
                       ) : (
-                        'Mark unpaid'
+                        'Unpay'
                       )}
                     </button>
                   ))}

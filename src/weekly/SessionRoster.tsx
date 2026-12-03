@@ -329,9 +329,7 @@ export function SessionRoster({
                             color === 'unpaid' ? !canConfirm : !canEditPayment
                           }
                           aria-label={
-                            (color === 'unpaid'
-                              ? 'Mark paid for '
-                              : 'Mark unpaid for ') + n
+                            (color === 'unpaid' ? 'Pay for ' : 'Unpay for ') + n
                           }
                           onClick={() =>
                             void changePayment(
@@ -345,7 +343,7 @@ export function SessionRoster({
                           ) : (
                             <Undo2 size={15} />
                           )}
-                          {color === 'unpaid' ? 'Mark paid' : 'Mark unpaid'}
+                          {color === 'unpaid' ? 'Pay' : 'Unpay'}
                         </button>
                       )}
                     {waiting && (
