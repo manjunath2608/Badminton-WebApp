@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Eye } from 'lucide-react';
+import { VisitorDetails } from './VisitorDetails';
+import { useAuth } from '../components/AuthContext';
+import { canManageWeeklyGames } from '../types/auth';
+import { Eye, ChevronRight } from 'lucide-react';
 import { recordSiteVisit } from '../utils/siteVisits';
 import type { VisitCounts, VisitPeriod } from '../utils/visitPeriods';
 
@@ -9,7 +12,10 @@ const periods: [VisitPeriod, string][] = [
   ['month', 'This month'],
 ];
 
-export function SiteVisitors() {
+export function SiteVisitors({ workspace = false }: { workspace?: boolean }) {
+  const { user, appUser } = useAuth();
+  const canInspect = workspace && user && canManageWeeklyGames(appUser?.role);
+  const [period, setPeriod] = useState<VisitPeriod | null>(null);
   const [counts, setCounts] = useState<VisitCounts | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -66,11 +72,38 @@ export function SiteVisitors() {
           <div key={key}>
             <dt>{label}</dt>
             <dd>
-              {failed || !counts ? '—' : counts[key].toLocaleString('en-GB')}
+              {failed || !counts ? (
+                '—'
+              ) : canInspect ? (
+                <button
+                  type="button"
+                  className="wk-visit-count"
+                  aria-haspopup="dialog"
+                  aria-label={
+                    label + ', ' + counts[key] + ' visitors, show details'
+                  }
+                  onClick={() => setPeriod(key)}
+                >
+                  {counts[key].toLocaleString('en-GB')}{' '}
+                  <ChevronRight size={14} aria-hidden="true" />
+                </button>
+              ) : (
+                counts[key].toLocaleString('en-GB')
+              )}
             </dd>
           </div>
         ))}
       </dl>
+      {period && canInspect && user && (
+        <VisitorDetails
+          key={user.uid + period}
+          period={period}
+          label={periods.find(([key]) => key === period)![1]}
+          user={user}
+          showLogins={appUser?.role === 'owner'}
+          onClose={() => setPeriod(null)}
+        />
+      )}
       {failed && (
         <small role="status">Visitor counts temporarily unavailable.</small>
       )}

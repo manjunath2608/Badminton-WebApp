@@ -1,7 +1,11 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { get, put, BlobPreconditionFailedError } from '@vercel/blob';
-import { recordVisitor, getVisitCounts } from '../../../server/visitCounts';
+import {
+  recordVisitor,
+  getVisitCounts,
+  getVisitBreakdown,
+} from '../../../server/visitCounts';
 import { visitPeriods } from '../visitPeriods';
 
 vi.mock('@vercel/blob', () => ({
@@ -23,9 +27,11 @@ beforeEach(() => {
           stream: new Response(stored).body!,
           headers: new Headers(),
           blob: {
-            etag: stored.length >= 1024 && new Headers(options.headers).get('accept-encoding') !== 'identity'
-              ? 'W/"' + version + '"'
-              : '"' + version + '"',
+            etag:
+              stored.length >= 1024 &&
+              new Headers(options.headers).get('accept-encoding') !== 'identity'
+                ? 'W/"' + version + '"'
+                : '"' + version + '"',
             size: stored.length,
             contentType: 'application/json',
             url: '',
@@ -62,6 +68,42 @@ describe('site visitors', () => {
     }
     expect(stored!.length).toBeGreaterThan(1024);
     expect(await getVisitCounts(now)).toEqual({ day: 16, week: 16, month: 16 });
+  });
+  it('preserves older totals and shows only the latest observation per visitor in each window', async () => {
+    const first = new Date('2026-12-03T08:00:00Z');
+    await recordVisitor(first, 'secret', 'a', 'Browser');
+    const legacy = JSON.parse(stored!);
+    for (const period of ['day', 'week', 'month'])
+      delete legacy[period].details;
+    stored = JSON.stringify(legacy);
+    expect(await getVisitBreakdown(first, 'month')).toMatchObject({
+      total: 1,
+      visitors: [],
+    });
+    const second = new Date('2026-12-03T10:00:00Z');
+    const next = new Date('2026-12-04T08:00:00Z');
+    await recordVisitor(second, 'secret', 'b', 'Browser', {
+      city: 'Malmö',
+      country: 'SE',
+    });
+    await recordVisitor(next, 'secret', 'b', 'Browser', {
+      city: 'Lund',
+      country: 'SE',
+    });
+    await recordVisitor(second, 'secret', 'b', 'Browser', {
+      city: 'Malmö',
+      country: 'SE',
+    });
+    expect(await getVisitBreakdown(next, 'week')).toEqual({
+      period: 'week',
+      start: '2026-11-30',
+      total: 2,
+      visitors: [{ at: next.toISOString(), city: 'Lund', country: 'SE' }],
+    });
+    expect(await getVisitBreakdown(next, 'day')).toMatchObject({ total: 1 });
+    expect(
+      await getVisitBreakdown(new Date('2027-01-02T12:00Z'), 'month'),
+    ).toMatchObject({ total: 0, visitors: [] });
   });
   it('uses Stockholm midnight, Monday weeks, and the calendar month across year boundaries', () => {
     expect(visitPeriods(new Date('2027-01-01T00:30:00+01:00'))).toEqual({

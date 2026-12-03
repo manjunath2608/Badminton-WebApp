@@ -22,3 +22,15 @@ export function visitPeriods(now: Date) {
 
 export type VisitPeriod = keyof ReturnType<typeof visitPeriods>;
 export type VisitCounts = Record<VisitPeriod, number>;
+
+export interface VisitDetail {
+  at: string;
+  city?: string;
+  country?: string;
+}
+export interface VisitBreakdown {
+  period: VisitPeriod;
+  start: string;
+  total: number;
+  visitors: VisitDetail[];
+}

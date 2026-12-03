@@ -1498,3 +1498,12 @@
 .wk .wk-schedule-selects select { min-height: 44px; max-width: 100%; padding-inline-start: 36px; border: 1px solid var(--line); font-size: .88rem; font-weight: 650; color: var(--ink); cursor: pointer; }
 .wk .wk-schedule-selects select:hover { border-color: #82a492; }
 .wk-schedule-selects select:focus-visible { outline: 2px solid #34734d; outline-offset: 2px; }
+
+.wk-visit-count { display: inline-flex; align-items: center; gap: 5px; min-height: 44px; min-width: 44px; color: var(--green); border-radius: 6px; }
+.wk-visit-count:hover, .wk-visit-count:focus-visible { background: #e4efe5; }
+.wk-visitor-details { display: grid; gap: 20px; }
+.wk-visitor-details h3 { font-weight: 700; }
+.wk-visitor-details p { margin: 4px 0 8px; font-size: .86rem; }
+.wk-visitor-details ul { list-style: none; margin: 0; padding: 0; }
+.wk-visitor-details li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 7px 0; border-top: 1px solid #d5dfd8; font-size: .88rem; overflow-wrap: anywhere; }
+.wk-visitor-details time { font-variant-numeric: tabular-nums; }

@@ -1,5 +1,10 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { recordVisitor, getVisitCounts } from '../server/visitCounts.js';
+import { visitorAccess } from '../server/visitorAccess.js';
+import {
+  recordVisitor,
+  getVisitCounts,
+  getVisitBreakdown,
+} from '../server/visitCounts.js';
 
 export default async function siteVisits(
   req: IncomingMessage,
@@ -17,12 +22,32 @@ export default async function siteVisits(
   const now = new Date();
   try {
     if (req.method === 'GET') {
-      const counts = await getVisitCounts(now);
+      const params = new URL(req.url ?? '/', 'https://localhost').searchParams;
+      const period = params.get('period');
+      if (
+        period !== null &&
+        period !== 'day' &&
+        period !== 'week' &&
+        period !== 'month'
+      ) {
+        res.writeHead(400).end();
+        return;
+      }
+      if (period) {
+        const status = await visitorAccess(req.headers.authorization);
+        if (status !== 200) {
+          res.writeHead(status).end();
+          return;
+        }
+      }
+      const data = period
+        ? await getVisitBreakdown(now, period)
+        : await getVisitCounts(now);
       res
         .writeHead(200, {
           'Content-Type': 'application/json',
         })
-        .end(JSON.stringify(counts));
+        .end(JSON.stringify(data));
       return;
     }
     if (req.headers.origin !== 'https://' + req.headers.host) {
@@ -45,7 +70,21 @@ export default async function siteVisits(
     }
     const secret = process.env.VISIT_HASH_SECRET;
     if (!secret) throw new Error('Missing visit counter configuration');
-    await recordVisitor(now, secret, ip, agent);
+    const rawCity = req.headers['x-vercel-ip-city'];
+    const country = req.headers['x-vercel-ip-country'];
+    let city: string | undefined;
+    if (typeof rawCity === 'string') {
+      try {
+        city = decodeURIComponent(rawCity).trim().slice(0, 100);
+      } catch {
+        /* Malformed location headers should never prevent counting a visit. */
+      }
+    }
+    await recordVisitor(now, secret, ip, agent, {
+      ...(city && { city }),
+      ...(typeof country === 'string' &&
+        /^[A-Z]{2}$/.test(country) && { country }),
+    });
     res.writeHead(204).end();
   } catch {
     res.writeHead(503, { 'Retry-After': '30' }).end();
