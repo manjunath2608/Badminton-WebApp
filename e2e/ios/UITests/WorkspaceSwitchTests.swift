@@ -60,8 +60,8 @@ final class WorkspaceSwitchTests: XCTestCase {
         let paid = web.descendants(matching: .any)["Paid 1"].firstMatch
         XCTAssertTrue(paid.waitForExistence(timeout: 45))
         paid.tap()
-        let remove = web.buttons["Remove Roster 01"].firstMatch
-        remove.tap()
+        let cancel = web.buttons["Cancel booking for Roster 01"].firstMatch
+        cancel.tap()
         XCTAssertTrue(web.buttons["Refund"].firstMatch.waitForExistence(timeout: 10))
         let credit = web.buttons["Add to prepaid"].firstMatch
         XCTAssertTrue(credit.isHittable)

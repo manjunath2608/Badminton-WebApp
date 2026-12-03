@@ -152,23 +152,18 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
     setVenue(value);
     setExpanded(null);
   }
-  async function changeRosterPayment(
+  async function confirmRosterPayment(
     id: string,
     session: Session,
     name: string,
-    status: 'paid' | 'unpaid',
   ) {
     if (!editable || !book.ledger)
       throw Error('The payment ledger is unavailable.');
     const expected = book.ledger.payments?.[id]?.[playerKey(name)];
     const fee = sessionFee(id, session, book.ledger);
-    if (status === 'unpaid' && expected?.status !== 'paid')
-      throw Error(
-        'Check the latest payment status before reversing this payment.',
-      );
     const at = Date.now();
     await book.change((current) => {
-      if (status === 'paid' && sessionFee(id, session, current) !== fee)
+      if (sessionFee(id, session, current) !== fee)
         throw Error(
           'The fee changed. Please check the session fee and try again.',
         );
@@ -176,7 +171,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
         current,
         id,
         name,
-        status === 'paid' ? 'external' : 'unpaid',
+        'external',
         expected,
         at,
         session,
@@ -497,10 +492,9 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
                       }
                       removalPayments={editable ? book.ledger ? book.ledger.payments?.[id] ?? {} : null : undefined}
                       onRemovePlayer={editable ? (request, choice) => book.removePlayer(id, request, choice) : undefined}
-                      onPaymentChange={
+                      onConfirmPayment={
                         editable && book.ledger
-                          ? (name, status) =>
-                              changeRosterPayment(id, s, name, status)
+                          ? (name) => confirmRosterPayment(id, s, name)
                           : undefined
                       }
                       onSave={

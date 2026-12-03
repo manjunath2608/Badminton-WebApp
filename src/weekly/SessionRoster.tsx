@@ -7,7 +7,6 @@ import {
   Layers,
   Pencil,
   Check,
-  Undo2,
   GripVertical,
   UserPlus,
   Users,
@@ -52,7 +51,7 @@ export function SessionRoster({
   otherSessions = [],
   removalPayments,
   onRemovePlayer,
-  onPaymentChange,
+  onConfirmPayment,
   fee,
 }: {
   id: string;
@@ -71,7 +70,7 @@ export function SessionRoster({
     request: RemovalRequest,
     choice: RemovalChoice,
   ) => Promise<void>;
-  onPaymentChange?: (name: string, status: 'paid' | 'unpaid') => Promise<void>;
+  onConfirmPayment?: (name: string) => Promise<void>;
   fee?: number;
 }) {
   const [picker, setPicker] = useState(false),
@@ -169,7 +168,7 @@ export function SessionRoster({
     } else void settle(request, 'unpaid');
   }
   const canEditPayment =
-    !!onPaymentChange && !!statuses && !busy && !s.cancelled && !s.archived;
+    !!onConfirmPayment && !!statuses && !busy && !s.cancelled && !s.archived;
   const canConfirm = canEditPayment && fee !== undefined;
   function clearDrag() {
     setDragging('');
@@ -185,15 +184,14 @@ export function SessionRoster({
       e.clientY <= box.bottom
     );
   }
-  async function changePayment(name: string, next: 'paid' | 'unpaid') {
+  async function confirmPayment(name: string) {
     clearDrag();
     if (
-      !canEditPayment ||
-      (next === 'paid' && fee === undefined) ||
-      !onPaymentChange ||
+      !canConfirm ||
+      !onConfirmPayment ||
       confirming.current ||
       !names.includes(name) ||
-      status(name) !== (next === 'paid' ? 'unpaid' : 'paid')
+      status(name) !== 'unpaid'
     )
       return;
     confirming.current = true;
@@ -201,15 +199,8 @@ export function SessionRoster({
     setError('');
     setNotice('');
     try {
-      await onPaymentChange(name, next);
-      setNotice(
-        next === 'unpaid'
-          ? name + ' marked unpaid.'
-          : name +
-              ' confirmed as paid' +
-              (fee === undefined ? '' : ' · ' + money(fee)) +
-              '.',
-      );
+      await onConfirmPayment(name);
+      setNotice(name + ' confirmed as paid · ' + money(fee) + '.');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not update payment.');
     } finally {
@@ -264,7 +255,7 @@ export function SessionRoster({
             if (
               e.dataTransfer.getData('application/x-weekly-player') === dragging
             )
-              void changePayment(dragging, 'paid');
+              void confirmPayment(dragging);
             else clearDrag();
           }
         }}
@@ -305,7 +296,7 @@ export function SessionRoster({
                     onPointerUp={(e) => {
                       if (!e.currentTarget.hasPointerCapture(e.pointerId))
                         return;
-                      if (insideTarget(e)) void changePayment(n, 'paid');
+                      if (insideTarget(e)) void confirmPayment(n);
                       else clearDrag();
                     }}
                     onPointerCancel={clearDrag}
@@ -316,34 +307,18 @@ export function SessionRoster({
                 <span className="wk-roster-name">{n}</span>
                 {onSave && (
                   <div className="wk-actions">
-                    {(color === 'unpaid' || color === 'paid') &&
-                      onPaymentChange &&
+                    {color === 'unpaid' &&
+                      onConfirmPayment &&
                       !s.cancelled &&
                       !s.archived && (
                         <button
                           type="button"
-                          className={
-                            color === 'unpaid' ? 'wk-set-paid' : 'wk-set-unpaid'
-                          }
-                          disabled={
-                            color === 'unpaid' ? !canConfirm : !canEditPayment
-                          }
-                          aria-label={
-                            (color === 'unpaid' ? 'Pay for ' : 'Refund for ') + n
-                          }
-                          onClick={() =>
-                            void changePayment(
-                              n,
-                              color === 'unpaid' ? 'paid' : 'unpaid',
-                            )
-                          }
+                          className="wk-set-paid"
+                          disabled={!canConfirm}
+                          aria-label={'Pay for ' + n}
+                          onClick={() => void confirmPayment(n)}
                         >
-                          {color === 'unpaid' ? (
-                            <Check size={15} />
-                          ) : (
-                            <Undo2 size={15} />
-                          )}
-                          {color === 'unpaid' ? 'Pay' : 'Refund'}
+                          <Check size={15} /> Pay
                         </button>
                       )}
                     {waiting && (
@@ -356,7 +331,12 @@ export function SessionRoster({
                       </button>
                     )}
                     <button
-                      className="wk-remove-player"
+                      type="button"
+                      className={
+                        color === 'paid'
+                          ? 'wk-cancel-player'
+                          : 'wk-remove-player'
+                      }
                       disabled={
                         busy ||
                         (onRemovePlayer
@@ -365,12 +345,21 @@ export function SessionRoster({
                               removalPayments[playerKey(n)]?.status !== 'paid')
                           : status(n) === 'paid')
                       }
-                      aria-label={'Remove ' + n}
-                      title={'Remove ' + n}
+                      aria-label={
+                        (color === 'paid' ? 'Cancel booking for ' : 'Remove ') +
+                        n
+                      }
+                      title={color === 'paid' ? undefined : 'Remove ' + n}
                       onClick={() => remove(n, waiting)}
                     >
-                      <UserMinus size={20} aria-hidden="true" />
-                      <span>Remove</span>
+                      {color === 'paid' ? (
+                        'Cancel'
+                      ) : (
+                        <>
+                          <UserMinus size={20} aria-hidden="true" />
+                          <span>Remove</span>
+                        </>
+                      )}
                     </button>
                   </div>
                 )}
@@ -454,7 +443,7 @@ export function SessionRoster({
   const rosterTitle = !s.cancelled && (
     <div className="wk-roster-title">
       <h3>Player roster</h3>
-      {onPaymentChange && fee !== undefined && (
+      {onConfirmPayment && fee !== undefined && (
         <small title="Direct payment per player">{money(fee)} / player</small>
       )}
     </div>
@@ -536,7 +525,7 @@ export function SessionRoster({
             {notice}
           </p>
         )}
-        {onPaymentChange &&
+        {onConfirmPayment &&
           fee === undefined &&
           unpaid.length > 0 &&
           !s.cancelled &&
@@ -585,7 +574,7 @@ export function SessionRoster({
         {removal && (
           <Modal
             isOpen
-            title={'Remove ' + removal.name + '?'}
+            title={'Cancel ' + removal.name + '’s booking?'}
             onClose={() => {
               if (!busy) {
                 setRemoval(null);
@@ -600,7 +589,7 @@ export function SessionRoster({
                   day: 'numeric',
                   month: 'short',
                 })}
-                . Choose what to do with the payment.
+                . Choose how to settle the payment to cancel this booking.
               </p>
               <button
                 type="button"
@@ -631,7 +620,7 @@ export function SessionRoster({
                 </span>
               </button>
               {error && <p role="alert">{error}</p>}
-              {busy && <p role="status">Saving removal…</p>}
+              {busy && <p role="status">Cancelling booking…</p>}
               <button
                 type="button"
                 className="wk-btn secondary"
@@ -641,7 +630,7 @@ export function SessionRoster({
                   setError('');
                 }}
               >
-                Cancel
+                Keep booking
               </button>
             </div>
           </Modal>
