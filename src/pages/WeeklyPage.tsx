@@ -420,6 +420,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
                       )}
                       ownerId={editable ? user?.uid : undefined}
                       directory={stats.directory}
+                      members={board.members}
                       fee={
                         book.ledger ? sessionFee(id, s, book.ledger) : undefined
                       }
