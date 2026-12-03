@@ -563,7 +563,9 @@
 .wk-roster-help, .wk-roster-notice { font-size: .79rem; line-height: 1.5; margin: 0 0 11px; }
 .wk-roster-help { color: var(--muted); }
 .wk-roster-notice { color: #185c3c; font-weight: 650; }
-.wk-roster-name { flex: 1; min-width: 0; }
+.wk-roster-name { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; }
+.wk-roster-name .wk-level { min-width: 0; white-space: nowrap; }
+.wk-roster-name .tone-5 { background: #e2e7e1; color: #505e51; }
 .wk-roster-col li { min-height: 30px; }
 .wk-roster-col li + li { border-top: 1px solid #173e2914; padding-top: 4px; }
 .wk-roster-col li .wk-actions { gap: 2px; flex-wrap: nowrap; }

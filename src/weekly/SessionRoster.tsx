@@ -15,6 +15,8 @@ import {
 } from 'lucide-react';
 import {
   changeRoster,
+  tiers,
+  type Members,
   playerKey,
   sessionDate,
   rosterNames,
@@ -37,6 +39,19 @@ import {
 } from './rosterRemoval';
 import { money, type Payment, type StatusMap } from './finance';
 
+function RosterLevel({ code }: { code?: string }) {
+  const tier = tiers.find((item) => item.code === code);
+  return (
+    <span
+      className={'wk-level tone-' + (tier?.tone ?? 5)}
+      title={tier?.name ?? 'No level assigned'}
+    >
+      <span className="sr-only">Skill level: </span>
+      {tier?.code ?? 'Unassigned'}
+    </span>
+  );
+}
+
 export function SessionRoster({
   id,
   session: s,
@@ -46,6 +61,7 @@ export function SessionRoster({
   onPayments,
   onArchive,
   directory,
+  members,
   ownerId,
   venueCodes = {},
   otherSessions = [],
@@ -62,6 +78,7 @@ export function SessionRoster({
   onPayments?: () => void;
   onArchive?: () => void;
   directory: Stats['directory'];
+  members: Members;
   venueCodes?: Record<string, string>;
   otherSessions?: [string, Session][];
   ownerId?: string;
@@ -319,7 +336,10 @@ export function SessionRoster({
                     <GripVertical size={15} />
                   </span>
                 )}
-                <span className="wk-roster-name">{n}</span>
+                <span className="wk-roster-name">
+                  <span>{n}</span>
+                  <RosterLevel code={members[playerKey(n)]?.tier} />
+                </span>
                 {onSave && (
                   <div className="wk-actions">
                     {color === 'unpaid' &&

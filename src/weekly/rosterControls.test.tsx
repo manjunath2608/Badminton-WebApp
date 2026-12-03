@@ -36,12 +36,41 @@ const base = {
   id: 'game',
   session,
   directory: stats.directory,
+  members: {},
   statuses: {},
   fee: 10000,
 };
 afterEach(cleanup);
 
 describe('weekly session controls', () => {
+  it('shows current directory levels on roster and waitlist rows, including unassigned players', () => {
+    const members = {
+      [playerKey('ADA')]: { name: 'ADA', tier: 'L3' },
+      [playerKey('Charlie')]: {
+        name: 'Charlie',
+        tier: 'L8+',
+        removed: true as const,
+      },
+    };
+    const game = { ...session, waitlist: 'Charlie' };
+    const props = { ...base, members, session: game };
+    const { rerender } = render(<SessionRoster {...props} />);
+    const row = (name: string) => within(screen.getByText(name).closest('li')!);
+    expect(row('Ada').getByText('L3').title).toBe('Rally Masters');
+    expect(row('Bo').getByText('Unassigned')).toBeTruthy();
+    expect(row('Charlie').getByText('L8+')).toBeTruthy();
+    rerender(
+      <SessionRoster
+        {...props}
+        members={{
+          ...members,
+          [playerKey('Ada')]: { name: 'Ada', tier: 'L6' },
+        }}
+      />,
+    );
+    expect(row('Ada').getByText('L6').title).toBe('Shuttle Strikers');
+  });
+
   it('opens unpaid on phones and lets the owner inspect paid players and the waitlist independently', async () => {
     const restore = mockViewportWidth(402);
     try {
