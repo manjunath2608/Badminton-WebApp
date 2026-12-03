@@ -1522,6 +1522,12 @@ describe('weekly finance and club directory', () => {
     await assertFails(set(ref(dbAs(role),'weeklyMoney/statuses/s/ada'),{amount:10000}));
     await assertSucceeds(set(ref(dbAs(role),'weeklyClub'),{managed:true,members:{ada:{name:'Ada',tier:'L1'}}}));
     await assertSucceeds(get(ref(publicDb(),'weeklyClub/members')));
+    const memberRef = ref(dbAs(role), 'weeklyClub/members/ada');
+    await assertSucceeds(set(memberRef, {name:'Ada', tier:'L4', removed:true}));
+    await assertFails(set(ref(publicDb(), 'weeklyClub/members/ada/removed'), null));
+    await assertFails(set(memberRef, {name:'Ada', tier:'L6', removed:'yes'}));
+    await assertFails(set(memberRef, {name:'Ada', tier:'L9'}));
+    await assertSucceeds(set(memberRef, {name:'Ada', tier:'L6'}));
   });
 });
 

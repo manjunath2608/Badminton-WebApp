@@ -124,14 +124,16 @@ export function useWeeklySchedule() {
     const result = await runTransaction(
       ref(db, boardPath + '/members/' + playerKey(member.name)),
       (current: Member | null) =>
-        current?.tier === previous?.tier && current?.name === previous?.name
+        current?.tier === previous?.tier &&
+        current?.name === previous?.name &&
+        current?.removed === previous?.removed
           ? member
           : undefined,
       { applyLocally: false },
     );
     if (!result.committed)
       throw Error(
-        'Another organizer changed this player. Close the editor and reopen it to see the current level.',
+        'Another organizer changed this player. Close this dialog and reopen the player to see their current details.',
       );
   }
   async function repeatWeek(expected: ReturnType<typeof nextWeekBookings>) {

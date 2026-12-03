@@ -1482,3 +1482,9 @@
 .wk-removal-option:is(:hover,:focus-visible) { background: #e7f2e9; border-color: #438266; }
 .wk-removal-option span { font-size: .86rem; color: var(--muted); }
 .wk-removal > .wk-btn { min-height: 44px; justify-self: end; }
+
+.wk-avatar.tone-6, .wk-level.tone-6 { background: #dcebf6; color: #295675; }
+.wk-avatar.tone-7, .wk-level.tone-7 { background: #f3e1ec; color: #75385e; }
+.wk-directory-group .wk-member-remove { color: #874738; }
+.wk-member-remove:hover:enabled { background: #f6e8e2; }
+.wk-editor-footer .wk-btn.wk-confirm-remove { background: #903e30; color: white; }

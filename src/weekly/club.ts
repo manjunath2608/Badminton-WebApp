@@ -3,24 +3,19 @@ import { stockholmLocalToInstant } from '../utils/registrationWindow';
 import { playerNames, type Session, type Sessions } from './schedule';
 
 export const tiers = [
-  { code: 'L1', name: 'Birdie Battlers' },
-  { code: 'L3', name: 'Rally Masters' },
-  { code: 'L5', name: 'Smashers' },
-  { code: 'L7', name: 'Court Commanders' },
-  { code: 'L8+', name: 'Professional Tier' },
+  { code: 'L1', name: 'Birdie Battlers', color: '#397753', tone: 0 },
+  { code: 'L3', name: 'Rally Masters', color: '#368779', tone: 1 },
+  { code: 'L4', name: 'Net Ninjas', color: '#3e79a3', tone: 6 },
+  { code: 'L5', name: 'Smashers', color: '#ad7527', tone: 2 },
+  { code: 'L6', name: 'Shuttle Strikers', color: '#a45582', tone: 7 },
+  { code: 'L7', name: 'Court Commanders', color: '#7667a5', tone: 3 },
+  { code: 'L8+', name: 'Professional Tier', color: '#b36c69', tone: 4 },
 ] as const;
-const tierColors = [
-  '#397753',
-  '#368779',
-  '#ad7527',
-  '#7667a5',
-  '#b36c69',
-  '#738078',
+export const directoryTiers = [
+  ...tiers,
+  { code: '', name: 'Unassigned', color: '#738078', tone: 5 },
 ];
-export const directoryTiers = [...tiers, { code: '', name: 'Unassigned' }].map(
-  (tier, i) => ({ ...tier, color: tierColors[i] }),
-);
-export type Member = { name: string; tier: string };
+export type Member = { name: string; tier: string; removed?: true };
 export type Members = Record<string, Member>;
 export const normalizeName = (name: string) =>
   name.normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('sv');
@@ -63,10 +58,12 @@ export function clubStats(sessions: Sessions, members: Members) {
       players.set(id, player);
     }
   }
-  const directory = [...players.values()].sort((a, b) =>
+  const allPlayers = [...players.values()].sort((a, b) =>
     a.name.localeCompare(b.name, 'sv'),
   );
-  const ranked = directory
+  const directory = allPlayers.filter((p) => !p.removed);
+  const removed = allPlayers.filter((p) => p.removed);
+  const ranked = allPlayers
     .filter((p) => p.sessions)
     .sort(
       (a, b) => b.sessions - a.sessions || a.name.localeCompare(b.name, 'sv'),
@@ -74,6 +71,7 @@ export function clubStats(sessions: Sessions, members: Members) {
   const venues = [...new Set(active.map((s) => s.venue))].sort();
   return {
     directory,
+    removed,
     ranked,
     slots,
     populated,

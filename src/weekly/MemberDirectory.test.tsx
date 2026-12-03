@@ -105,3 +105,81 @@ it('retains the draft and original member for retry and leaves writes untouched 
   await screen.findByText('Ada moved to L8+ · Professional Tier.');
   expect(save).toHaveBeenLastCalledWith({ name: 'Ada', tier: 'L8+' }, member);
 });
+
+it.each([
+  ['Ada', ''],
+  ['Bo', 'L4'],
+])(
+  'removes and restores %s while keeping session history and level',
+  async (name, tier) => {
+    const initial = { [playerKey('Bo')]: { name: 'Bo', tier: 'L4' } };
+    const save = vi.fn();
+    function Board() {
+      const [members, setMembers] = useState<Members>(initial);
+      return (
+        <MemberDirectory
+          stats={clubStats(sessions, members)}
+          members={members}
+          onSave={async (value, previous) => {
+            save(value, previous);
+            setMembers((all) => ({ ...all, [playerKey(value.name)]: value }));
+          }}
+        />
+      );
+    }
+    render(<Board />);
+    const remove = () =>
+      fireEvent.click(screen.getByRole('button', { name: 'Remove ' + name }));
+    remove();
+    fireEvent.click(dialog().getByRole('button', { name: 'Cancel' }));
+    expect(save).not.toHaveBeenCalled();
+    remove();
+    fireEvent.click(dialog().getByRole('button', { name: 'Remove player' }));
+    await screen.findByText(name + ' removed from the directory.');
+    const removed = { name, tier, removed: true } as const;
+    expect(save).toHaveBeenLastCalledWith(removed, initial[playerKey(name)]);
+    expect(
+      screen.queryByRole('button', { name: 'Change tier for ' + name }),
+    ).toBeNull();
+    const stats = clubStats(sessions, {
+      ...initial,
+      [playerKey(name)]: removed,
+    });
+    expect(stats.directory.map((p) => p.name)).not.toContain(name);
+    expect(stats.ranked.find((p) => p.name === name)?.sessions).toBe(1);
+    fireEvent.change(screen.getByRole('combobox'), {
+      target: { value: 'removed' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Restore ' + name }));
+    fireEvent.click(dialog().getByRole('button', { name: 'Restore player' }));
+    await screen.findByText(name + ' restored to the directory.');
+    expect(save).toHaveBeenLastCalledWith({ name, tier }, removed);
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: '*' } });
+    expect(
+      screen.getByRole('button', { name: 'Change tier for ' + name }),
+    ).toBeTruthy();
+  },
+);
+
+it('offers the new levels to organizers and keeps removed members out of the public directory', async () => {
+  const members: Members = {
+    [playerKey('Bo')]: { name: 'Bo', tier: 'L4', removed: true },
+  };
+  const stats = clubStats(sessions, members);
+  const { rerender } = render(
+    <MemberDirectory stats={stats} members={members} />,
+  );
+  expect(screen.queryByText('Bo')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Remove Ada' })).toBeNull();
+  expect(screen.queryByRole('option', { name: /Removed players/ })).toBeNull();
+  const save = vi.fn();
+  rerender(<MemberDirectory stats={stats} members={members} onSave={save} />);
+  edit('Ada');
+  expect(dialog().getByRole('radio', { name: /L4 · Net Ninjas/ })).toBeTruthy();
+  fireEvent.click(
+    dialog().getByRole('radio', { name: /L6 · Shuttle Strikers/ }),
+  );
+  fireEvent.click(dialog().getByRole('button', { name: 'Save level' }));
+  await screen.findByText('Ada moved to L6 · Shuttle Strikers.');
+  expect(save).toHaveBeenCalledWith({ name: 'Ada', tier: 'L6' }, undefined);
+});

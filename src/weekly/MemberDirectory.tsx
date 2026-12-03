@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Pencil, Search, UserPlus } from 'lucide-react';
+import { Pencil, Search, UserMinus, UserPlus } from 'lucide-react';
 import { ToastContainer } from '../components/common/Toast';
 import { useToastStore } from '../stores/toastStore';
 import { MemberEditor } from './MemberEditor';
+import { MemberStatusDialog } from './MemberStatusDialog';
 import { ScrollableList } from './ScrollableList';
 import { PlayerCharts } from './PlayerCharts';
 import {
@@ -31,12 +32,17 @@ export function MemberDirectory({
     player?: Member;
     previous?: Member;
   } | null>(null);
+  const [statusChange, setStatusChange] = useState<{
+    player: Member;
+    previous?: Member;
+  } | null>(null);
   const addToast = useToastStore((s) => s.addToast);
   const query = normalizeName(search);
-  const visible = stats.directory.filter(
+  const showingRemoved = !!onSave && filter === 'removed';
+  const visible = (showingRemoved ? stats.removed : stats.directory).filter(
     (p) =>
       normalizeName(p.name).includes(query) &&
-      (filter === '*' || p.tier === filter),
+      (showingRemoved || filter === '*' || p.tier === filter),
   );
   return (
     <div className="wk-stack wk-directory wk-workspace-tab">
@@ -61,6 +67,10 @@ export function MemberDirectory({
             onClose={() => setEditor(null)}
             onSave={async (value) => {
               const creating = !editor.player;
+              if (creating && members[playerKey(value.name)]?.removed)
+                throw Error(
+                  'This player was removed. Select Removed players in the directory to restore them.',
+                );
               if (
                 creating &&
                 stats.directory.some(
@@ -86,6 +96,23 @@ export function MemberDirectory({
             }}
           />
         )}
+        {statusChange && onSave && (
+          <MemberStatusDialog
+            player={statusChange.player}
+            onClose={() => setStatusChange(null)}
+            onSave={async (value) => {
+              await onSave(value, statusChange.previous);
+              addToast({
+                type: 'success',
+                message:
+                  value.name +
+                  (value.removed
+                    ? ' removed from the directory.'
+                    : ' restored to the directory.'),
+              });
+            }}
+          />
+        )}
         <div className="wk-toolbar wk-directory-tools">
           <label className="wk-search">
             <Search size={16} />
@@ -105,13 +132,18 @@ export function MemberDirectory({
             <option value="">Unassigned</option>
             {tiers.map((t) => (
               <option key={t.code} value={t.code}>
-                {t.name}
+                {t.code} · {t.name}
               </option>
             ))}
+            {onSave && (stats.removed.length > 0 || showingRemoved) && (
+              <option value="removed">
+                Removed players ({stats.removed.length})
+              </option>
+            )}
           </select>
         </div>
         <div className="wk-tier-groups">
-          {directoryTiers.map((tier, index) => {
+          {directoryTiers.map((tier) => {
             const players = visible.filter((p) => p.tier === tier.code);
             if (!players.length) return null;
             return (
@@ -120,7 +152,7 @@ export function MemberDirectory({
                   <i style={{ background: tier.color }} />
                   <h3>{tier.name}</h3>
                   {tier.code && (
-                    <small className={'wk-level tone-' + index}>
+                    <small className={'wk-level tone-' + tier.tone}>
                       {tier.code}
                     </small>
                   )}
@@ -140,7 +172,7 @@ export function MemberDirectory({
                   renderItem={(p) => (
                     <li key={p.name}>
                       <span
-                        className={'wk-avatar tone-' + index}
+                        className={'wk-avatar tone-' + tier.tone}
                         aria-hidden="true"
                       >
                         {p.name
@@ -157,7 +189,7 @@ export function MemberDirectory({
                           {p.sessions === 1 ? 'session' : 'sessions'}
                         </small>
                       </div>
-                      {onSave && (
+                      {onSave && !showingRemoved && (
                         <button
                           type="button"
                           className="wk-tier-edit"
@@ -172,6 +204,35 @@ export function MemberDirectory({
                           }
                         >
                           <Pencil size={16} />
+                        </button>
+                      )}
+                      {onSave && (
+                        <button
+                          type="button"
+                          className={
+                            showingRemoved
+                              ? 'wk-mini'
+                              : 'wk-tier-edit wk-member-remove'
+                          }
+                          aria-haspopup="dialog"
+                          aria-label={
+                            (showingRemoved ? 'Restore ' : 'Remove ') + p.name
+                          }
+                          title={
+                            showingRemoved ? 'Restore player' : 'Remove player'
+                          }
+                          onClick={() =>
+                            setStatusChange({
+                              player: {
+                                name: p.name,
+                                tier: p.tier,
+                                removed: p.removed,
+                              },
+                              previous: members[playerKey(p.name)],
+                            })
+                          }
+                        >
+                          {showingRemoved ? 'Restore' : <UserMinus size={18} />}
                         </button>
                       )}
                     </li>

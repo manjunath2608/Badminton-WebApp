@@ -75,7 +75,10 @@
             ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 80"
           },
           "tier": {
-            ".validate": "newData.val() === '' || newData.val() === 'L1' || newData.val() === 'L3' || newData.val() === 'L5' || newData.val() === 'L7' || newData.val() === 'L8+'"
+            ".validate": "newData.val() === '' || newData.val() === 'L1' || newData.val() === 'L3' || newData.val() === 'L4' || newData.val() === 'L5' || newData.val() === 'L6' || newData.val() === 'L7' || newData.val() === 'L8+'"
+          },
+          "removed": {
+            ".validate": "newData.val() === true"
           },
           "$other": {
             ".validate": false
