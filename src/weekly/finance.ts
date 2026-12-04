@@ -17,6 +17,24 @@ export interface Credit {
   note: string;
 }
 export type StatusMap = Record<string, Record<string, 'paid' | 'unpaid'>>;
+export function rosterPaymentStatus(
+  id: string,
+  session: Session,
+  name: string,
+  statuses: StatusMap | null,
+  payments?: Record<string, Payment> | null,
+) {
+  const key = playerKey(name);
+  const recorded = payments?.[key]?.status ?? statuses?.[id]?.[key];
+  if (recorded) return recorded;
+  if (!statuses) return 'review';
+  const imported =
+    id.startsWith('sheet-') &&
+    !Object.values(session.signups ?? {}).some(
+      (entry) => playerKey(entry.name) === key,
+    );
+  return imported ? 'review' : 'unpaid';
+}
 export const sessionFee = (id: string, session: Session, ledger: Ledger) =>
   ledger.fees?.[id] ??
   (/^2\s*(h|hr|hrs|hours?)$/i.test(session.duration.trim())

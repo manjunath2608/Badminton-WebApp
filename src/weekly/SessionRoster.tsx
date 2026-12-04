@@ -37,7 +37,12 @@ import {
   type RemovalChoice,
   type RemovalRequest,
 } from './rosterRemoval';
-import { money, type Payment, type StatusMap } from './finance';
+import {
+  money,
+  rosterPaymentStatus,
+  type Payment,
+  type StatusMap,
+} from './finance';
 
 function RosterLevel({ code }: { code?: string }) {
   const tier = tiers.find((item) => item.code === code);
@@ -106,15 +111,7 @@ export function SessionRoster({
     queue = rosterNames(s.waitlist ?? '');
   const [removal, setRemoval] = useState<RemovalRequest | null>(null);
   const status = (name: string) =>
-    removalPayments?.[playerKey(name)]?.status ??
-    statuses?.[id]?.[playerKey(name)] ??
-    (statuses &&
-    (!id.startsWith('sheet-') ||
-      Object.values(s.signups ?? {}).some(
-        (entry) => playerKey(entry.name) === playerKey(name),
-      ))
-      ? 'unpaid'
-      : 'review');
+    rosterPaymentStatus(id, s, name, statuses, removalPayments);
   async function write(
     name: string,
     action: Parameters<typeof changeRoster>[2],

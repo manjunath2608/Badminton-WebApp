@@ -1507,3 +1507,10 @@
 .wk-visitor-details ul { list-style: none; margin: 0; padding: 0; }
 .wk-visitor-details li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 7px 0; border-top: 1px solid #d5dfd8; font-size: .88rem; overflow-wrap: anywhere; }
 .wk-visitor-details time { font-variant-numeric: tabular-nums; }
+
+.wk-agenda-unpaid {
+  display: inline-flex; width: fit-content; align-items: center; padding: 1px 6px;
+  border-radius: 6px; background: #fae9c8; color: #744311;
+  font-size: .68rem; line-height: 1.4; font-weight: 700; white-space: nowrap;
+}
+.wk-phone-session .wk-agenda-unpaid { margin-top: 2px; }
