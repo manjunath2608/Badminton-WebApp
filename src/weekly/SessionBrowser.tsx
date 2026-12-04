@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { CalendarDays, ChevronRight, Search, Users } from 'lucide-react';
 import { rosterNames, sessionDate } from './club';
+import { rosterPaymentStatus, type Ledger, type StatusMap } from './finance';
 import { sessionCapacity } from './courts';
 import type { Session } from './schedule';
 
@@ -11,6 +12,7 @@ export function SessionBrowser({
   query,
   onQuery,
   loaded,
+  pastPayments,
 }: {
   items: [string, Session][];
   selected?: string;
@@ -18,6 +20,7 @@ export function SessionBrowser({
   query: string;
   onQuery: (value: string) => void;
   loaded: boolean;
+  pastPayments?: { statuses: StatusMap | null; payments?: Ledger['payments'] };
 }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const field = useRef<HTMLInputElement>(null);
@@ -77,7 +80,24 @@ export function SessionBrowser({
       <div className="wk-agenda-list" ref={list}>
         {items.map(([id, s]) => {
           const places = sessionCapacity(s);
-          const count = rosterNames(s.players).length;
+          const roster = rosterNames(s.players);
+          const count = roster.length;
+          const unpaid =
+            pastPayments && !s.cancelled
+              ? roster.filter(
+                  (name) =>
+                    rosterPaymentStatus(
+                      id,
+                      s,
+                      name,
+                      pastPayments.statuses,
+                      pastPayments.payments?.[id],
+                    ) === 'unpaid',
+                ).length
+              : 0;
+          const badge = unpaid > 0 && (
+            <span className="wk-agenda-unpaid">{unpaid} unpaid</span>
+          );
           const status = s.archived
             ? 'Archived'
             : s.cancelled
@@ -106,6 +126,7 @@ export function SessionBrowser({
                 time,
                 status ||
                   count + (places ? ' of ' + places + ' places' : ' signed up'),
+                ...(unpaid ? [unpaid + ' unpaid'] : []),
               ].join(', ')}
               aria-current={selected === id ? 'true' : undefined}
               onClick={() => onSelect(id)}
@@ -120,6 +141,7 @@ export function SessionBrowser({
                     {time}
                     {status && ' · ' + status}
                   </small>
+                  {badge}
                 </span>
               </span>
               <span className="wk-ticket">
@@ -135,6 +157,7 @@ export function SessionBrowser({
                 <small>
                   <Users size={12} />
                   {status || count + (places ? ' / ' + places : ' signed up')}
+                  {badge}
                 </small>
               </span>
               <ChevronRight className="wk-agenda-arrow" size={16} />

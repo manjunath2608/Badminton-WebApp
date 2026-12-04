@@ -376,6 +376,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
                     query={query}
                     onQuery={setQuery}
                     loaded={!!board.records}
+                    pastPayments={effectiveRange === 'past' ? { statuses, payments: book.ledger?.payments } : undefined}
                   />
                 </div>
                 <div className="wk-booking">
