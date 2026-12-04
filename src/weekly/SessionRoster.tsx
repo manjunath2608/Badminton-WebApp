@@ -688,9 +688,20 @@ export function SessionRoster({
             <button className="wk-mini" onClick={onPayments}>
               Payments
             </button>
-            <button className="wk-mini" onClick={onArchive}>
+            <button className="wk-mini" onClick={onArchive} aria-describedby="wk-archive-retention">
               {s.archived ? 'Restore session' : 'Archive session'}
             </button>
+            <small id="wk-archive-retention">
+              {s.archived && s.archivedAt
+                ? 'Scheduled for deletion after ' +
+                  new Intl.DateTimeFormat('en-GB', {
+                    timeZone: 'Europe/Stockholm',
+                    day: 'numeric', month: 'short', year: 'numeric',
+                    hour: '2-digit', minute: '2-digit',
+                  }).format(s.archivedAt + 7 * 24 * 60 * 60 * 1000) +
+                  ' (Stockholm).'
+                : 'Archived sessions are deleted after 7 days.'}
+            </small>
           </div>
         )}
       </div>

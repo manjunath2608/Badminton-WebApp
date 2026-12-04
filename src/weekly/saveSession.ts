@@ -47,7 +47,12 @@ export async function saveWeeklySession(
     const result = await fetch(url, {
       method: 'PUT',
       headers: { 'if-match': etag, 'Content-Type': 'application/json' },
-      body: JSON.stringify(value),
+      body: JSON.stringify({
+        ...value,
+        archivedAt: value.archived
+          ? current?.archivedAt ?? { '.sv': 'timestamp' }
+          : undefined,
+      }),
       signal,
       cache: 'no-store',
     });

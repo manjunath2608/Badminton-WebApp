@@ -5,6 +5,7 @@ import { createMockUserToken } from '@firebase/util';
 import { rosterRemovalPatch, removalCredit, saveRosterRemoval } from '../src/weekly/rosterRemoval';
 import { playerBalances, type Payment } from '../src/weekly/finance';
 import { playerKey } from '../src/weekly/club';
+import { expireWeeklyArchives } from '../scripts/expire-weekly-archives.mjs';
 import { saveWeeklySession } from '../src/weekly/saveSession';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -1444,6 +1445,57 @@ describe('Realtime Database tournament data rules', () => {
 describe('weekly club schedule', () => {
   const session = { startsAt: '2026-11-29T10:00', duration: '2hrs', venue: 'Hall',
     courts: '1,2', players: '', notes: '', cancelled: false, revision: 1 };
+  it('starts the retention clock on archive, keeps it on edits and clears it on restore', async () => {
+    const path = 'weeklyClub/sessions/test';
+    const db = dbAs('owner');
+    await set(ref(db, 'weeklyClub'), { managed: true, sessions: { test: session } });
+    const url = new URL('http://127.0.0.1:9000/' + path + '.json?ns=' + PROJECT_ID);
+    const token = async () => createMockUserToken({ sub: 'owner' }, PROJECT_ID);
+    const archived = { ...session, archived: true, revision: 2 };
+    await saveWeeklySession(url, archived, 1, token);
+    const timestamp = ref(db, path + '/archivedAt');
+    const first = (await get(timestamp)).val();
+    expect(first).toBeGreaterThan(Date.now() - 60000);
+    await saveWeeklySession(url, { ...archived, notes: 'updated', revision: 3 }, 2, token);
+    expect((await get(timestamp)).val()).toBe(first);
+    await saveWeeklySession(url, { ...session, archived: false, revision: 4 }, 3, token);
+    expect((await get(timestamp)).exists()).toBe(false);
+    await saveWeeklySession(url, { ...archived, revision: 5 }, 4, token);
+    expect((await get(timestamp)).val()).toBeGreaterThan(first);
+  });
+
+  it('expires only eligible archives and gives undated archives a full week', async () => {
+    const workerId = 'cleanup';
+    const now = Date.now();
+    const refPath = 'weeklyClub/sessions/';
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.database();
+      await update(ref(db), {
+        'weeklyMaintenance/cleanupUid': workerId,
+        'weeklyClub/managed': true,
+        [refPath + 'old']: { ...session, archived: true, archivedAt: now - 7 * 86400000 },
+        [refPath + 'recent']: { ...session, archived: true, archivedAt: now },
+        [refPath + 'legacy']: { ...session, archived: true },
+        [refPath + 'active']: session,
+      });
+    });
+    const worker = dbAs(workerId);
+    for (const id of ['recent', 'legacy', 'active']) {
+      await assertFails(set(ref(worker, refPath + id), null));
+    }
+    await assertFails(set(ref(publicDb(), refPath + 'old'), null));
+    await assertFails(set(ref(worker, 'weeklyMoney/ledger'), null));
+    await assertFails(update(ref(worker, refPath + 'recent'), { players: 'changed', revision: 2 }));
+    const dbUrl = 'http://127.0.0.1:9000/?ns=' + PROJECT_ID;
+    const token = createMockUserToken({ sub: workerId }, PROJECT_ID);
+    expect(await expireWeeklyArchives(dbUrl, token, now)).toEqual({ dated: 1, deleted: 1 });
+    const remaining = (await get(ref(publicDb(), 'weeklyClub/sessions'))).val();
+    expect(Object.keys(remaining).sort()).toEqual(['active','legacy','recent']);
+    expect(remaining.legacy.archivedAt).toBeGreaterThanOrEqual(now);
+    expect(remaining.recent.archivedAt).toBe(now);
+    expect(await expireWeeklyArchives(dbUrl, token)).toEqual({ dated: 0, deleted: 0 });
+  });
+
   it('confirms a court edit through the conditional session writer', async () => {
     const db = dbAs('owner');
     await set(ref(db, 'weeklyClub'), { managed: true });

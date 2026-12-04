@@ -1,0 +1,27 @@
+name: Expire archived weekly sessions
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: expire-weekly-archives
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Apply weekly archive retention
+        env:
+          WEEKLY_ARCHIVE_CREDENTIAL: ${{ secrets.WEEKLY_ARCHIVE_CREDENTIAL }}
+        run: node scripts/expire-weekly-archives.mjs
