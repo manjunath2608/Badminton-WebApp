@@ -459,7 +459,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
                             ),
                           s.archived
                             ? 'Session restored.'
-                            : 'Session archived. Find it under Archived.',
+                            : 'Session archived. You have 7 days to restore it.',
                         )
                       }
                       onPayments={() => {

@@ -11,8 +11,10 @@
         ".validate": "newData.val() === true"
       },
       "sessions": {
+        ".indexOn": ["archived"],
         "$id": {
-          ".validate": "newData.hasChildren(['startsAt','venue','duration','courts','players','notes','cancelled','revision']) && newData.child('revision').val() === (data.exists() ? data.child('revision').val() + 1 : 1)",
+          ".write": "auth != null && auth.uid === root.child('weeklyMaintenance/cleanupUid').val() && !newData.exists() && data.child('archived').val() === true && data.child('archivedAt').isNumber() && data.child('archivedAt').val() <= now - 604800000",
+          ".validate": "newData.hasChildren(['startsAt','venue','duration','courts','players','notes','cancelled','revision']) && (newData.child('revision').val() === (data.exists() ? data.child('revision').val() + 1 : 1) || (auth != null && auth.uid === root.child('weeklyMaintenance/cleanupUid').val() && newData.child('revision').val() === data.child('revision').val())) && (newData.child('archived').val() === true ? (!data.child('archivedAt').exists() || newData.child('archivedAt').exists()) : !newData.child('archivedAt').exists())",
           "duration": {
             ".validate": "newData.isString()"
           },
@@ -56,6 +58,10 @@
           },
           "waitlist": {
             ".validate": "newData.isString() && newData.val().length <= 6000"
+          },
+          "archivedAt": {
+            ".write": "auth != null && auth.uid === root.child('weeklyMaintenance/cleanupUid').val() && data.parent().child('archived').val() === true && !data.exists() && newData.val() === now",
+            ".validate": "newData.isNumber() && (data.exists() ? newData.val() === data.val() : newData.val() === now)"
           },
           "archived": {
             ".validate": "newData.isBoolean()"

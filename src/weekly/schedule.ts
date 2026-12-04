@@ -12,6 +12,7 @@ export interface Session {
   waitlist?: string;
   capacity?: number;
   archived?: boolean;
+  archivedAt?: number; // Firebase server time in milliseconds
   // Only app-recorded additions have a known signup time.
   signups?: Record<string, { name: string; at: number }>;
 }
