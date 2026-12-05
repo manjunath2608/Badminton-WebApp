@@ -47,6 +47,19 @@ export function normalizeScoringSettings(settings: TournamentSettings): Tourname
   return rest;
 }
 
+/** The same finals rules apply to an early fixture and its eventual bracket or final pool. */
+export function getKnockoutScoringSettings(settings: TournamentSettings, finalPool = false): TournamentSettings {
+  const finals = settings.knockoutSettings;
+  return normalizeScoringSettings({
+    ...settings,
+    ...finals,
+    // Optional caps belong to the selected stage.
+    ...(finals ? { deuceCap: finals.deuceCap, killGamePoints: finals.killGamePoints } : {}),
+    ...(finalPool ? { numberOfSets: 1, killGamePoints: undefined, killGameFormat: undefined } : {}),
+    allowMatchDraws: false,
+  });
+}
+
 /** True only for the real "2 games + kill game" format (see normalizeScoringSettings). */
 export function usesKillGameFormat(settings: TournamentSettings): boolean {
   return !!settings.killGameFormat && getConfiguredSetCount(settings) === 3 && !!settings.killGamePoints && settings.killGamePoints > 0;

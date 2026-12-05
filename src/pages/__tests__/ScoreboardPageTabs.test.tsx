@@ -41,8 +41,8 @@ describe('ScoreboardPage spectator hub', () => {
     expect(h1.className).not.toMatch(/text-(4xl|5xl)/);
     expect(screen.getByTestId('spectator-stats').textContent).toContain('Matches played');
     expect(screen.getByRole('progressbar', { name: 'Tournament progress' })).toBeTruthy();
-    // Every group match is complete: no schedule, no bracket generated yet.
-    expect(navNames()).toEqual(['Live', 'Groups', 'Results', 'Teams']);
+    // Every group match is complete: the live draw is visible before the official bracket is stored.
+    expect(navNames()).toEqual(['Live', 'Groups', 'Bracket', 'Results', 'Teams']);
     expect(screen.getByRole('button', { name: 'Share' })).toBeTruthy();
   });
 

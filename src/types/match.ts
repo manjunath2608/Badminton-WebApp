@@ -18,6 +18,8 @@ export interface Match {
   status: MatchStatus;
   stage: MatchStage;
   groupId?: string;
+  /** Group results that supplied this fixture while the knockout draw was still taking shape. */
+  earlyGroupIds?: string[];
   courtId?: string;
   round?: number;
   /** Absent = main bracket. 'plate' = consolation (Plate) bracket; reuses the same knockout stages. */

@@ -3,6 +3,11 @@ import { version } from '../package.json';
 export const APP_VERSION = version;
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
   {
+    version: '2.1.1',
+    date: '2026-12-05',
+    changes: ['Live knockout draws with early scoring for confirmed opponents while other groups finish.'],
+  },
+  {
     version: '2.1.0',
     date: '2026-12-05',
     changes: [

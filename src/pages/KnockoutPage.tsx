@@ -1,3 +1,5 @@
+import { LiveKnockoutDraw } from '../components/LiveKnockoutDraw';
+import { hasLiveDraw } from '../utils/liveKnockout';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { useGroupStore } from '../stores/groupStore';
@@ -17,7 +19,7 @@ import { Fragment, useState, useMemo, useEffect, useCallback, useRef } from 'rea
 import { useKeyboardScoring } from '../hooks/useKeyboardScoring';
 import { getBracketPlacementStatus } from '../utils/algorithms/bracketGenerator';
 import { calculateGroupStandings } from '../utils/algorithms/standingsCalculator';
-import { calculateMatchScore, getSetWinner, normalizeScoringSettings, usesKillGameFormat } from '../utils/scoring/badmintonRules';
+import { calculateMatchScore, getSetWinner, getKnockoutScoringSettings, usesKillGameFormat } from '../utils/scoring/badmintonRules';
 import { validateMatchSets } from '../utils/scoring/matchValidation';
 import { incompleteMatchMessage } from '../utils/scoring/scoreMessages';
 import { formatMatchSchedule, formatMatchScoreLine, formatStageName } from '../utils/formatters';
@@ -56,9 +58,9 @@ export function KnockoutPage() {
   const { id: tid } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const tournament = useTournamentStore((s) => tid ? s.tournaments[tid] : undefined);
-  const getGroupsByTournament = useGroupStore((s) => s.getGroupsByTournament);
-  const getMatchesByTournament = useMatchStore((s) => s.getMatchesByTournament);
-  const getPairsByTournament = usePairStore((s) => s.getPairsByTournament);
+  const { getGroupsByTournament } = useGroupStore();
+  const { getMatchesByTournament } = useMatchStore();
+  const { getPairsByTournament } = usePairStore();
   const groups = getGroupsByTournament(tid || '');
   const allTournamentMatches = getMatchesByTournament(tid || '');
   const pairs = getPairsByTournament(tid || '');
@@ -75,6 +77,13 @@ export function KnockoutPage() {
     : configuredAdvancersPerGroup;
   const knockoutGate = getKnockoutStageGate(tournament, groups, allTournamentMatches, pairs, pairsAdvancingPerGroup);
 
+  if (hasLiveDraw(tournament, groups, allTournamentMatches)
+    && (!knockoutGate.progress.done || allTournamentMatches.some(m => m.earlyGroupIds))) {
+    return <PageContainer><LiveKnockoutDraw tournament={tournament} /></PageContainer>;
+  }
+  if (tournament.finalPoolMatchIds?.some(id => !allTournamentMatches.some(m => m.id === id))) {
+    return <PageContainer><Card><p role="status">Loading final pool fixtures…</p></Card></PageContainer>;
+  }
   if (!knockoutGate.allowed) {
     return <BlockedKnockoutStage tournamentId={tid} gate={knockoutGate} onNavigate={navigate} />;
   }
@@ -262,24 +271,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
         killGamePoints: undefined,
       };
     }
-    const finalsSettings = baseSettings.knockoutSettings
-      ? {
-          ...baseSettings,
-          ...baseSettings.knockoutSettings,
-          // Optional fields must come from the knockout settings only, otherwise the
-          // group stage's cap / kill-game point leaks into the knockout rules.
-          deuceCap: baseSettings.knockoutSettings.deuceCap,
-          killGamePoints: baseSettings.knockoutSettings.killGamePoints,
-          allowMatchDraws: false,
-        }
-      : {
-          ...baseSettings,
-          allowMatchDraws: false,
-        };
-
-    // Knockout tie-breaker rule: if finals are best-of-2, use a kill game as set 3.
-    // finalsSettings always forces allowMatchDraws: false, so this upgrades 2 sets → 3 + kill game.
-    return normalizeScoringSettings(finalsSettings);
+    return getKnockoutScoringSettings(baseSettings);
   }, [baseSettings, tournament]);
   const configuredSetCount = Math.max(1, knockoutScoringSettings.numberOfSets || 1);
   // A best-of-3 knockout never has a kill game, whatever stale killGamePoints is stored.
@@ -488,7 +480,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     setScoringId(null);
     setScoringBaseRevision(null);
     setInitialScoringSets([]);
-    updateTournament(tournamentId, { knockoutBracket: undefined, plateBracket: undefined });
+    updateTournament(tournamentId, { finalPoolMatchIds: undefined, knockoutBracket: undefined, plateBracket: undefined });
     setActiveBracketTab('main');
     if (tournament.status === 'completed') setTournamentStatus(tournamentId, 'knockout');
     try { localStorage.removeItem(`badminton-bracket-${tournamentId}`); } catch { /* ignore storage cleanup errors */ }

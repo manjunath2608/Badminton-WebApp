@@ -5,6 +5,7 @@ import { useMatchStore } from '../stores/matchStore';
 import { usePairStore } from '../stores/pairStore';
 import type { Group, Match, Pair, Tournament, TournamentStatus } from '../types';
 import { deriveTournamentStatus } from '../utils/tournamentProgress';
+import { hasLiveDraw } from '../utils/liveKnockout';
 import { getKnockoutStageGate } from '../utils/tournamentStageGates';
 
 /** prep = setup | registration; play = group_stage | knockout; done = completed. */
@@ -51,7 +52,7 @@ function deriveFor(tournament: Tournament, groups: Group[], matches: Match[], pa
   const configured = tournament.settings.pairsAdvancingPerGroup || 1;
   const advancers = ownGroups.length === 1 ? Math.max(2, configured) : configured;
   const gate = getKnockoutStageGate(tournament, ownGroups, ownMatches, ownPairs, advancers);
-  return { status, gate };
+  return { status, gate: hasLiveDraw(tournament, ownGroups, ownMatches) ? { ...gate, allowed: true } : gate };
 }
 
 function isParentWithChildren(tournament: Tournament): boolean {

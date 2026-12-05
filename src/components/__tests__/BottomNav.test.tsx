@@ -34,7 +34,7 @@ function seedPrep() {
   useGroupStore.setState({ groups: {} });
   useMatchStore.setState({ matches: {} });
 }
-/** Group stage with one unfinished match: Knockout is locked. */
+/** Group stage with one unfinished match: the live draw is available. */
 function seedPlay(overrides: Partial<Tournament> = {}) {
   useTournamentStore.setState({ tournaments: { t1: tournament({ status: 'group_stage', ...overrides }) } });
   usePairStore.setState({ pairs: Object.fromEntries(['a', 'b', 'c', 'd'].map((id) => [id, pair(id)])) });
@@ -120,17 +120,15 @@ describe('BottomNav', () => {
     expect(screen.getByRole('button', { name: /share & qr codes/i })).toBeTruthy();
   });
 
-  it('game day, knockout still locked: Announce takes the slot and Knockout sits in More, disabled with its reason', () => {
+  it('game day exposes the live knockout draw alongside ongoing groups', () => {
     seedPlay();
     renderNav('editor');
-    expect(tabLabels()).toEqual(['Today', 'Live', 'Groups', 'Announce', 'More']);
+    expect(tabLabels()).toEqual(['Today', 'Live', 'Groups', 'Knockout', 'More']);
     const nav = screen.getByRole('navigation', { name: 'Tournament' });
     for (const tab of within(nav).getAllByRole('button')) expect((tab as HTMLButtonElement).disabled).toBe(false);
 
     fireEvent.click(more());
-    const knockout = screen.getByRole('button', { name: /knockout/i }) as HTMLButtonElement;
-    expect(knockout.disabled).toBe(true);
-    expect(knockout.textContent).toMatch(/finish all group matches first/i);
+    expect(within(screen.getByRole('group', { name: 'Pages' })).getByRole('button', { name: /announcements/i })).toBeTruthy();
   });
 
   it('game day, single elimination has no Groups stage: Announce replaces it', () => {
@@ -142,7 +140,7 @@ describe('BottomNav', () => {
   it('game day scorekeeper: no Announce tab, no Share, no Settings', () => {
     seedPlay();
     renderNav('scorekeeper');
-    expect(tabLabels()).toEqual(['Today', 'Live', 'Groups', 'Stats', 'More']);
+    expect(tabLabels()).toEqual(['Today', 'Live', 'Groups', 'Knockout', 'More']);
     fireEvent.click(more());
     expect(screen.queryByRole('button', { name: /share & qr codes/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /^settings$/i })).toBeNull();
@@ -150,10 +148,10 @@ describe('BottomNav', () => {
     expect(screen.getByRole('button', { name: /announcements/i })).toBeTruthy();
   });
 
-  it('game day viewer: Today, Groups, Stats, Teams while knockout is locked', () => {
+  it('game day viewer: Today, Groups, Knockout, Stats while groups are playing', () => {
     seedPlay();
     renderNav('viewer');
-    expect(tabLabels()).toEqual(['Today', 'Groups', 'Stats', 'Teams', 'More']);
+    expect(tabLabels()).toEqual(['Today', 'Groups', 'Knockout', 'Stats', 'More']);
   });
 
   it('done: Today, Stats, Teams, History', () => {
@@ -171,14 +169,14 @@ describe('BottomNav', () => {
     }
   });
 
-  it('More lists remaining pages with More-sheet labels (locked Knockout last), then the unchanged share group', () => {
+  it('More lists remaining pages with More-sheet labels, then the unchanged share group', () => {
     seedPlay();
     renderNav('owner');
     fireEvent.click(more());
     const pages = screen.getByRole('group', { name: 'Pages' });
     const labels = within(pages).getAllByRole('button').map((b) => b.textContent ?? '');
     expect(labels.map((l) => l.replace(/Finish all.*$/i, ''))).toEqual([
-      'Teams', 'Courts', 'Stats', 'Share & QR codes', 'History', 'Settings', 'Knockout',
+      'Teams', 'Courts', 'Stats', 'Announcements', 'Share & QR codes', 'History', 'Settings',
     ]);
     expect(screen.getByRole('group', { name: 'Share and spectator view' })).toBeTruthy();
   });

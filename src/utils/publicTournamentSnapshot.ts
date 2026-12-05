@@ -67,7 +67,7 @@ function publicPair(pair: Pair): Pair {
     id: pair.id,
     teamName: pair.teamName,
     tournamentId: pair.tournamentId,
-    isActive: pair.isActive !== false,
+    isActive: pair.isActive !== false && !pair.withdrawnAt,
     checkedIn: pair.checkedIn,
     checkedInAt: pair.checkedInAt,
     seeding: pair.seeding,

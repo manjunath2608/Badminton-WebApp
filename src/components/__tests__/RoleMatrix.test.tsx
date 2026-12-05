@@ -91,7 +91,7 @@ function resetStores() {
   useAnnouncementStore.setState({ announcements: {} });
 }
 
-type Phase = 'prep' | 'play-locked' | 'play-open' | 'done';
+type Phase = 'prep' | 'play-groups' | 'play-open' | 'done';
 
 function seed(phase: Phase) {
   resetStores();
@@ -177,12 +177,12 @@ const EXPECTED_TABS: Record<Phase, Record<UserRole, string[]>> = {
     scorekeeper: ['Today', 'Live', 'Groups', 'Knockout'],
     viewer: ['Today', 'Groups', 'Knockout', 'Stats'],
   },
-  'play-locked': {
-    owner: ['Today', 'Live', 'Groups', 'Announce'],
-    admin: ['Today', 'Live', 'Groups', 'Announce'],
-    editor: ['Today', 'Live', 'Groups', 'Announce'],
-    scorekeeper: ['Today', 'Live', 'Groups', 'Stats'],
-    viewer: ['Today', 'Groups', 'Stats', 'Teams'],
+  'play-groups': {
+    owner: ['Today', 'Live', 'Groups', 'Knockout'],
+    admin: ['Today', 'Live', 'Groups', 'Knockout'],
+    editor: ['Today', 'Live', 'Groups', 'Knockout'],
+    scorekeeper: ['Today', 'Live', 'Groups', 'Knockout'],
+    viewer: ['Today', 'Groups', 'Knockout', 'Stats'],
   },
   done: {
     owner: ['Today', 'Stats', 'Teams', 'History'],
@@ -208,20 +208,17 @@ describe('bottom nav tabs: phase x role', () => {
     }
   }
 
-  it('More sheet: Settings only for owner/admin, Share & QR codes only for owner/admin/editor, Knockout disabled with its reason while locked', () => {
+  it('More sheet: Settings only for owner/admin, Share & QR codes only for owner/admin/editor, the live draw stays in the tournament tabs', () => {
     for (const role of ALL_ROLES) {
-      seed('play-locked');
+      seed('play-groups');
       renderNav(role);
       fireEvent.click(more());
       const pages = screen.getByRole('group', { name: 'Pages' });
       const labels = within(pages).getAllByRole('button').map((b) => (b.textContent ?? '').replace(/Finish all.*$/i, ''));
       expect(labels.includes('Settings'), `${role} Settings`).toBe(role === 'owner' || role === 'admin');
       expect(labels.includes('Share & QR codes'), `${role} Share`).toBe(ANNOUNCE_ROLES.includes(role));
-      const knockout = within(pages).queryByRole('button', { name: /knockout/i }) as HTMLButtonElement | null;
-      if (role === 'scorekeeper' || role === 'viewer' || ANNOUNCE_ROLES.includes(role)) {
-        expect(knockout?.disabled, `${role} knockout`).toBe(true);
-        expect(knockout?.textContent).toMatch(/finish all group matches first/i);
-      }
+      expect(labels).not.toContain('Knockout');
+      expect(tabLabels()).toContain('Knockout');
       cleanup();
     }
   });
@@ -245,7 +242,7 @@ describe('Layout shell per role', () => {
 
   for (const role of ALL_ROLES) {
     it(`${role}: sidebar has no Dashboard/Ops tiles, and Settings/Share follow the role`, () => {
-      seed('play-locked');
+      seed('play-groups');
       const { container } = renderLayout(role);
       const sidebar = container.querySelector('aside') as HTMLElement;
       const links = within(sidebar).getAllByRole('link').map((l) => l.textContent ?? '');
@@ -254,9 +251,9 @@ describe('Layout shell per role', () => {
       expect(within(sidebar).queryByText('Advanced Settings')).toBeNull();
       expect(links.includes('Settings'), 'Settings').toBe(role === 'owner' || role === 'admin');
       expect(links.includes('Share & links'), 'Share & links').toBe(ANNOUNCE_ROLES.includes(role));
-      // the desktop sidebar is static: Knockout is disabled while locked, for everyone
+      // The desktop sidebar links to the live draw during groups.
       const sidebarNav = within(sidebar).getByRole('navigation', { name: 'Tournament' });
-      expect((within(sidebarNav).getByRole('button', { name: /knockout/i }) as HTMLButtonElement).disabled).toBe(true);
+      expect(within(sidebarNav).getByRole('link', { name: /knockout/i }).getAttribute('href')).toContain('/knockout');
       // the phone bottom nav is inside the same shell
       expect(screen.getAllByRole('navigation', { name: 'Tournament' }).length).toBeGreaterThanOrEqual(1);
     });
@@ -281,7 +278,7 @@ describe('payments are invisible to editor, scorekeeper and viewer', () => {
   });
 
   it.each(ALL_ROLES)('Today (game day): %s sees no payments strip, not even the owner', (role) => {
-    seed('play-locked');
+    seed('play-groups');
     const { container } = renderToday(role);
     expect(container.textContent ?? '').not.toMatch(/\b(unpaid|payments?|SEK)\b/i);
   });
@@ -414,7 +411,7 @@ describe('Settings access', () => {
 
 describe('Announcements', () => {
   beforeEach(() => {
-    seed('play-locked');
+    seed('play-groups');
     useAnnouncementStore.setState({
       announcements: { a1: { id: 'a1', tournamentId: TID, message: 'Doors open at 08:30', authorId: 'x', authorName: 'Org', createdAt: NOW, isPinned: false } },
     });
@@ -433,7 +430,7 @@ describe('Announcements', () => {
 
 describe('Today on game day: scoring versus managing', () => {
   it.each(ALL_ROLES)('%s', (role) => {
-    seed('play-locked');
+    seed('play-groups');
     renderToday(role);
     const canScore = role !== 'viewer';
     expect(!!screen.queryByRole('link', { name: 'Continue scoring' }), 'Continue scoring').toBe(canScore);
@@ -448,7 +445,7 @@ describe('Live: scorekeeper can score but not manage', () => {
   const renderLive = (role: UserRole, search = '') => renderWithRole(role, <LiveOperationsPage />, `/tournament/${TID}/operations${search}`, '/tournament/:id/operations');
 
   it.each(ALL_ROLES)('%s', (role) => {
-    seed('play-locked');
+    seed('play-groups');
     renderLive(role);
     const canScore = role !== 'viewer';
     const canManage = ANNOUNCE_ROLES.includes(role);
@@ -459,7 +456,7 @@ describe('Live: scorekeeper can score but not manage', () => {
   });
 
   it.each(['scorekeeper', 'viewer'] as UserRole[])('%s: ?action=withdraw does not open the sheet', (role) => {
-    seed('play-locked');
+    seed('play-groups');
     renderLive(role, '?action=withdraw');
     expect(screen.queryByRole('dialog', { name: /Walkover/ })).toBeNull();
   });
