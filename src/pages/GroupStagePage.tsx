@@ -1,3 +1,4 @@
+import { hasLiveDraw } from '../utils/liveKnockout';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { useGroupStore } from '../stores/groupStore';
@@ -176,12 +177,13 @@ export function GroupStagePage() {
     : configuredAdvancersPerGroup;
   const minimumTeams = getMinimumTeamsForFormat(tournament?.format);
   const hasKnockoutStage = tournament?.format !== 'round_robin';
-  const groupResultsLocked = !!(
+  const groupResultsLocked = (m: Match | undefined) => !!(
     tournament
     && hasKnockoutStage
     && (
       (tournament.knockoutBracket?.slots?.length || 0) > 0
-      || allTournamentMatches.some(match => match.stage !== 'group')
+      || !!tournament.finalPoolMatchIds?.length
+      || allTournamentMatches.some(match => match.stage !== 'group' && (!match.earlyGroupIds || (!!m?.groupId && (m.status === 'completed' || m.status === 'forfeit') && match.earlyGroupIds.includes(m.groupId))))
     )
   );
 
@@ -401,7 +403,7 @@ export function GroupStagePage() {
 
   const openScoring = (mid: string) => {
     const m = getMatch(mid);
-    if (groupResultsLocked) {
+    if (groupResultsLocked(m)) {
       addToast({ type: 'error', message: 'Group-stage results are locked after knockout has been generated' });
       return;
     }
@@ -629,10 +631,10 @@ export function GroupStagePage() {
     const pair2 = getPair(match.pair2Id);
     const isLive = match.status === 'in_progress';
     const isDone = match.status === 'completed';
-    if (!canEditScores || groupResultsLocked) {
+    if (!canEditScores || groupResultsLocked(match)) {
       return (
         <Badge variant="info" size="sm" className="self-start">
-          <Eye size={12} aria-hidden="true" /> {groupResultsLocked ? 'Locked' : isDone ? 'Final' : isLive ? 'In Progress' : 'Pending'}
+          <Eye size={12} aria-hidden="true" /> {groupResultsLocked(match) ? 'Locked' : isDone ? 'Final' : isLive ? 'In Progress' : 'Pending'}
         </Badge>
       );
     }
@@ -836,7 +838,7 @@ export function GroupStagePage() {
   const nextScoringMatchId = scoringId ? getNextPlayableMatchId(scoringId) : undefined;
 
   const groupTabItems = [{ key: 'overview', label: 'Overview' }, ...groups.map(g => ({ key: g.id, label: `Group ${g.name}` }))];
-  const showAdvance = hasKnockoutStage && canManageKnockout && allDone;
+  const showAdvance = hasKnockoutStage && canManageKnockout && allDone && !allTournamentMatches.some(m => m.earlyGroupIds);
 
   return (
     <PageContainer>
@@ -865,6 +867,8 @@ export function GroupStagePage() {
           >
             Advance to Knockout →
           </Button>
+        ) : hasLiveDraw(tournament, groups, allTournamentMatches) ? (
+          <Button variant="secondary" onClick={() => navigate(`/tournament/${tid}/knockout`)}>View live knockout draw</Button>
         ) : undefined}
       />
 
@@ -1000,7 +1004,7 @@ export function GroupStagePage() {
                                 {isDone && <Badge variant="success" size="sm"><CheckCircle size={12} aria-hidden="true" /> Done</Badge>}
                                 {isForfeit && <Badge variant="default" size="sm">Walkover</Badge>}
                               </div>
-                              {!isForfeit && (!isDone || (canEditScores && !groupResultsLocked)) && renderMatchAction(match, 'row')}
+                              {!isForfeit && (!isDone || (canEditScores && !groupResultsLocked(match))) && renderMatchAction(match, 'row')}
                             </div>
                           </div>
                         );

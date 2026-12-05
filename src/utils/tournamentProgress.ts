@@ -19,6 +19,7 @@ export function deriveTournamentStatus(
   );
   const groupStageExists = groups.length > 0 || groupMatches.length > 0;
   const groupStageDone = groupMatches.length > 0 && groupMatches.every(isDone);
+  if (!tournament.knockoutBracket?.slots?.length && !tournament.finalPoolMatchIds?.length && matches.some(m => m.tournamentId === tournament.id && m.earlyGroupIds)) return 'group_stage';
   const placementSummary = getTournamentPlacementSummary(tournament, matches, pairNames);
   const placementCanCompleteTournament = placementSummary.source !== 'overall_results'
     || !groupStageExists

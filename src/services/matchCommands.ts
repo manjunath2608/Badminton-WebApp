@@ -151,6 +151,21 @@ export function buildMatchCommand(
   context: MatchCommandContext,
   command: MatchCommand
 ): MatchCommandResult {
+  if (command.type !== 'release-court') {
+    const target = context.matches[command.matchId];
+    if (command.type === 'start' && target?.status === 'scheduled'
+      && Object.values(context.matches).some(m => m.id !== target.id && m.tournamentId === target.tournamentId
+        && (m.earlyGroupIds || target.earlyGroupIds) && m.status === 'in_progress'
+        && [m.pair1Id, m.pair2Id].some(id => id === target.pair1Id || id === target.pair2Id))) {
+      return { ok: false, command: command.type, code: 'invalid_status', message: 'One of these teams is already on court.' };
+    }
+    const groupId = target?.groupId;
+    if (groupId && target.stage === 'group' && isTerminalStatus(target.status) && Object.values(context.matches).some(
+      m => m.tournamentId === target.tournamentId && m.earlyGroupIds?.includes(groupId),
+    )) {
+      return { ok: false, command: command.type, code: 'invalid_status', message: 'A knockout fixture already uses this group result.' };
+    }
+  }
   switch (command.type) {
     case 'start':
       return buildStartCommand(context, command);

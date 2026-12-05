@@ -183,6 +183,11 @@ export function getTournamentPlacementSummary(
     };
   }
 
+  // A scored early final-pool fixture is only a subset of the eventual playoff.
+  if (tournament.finalPoolMatchIds?.length) {
+    const ids = new Set(matches.filter(m => m.tournamentId === tournament.id && m.stage === 'knockout_round_robin').map(m => m.id));
+    if (tournament.finalPoolMatchIds.some(id => !ids.has(id))) return emptySummary;
+  } else if (matches.some(m => m.tournamentId === tournament.id && m.earlyGroupIds)) return emptySummary;
   const roundRobinMatches = getDisplayableTournamentMatches(tournament, matches)
     .filter((match) => match.stage === 'knockout_round_robin');
   if (roundRobinMatches.length > 0) {

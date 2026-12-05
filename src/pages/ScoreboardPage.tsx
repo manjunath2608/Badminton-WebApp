@@ -1,3 +1,5 @@
+import { LiveKnockoutDraw } from '../components/LiveKnockoutDraw';
+import { hasLiveDraw } from '../utils/liveKnockout';
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
@@ -474,6 +476,7 @@ export function ScoreboardPage() {
       };
     })
   ));
+  const liveDraws = scopedTournaments.filter(t => hasLiveDraw(t, groups, allMatches));
   const mainBoards = bracketBoards.filter((board) => board.kind === 'main');
   const plateBoards = bracketBoards.filter((board) => board.kind === 'plate');
   const plateNavLabel = plateBoards[0] ? getPlateLabel(plateBoards[0].tournament) : 'Plate';
@@ -550,7 +553,7 @@ export function ScoreboardPage() {
     ...(eventLive ? [{ key: 'live', label: 'Live', count: liveMatches.length, live: liveMatches.length > 0, icon: Radio }] : []),
     ...(showCourts ? [{ key: 'schedule', label: 'Courts', count: courtsWithPlay, icon: MapPin }] : []),
     ...(groups.length > 0 ? [{ key: 'groups', label: 'Groups', count: groups.length, icon: Table2 }] : []),
-    ...(mainBoards.length > 0 ? [{ key: 'bracket', label: 'Bracket', icon: GitBranch }] : []),
+    ...(mainBoards.length > 0 || liveDraws.length > 0 ? [{ key: 'bracket', label: 'Bracket', icon: GitBranch }] : []),
     ...(plateBoards.length > 0 ? [{ key: 'plate', label: plateNavLabel, icon: GitBranch }] : []),
     ...(completedMatches.length > 0 ? [{ key: 'results', label: 'Results', count: completedMatches.length, icon: CheckCircle2 }] : []),
     ...(allPairs.length > 0 ? [{ key: 'teams', label: 'Teams', count: allPairs.length, icon: UsersRound }] : []),
@@ -840,6 +843,9 @@ export function ScoreboardPage() {
           </div>
 
           <div className="space-y-6 lg:col-start-1 lg:row-start-2 2xl:col-start-1">
+            {liveDraws.length > 0 && <div id={mainBoards.length ? undefined : sectionId('bracket')} className="space-y-4">
+              {liveDraws.map(t => <LiveKnockoutDraw key={t.id} tournament={t} publicView />)}
+            </div>}
             {mainBoards.length > 0 && renderBoards(mainBoards, 'bracket')}
             {plateBoards.length > 0 && renderBoards(plateBoards, 'plate')}
             {completedMatches.length > 0 && (

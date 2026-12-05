@@ -37,7 +37,8 @@ export function getGroupStageProgress(
   const completedMatches = displayableMatches.filter(isDone).length;
   const groupsWithMissingMatches = groups.filter((group) => {
     if (group.pairIds.length < 2) return false;
-    return !displayableMatches.some((match) => match.groupId === group.id || group.matchIds.includes(match.id));
+    if (ensureArray<string>(group.matchIds).some(id => !displayableMatches.some(m => m.id === id))) return true;
+    return !displayableMatches.some((match) => match.groupId === group.id || ensureArray<string>(group.matchIds).includes(match.id));
   });
 
   const realTeamCount = (group: Group) => ensureArray<string>(group.pairIds).filter((pairId) => !withdrawnPairIds.has(pairId)).length;

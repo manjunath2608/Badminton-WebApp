@@ -151,6 +151,10 @@ export function sanitizeMatch(match: unknown): unknown {
 
   const sanitized: Record<string, unknown> = { ...match };
 
+  if (sanitized.earlyGroupIds && !Array.isArray(sanitized.earlyGroupIds)) {
+    sanitized.earlyGroupIds = firebaseObjToArray(sanitized.earlyGroupIds);
+  }
+
   // Fix score.sets - Firebase converts arrays to objects
   if (isRecord(sanitized.score)) {
     const score: Record<string, unknown> = { ...sanitized.score };
@@ -215,6 +219,9 @@ export function sanitizeTournament(tournament: unknown): unknown {
 
   const sanitized: Record<string, unknown> = { ...tournament };
 
+  if (sanitized.finalPoolMatchIds && !Array.isArray(sanitized.finalPoolMatchIds)) {
+    sanitized.finalPoolMatchIds = firebaseObjToArray(sanitized.finalPoolMatchIds);
+  }
   // knockoutBracket (main) and plateBracket (consolation): Firebase turns slots[] into an object.
   for (const key of ['knockoutBracket', 'plateBracket'] as const) {
     const rawBracket = sanitized[key];

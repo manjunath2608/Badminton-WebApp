@@ -164,6 +164,8 @@ export interface Tournament {
   status: TournamentStatus;
   settings: TournamentSettings;
   knockoutBracket?: KnockoutBracket;
+  /** Complete fixture list when a live draw hands off to the final pool. */
+  finalPoolMatchIds?: string[];
   /** Consolation (Plate) knockout for non-qualifiers; only present when plateEnabled and >= 2 teams. */
   plateBracket?: KnockoutBracket;
   createdAt: string;

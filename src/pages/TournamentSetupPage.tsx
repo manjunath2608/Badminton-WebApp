@@ -498,7 +498,7 @@ export function TournamentSetupPage() {
         knockoutSettings,
       } });
     if (shouldResetUnscoredKnockout) {
-      updateTournament(id, { knockoutBracket: undefined, plateBracket: undefined });
+      updateTournament(id, { finalPoolMatchIds: undefined, knockoutBracket: undefined, plateBracket: undefined });
       addToast({ type: 'warning', message: 'Unscored knockout matches were reset for the new format.' });
     }
     reconcileCourtsByName(id, targetCourtNames, courtCount);

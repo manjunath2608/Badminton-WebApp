@@ -183,7 +183,7 @@ function tournament(id: string, extra: Rec): Rec {
   };
 }
 
-/** Pool play in progress: 2 groups, one live match on Court 1, one finished, the rest queued. Knockout stays locked. */
+/** Pool play in progress: 2 groups, one live match on Court 1, one finished, the rest queued. The live knockout draw is available. */
 function playData(tid: string, prefix: string) {
   const p = (i: number) => `${prefix}p${i}`;
   const groups: Rec = {
@@ -402,10 +402,10 @@ async function expectedTabs(page: Page) {
   return page.locator('nav [data-nav-tab]').evaluateAll((els) => els.map((el) => el.getAttribute('data-nav-tab')));
 }
 
-/** Owner tabs (local mode) per phase; knockout is locked in the play seeds, so Announce takes its slot. */
+/** Owner tabs (local mode) per phase; the play seeds have a live knockout draw. */
 const OWNER_TABS: Record<Phase, string[]> = {
   prep: ['dashboard', 'registration', 'groups', 'setup', 'more'],
-  play: ['dashboard', 'operations', 'groups', 'announcements', 'more'],
+  play: ['dashboard', 'operations', 'groups', 'knockout', 'more'],
   done: ['dashboard', 'stats', 'registration', 'history', 'more'],
 };
 
@@ -455,8 +455,9 @@ for (const kind of KINDS) {
           if (metrics.innerWidth !== viewport.width) problems.push(`${where}: layout viewport ${metrics.innerWidth} != device ${viewport.width}`);
 
           // (b) exactly one page title
-          const titles = await page.locator('h2:visible').allInnerTexts();
-          if (!needsAccount && titles.length !== 1) problems.push(`${where}: expected one <h2>, found ${titles.length} (${titles.join(' | ').slice(0, 120)})`);
+          const titleSelector = route ? 'h2' : 'h1';
+          const titles = await page.locator(titleSelector + ':visible').allInnerTexts();
+          if (!needsAccount && titles.length !== 1) problems.push(`${where}: expected one <${titleSelector}>, found ${titles.length} (${titles.join(' | ').slice(0, 120)})`);
 
           // (b2) header rules: max 2 visible actions (+ the overflow menu), max 3 chips, no leftover old-style header
           if (!needsAccount) {
