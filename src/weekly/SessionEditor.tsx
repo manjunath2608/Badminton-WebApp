@@ -125,7 +125,7 @@ export function SessionEditor({
                   ? [initial.venue]
                   : []),
               ].map((venue) => (
-                <label key={venue}>
+                <label key={venue} data-venue={venue.trim().toLowerCase()}>
                   <input
                     type="radio"
                     name="venue"

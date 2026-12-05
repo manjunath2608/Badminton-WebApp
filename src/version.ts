@@ -1,6 +1,15 @@
-export const APP_VERSION = '2.0.0';
-export const BUILD_DATE = '2026-07-20';
+import { version } from '../package.json';
+
+export const APP_VERSION = version;
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
+  {
+    version: '2.1.0',
+    date: '2026-12-05',
+    changes: [
+      'Weekly badminton management for club admins and owners, with read-only schedules and rosters for the group',
+      'Court-inspired venue colours, an animated weekly header, and the club signature on the weekly board',
+    ],
+  },
   {
     // Version line restarted at 2.0 to mark the professional redesign +
     // correctness overhaul (previous line ended at 10.1.3).
@@ -1017,3 +1026,5 @@ export const CHANGELOG: { version: string; date: string; changes: string[] }[] =
     ],
   },
 ];
+
+export const BUILD_DATE = CHANGELOG[0].date;
