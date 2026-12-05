@@ -1,5 +1,6 @@
 import { sessionCapacity } from './courts';
-import { stockholmLocalToInstant } from '../utils/registrationWindow';
+import { sessionTimes } from './sessionCalendar';
+export { sessionTimes } from './sessionCalendar';
 import { playerNames, type Session, type Sessions } from './schedule';
 
 export const tiers = [
@@ -88,20 +89,6 @@ export const sessionDate = (s: Session, opts: Intl.DateTimeFormatOptions) =>
   });
 
 export const activityWindowSize = 20;
-
-// Two hours is the club's standard booking and the default for legacy free-text durations.
-export function sessionTimes(s: Session) {
-  const start = stockholmLocalToInstant(s.startsAt);
-  if (!start) return null;
-  const duration =
-    /^(?:(\d+(?:[.,]\d+)?)\s*(?:hours?|hrs?|h))?\s*(?:(\d+)\s*(?:minutes?|mins?|m))?$/i.exec(
-      s.duration.trim(),
-    );
-  const minutes =
-    Number((duration?.[1] ?? '0').replace(',', '.')) * 60 +
-    Number(duration?.[2] ?? 0);
-  return { start, end: Date.parse(start) + (minutes || 120) * 60000 };
-}
 
 export function recentActivity(
   sessions: Sessions,
