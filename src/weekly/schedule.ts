@@ -1,13 +1,9 @@
 import { validateSessionStart } from './sessionSlots';
 import { sessionCapacity } from './courts';
-export interface Session {
-  startsAt: string; // Stockholm wall time
-  duration: string;
-  venue: string;
-  courts: string;
+import type { CalendarSession } from './sessionCalendar';
+export interface Session extends CalendarSession {
   players: string;
   notes: string;
-  cancelled: boolean;
   revision: number;
   waitlist?: string;
   capacity?: number;

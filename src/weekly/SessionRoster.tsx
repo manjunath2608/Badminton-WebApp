@@ -1,6 +1,5 @@
 import { useRef, useState, type PointerEvent } from 'react';
 import {
-  CalendarPlus,
   Copy,
   CalendarDays,
   Clock3,
@@ -20,12 +19,11 @@ import {
   playerKey,
   sessionDate,
   rosterNames,
-  sessionTimes,
   type Stats,
 } from './club';
 import { sessionCapacity } from './courts';
 import { reviseSession, type Session } from './schedule';
-import { buildIcs, downloadIcs, icsFileName } from '../utils/calendarInvite';
+import { WeeklyCalendarButton } from './WeeklyCalendarButton';
 import { copyTextToClipboard } from '../utils/shareLinks';
 import { useIsAtLeast } from '../components/layout/breakpoints';
 import { ScrollableList } from './ScrollableList';
@@ -236,21 +234,6 @@ export function SessionRoster({
       setBusy(false);
     }
   }
-  function addToCalendar() {
-    const times = sessionTimes(s);
-    if (!times) return;
-    const title = 'Weekly badminton · ' + s.venue;
-    const invite = buildIcs({
-      uid: 'weekly-' + id,
-      title,
-      startsAt: times.start,
-      endsAt: new Date(times.end).toISOString(),
-      location: s.venue,
-      description: s.courts ? 'Courts ' + s.courts : undefined,
-    });
-    if (invite)
-      downloadIcs(icsFileName(s.startsAt.slice(0, 10) + ' ' + title), invite);
-  }
   function list(label: string, list: string[], color: string, waiting = false) {
     const booking = color === 'paid' || color === 'unpaid';
     return (
@@ -436,15 +419,7 @@ export function SessionRoster({
   const utilities = (
     <div className="wk-fixture-utilities">
       {!s.cancelled && !s.archived && (
-        <button
-          className="wk-calendar"
-          aria-label="Add to calendar"
-          title="Add to calendar"
-          onClick={addToCalendar}
-        >
-          <CalendarPlus size={18} />
-          <span>{wide ? 'Add to calendar' : 'Calendar'}</span>
-        </button>
+        <WeeklyCalendarButton id={id} session={s} wide={wide} />
       )}
       {entranceCode && !s.cancelled && (
         <button
