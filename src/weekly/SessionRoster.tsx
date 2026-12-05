@@ -23,6 +23,7 @@ import {
 } from './club';
 import { sessionCapacity } from './courts';
 import { reviseSession, type Session } from './schedule';
+import { CourtSVG } from '../assets/CourtSVG';
 import { WeeklyCalendarButton } from './WeeklyCalendarButton';
 import { copyTextToClipboard } from '../utils/shareLinks';
 import { useIsAtLeast } from '../components/layout/breakpoints';
@@ -103,7 +104,8 @@ export function SessionRoster({
   const wide = useIsAtLeast(761);
   const [chosenGroup, setChosenGroup] = useState<string | null>(null);
   const confirming = useRef(false);
-  const entranceCode = venueCodes[s.venue.trim().toLowerCase()];
+  const venueKey = s.venue.trim().toLowerCase();
+  const entranceCode = venueCodes[venueKey];
   const capacity = sessionCapacity(s);
   const names = rosterNames(s.players),
     queue = rosterNames(s.waitlist ?? '');
@@ -454,7 +456,10 @@ export function SessionRoster({
   );
   return (
     <article className="wk-fixture" aria-label={s.venue + ' session'}>
-      <header className="wk-fixture-head">
+      <header className="wk-fixture-head" data-venue={venueKey}>
+        {(venueKey === 'frescati' || venueKey === 'sollentuna') && (
+          <span className="wk-court-art" aria-hidden="true"><CourtSVG /></span>
+        )}
         <div className="wk-fixture-date">
           <CalendarDays size={15} />
           {sessionDate(s, {

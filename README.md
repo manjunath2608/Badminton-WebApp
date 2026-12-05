@@ -157,3 +157,7 @@ Make sure the Firebase environment variables are configured in the hosting provi
 - If a public link shows stale or missing data after a rules/model deploy, open the tournament once as an owner or admin so the app republishes the public snapshot.
 - Score entry blocks stale saves if another device changes that match while the modal is open.
 - Do not expose unavailable formats until their full user-facing flows are complete and covered by tests.
+
+## Releasing app changes
+
+Bump the version for each app release with `npm version patch --no-git-tag-version` (use `minor` or `major` when appropriate). Add the new version, date, and changes at the top of `CHANGELOG` in `src/version.ts`. Both club footers read the version from `package.json`.

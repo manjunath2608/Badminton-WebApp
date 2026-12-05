@@ -16,14 +16,14 @@ import { TournamentCardSkeleton } from '../components/common/Skeleton';
 import { EmptyState } from '../components/common/EmptyState';
 import { AppBackground } from '../components/AppBackground';
 import organizerManjunath from '../assets/organizer-manjunath.png';
-import { Plus, Search, Code2, Phone, Mail, Layers, Trophy, Calendar, MapPin, Clock, Activity, Repeat, Target, Zap, Shuffle, Settings, Grid3X3, Medal } from 'lucide-react';
+import { Plus, Search, Phone, Mail, Layers, Trophy, Calendar, MapPin, Clock, Activity, Repeat, Target, Zap, Shuffle, Settings, Grid3X3, Medal } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { formatDate, formatDateRange } from '../utils/formatters';
 import { deleteTournamentCascade, duplicateTournamentCascade, reconcileChildTournaments } from '../utils/tournamentActions';
 import { useToastStore } from '../stores/toastStore';
 import { useAuth } from '../components/AuthContext';
 import { usePermissions } from '../hooks/usePermissions';
-import { APP_VERSION } from '../version';
+import { ClubFooter } from '../components/ClubFooter';
 import { TournamentStatus, EventMode, TournamentFormat, FORMAT_META, SELECTABLE_TOURNAMENT_FORMATS, DeuceRule, KnockoutFormat, CategoryConfig, TournamentSettings } from '../types';
 import { useSyncStatus } from '../components/FirebaseSyncProvider';
 import { VenueSearch } from '../components/VenueSearch';
@@ -921,16 +921,7 @@ export function HomePage() {
             </div>
           </div>
 
-          {/* Developer Signature + Version */}
-          <div className="mt-10 pt-6 border-t border-slate-200 dark:border-slate-800 text-center space-y-1.5">
-            <div className="flex items-center justify-center gap-2 text-xs text-slate-400 dark:text-slate-500">
-              <Code2 size={12} />
-              <span>Designed & Developed by <span className="font-semibold text-slate-600 dark:text-slate-300">Manjunath K</span></span>
-            </div>
-            <p className="text-[11px] text-slate-400 dark:text-slate-500">
-              Shuttle Smashers Tournament v{APP_VERSION}
-            </p>
-          </div>
+          <ClubFooter />
         </div>
       </PageContainer>
 

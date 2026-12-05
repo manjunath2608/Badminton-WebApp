@@ -1,3 +1,4 @@
+import { ShuttlecockIcon } from '../assets/ShuttlecockIcon';
 import { canManageWeeklyGames } from '../types/auth';
 import { useLayoutEffect } from 'react';
 import { NavLink, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
@@ -24,7 +25,10 @@ export function WorkspaceNav() {
         { to: '/tournaments', label: 'Tournaments', icon: Trophy },
         { to: '/weekly/manage', label: 'Weekly badminton', icon: CalendarDays },
       ].map(({ to, label, icon: Icon }) => {
-        const content = <><Icon size={16} aria-hidden="true" /><span>{label}</span></>;
+        const weeklyTitle = !desktop && pathname === '/weekly/manage' && to === pathname;
+        const content = <>{weeklyTitle
+          ? <span className="wk-nav-shuttle" aria-hidden="true"><ShuttlecockIcon size={20} /></span>
+          : <Icon size={16} aria-hidden="true" />}<span>{label}</span></>;
         if (desktop) return <NavLink key={to} to={to}>{content}</NavLink>;
         return (
           <button key={to} type="button" aria-current={pathname === to ? 'page' : undefined}

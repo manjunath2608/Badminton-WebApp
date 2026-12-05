@@ -12,6 +12,8 @@ import {
   Users,
   Wallet,
 } from 'lucide-react';
+import { ClubFooter } from '../components/ClubFooter';
+import { ShuttlecockIcon } from '../assets/ShuttlecockIcon';
 import { WorkspaceNav } from '../components/WorkspaceNav';
 import { AccountMenu } from '../components/AccountMenu';
 import { useAuth } from '../components/AuthContext';
@@ -240,7 +242,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
       <div className="wk-bound wk-main">
         <header className="wk-masthead">
           <div>
-            <h1>Weekly badminton</h1>
+            <h1>Weekly badminton<span className="wk-title-shuttle" aria-hidden="true"><ShuttlecockIcon size={40} /></span></h1>
             <p>
               <MapPin size={14} /> Stockholm time
             </p>
@@ -554,6 +556,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
             }
           />
         )}
+        <ClubFooter />
       </div>
     </main>
   );

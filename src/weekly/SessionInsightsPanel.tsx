@@ -310,6 +310,7 @@ export function Statistics({
                     type="button"
                     aria-haspopup="dialog"
                     className="wk-usage-row"
+                    data-venue={v.name.trim().toLowerCase()}
                     key={v.name}
                     onClick={() => setSelection({ kind: 'venue', key: v.name })}
                   >

@@ -120,6 +120,7 @@ export function SessionBrowser({
             <button
               type="button"
               key={id}
+              data-venue={venueKey}
               aria-label={[
                 date,
                 s.venue,
@@ -132,7 +133,7 @@ export function SessionBrowser({
               onClick={() => onSelect(id)}
             >
               <span className="wk-phone-session" aria-hidden="true">
-                <b data-venue={venueKey}>{shortVenue}</b>
+                <b>{shortVenue}</b>
                 <span>
                   <strong>
                     {sessionDate(s, { day: 'numeric', month: 'short' })}
