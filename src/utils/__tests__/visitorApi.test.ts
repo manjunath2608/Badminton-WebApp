@@ -36,9 +36,14 @@ async function request(
   );
   return res;
 }
-it('keeps totals public and reads private details only after organizer authorization', async () => {
+it('limits visitor totals and details to authorized club organizers', async () => {
   vi.mocked(getVisitCounts).mockResolvedValue({ day: 3, week: 5, month: 12 });
-  expect((await request('GET', '/api/site-visits')).end).toHaveBeenCalledWith(
+  vi.mocked(visitorAccess).mockResolvedValueOnce(401).mockResolvedValueOnce(403);
+  expect((await request('GET', '/api/site-visits')).writeHead).toHaveBeenCalledWith(401);
+  expect((await request('GET', '/api/site-visits', { authorization: 'Bearer viewer' })).writeHead).toHaveBeenCalledWith(403);
+  expect(getVisitCounts).not.toHaveBeenCalled();
+  vi.mocked(visitorAccess).mockResolvedValueOnce(200);
+  expect((await request('GET', '/api/site-visits', { authorization: 'Bearer organizer' })).end).toHaveBeenCalledWith(
     '{"day":3,"week":5,"month":12}',
   );
   vi.mocked(visitorAccess)

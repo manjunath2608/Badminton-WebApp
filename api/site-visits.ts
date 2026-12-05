@@ -33,12 +33,10 @@ export default async function siteVisits(
         res.writeHead(400).end();
         return;
       }
-      if (period) {
-        const status = await visitorAccess(req.headers.authorization);
-        if (status !== 200) {
-          res.writeHead(status).end();
-          return;
-        }
+      const status = await visitorAccess(req.headers.authorization);
+      if (status !== 200) {
+        res.writeHead(status).end();
+        return;
       }
       const data = period
         ? await getVisitBreakdown(now, period)

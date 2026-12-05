@@ -24,6 +24,13 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
+function renderAdminMetrics() {
+  const auth = authValueForRole('admin', {
+    user: { uid: 'admin', getIdToken: async () => 'admin-token' } as User,
+  });
+  return render(<AuthContext.Provider value={auth}><SiteVisitors workspace /></AuthContext.Provider>);
+}
+
 it('shows an unavailable state after a failed write and recovers on refresh', async () => {
   vi.mocked(recordSiteVisit)
     .mockResolvedValueOnce(false)
@@ -32,7 +39,7 @@ it('shows an unavailable state after a failed write and recovers on refresh', as
     .fn()
     .mockResolvedValue(Response.json({ day: 2, week: 5, month: 8 }));
   vi.stubGlobal('fetch', read);
-  render(<SiteVisitors />);
+  renderAdminMetrics();
 
   expect(await screen.findByRole('status')).toHaveTextContent(
     'temporarily unavailable',
@@ -43,7 +50,7 @@ it('shows an unavailable state after a failed write and recovers on refresh', as
   fireEvent(document, new Event('visibilitychange'));
   await waitFor(() =>
     expect(
-      screen.getAllByRole('definition').map((el) => el.textContent),
+      screen.getAllByRole('definition').map((el) => el.textContent?.trim()),
     ).toEqual(['2', '5', '8']),
   );
   expect(screen.queryByRole('status')).toBeNull();
@@ -54,8 +61,11 @@ it('still reads totals when visit recording is skipped for privacy', async () =>
     'fetch',
     vi.fn().mockResolvedValue(Response.json({ day: 0, week: 2, month: 3 })),
   );
-  render(<SiteVisitors />);
+  renderAdminMetrics();
   expect(await screen.findByText('0')).toBeVisible();
+  expect(fetch).toHaveBeenCalledWith('/api/site-visits', expect.objectContaining({
+    headers: { Authorization: 'Bearer admin-token' },
+  }));
   expect(screen.queryByRole('status')).toBeNull();
 });
 
@@ -85,14 +95,14 @@ it('opens organizer details for the chosen total, reconciles older counts and sh
       <SiteVisitors />
     </AuthContext.Provider>,
   );
-  expect(await screen.findByText('3')).toBeVisible();
-  expect(screen.queryByRole('button')).toBeNull();
+  expect(screen.queryByLabelText('Site visitors')).toBeNull();
+  expect(read).not.toHaveBeenCalled();
   rerender(
     <AuthContext.Provider value={auth}>
       <SiteVisitors workspace />
     </AuthContext.Provider>,
   );
-  fireEvent.click(screen.getByRole('button', { name: /This month/ }));
+  fireEvent.click(await screen.findByRole('button', { name: /This month/ }));
   expect(await screen.findByText('Solna, Sweden')).toBeVisible();
   expect(screen.getByText('Location unavailable')).toBeVisible();
   expect(screen.getByText(/1 counted before/)).toBeVisible();

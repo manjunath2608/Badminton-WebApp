@@ -74,7 +74,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
       Object.entries(all).filter(([, s]) => !s.archived),
     );
   const [includeUpcoming, setIncludeUpcoming] = useState(true);
-  const activity = recentActivity(all, board.members, now, includeUpcoming);
+  const activity = admin ? recentActivity(all, board.members, now, includeUpcoming) : null;
   const ended = (s: Session) => (sessionTimes(s)?.end ?? Infinity) <= now;
   const counted = Object.fromEntries(
     Object.entries(all).filter(([, s]) => !s.archived || ended(s)),
@@ -176,13 +176,13 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
       );
     });
   }
-  const currentTab = tab === 'Payments' && !editable ? 'Schedule' : tab;
   const tabs = [
     { name: 'Schedule', icon: CalendarDays },
     { name: 'Players', icon: Users },
-    { name: 'Statistics', icon: BarChart3 },
+    ...(admin ? [{ name: 'Statistics', icon: BarChart3 }] : []),
     ...(editable ? [{ name: 'Payments', icon: Wallet }] : []),
   ];
+  const currentTab = tabs.some((item) => item.name === tab) ? tab : 'Schedule';
   return (
     <main className={admin ? 'wk wk-owner' : 'wk'}>
       <div className="wk-top">
@@ -491,13 +491,13 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
                 </div>
               </div>
             </section>
-            <aside className="wk-insights" aria-label="Club activity">
-              <Leaderboard
+            {(admin || recent.length > 0) && <aside className="wk-insights" aria-label="Club activity">
+              {activity && <Leaderboard
                 activity={activity}
                 includeUpcoming={includeUpcoming}
                 onIncludeUpcoming={setIncludeUpcoming}
-              />
-              <SkillMix stats={stats} />
+              />}
+              {admin && <SkillMix stats={stats} />}
               {recent.length > 0 && (
                 <section className="wk-panel wk-activity-card wk-signups">
                   <ActivityCardHeader
@@ -530,11 +530,12 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
                   />
                 </section>
               )}
-            </aside>
+            </aside>}
           </>
         )}
         {currentTab === 'Players' && (
           <MemberDirectory
+            showStatistics={admin}
             stats={stats}
             members={board.members}
             onSave={editable ? board.saveMember : undefined}

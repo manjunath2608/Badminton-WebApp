@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { User } from 'firebase/auth';
 import { VisitorDetails } from './VisitorDetails';
 import { useAuth } from '../components/AuthContext';
 import { canManageWeeklyGames } from '../types/auth';
@@ -14,7 +15,11 @@ const periods: [VisitPeriod, string][] = [
 
 export function SiteVisitors({ workspace = false }: { workspace?: boolean }) {
   const { user, appUser } = useAuth();
-  const canInspect = workspace && user && canManageWeeklyGames(appUser?.role);
+  if (!workspace || !user || !canManageWeeklyGames(appUser?.role)) return null;
+  return <VisitorMetrics key={user.uid} user={user} showLogins={appUser?.role === 'owner'} />;
+}
+
+function VisitorMetrics({ user, showLogins }: { user: User; showLogins: boolean }) {
   const [period, setPeriod] = useState<VisitPeriod | null>(null);
   const [counts, setCounts] = useState<VisitCounts | null>(null);
   const [failed, setFailed] = useState(false);
@@ -28,6 +33,8 @@ export function SiteVisitors({ workspace = false }: { workspace?: boolean }) {
       try {
         if ((await recordSiteVisit()) === false) throw new Error();
         const response = await fetch('/api/site-visits', {
+          headers: { Authorization: 'Bearer ' + await user.getIdToken() },
+          cache: 'no-store',
           signal: AbortSignal.timeout(10000),
         });
         if (!response.ok) throw new Error();
@@ -56,7 +63,7 @@ export function SiteVisitors({ workspace = false }: { workspace?: boolean }) {
       clearInterval(timer);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, []);
+  }, [user]);
 
   return (
     <section className="wk-panel wk-site-visits" aria-label="Site visitors">
@@ -74,7 +81,7 @@ export function SiteVisitors({ workspace = false }: { workspace?: boolean }) {
             <dd>
               {failed || !counts ? (
                 '—'
-              ) : canInspect ? (
+              ) : (
                 <button
                   type="button"
                   className="wk-visit-count"
@@ -87,20 +94,18 @@ export function SiteVisitors({ workspace = false }: { workspace?: boolean }) {
                   {counts[key].toLocaleString('en-GB')}{' '}
                   <ChevronRight size={14} aria-hidden="true" />
                 </button>
-              ) : (
-                counts[key].toLocaleString('en-GB')
               )}
             </dd>
           </div>
         ))}
       </dl>
-      {period && canInspect && user && (
+      {period && (
         <VisitorDetails
           key={user.uid + period}
           period={period}
           label={periods.find(([key]) => key === period)![1]}
           user={user}
-          showLogins={appUser?.role === 'owner'}
+          showLogins={showLogins}
           onClose={() => setPeriod(null)}
         />
       )}

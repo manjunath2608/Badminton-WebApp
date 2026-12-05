@@ -498,7 +498,7 @@ describe('weekly session controls', () => {
     ).toBeTruthy();
   });
   it('filters the grouped directory from the chart and includes zero-signup players', () => {
-    render(<MemberDirectory stats={stats} members={{}} />);
+    render(<MemberDirectory showStatistics stats={stats} members={{}} />);
     const chip = screen.getByRole('button', { name: /Rally Masters/ });
     fireEvent.click(chip);
     expect(screen.getByText('Charlie')).toBeTruthy();
