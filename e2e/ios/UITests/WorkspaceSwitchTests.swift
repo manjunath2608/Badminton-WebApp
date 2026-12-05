@@ -84,9 +84,9 @@ final class WorkspaceSwitchTests: XCTestCase {
         XCTAssertTrue(last.isHittable, safari.debugDescription)
     }
 
-    func testExplorePublicSessionStatistics() throws {
+    func testExploreOrganizerSessionStatistics() throws {
         continueAfterFailure = false
-        safari.open(URL(string: "http://127.0.0.1:4179/#/weekly")!)
+        safari.open(URL(string: "http://127.0.0.1:4179/?role=admin#/weekly/manage")!)
         let web = safari.webViews.firstMatch
         let statistics = web.buttons["Statistics"].firstMatch
         XCTAssertTrue(statistics.waitForExistence(timeout: 45), safari.debugDescription)
@@ -149,5 +149,6 @@ final class WorkspaceSwitchTests: XCTestCase {
         let hidden = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: tournaments)
         wait(for: [hidden], timeout: 15)
         XCTAssertFalse(weekly.exists)
+        XCTAssertFalse(web.buttons["Statistics"].exists)
     }
 }

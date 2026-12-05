@@ -20,8 +20,10 @@ export function MemberDirectory({
   stats,
   members,
   onSave,
+  showStatistics = false,
 }: {
   stats: Stats;
+  showStatistics?: boolean;
   members: Members;
   onSave?: (member: Member, previous?: Member) => Promise<void>;
 }) {
@@ -46,7 +48,7 @@ export function MemberDirectory({
   );
   return (
     <div className="wk-stack wk-directory wk-workspace-tab">
-      <PlayerCharts stats={stats} filter={filter} onFilter={setFilter} />
+      {showStatistics && <PlayerCharts stats={stats} filter={filter} onFilter={setFilter} />}
       <section className="wk-panel wk-member-directory">
         <header className="wk-section-title wk-workspace-heading">
           <h2>Player directory</h2>
@@ -184,10 +186,10 @@ export function MemberDirectory({
                       </span>
                       <div className="wk-player-identity">
                         <strong>{p.name}</strong>
-                        <small>
+                        {showStatistics && <small>
                           {p.sessions}{' '}
                           {p.sessions === 1 ? 'session' : 'sessions'}
-                        </small>
+                        </small>}
                       </div>
                       {onSave && !showingRemoved && (
                         <button

@@ -40,6 +40,7 @@ it('assigns a roster-only player, changes a saved member and keeps skill counts 
     const [members, setMembers] = useState<Members>(initial);
     return (
       <MemberDirectory
+        showStatistics
         stats={clubStats(sessions, members)}
         members={members}
         onSave={async (value, previous) => {
@@ -170,6 +171,8 @@ it('offers the new levels to organizers and keeps removed members out of the pub
     <MemberDirectory stats={stats} members={members} />,
   );
   expect(screen.queryByText('Bo')).toBeNull();
+  expect(screen.queryByText('Session participation')).toBeNull();
+  expect(screen.queryByText('1 session')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Remove Ada' })).toBeNull();
   expect(screen.queryByRole('option', { name: /Removed players/ })).toBeNull();
   const save = vi.fn();
