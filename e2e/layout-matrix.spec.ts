@@ -681,9 +681,9 @@ test.describe('deep links and redirects', () => {
       await page.goto(`/#/tournament/${seed.tid}`);
       await expect.poll(() => page.evaluate(() => location.hash)).toBe(`#/tournament/${seed.tid}/dashboard`);
       await page.goto('/#/definitely-not-a-page');
-      await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/');
+      await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/tournaments');
       await page.goto('/#/leaderboard');
-      await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/');
+      await expect.poll(() => page.evaluate(() => location.hash)).toBe('#/tournaments');
       expect(errors).toEqual([]);
       await context.close();
     });
@@ -805,9 +805,10 @@ test.describe('game-day tasks within two taps (390x844, play phase)', () => {
         await page.getByRole('button', { name: /Walkover \/ withdraw/ }).first().click();
         await expect(page.getByRole('dialog', { name: /Walkover \/ withdraw/ })).toBeVisible();
 
-        // 5. Announcements: Announce tab, composer first and Post is the primary button.
+        // 5. Announcements: More → Announcements, composer first and Post is the primary button.
         await home();
-        await tab('Announce').click();
+        await tab('More').click();
+        await page.getByRole('group', { name: 'Pages' }).getByRole('button', { name: 'Announcements' }).click();
         await expect(page.getByRole('heading', { level: 2, name: 'Announcements' })).toBeVisible();
         const post = page.getByRole('button', { name: /^Post/ });
         await expect(post).toBeVisible();
