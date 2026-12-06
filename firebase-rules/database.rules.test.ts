@@ -615,6 +615,14 @@ describe('Realtime Database tournament data rules', () => {
     await assertFails(set(ref(publicDb(), 'publicTournaments/t1/pairs/p-moved/player1/email'), 'alice@example.com'));
   });
 
+  it('accepts a public withdrawal flag while keeping withdrawal notes and timestamps private', async () => {
+    const pair = ref(dbAs('owner'), 'publicTournaments/t1/pairs/p1');
+    await assertSucceeds(update(pair, { isActive: false, withdrawn: true }));
+    await assertFails(update(pair, { withdrawn: 'yes' }));
+    await assertFails(update(pair, { withdrawalReason: 'Injury' }));
+    await assertFails(update(pair, { withdrawnAt: '2026-05-01T10:00:00Z' }));
+  });
+
   it('lets staff store payment fields on private pairs but never in public snapshots', async () => {
     await assertSucceeds(set(ref(dbAs('tournamentEditor'), 'pairs/p-pay'), {
       id: 'p-pay',

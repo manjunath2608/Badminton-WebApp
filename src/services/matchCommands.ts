@@ -1,3 +1,4 @@
+import { groupResultFeedsKnockout } from '../utils/knockoutMaintenance';
 import type { Court, Match, MatchScore, MatchStatus, ScoreChangeEvent, SetScore } from '../types';
 import { getMatchScoreRevision } from '../utils/scoreRevision';
 
@@ -153,16 +154,15 @@ export function buildMatchCommand(
 ): MatchCommandResult {
   if (command.type !== 'release-court') {
     const target = context.matches[command.matchId];
-    if (command.type === 'start' && target?.status === 'scheduled'
+    const starting = (command.type === 'start' && target?.status === 'scheduled')
+      || (command.type === 'restore' && command.status === 'in_progress' && target?.status !== 'in_progress');
+    if (starting && target
       && Object.values(context.matches).some(m => m.id !== target.id && m.tournamentId === target.tournamentId
-        && (m.earlyGroupIds || target.earlyGroupIds) && m.status === 'in_progress'
+        && m.status === 'in_progress'
         && [m.pair1Id, m.pair2Id].some(id => id === target.pair1Id || id === target.pair2Id))) {
       return { ok: false, command: command.type, code: 'invalid_status', message: 'One of these teams is already on court.' };
     }
-    const groupId = target?.groupId;
-    if (groupId && target.stage === 'group' && isTerminalStatus(target.status) && Object.values(context.matches).some(
-      m => m.tournamentId === target.tournamentId && m.earlyGroupIds?.includes(groupId),
-    )) {
+    if (target && isTerminalStatus(target.status) && groupResultFeedsKnockout(target, Object.values(context.matches))) {
       return { ok: false, command: command.type, code: 'invalid_status', message: 'A knockout fixture already uses this group result.' };
     }
   }
@@ -325,10 +325,9 @@ function buildStartCommand(
     if (!court) {
       // The court was removed in Settings: drop the dangling id so the match can be put on a real court.
       courtId = undefined;
-    } else if (holder?.status === 'in_progress') {
-      // Another match is still live on this court: start this one too, but leave the court to that match.
-    } else if (court.status === 'maintenance') {
-      // A court marked for maintenance keeps that mark: the match is scored, the court record is left alone.
+    } else if (holder?.status === 'in_progress' || court.status === 'maintenance') {
+      // Score entry is still possible, but the public board must not send players to an unavailable court.
+      courtId = undefined;
     } else {
       // Free, or held by a match that already finished (a court that was never released).
       nextCourt = { ...court, status: 'in_use', currentMatchId: match.id };
@@ -643,6 +642,7 @@ function buildRestoreCommand(
   }
 
   const nextMatch: Match = { ...match, score: command.score, status: command.status };
+  if (command.status === 'in_progress' && !nextCourt) delete nextMatch.courtId;
   if (command.status === 'scheduled') delete nextMatch.startedAt;
   else if (command.status === 'in_progress' && !nextMatch.startedAt) nextMatch.startedAt = context.now;
   if (!willBeTerminal) delete nextMatch.completedAt;

@@ -117,13 +117,21 @@ describe('match command builder', () => {
 
   it('starts a match on a court another live match holds, leaving the court to that match', () => {
     const m1 = match();
-    const m2 = match({ id: 'm2', status: 'in_progress' });
+    const m2 = match({ id: 'm2', status: 'in_progress', pair1Id: 'p3', pair2Id: 'p4' });
     const c1 = court({ status: 'in_use', currentMatchId: 'm2' });
     const result = buildMatchCommand(context({ m1, m2 }, { c1 }), { type: 'start', matchId: 'm1' });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.patch.matches.m1).toMatchObject({ status: 'in_progress', courtId: 'c1' });
+    expect(result.patch.matches.m1).toMatchObject({ status: 'in_progress' });
+    expect(result.nextMatch?.courtId).toBeUndefined();
     expect(result.patch.courts).toEqual({});
+  });
+
+  it('keeps a team out of a second live match across stages', () => {
+    const m1 = match();
+    const m2 = match({ id: 'm2', stage: 'semifinal', status: 'in_progress', courtId: 'c2' });
+    expect(buildMatchCommand(context({ m1, m2 }, {}), { type: 'start', matchId: 'm1' }))
+      .toMatchObject({ ok: false, code: 'invalid_status' });
   });
 
   it('takes over a court still held by a match that already finished', () => {

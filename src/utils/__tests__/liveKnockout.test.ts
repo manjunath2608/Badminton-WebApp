@@ -43,6 +43,26 @@ describe('live knockout draw', () => {
     expect(buildMatchCommand(context, { type: 'complete', matchId: 'A-m', score: empty }).ok).toBe(false);
     expect(buildMatchCommand(context, { type: 'start', matchId: 'B-m' }).ok).toBe(true);
   });
+  it('allows a group correction after abandoning early score entry and recalculates both opponents', () => {
+    const ms = games(['A', 'C']);
+    const semi = buildLiveDraw(t, groups, ms, pairs).fixtures.find(f => f.ready)!;
+    const abandoned = { ...semi.match, earlyGroupIds: semi.groupIds };
+    const context = { matches: Object.fromEntries([...ms, abandoned].map(m => [m.id, m])), courts: {}, now: 'now', createEventId: () => 'edit' };
+    const correction = buildMatchCommand(context, { type: 'complete', matchId: 'A-m', score: { ...ms[0].score, winnerId: 'A2' } });
+    expect(correction.ok).toBe(true);
+    if (!correction.ok) return;
+    const revised = buildLiveDraw(t, groups, Object.values({ ...context.matches, ...correction.patch.matches }), pairs);
+    expect(revised.conflict).toBe(false);
+    expect(revised.fixtures.find(f => f.match.id === semi.match.id)?.sides).toEqual(['A2', 'C1']);
+  });
+
+  it('waits for every group opponent even if an incomplete fixture index has finished syncing', () => {
+    const gs = groups.map(g => g.id === 'A' ? { ...g, pairIds: [...g.pairIds, 'A3'] } : g);
+    const draw = buildLiveDraw(t, gs, games(['A', 'B', 'C', 'D']), [...pairs, { ...pairs[0], id: 'A3' }]);
+    expect(draw.allDone).toBe(false);
+    expect(draw.fixtures.some(f => f.ready && f.groupIds.includes('A'))).toBe(false);
+  });
+
   it('uses the standard Super 8 crossover and holds performance seeds, wildcards, ties and missing fixtures', () => {
     const ms = games(['A', 'D']);
     const eight = buildLiveDraw({ ...t, settings: { ...t.settings, pairsAdvancingPerGroup: 2 } }, groups, ms, pairs);

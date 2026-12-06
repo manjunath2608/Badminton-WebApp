@@ -16,6 +16,20 @@ export function isKnockoutMatch(match: Match): boolean {
   return match.stage !== 'group';
 }
 
+// Cancelling a score entry returns an early fixture to scheduled. Until the draw is
+// published this empty record is a projection and must follow corrected group results.
+export function isUnplayedEarlyFixture(match: Match): boolean {
+  return !!match.earlyGroupIds && match.status === 'scheduled' && !match.score.isComplete
+    && !match.score.winnerId && !Object.keys(match.score.sets || {}).length;
+}
+
+export function groupResultFeedsKnockout(match: Match, matches: Match[]): boolean {
+  if (match.stage !== 'group') return false;
+  const decided = match.status === 'completed' || match.status === 'forfeit';
+  return matches.some(next => next.tournamentId === match.tournamentId && isKnockoutMatch(next)
+    && (!next.earlyGroupIds || (decided && !!match.groupId && next.earlyGroupIds.includes(match.groupId) && !isUnplayedEarlyFixture(next))));
+}
+
 export function isManualKnockoutResult(match: Match): boolean {
   if (!isKnockoutMatch(match)) return false;
   if (match.status === 'in_progress' || match.status === 'forfeit' || match.status === 'cancelled') return true;

@@ -1,3 +1,4 @@
+import { groupResultFeedsKnockout } from '../utils/knockoutMaintenance';
 import { hasLiveDraw } from '../utils/liveKnockout';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTournamentStore } from '../stores/tournamentStore';
@@ -183,7 +184,7 @@ export function GroupStagePage() {
     && (
       (tournament.knockoutBracket?.slots?.length || 0) > 0
       || !!tournament.finalPoolMatchIds?.length
-      || allTournamentMatches.some(match => match.stage !== 'group' && (!match.earlyGroupIds || (!!m?.groupId && (m.status === 'completed' || m.status === 'forfeit') && match.earlyGroupIds.includes(m.groupId))))
+      || (!!m && groupResultFeedsKnockout(m, allTournamentMatches))
     )
   );
 

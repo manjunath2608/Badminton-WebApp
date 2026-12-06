@@ -290,6 +290,7 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
           return;
         }
         addMatches(matches);
+        updateTournament(tournamentId, { finalPoolMatchIds: matches.map(match => match.id) });
         addToast({ type: 'success', message: `Knockout round-robin generated! ${matches.length} matches` });
       } catch (err) {
         console.error('Knockout RR generation error:', err);

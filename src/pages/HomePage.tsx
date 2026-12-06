@@ -1,3 +1,4 @@
+import { MAX_TOURNAMENT_COURTS, tournamentSetupError } from '../utils/tournamentSetupValidation';
 import { startInstantMs } from '../utils/eventStart';
 import { useNavigate } from 'react-router-dom';
 import { useDisplayStatusOf } from '../navigation/phase';
@@ -72,6 +73,7 @@ export function HomePage() {
   const [numberOfGroups, setNumberOfGroups] = useState('0');
   const [killGamePoints, setKillGamePoints] = useState('3');
   const [knockoutFormat, setKnockoutFormat] = useState<KnockoutFormat>('bracket');
+  const [choseKnockoutFormat, setChoseKnockoutFormat] = useState(false);
   const [courtCount, setCourtCount] = useState('2');
   const [courtNamesInput, setCourtNamesInput] = useState('');
   const [categories, setCategories] = useState<CategoryConfig[]>([]);
@@ -155,6 +157,7 @@ export function HomePage() {
     setKillGamePoints('3');
     setKnockoutFormat('bracket');
     setCourtCount('2');
+    setChoseKnockoutFormat(false);
     setCourtNamesInput('');
     setCategories([]);
     setStartDate(defaultEventDate);
@@ -174,6 +177,11 @@ export function HomePage() {
 
   const handleCreate = () => {
     if (!name.trim()) return;
+    const setupError = tournamentSetupError(courtCount, startDate, startTime, endDate, endTime, MAX_TOURNAMENT_COURTS);
+    if (setupError) {
+      addToast({ type: 'error', message: setupError });
+      return;
+    }
     const selectedFormatMeta = FORMAT_META[format];
     if (!selectedFormatMeta?.available) {
       addToast({ type: 'error', message: `${selectedFormatMeta?.label || 'This format'} is coming soon. Choose a supported format first.` });
@@ -200,9 +208,6 @@ export function HomePage() {
     const usesGroups = doesFormatUseGroups(format);
     const usesGroupQualifiers = doesFormatUseGroupQualifiers(format);
     const usesKnockoutPicker = formatUsesKnockoutSettings(format);
-    const resolvedKnockoutFormat = eventMode === 'shuttle_smashers'
-      ? getDefaultKnockoutFormatForCourts(eventMode, parsedCourtCount)
-      : knockoutFormat;
     const settings = {
       pointsPerSet: parseInt(pointsPerSet) || 21,
       numberOfSets: parseInt(numberOfSets) || 3,
@@ -212,7 +217,7 @@ export function HomePage() {
       thirdPlacePlayoff: true,
       numberOfGroups: usesGroups ? parseInt(numberOfGroups) || 0 : 0,
       killGamePoints: showKillGame ? parseInt(killGamePoints) || 3 : undefined,
-      knockoutFormat: format === 'pool_to_round_robin_playoff' ? 'round_robin_points' as const : usesKnockoutPicker ? resolvedKnockoutFormat : 'bracket' as const,
+      knockoutFormat: format === 'pool_to_round_robin_playoff' ? 'round_robin_points' as const : usesKnockoutPicker ? knockoutFormat : 'bracket' as const,
     };
     const startsAt = `${startDate}T${startTime}:00`;
     const endsAt = endDate ? `${endDate}T${endTime || '17:00'}:00` : undefined;
@@ -259,14 +264,14 @@ export function HomePage() {
 
   const handleEventModeChange = (nextMode: EventMode) => {
     setEventMode(nextMode);
-    if (nextMode === 'shuttle_smashers') {
+    if (nextMode === 'shuttle_smashers' && !choseKnockoutFormat) {
       setKnockoutFormat(getDefaultKnockoutFormatForCourts(nextMode, Math.max(1, parseInt(courtCount) || 1)));
     }
   };
 
   const handleCourtCountChange = (value: string) => {
     setCourtCount(value);
-    if (eventMode === 'shuttle_smashers') {
+    if (eventMode === 'shuttle_smashers' && !choseKnockoutFormat) {
       setKnockoutFormat(getDefaultKnockoutFormatForCourts(eventMode, Math.max(1, parseInt(value) || 1)));
     }
   };
@@ -299,7 +304,7 @@ export function HomePage() {
   const formatUsesGroupQualifiers = doesFormatUseGroupQualifiers(format);
   const formatUsesKnockout = formatUsesKnockoutSettings(format);
   const selectedFormatUsesRoundRobinPlayoff = format === 'pool_to_round_robin_playoff';
-  const createCourtCount = Math.max(1, parseInt(courtCount) || 1);
+  const createCourtCount = Math.min(MAX_TOURNAMENT_COURTS, Math.max(1, parseInt(courtCount) || 1));
   const createCourtNames = buildCourtNames(createCourtCount, courtNamesInput);
   const createShowKillGame = numberOfSets === '2' && !allowMatchDraws;
   const categoryDefaultSettings: TournamentSettings = {
@@ -416,11 +421,15 @@ export function HomePage() {
                         <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(150px,0.8fr)]">
                           <div>
                             <label className="mb-1.5 block text-xs font-medium uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">Date</label>
-                            <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className={`${createInputClass} min-w-[9rem]`} />
+                            <input type="date" aria-label="Start date" value={startDate} onChange={(e) => {
+                      const next = e.target.value;
+                      if (endDate && (endDate === startDate || endDate < next)) setEndDate(next);
+                      setStartDate(next);
+                    }} className={`${createInputClass} min-w-[9rem]`} />
                           </div>
                           <div>
                             <label className="mb-1.5 block text-xs font-medium uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">Time</label>
-                            <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} className={`${createInputClass} min-w-[7.25rem]`} />
+                            <input type="time" aria-label="Start time" value={startTime} onChange={(e) => setStartTime(e.target.value)} className={`${createInputClass} min-w-[7.25rem]`} />
                           </div>
                         </div>
                       </div>
@@ -433,11 +442,11 @@ export function HomePage() {
                         <div className="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1.2fr)_minmax(150px,0.8fr)]">
                           <div>
                             <label className="mb-1.5 block text-xs font-medium uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">Date</label>
-                            <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className={`${createInputClass} min-w-[9rem]`} />
+                            <input type="date" aria-label="End date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className={`${createInputClass} min-w-[9rem]`} />
                           </div>
                           <div>
                             <label className="mb-1.5 block text-xs font-medium uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">Time</label>
-                            <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} className={`${createInputClass} min-w-[7.25rem]`} />
+                            <input type="time" aria-label="End time" value={endTime} onChange={(e) => setEndTime(e.target.value)} className={`${createInputClass} min-w-[7.25rem]`} />
                           </div>
                         </div>
                       </div>
@@ -623,7 +632,10 @@ export function HomePage() {
                           options={[{ value: '1', label: '1 team per group' }, { value: '2', label: '2 teams per group' }]} />
                       )}
                       {formatUsesKnockout && !selectedFormatUsesRoundRobinPlayoff && (
-                        <Select label="Knockout Format" value={knockoutFormat} onChange={(e) => setKnockoutFormat(e.target.value as KnockoutFormat)}
+                        <Select label="Knockout Format" value={knockoutFormat} onChange={(e) => {
+                          setKnockoutFormat(e.target.value as KnockoutFormat);
+                          setChoseKnockoutFormat(true);
+                        }}
                           options={[{ value: 'bracket', label: 'Bracket' }, { value: 'round_robin_points', label: 'Round-robin playoff' }]} />
                       )}
                     </div>
@@ -645,7 +657,7 @@ export function HomePage() {
                         <input
                           type="number"
                           min="1"
-                          max="12"
+                          aria-label="Number of Courts" max={MAX_TOURNAMENT_COURTS}
                           value={courtCount}
                           onChange={(e) => handleCourtCountChange(e.target.value)}
                           className={createInputClass}

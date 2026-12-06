@@ -1,3 +1,4 @@
+import { isUnplayedEarlyFixture } from '../utils/knockoutMaintenance';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { v4 as uuidv4 } from 'uuid';
@@ -48,7 +49,7 @@ interface MatchState {
   updateMatchScore: (id: string, score: MatchScore) => void;
   setMatchStatus: (id: string, status: Match['status']) => void;
   assignCourt: (matchId: string, courtId: string) => void;
-  startMatch: (id: string, options?: MatchCommandOptions) => MatchCommandResult;
+  startMatch: (id: string, options?: MatchCommandOptions, earlyFixture?: Match) => MatchCommandResult;
   /** Puts a live match with no result back to scheduled (started by mistake) and frees its court. */
   unstartMatch: (id: string, options?: MatchCommandOptions) => MatchCommandResult;
   /** Saves the sets played so far; the match stays in progress and is not a result yet. */
@@ -142,9 +143,13 @@ export const useMatchStore = create<MatchState>()(
         });
       },
 
-      startMatch: (id, options = {}) => {
+      startMatch: (id, options = {}, earlyFixture) => {
+        const matches = get().matches;
+        const existing = matches[id];
+        // Materialize a projection only if the start succeeds. A newer live result wins.
+        const useProjection = earlyFixture?.id === id && !!earlyFixture.earlyGroupIds && (!existing || isUnplayedEarlyFixture(existing));
         const result = buildMatchCommand({
-          matches: get().matches,
+          matches: useProjection ? { ...matches, [id]: earlyFixture } : matches,
           courts: useCourtStore.getState().courts,
           now: options.now || new Date().toISOString(),
           createEventId: () => options.eventId || uuidv4(),

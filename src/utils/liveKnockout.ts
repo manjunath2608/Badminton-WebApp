@@ -1,3 +1,4 @@
+import { isUnplayedEarlyFixture } from './knockoutMaintenance';
 import { v5 as uuid } from 'uuid';
 import type { BracketSlot, Group, GroupStanding, KnockoutBracket, Match, Pair, Tournament } from '../types';
 import { calculateGroupStandings } from './algorithms/standingsCalculator';
@@ -46,10 +47,10 @@ export function buildLiveDraw(t: Tournament, allGroups: Group[], allMatches: Mat
     const games = matches.filter(m => m.stage === 'group' && m.groupId === g.id);
     // Group, fixture and team records may arrive in different sync batches.
     const expected = ensureArray<string>(g.matchIds);
-    const completeLegacySchedule = ids.every((id, i) => ids.slice(i + 1).every(opponent =>
+    const allOpponentsScheduled = ids.every((id, i) => ids.slice(i + 1).every(opponent =>
       games.some(m => (m.pair1Id === id && m.pair2Id === opponent) || (m.pair2Id === id && m.pair1Id === opponent))));
     const fullSchedule = ids.length > 0 && ids.every(id => names.has(id)) && games.every(m => m.pair1Id && m.pair2Id)
-      && (expected.length ? expected.every(id => games.some(m => m.id === id)) : completeLegacySchedule);
+      && allOpponentsScheduled && expected.every(id => games.some(m => m.id === id));
     if (fullSchedule) loadedGroups.add(g.id);
     const remaining = new Map(ids.map(id => [id, games.filter(m => !finished(m) && (m.pair1Id === id || m.pair2Id === id)).length]));
     const done = fullSchedule && games.every(m => finished(m) && m.pair1Id && m.pair2Id);
@@ -73,7 +74,8 @@ export function buildLiveDraw(t: Tournament, allGroups: Group[], allMatches: Mat
   const groupsLoaded = matches.filter(m => m.stage === 'group').every(m => m.groupId && groupIds.has(m.groupId));
   const allDone = groupsLoaded && groups.length > 0 && groups.every(g => completeGroups.has(g.id));
   const seedingFinal = allDone && !unresolvedTie;
-  const pool = shouldUseRoundRobinKnockout(t.format, settings.knockoutFormat, t.numberOfCourts, groups.length, adv);
+  const pool = shouldUseRoundRobinKnockout(t.format, settings.knockoutFormat, t.numberOfCourts, groups.length, adv,
+    matches.some(m => m.stage === 'knockout_round_robin' && !isUnplayedEarlyFixture(m)));
   const directField = [...ranked.values()].reduce((sum, rows) => sum + Math.min(rows.length, adv), 0);
   const usesWildcards = !!settings.wildcardAdvancers || (settings.qualifiedTeamsCount || 0) > directField;
   const performanceSeedsSettled = loadedGroups.size === groups.length && !usesWildcards
@@ -81,7 +83,7 @@ export function buildLiveDraw(t: Tournament, allGroups: Group[], allMatches: Mat
   const fixedCrossovers = loadedGroups.size === groups.length && groups.length === 4 && (adv === 1 || adv === 2)
     && groups.every(g => (ranked.get(g.name)?.length || 0) >= adv)
     && !settings.wildcardAdvancers && (settings.qualifiedTeamsCount || 0) <= groups.length * adv;
-  const early = new Map(matches.filter(m => m.earlyGroupIds).map(m => [m.id, m]));
+  const early = new Map(matches.filter(m => m.earlyGroupIds && !isUnplayedEarlyFixture(m)).map(m => [m.id, m]));
   const fixtures: DrawFixture[] = [];
   let conflict = false;
   const stableId = (...parts: (number | string)[]) => uuid(JSON.stringify([t.id, ...parts]), uuid.URL);

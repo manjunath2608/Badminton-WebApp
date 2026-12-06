@@ -48,9 +48,10 @@ export function shouldUseRoundRobinKnockout(
   knockoutFormat: KnockoutFormat | undefined,
   courtCount: number,
   groupCount: number,
-  advancersPerGroup: number
+  advancersPerGroup: number,
+  hasExistingPool = false
 ): boolean {
   if (format === 'pool_to_round_robin_playoff') return true;
   if (knockoutFormat === 'round_robin_points') return true;
-  return courtCount === 3 && groupCount === 3 && advancersPerGroup === 1;
+  return (!knockoutFormat || hasExistingPool) && courtCount === 3 && groupCount === 3 && advancersPerGroup === 1;
 }

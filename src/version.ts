@@ -3,6 +3,12 @@ import { version } from '../package.json';
 export const APP_VERSION = version;
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
   {
+    version: '2.1.3',
+    date: '2026-12-06',
+    changes: ['Tournament setup keeps the chosen finals format and checks the schedule and courts.',
+      'Score entry protects live teams, court availability and qualification. Public standings reflect withdrawals.'],
+  },
+  {
     version: '2.1.2',
     date: '2026-12-06',
     changes: ['My next match on the public scoreboard remembers your pair and shares live opponents, rounds and court queues.'],

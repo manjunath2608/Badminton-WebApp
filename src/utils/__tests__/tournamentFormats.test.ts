@@ -16,7 +16,8 @@ describe('tournament format helpers', () => {
   });
 
   it('preserves the legacy 3-court group-winner round-robin playoff shortcut', () => {
-    expect(shouldUseRoundRobinKnockout('pool_to_bracket', 'bracket', 3, 3, 1)).toBe(true);
+    expect(shouldUseRoundRobinKnockout('pool_to_bracket', undefined, 3, 3, 1)).toBe(true);
+    expect(shouldUseRoundRobinKnockout('pool_to_bracket', 'bracket', 3, 3, 1)).toBe(false);
   });
 
   it('uses bracket playoffs for regular bracket formats outside the shortcut', () => {
