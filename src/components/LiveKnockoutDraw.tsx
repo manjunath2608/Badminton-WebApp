@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ConfirmDialog } from './common/ConfirmDialog';
 import { useCourtStore } from '../stores/courtStore';
-import { getCourtIdsHeldByMatches } from '../utils/knockoutMaintenance';
+import { getCourtIdsHeldByMatches, isUnplayedEarlyFixture } from '../utils/knockoutMaintenance';
 import { Button } from './common/Button';
 import { ScoringModal } from './ScoringModal';
 import { useMatchStore } from '../stores/matchStore';
@@ -52,13 +52,14 @@ export function LiveKnockoutDraw({ tournament, publicView = false }: { tournamen
       setError('The opponents changed. Review the updated fixture before starting.'); return;
     }
     let m = matchStore().getMatch(f.match.id);
-    if (!m) {
-      if (!canManageKnockout) return;
+    let projection: Match | undefined;
+    if (!m || (isUnplayedEarlyFixture(m) && (m.pair1Id !== f.match.pair1Id || m.pair2Id !== f.match.pair2Id))) {
+      if (!canManageKnockout) { setError('Ask an organizer to confirm the updated opponents.'); return; }
       m = { ...f.match, earlyGroupIds: f.groupIds };
-      matchStore().addMatches([m]);
+      projection = m;
     }
     if (m.status === 'scheduled') {
-      const result = matchStore().startMatch(m.id, { expectedRevision: getMatchScoreRevision(m) });
+      const result = matchStore().startMatch(m.id, { expectedRevision: getMatchScoreRevision(m) }, projection);
       if (!result.ok) { setError(result.message); return; }
       m = matchStore().getMatch(m.id)!;
       pending.current = { matchId: m.id, revision: getMatchScoreRevision(m) };
@@ -106,7 +107,13 @@ export function LiveKnockoutDraw({ tournament, publicView = false }: { tournamen
       || latest.fixtures.some(f => f.match.status === 'in_progress')) return;
     // Keep IDs, score revisions, live courts and history when handing over to the normal finals screens.
     const records = latest.fixtures.map(f => f.match);
-    const missing = records.filter(m => !matchStore().getMatch(m.id));
+    const activeIds = new Set(records.map(m => m.id));
+    const obsolete = matchStore().getMatchesByTournament(tournament.id).filter(m => isUnplayedEarlyFixture(m) && !activeIds.has(m.id));
+    if (obsolete.length) matchStore().deleteMatchesByIds(obsolete.map(m => m.id));
+    const missing = records.filter(m => {
+      const existing = matchStore().getMatch(m.id);
+      return !existing || isUnplayedEarlyFixture(existing);
+    });
     if (missing.length) matchStore().addMatches(missing);
     useTournamentStore.getState().updateTournament(tournament.id, {
       status: 'knockout', knockoutBracket: latest.bracket, plateBracket: latest.plateBracket,

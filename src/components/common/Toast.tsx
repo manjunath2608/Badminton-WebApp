@@ -33,7 +33,7 @@ export function ToastContainer() {
   const visible = toasts.slice(-MAX_VISIBLE_TOASTS);
 
   return (
-    <div className="pointer-events-none fixed inset-x-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] z-[110] flex flex-col gap-2 sm:left-auto sm:max-w-sm lg:bottom-4 lg:right-4 [&>*]:pointer-events-auto">
+    <div className="pointer-events-none fixed inset-x-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] z-[110] flex flex-col gap-2 sm:left-auto sm:max-w-sm lg:bottom-4 lg:right-4 max-sm:[body:has([aria-modal=true])_&]:bottom-auto max-sm:[body:has([aria-modal=true])_&]:top-[max(0.75rem,env(safe-area-inset-top))]">
       {visible.map((toast) => {
         const Icon = icons[toast.type];
         return (
@@ -48,7 +48,7 @@ export function ToastContainer() {
               type="button"
               aria-label="Dismiss notification"
               onClick={() => removeToast(toast.id)}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current dark:hover:bg-white/10"
+              className="pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-lg transition-colors hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current dark:hover:bg-white/10"
             >
               <X size={16} aria-hidden="true" />
             </button>

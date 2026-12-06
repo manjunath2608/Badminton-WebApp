@@ -225,7 +225,9 @@ describe('registration window in public snapshot', () => {
     const withdrawn: Pair = { ...pair, withdrawnAt: '2026-05-02T09:00:00.000Z', withdrawalReason: 'Injury' };
     const snapshot = buildPublicTournamentSnapshot('t1', { t1: baseTournament }, { p1: withdrawn }, { m1: match }, {}, {}, {});
     expect(JSON.stringify(snapshot)).not.toContain('Injury');
-    expect(JSON.stringify(snapshot)).not.toContain('withdrawn');
+    expect(snapshot?.pairs.p1).toMatchObject({ isActive: false, withdrawn: true });
+    expect(snapshot?.pairs.p1).not.toHaveProperty('withdrawnAt');
+    expect(snapshot?.pairs.p1).not.toHaveProperty('withdrawalReason');
 
     // The rules refuse the whole snapshot write if a team carries a field they do not list (this broke publishing once).
     const rules = JSON.parse(rulesSource).rules.publicTournaments.$tid;

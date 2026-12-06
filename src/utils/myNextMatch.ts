@@ -1,3 +1,4 @@
+import { isUnplayedEarlyFixture } from './knockoutMaintenance';
 import type { Group, KnockoutBracket, Match, Pair, Tournament } from '../types';
 import type { CourtBoard } from './courtQueue';
 import { bracketPositions, comparePlayingOrder, findTeamOnBoard } from './courtQueue';
@@ -32,9 +33,10 @@ function groupLabel(group: Group) {
 
 export function getMyNextMatch({ pair, tournament, matches, board, groups, names, draw, finished, sharedMatchId }: NextMatchInput): NextMatchCard {
   const owns = (m: Match) => m.tournamentId === pair.tournamentId && !m.isBye && (m.pair1Id === pair.id || m.pair2Id === pair.id);
-  const own = matches.filter(owns);
+  const currentFixture = (m: Match) => !draw || !isUnplayedEarlyFixture(m);
+  const own = matches.filter(m => owns(m) && currentFixture(m));
   const where = board && findTeamOnBoard(pair.id, board);
-  const onBoard = where && where.kind !== 'none' ? where.match : undefined;
+  const onBoard = where && where.kind !== 'none' && currentFixture(where.match) ? where.match : undefined;
   const order = comparePlayingOrder(bracketPositions([tournament]));
   const pending = own.filter(m => m.status === 'scheduled').sort(order);
   // A projected bracket and the published bracket can have different database IDs.
@@ -53,7 +55,7 @@ export function getMyNextMatch({ pair, tournament, matches, board, groups, names
   if (!sharedMatchId && (finished || pair.withdrawnAt || pair.withdrawn)) {
     return { status: 'Finished', detail: finished ? 'Play in this event is complete.' : 'Your pair has withdrawn.' };
   }
-  if (actual && !(draw?.conflict && actual.earlyGroupIds && actual.status === 'scheduled')) {
+  if (actual) {
     const otherId = actual.pair1Id === pair.id ? actual.pair2Id : actual.pair1Id;
     const slot = findBracketForMatch(tournament, actual.id)?.slot;
     const feeder = actual.pair1Id === pair.id ? slot?.pair2Source : slot?.pair1Source;

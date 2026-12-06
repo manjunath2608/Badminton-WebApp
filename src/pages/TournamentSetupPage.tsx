@@ -1,3 +1,4 @@
+import { MAX_TOURNAMENT_COURTS, tournamentSetupError } from '../utils/tournamentSetupValidation';
 import { Navigate, useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTournamentStore } from '../stores/tournamentStore';
 import { useCourtStore } from '../stores/courtStore';
@@ -334,7 +335,7 @@ export function TournamentSetupPage() {
       .filter(Boolean);
     return Array.from({ length: count }, (_, i) => parsed[i] || `Court ${i + 1}`);
   };
-  const setupCourtCount = Math.max(1, parseInt(courts) || 1);
+  const setupCourtCount = Math.min(Math.max(MAX_TOURNAMENT_COURTS, tournament.numberOfCourts), Math.max(1, parseInt(courts) || 1));
   const setupCourtNames = buildCourtNames(setupCourtCount);
   const categoryTeamCounts: Record<string, number> = {};
   Object.values(allTournaments).forEach((child) => {
@@ -398,14 +399,12 @@ export function TournamentSetupPage() {
     return `${categorySettings.numberOfGroups} group${categorySettings.numberOfGroups === 1 ? '' : 's'}`;
   };
 
-  const handleCourtCountChange = (value: string) => {
-    setCourts(value);
-    if (eventMode === 'shuttle_smashers') {
-      setKnockoutFormat(getDefaultKnockoutFormatForCourts(eventMode, Math.max(1, parseInt(value) || 1)));
-    }
-  };
-
   const handleSave = () => {
+    const setupError = tournamentSetupError(courts, startDate, startTime, endDate, endTime, Math.max(MAX_TOURNAMENT_COURTS, tournament.numberOfCourts));
+    if (setupError) {
+      addToast({ type: 'error', message: setupError });
+      return false;
+    }
     if (!currentFormatMeta?.available || !isSelectableTournamentFormat(format)) {
       addToast({ type: 'error', message: `${currentFormatMeta?.label || 'This format'} is not event-ready yet. Choose a supported format before saving.` });
       return false;
@@ -435,9 +434,6 @@ export function TournamentSetupPage() {
     const killGamePoints = showKillGame ? parseInt(killGamePts) || 3 : undefined;
     const courtCount = Math.max(1, parseInt(courts) || 1);
     const targetCourtNames = buildCourtNames(courtCount);
-    const resolvedKnockoutFormat = eventMode === 'shuttle_smashers'
-      ? getDefaultKnockoutFormatForCourts(eventMode, courtCount)
-      : knockoutFormat;
     const existingCourts = getCourtsByTournament(id);
     if (existingCourts.length !== courtCount && existingCourts.some(court => court.status === 'in_use')) {
       addToast({ type: 'error', message: 'Cannot change court count while a match is live. Finish or release live courts first.' });
@@ -450,7 +446,7 @@ export function TournamentSetupPage() {
     const existingMatches = getMatchesByTournament(id);
     const knockoutMatchIds = getKnockoutMatchIds(existingMatches);
     const oldKnockoutFormat = tournament.settings.knockoutFormat || 'bracket';
-    const nextKnockoutFormat = showKnockoutSettings ? resolvedKnockoutFormat : 'bracket';
+    const nextKnockoutFormat = showKnockoutSettings ? knockoutFormat : 'bracket';
     // knockoutSettings is also the home of the Plate switches, so it is persisted even when the
     // format has no separate Finals-scoring card (scoring then mirrors the group rules).
     const knockoutSettings = buildKnockoutSettings(
@@ -668,7 +664,11 @@ export function TournamentSetupPage() {
             <div>
               <label className="mb-1.5 block text-sm font-semibold text-slate-700"><Calendar size={12} className="mr-1 inline" /> Starts</label>
               <div className="grid grid-cols-[minmax(0,1fr)_7.5rem] gap-2">
-                <input type="date" aria-label="Start date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className={INPUT_CLASS} />
+                <input type="date" aria-label="Start date" value={startDate} onChange={(e) => {
+                      const next = e.target.value;
+                      if (endDate && (endDate === startDate || endDate < next)) setEndDate(next);
+                      setStartDate(next);
+                    }} className={INPUT_CLASS} />
                 <input type="time" aria-label="Start time" value={startTime} onChange={(e) => setStartTime(e.target.value)} className={INPUT_CLASS} />
               </div>
             </div>
@@ -814,14 +814,10 @@ export function TournamentSetupPage() {
             <SubSection title="Knockout format" description="How the knockout stage is played">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <Select label="Teams Advancing to Knockout" value={pairsAdvancing} onChange={(e) => {
-                    const val = e.target.value;
-                    setPairsAdvancing(val);
-                    if (val === '2' && !selectedFormatUsesRoundRobinPlayoff) setKnockoutFormat('bracket');
-                  }}
+                  <Select label="Teams Advancing to Knockout" value={pairsAdvancing} onChange={(e) => setPairsAdvancing(e.target.value)}
                     options={[
                       {value:'1',label:'1 team per group (group winners only)'},
-                      {value:'2',label:'2 teams per group (top 2 → Super 8)'},
+                      {value:'2',label:'2 teams per group'},
                     ]} />
                   <p className="mt-1.5 text-xs text-slate-500">More teams advancing = more knockout matches and a longer tournament.</p>
                 </div>
@@ -833,23 +829,16 @@ export function TournamentSetupPage() {
                   </div>
                 ) : (
                   <Select label="Knockout Format" value={knockoutFormat} onChange={(e) => setKnockoutFormat(e.target.value as KnockoutFormat)}
-                    disabled={pairsAdvancing === '2'}
                     options={[
-                      {value:'bracket',label: pairsAdvancing === '2' ? 'Super 8 Bracket (QF → SF → Final)' : 'Bracket (Semis + Final)'},
+                      {value:'bracket',label: 'Elimination bracket'},
                       {value:'round_robin_points',label:'Round-Robin (Total Points)'},
                     ]} />
                 )}
               </div>
               <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-500">
-                {selectedFormatUsesRoundRobinPlayoff ? (
-                  <span><strong>Round-Robin Playoffs:</strong> Every qualified team plays every other qualified team once. Final standings award 1st, 2nd, and 3rd place.</span>
-                ) : pairsAdvancing === '2' ? (
-                  <span><strong>Super 8 format:</strong> Top 2 from each group advance. Quarter-finals → Semi-finals → Final. Group winners face runners-up from different groups.</span>
-                ) : knockoutFormat === 'bracket' ? (
-                  <span><strong>Bracket mode:</strong> Group winners play in a bracket (semis → final). With 4 groups: Court A vs Court C, Court B vs Court D.</span>
-                ) : (
-                  <span><strong>Round-Robin mode:</strong> All group winners play each other once. Team with the highest total points scored wins the tournament!</span>
-                )}
+                {selectedFormatUsesRoundRobinPlayoff || knockoutFormat === 'round_robin_points'
+                  ? 'Every qualified team plays each other once in a final pool.'
+                  : 'Qualifiers enter an elimination bracket. The number of qualifiers determines the opening round.'}
               </div>
 
               <div className="rounded-lg border border-primary-100 bg-primary-50/55 p-4">
@@ -955,7 +944,7 @@ export function TournamentSetupPage() {
             </div>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2">
-              <Input label="Number of Courts" type="number" min="1" max="10" value={courts} onChange={(e) => handleCourtCountChange(e.target.value)} />
+              <Input label="Number of Courts" type="number" min="1" max={Math.max(MAX_TOURNAMENT_COURTS, tournament.numberOfCourts)} value={courts} onChange={(e) => setCourts(e.target.value)} />
               {formatUsesGroups && (
                 <div>
                   <Select label="Number of Groups" value={numGroups} onChange={(e) => setNumGroups(e.target.value)}

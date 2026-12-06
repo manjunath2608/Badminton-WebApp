@@ -88,13 +88,14 @@ export function KnockoutPage() {
     return <BlockedKnockoutStage tournamentId={tid} gate={knockoutGate} onNavigate={navigate} />;
   }
 
-  const useRoundRobinKnockout = shouldUseRoundRobinKnockout(
+  const useRoundRobinKnockout = !!tournament.finalPoolMatchIds?.length || (!tournament.knockoutBracket?.slots?.length && shouldUseRoundRobinKnockout(
     tournament.format,
     effectiveSettings.knockoutFormat,
     effectiveNumberOfCourts,
     groups.length,
-    pairsAdvancingPerGroup
-  );
+    pairsAdvancingPerGroup,
+    allTournamentMatches.some(m => m.stage === 'knockout_round_robin')
+  ));
   if (useRoundRobinKnockout) {
     return <KnockoutRoundRobinView tournamentId={tid} />;
   }

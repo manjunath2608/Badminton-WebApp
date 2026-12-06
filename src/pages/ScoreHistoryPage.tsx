@@ -1,3 +1,4 @@
+import { groupResultFeedsKnockout } from '../utils/knockoutMaintenance';
 import { useParams } from 'react-router-dom';
 import { useScoreHistoryStore } from '../stores/scoreHistoryStore';
 import { useMatchStore } from '../stores/matchStore';
@@ -60,6 +61,10 @@ export function ScoreHistoryPage() {
       return 'This match was put back to not started. Tap Score on the match to start it again.';
     }
     const isResult = event.newStatus === 'completed' || event.newStatus === 'forfeit';
+    if (isResult && match.stage === 'group' && (tournament?.knockoutBracket?.slots?.length
+      || tournament?.finalPoolMatchIds?.length || groupResultFeedsKnockout(match, getMatchesByTournament(match.tournamentId)))) {
+      return 'A knockout fixture uses this group result. Reset the dependent draw before correcting it.';
+    }
     if (isResult && tournament && findBracketForMatch(tournament, match.id)) {
       const locked = getLockedDependentForMatch(tournament, match.id, getMatchesByTournament(match.tournamentId));
       if (locked) {
