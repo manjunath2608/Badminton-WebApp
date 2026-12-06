@@ -42,6 +42,7 @@ import { sectionId } from './sectionId';
 import { APP_VERSION } from '../../version';
 
 export interface RegistrationLandingProps {
+  nextMatch?: React.ReactNode;
   tournament: Tournament;
   syncStatus: SyncStatus;
   updatedAt: string;
@@ -102,7 +103,7 @@ function FormatAtAGlance({ sections }: { sections: { heading: string; blocks: Ar
  * team names, category fees and first names of players who asked to be listed.
  */
 export function RegistrationLanding({
-  tournament, syncStatus, updatedAt, onShare, organizerHref, onRefresh, refreshing, logoSrc, clubName,
+  tournament, syncStatus, updatedAt, onShare, organizerHref, onRefresh, refreshing, logoSrc, clubName, nextMatch,
 }: RegistrationLandingProps) {
   const tournaments = useTournamentStore((s) => s.tournaments);
   const pairsRecord = usePairStore((s) => s.pairs);
@@ -219,6 +220,7 @@ export function RegistrationLanding({
           onRefresh={onRefresh}
           refreshing={refreshing}
         >
+          {nextMatch}
           <div className="mt-3 grid gap-4 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start 2xl:grid-cols-[minmax(0,1fr)_26rem]">
             <div className="contents lg:block lg:min-w-0">
               <div className="order-1 flex flex-wrap items-center gap-1.5">

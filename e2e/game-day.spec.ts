@@ -49,7 +49,7 @@ async function seedStores(page: Page, seed: {
 }) {
   await page.addInitScript((payload) => {
     Object.keys(localStorage)
-      .filter((key) => key.startsWith('badminton-'))
+      .filter((key) => key.startsWith('badminton-') && !key.startsWith('badminton-my-pair-'))
       .forEach((key) => localStorage.removeItem(key));
 
     const wrap = (state: unknown) => JSON.stringify({ state, version: 0 });
@@ -434,4 +434,34 @@ test('repairs orphan knockout records before regenerating a bracket', async ({ p
 
   await expect(page.getByText('Road to the final')).toBeVisible();
   await expect(page.getByText('Alpha').first()).toBeVisible();
+});
+
+test('a player remembers a pair and shares a read-only match without replacing the recipient’s preference', async ({ page }) => {
+  const seed = groupStageSeed();
+  await seedStores(page, seed);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', { configurable: true, value: (data: ShareData) => {
+      sessionStorage.setItem('test-shared-match', data.url || '');
+      return Promise.resolve();
+    } });
+  });
+  const path = '/#/tournament/' + seed.activeTournamentId + '/follow';
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(path);
+  const card = page.getByRole('region', { name: 'My next match' });
+  await card.getByRole('button', { name: 'Choose my pair' }).click();
+  await page.getByRole('searchbox', { name: 'Find a pair' }).fill('alp');
+  await page.getByRole('button', { name: 'Alpha', exact: true }).click();
+  await expect(card).toContainText('Alpha vs Bravo');
+  await expect(card).toContainText('Court 1 · Up next');
+  await card.getByRole('button', { name: 'Share my match' }).click();
+  const url = await page.evaluate(() => sessionStorage.getItem('test-shared-match'));
+  expect(url).toContain('/follow?pair=p1&match=m-group-1');
+  await card.getByRole('button', { name: 'Change pair' }).click();
+  await page.getByRole('button', { name: 'Bravo', exact: true }).click();
+  await page.goto(url!);
+  await expect(card).toContainText('Alpha vs Bravo');
+  await page.goto(path);
+  await page.reload();
+  await expect(card).toContainText('Bravo vs Alpha');
 });
