@@ -25,6 +25,10 @@ test('a referee can score a confirmed semifinal and finish the other groups befo
     localStorage.setItem('rolling-fixture', '1');
   });
   const base = '/#/tournament/rolling';
+  await page.goto(base + '/follow?pair=A1&match=main%3Asemifinal%3A0');
+  const matchCard = page.getByRole('region', { name: 'My next match' });
+  await expect(matchCard).toContainText('Confirmed');
+  await expect(matchCard).toContainText('A1 vs C1');
   await page.goto(base + '/groups');
   await page.getByRole('button', { name: 'View live knockout draw' }).click();
   await expect(page.getByRole('button', { name: 'Start scoring' })).toHaveCount(1);
@@ -55,4 +59,9 @@ test('a referee can score a confirmed semifinal and finish the other groups befo
       t.knockoutBracket?.slots.find((s: {stage: string}) => s.stage === 'third_place')?.pair1Id,
       matches.filter(m => m.stage === 'semifinal' && m.score.winnerId === 'A1').length];
   })).toEqual(['A1', 'C1', 1]);
+  await page.goto(base + '/follow?pair=A1&match=main%3Asemifinal%3A0');
+  await expect(matchCard).toContainText('A1 won.');
+  await matchCard.getByRole('button', { name: 'Show next match' }).click();
+  await expect(matchCard).toContainText('Awaiting opponent');
+  await expect(matchCard).toContainText('Winner of Semi-Final 2');
 });

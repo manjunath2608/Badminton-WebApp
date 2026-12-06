@@ -1,3 +1,4 @@
+import { MyNextMatch } from '../components/spectator/MyNextMatch';
 import { LiveKnockoutDraw } from '../components/LiveKnockoutDraw';
 import { hasLiveDraw } from '../utils/liveKnockout';
 import { useEffect, useMemo, useState } from 'react';
@@ -53,7 +54,7 @@ import { SpectatorStandings } from '../components/spectator/SpectatorStandings';
 import { SpectatorBracket } from '../components/spectator/SpectatorBracket';
 import { SpectatorPodium } from '../components/spectator/SpectatorPodium';
 import { EmptyNote, ExpandableList, SectionHeading } from '../components/spectator/SpectatorUi';
-import { getTournamentPlacementSummary } from '../utils/tournamentPlacements';
+import { getTournamentPlacementSummary, withBracketSlotTeams } from '../utils/tournamentPlacements';
 import { getQualificationBadges, plateBracketName, type QualificationBadge } from '../utils/groupQualification';
 import { eventStartMs, isEventUnderway, isStaleLiveMatch } from '../utils/eventStart';
 import { deriveNavContext } from '../navigation/phase';
@@ -227,6 +228,7 @@ export function ScoreboardPage() {
   const allMatches = useMemo(() => (
     Object.values(matchesById).filter((match) => scopedTournamentIds.has(match.tournamentId))
   ), [matchesById, scopedTournamentIds]);
+  const resolvedMatches = useMemo(() => allMatches.map(m => withBracketSlotTeams(tournamentsById[m.tournamentId], m)), [allMatches, tournamentsById]);
   // Nothing is "live" before the event starts (see isEventUnderway).
   const underway = isEventUnderway(startMs, clock.getTime(), allMatches);
   // Categories whose results are final (podium decided): a match still marked as playing there is a
@@ -309,11 +311,16 @@ export function ScoreboardPage() {
     setTimeout(() => setRefreshing(false), 600);
   };
 
+  const nextMatchProps = {
+    rootId: tournament.parentTournamentId || tid, underway, pairs: allPairs, pairRecords: pairsById, tournaments: scopedTournaments,
+    groups, matches: allMatches, names: pairNames,
+  };
   // Before any match exists the page is an event landing (facts, categories, teams, how to join).
   if (getSpectatorPhase(tournament.status, allMatches.length) === 'registration') {
     return (
       <>
         <RegistrationLanding
+          nextMatch={<MyNextMatch key={tid} {...nextMatchProps} displayMatches={[]} />}
           tournament={tournament}
           syncStatus={syncStatus}
           updatedAt={clock.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
@@ -330,11 +337,11 @@ export function ScoreboardPage() {
   }
 
   // Byes and knockout slots still waiting for their teams are not matches anyone can watch or count.
-  const shownMatches = allMatches
-    .filter(isRealMatch)
-    .filter((match) => isFinished(match) || match.status === 'cancelled' || !finishedCategoryIds.has(match.tournamentId))
-    // A start that was never followed up (no points after 90 minutes) is not live: it is still to be played.
-    .map((match) => (underway && !isStaleLiveMatch(match, clock.getTime()) ? match : asUpcoming(match)));
+  const displayMatches = resolvedMatches
+    // A start with no points after 90 minutes is stale. Pre-event test scores are also hidden.
+    .map(match => underway && !isStaleLiveMatch(match, clock.getTime()) ? match : asUpcoming(match));
+  const shownMatches = displayMatches.filter(isRealMatch)
+    .filter(match => isFinished(match) || match.status === 'cancelled' || !finishedCategoryIds.has(match.tournamentId));
   const liveMatches = shownMatches
     .filter((m) => m.status === 'in_progress')
     .sort(byScheduledTime);
@@ -689,6 +696,7 @@ export function ScoreboardPage() {
         onRefresh={handleRefresh}
         refreshing={refreshing}
       >
+        <MyNextMatch key={tid} {...nextMatchProps} displayMatches={displayMatches} sections={courtSections} />
         <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-start" data-testid="spectator-summary">
           <SpectatorStatTiles
             teams={allPairs.length - withdrawnPairIds.size}
