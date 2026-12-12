@@ -119,6 +119,7 @@ describe('weekly session controls', () => {
       fireEvent.click(
         screen.getByRole('button', { name: 'Cancel booking for Bo' }),
       );
+      fireEvent.click(screen.getByLabelText('User cancellation'));
       fireEvent.click(screen.getByRole('button', { name: 'Add to prepaid' }));
       await screen.findByText(/Bo removed.*added to prepaid/);
       expect(remove).toHaveBeenCalledWith(
@@ -410,12 +411,15 @@ describe('weekly session controls', () => {
     );
     expect(remove).not.toHaveBeenCalled();
     const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByRole('button', { name: 'Refund' })).toHaveProperty('disabled', true);
+    fireEvent.click(dialog.getByLabelText('Admin cancellation'));
     fireEvent.click(dialog.getByRole('button', { name: 'Refund' }));
     await screen.findByText(/Ada removed.*Manual Swish refund recorded/);
     expect(remove).toHaveBeenCalledWith(
       expect.objectContaining({
         name: 'Ada',
         payment: recorded,
+        cancellation: { reason: 'admin' },
         refundAmount: 10000,
       }),
       'swish',
@@ -448,6 +452,7 @@ describe('weekly session controls', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Keep booking' }));
     expect(remove).not.toHaveBeenCalled();
     fireEvent.click(cancel);
+    fireEvent.click(screen.getByLabelText('User cancellation'));
     fireEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', {
         name: 'Cancel booking',

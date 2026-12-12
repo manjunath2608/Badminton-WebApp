@@ -1,3 +1,5 @@
+import { instantToStockholmLocal, stockholmLocalToInstant } from '../utils/stockholmTime';
+import { cancellationLabels, type CancellationReason } from './cancellations';
 import { useRef, useState, type PointerEvent } from 'react';
 import {
   Copy,
@@ -110,6 +112,8 @@ export function SessionRoster({
   const names = rosterNames(s.players),
     queue = rosterNames(s.waitlist ?? '');
   const [removal, setRemoval] = useState<RemovalRequest | null>(null);
+  const [reason, setReason] = useState<CancellationReason | null>(null);
+  const [earlier, setEarlier] = useState('');
   const status = (name: string) =>
     rosterPaymentStatus(id, s, name, statuses, removalPayments);
   async function write(
@@ -143,6 +147,14 @@ export function SessionRoster({
     setError('');
     setNotice('');
     try {
+      if (!request.waiting) {
+        if (!reason) throw Error('Choose who cancelled the booking.');
+        const instant = earlier && stockholmLocalToInstant(earlier);
+        if (earlier && (!instant || instantToStockholmLocal(instant) !== earlier || Date.parse(instant) > Date.now())) {
+          throw Error('Choose a valid cancellation time in the past (Stockholm time).');
+        }
+        request = { ...request, cancellation: { reason, ...(instant && { reportedAt: Date.parse(instant) }) } };
+      }
       if (onRemovePlayer) await onRemovePlayer(request, choice);
       else if (onSave) {
         const { session, name, waiting } = request;
@@ -190,7 +202,9 @@ export function SessionRoster({
       payment,
       refundAmount: payment?.amount ?? fee ?? removalCredit,
     };
-    if (playerStatus === 'paid' || (!waiting && playerStatus === 'unpaid')) {
+    if (!waiting || playerStatus === 'paid') {
+      setReason(null);
+      setEarlier('');
       setError('');
       setRemoval(request);
     } else void settle(request, 'unpaid');
@@ -602,11 +616,23 @@ export function SessionRoster({
                   ? '. Choose how to settle the payment to cancel this booking.'
                   : '. Cancelling releases their place. There is no payment to refund.'}
               </p>
+              {!removal.waiting && <>
+                <fieldset className="wk-cancel-reasons">
+                  <legend>Who cancelled?</legend>
+                  {(['player', 'admin'] as const).map(value => (
+                    <label key={value}><input type="radio" name="wk-cancel-reason" checked={reason === value} onChange={() => setReason(value)} />{cancellationLabels[value]}</label>
+                  ))}
+                </fieldset>
+                <details className="wk-notice-time"><summary>Record an earlier cancellation time</summary>
+                  <label>Cancelled at (Stockholm time)<input type="datetime-local" value={earlier} max={instantToStockholmLocal(new Date().toISOString())} onChange={e => setEarlier(e.target.value)} /></label>
+                  <small>Leave blank to use the time you save.</small>
+                </details>
+              </>}
               {removal.payment?.status === 'paid' ? (
                 <>
                   <button
                     type="button"
-                    disabled={busy}
+                    disabled={busy || (!removal.waiting && !reason)}
                     className="wk-removal-option"
                     aria-label="Refund"
                     aria-describedby="wk-refund-description"
@@ -620,7 +646,7 @@ export function SessionRoster({
                   </button>
                   <button
                     type="button"
-                    disabled={busy}
+                    disabled={busy || (!removal.waiting && !reason)}
                     className="wk-removal-option"
                     aria-label="Add to prepaid"
                     aria-describedby="wk-credit-description"
@@ -637,7 +663,7 @@ export function SessionRoster({
                 <button
                   type="button"
                   className="wk-btn"
-                  disabled={busy}
+                  disabled={busy || (!removal.waiting && !reason)}
                   onClick={() => void settle(removal, 'unpaid')}
                 >
                   Cancel booking

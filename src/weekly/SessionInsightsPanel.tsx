@@ -1,3 +1,5 @@
+import { CancellationTracker } from './CancellationTracker';
+import type { Ledger } from './finance';
 import { SiteVisitors } from './SiteVisitors';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CalendarDays, ChevronRight, Layers, Users } from 'lucide-react';
@@ -153,15 +155,18 @@ function WeeklyDemand({
 
 export function Statistics({
   workspace = false,
+  ledger, ledgerError = '',
   sessions,
   now,
 }: {
   sessions: Sessions | null;
   now: number;
   workspace?: boolean;
+  ledger?: Ledger | null;
+  ledgerError?: string;
 }) {
   const [period, setPeriod] = useState<InsightPeriod>('20');
-  const [view, setView] = useState<'overview' | 'active'>('overview');
+  const [view, setView] = useState<'overview' | 'active' | 'cancellations'>('overview');
   const [selection, setSelection] = useState<Breakdown | null>(null);
   const scope = view === 'active' ? 'fourWeeks' : period;
   const data = useMemo(
@@ -205,6 +210,7 @@ export function Statistics({
           >
             Active players
           </button>
+          {workspace && ledger !== undefined && <button type="button" aria-pressed={view === 'cancellations'} onClick={() => setView('cancellations')}>Cancellations</button>}
         </div>
       </header>
       {view === 'overview' && (
@@ -229,7 +235,9 @@ export function Statistics({
         </div>
       )}
       {view === 'overview' && <SiteVisitors workspace={workspace} />}
-      {!sessions ? (
+      {view === 'cancellations' && workspace && ledger !== undefined ? (
+        <CancellationTracker ledger={ledger} error={ledgerError} />
+      ) : !sessions ? (
         <p role="status">Loading session history…</p>
       ) : view === 'active' ? (
         <ActivePlayers data={data} now={now} />

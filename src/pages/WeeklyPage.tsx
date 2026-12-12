@@ -544,7 +544,8 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
           />
         )}
         {currentTab === 'Statistics' && (
-          <Statistics sessions={board.records} now={now} workspace={admin} />
+          <Statistics sessions={board.records} now={now} workspace={admin}
+            ledger={editable ? book.ledger : undefined} ledgerError={book.error} />
         )}
         {currentTab === 'Payments' && editable && (
           <Payments

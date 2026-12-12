@@ -9,7 +9,7 @@ import {
   GoogleAuthProvider,
   updateProfile,
 } from 'firebase/auth';
-import { ref, get, set, update, onValue, off } from 'firebase/database';
+import { ref, get, set, update, onValue } from 'firebase/database';
 import { AuthContext } from './AuthContext';
 import { getFirebaseAuth, getFirebaseDatabase, isFirebaseConfigured } from '../lib/firebase';
 import { AppUser, normalizeUserRole } from '../types/auth';
@@ -86,25 +86,8 @@ async function getOrCreateUserProfile(user: User, pendingDisplayName?: string): 
   } catch (err: unknown) {
     const details = firebaseErrorDetails(err);
     console.error('[Auth] Failed to read user profile:', details.code, details.message);
-    // If read fails (permissions, network), try to create profile directly
-    const newUser: AppUser = {
-      uid: user.uid,
-      email: safeEmail,
-      displayName: resolvedName,
-      photoURL: safePhoto,
-      phoneNumber: null,
-      role: 'viewer',
-      createdAt: new Date().toISOString(),
-      lastLoginAt: new Date().toISOString(),
-    };
-    try {
-      await set(userRef, newUser);
-      return newUser;
-    } catch (writeErr: unknown) {
-      const details = firebaseErrorDetails(writeErr);
-      console.error('[Auth] Failed to create user profile:', details.code, details.message);
-      return null;
-    }
+    // Only create a viewer after a successful read confirms the profile is absent.
+    return null;
   }
 
   if (snap.exists()) {
@@ -120,7 +103,7 @@ async function getOrCreateUserProfile(user: User, pendingDisplayName?: string): 
       isOwner: existing.isOwner === true || existing.role === 'owner',
       lastLoginAt: new Date().toISOString(),
     };
-    await update(userRef, {
+    void update(userRef, {
       displayName: updated.displayName,
       photoURL: updated.photoURL,
       email: updated.email,
@@ -130,7 +113,10 @@ async function getOrCreateUserProfile(user: User, pendingDisplayName?: string): 
       const details = firebaseErrorDetails(err);
       console.error('[Auth] Failed to update profile:', details.code, details.message);
     });
-    return bootstrapOwnerRole(user.uid, updated);
+    // The verified role already determines the workspace. Profile maintenance can
+    // finish in the background and the live listener picks up any promotion.
+    void bootstrapOwnerRole(user.uid, updated);
+    return updated;
   }
 
   // New user — always gets viewer role
@@ -232,7 +218,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const db = getFirebaseDatabase();
         if (db) {
           const profileRef = ref(db, `users/${firebaseUser.uid}`);
-          onValue(profileRef, (snap) => {
+          profileUnsub = onValue(profileRef, (snap) => {
             if (current !== generation) return;
             if (snap.exists()) {
               const data = snap.val();
@@ -253,7 +239,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               setAppUser(null);
             }
           });
-          profileUnsub = () => off(profileRef);
         }
       } else {
         setAppUser(null);

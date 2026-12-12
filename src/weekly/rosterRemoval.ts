@@ -1,3 +1,5 @@
+import type { Cancellation } from './cancellations';
+import { sessionTimes } from './sessionCalendar';
 import { changeRoster, playerKey, rosterNames } from './club';
 import { reviseSession, type Session } from './schedule';
 import { money, type Credit, type Payment } from './finance';
@@ -8,6 +10,7 @@ export interface RemovalRequest {
   session: Session;
   name: string;
   waiting: boolean;
+  cancellation?: Cancellation;
   payment?: Payment;
   refundAmount: number;
 }
@@ -33,11 +36,25 @@ export function rosterRemovalPatch(
     changeRoster(session, name, waiting ? 'unwait' : 'remove'),
     session,
   );
+  const start = sessionTimes(session)?.start;
+  if (!waiting && (!start || !request.cancellation || !['player', 'admin'].includes(request.cancellation.reason))) {
+    throw Error('Choose a cancellation reason and check the session start time.');
+  }
+  const reportedAt = request.cancellation?.reportedAt;
+  if (reportedAt !== undefined && (!Number.isFinite(reportedAt) || reportedAt > at)) {
+    throw Error('Choose a cancellation time in the past.');
+  }
   const history = {
     sessionId: id,
     name,
     playerKey: key,
     removal: choice,
+    ...(!waiting && request.cancellation && start && {
+      cancelReason: request.cancellation.reason,
+      sessionStart: Date.parse(start),
+      cancelledAt: reportedAt ?? { '.sv': 'timestamp' },
+      venue: session.venue,
+    }),
     at,
     method: payment?.method ?? 'external',
     action: choice === 'unpaid' ? 'unpaid' : 'reversal',

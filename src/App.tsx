@@ -5,7 +5,7 @@ import { ProtectedRoute } from './components/ProtectedRoute';
 import { useAuth } from './components/AuthContext';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
-import { CardSkeleton } from './components/common/Skeleton';
+import { WorkspaceLoading } from './components/WorkspaceLoading';
 import { lazyWithRetry, clearChunkReloadFlag } from './utils/lazyWithRetry';
 
 // Lazy-loaded pages for code splitting. lazyWithRetry auto-recovers when
@@ -30,17 +30,6 @@ const SharePage = lazyWithRetry(() => import('./pages/SharePage').then(m => ({ d
 const ArchivesPage = lazyWithRetry(() => import('./pages/ArchivesPage').then(m => ({ default: m.ArchivesPage })));
 const AnnouncementsPage = lazyWithRetry(() => import('./pages/AnnouncementsPage').then(m => ({ default: m.AnnouncementsPage })));
 
-function PageLoadingFallback() {
-  return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-900 flex items-center justify-center">
-      <div className="w-full max-w-lg p-6 space-y-4">
-        <CardSkeleton />
-        <CardSkeleton />
-      </div>
-    </div>
-  );
-}
-
 /** An unknown page under a tournament (old bookmark, typo) lands on Today instead of a blank screen. */
 function TournamentHomeRedirect() {
   const { id } = useParams<{ id: string }>();
@@ -49,6 +38,9 @@ function TournamentHomeRedirect() {
 
 function ClubLanding({ weekly = false }: { weekly?: boolean }) {
   const { appUser, user } = useAuth();
+  if (user && (!appUser || appUser.uid !== user.uid)) {
+    return <WorkspaceLoading retry />;
+  }
   if (!user || !canManageWeeklyGames(appUser?.role)) return <Navigate to="/tournaments" replace />;
   return weekly ? <WeeklyPage workspace /> : <Navigate to="/weekly/manage" replace />;
 }
@@ -59,7 +51,7 @@ export default function App() {
   useEffect(() => { clearChunkReloadFlag(); }, []);
 
   return (
-    <Suspense fallback={<PageLoadingFallback />}>
+    <Suspense fallback={<WorkspaceLoading />}>
       <Routes>
         {/* Public routes */}
         <Route path="/weekly" element={<WeeklyPage />} />

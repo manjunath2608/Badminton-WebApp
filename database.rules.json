@@ -134,6 +134,12 @@
             "playerKey": {
               ".validate": "newData.isString()"
             },
+            "cancelReason": {
+              ".validate": "(newData.val() === 'player' || newData.val() === 'admin') && newData.parent().hasChildren(['removal','cancelledAt','sessionStart','venue'])"
+            },
+            "sessionStart": { ".validate": "newData.isNumber() && newData.parent().hasChild('cancelReason')" },
+            "cancelledAt": { ".validate": "newData.isNumber() && newData.val() <= now && newData.parent().hasChild('cancelReason')" },
+            "venue": { ".validate": "newData.isString() && newData.parent().hasChild('cancelReason')" },
             "priorAt": {
               ".validate": "newData.isNumber()"
             },

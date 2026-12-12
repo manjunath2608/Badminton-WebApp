@@ -60,6 +60,9 @@ final class WorkspaceSwitchTests: XCTestCase {
         let cancel = web.buttons["Cancel booking for Roster 01"].firstMatch
         cancel.tap()
         XCTAssertTrue(web.buttons["Refund"].firstMatch.waitForExistence(timeout: 10))
+        let reason = web.descendants(matching: .any)["User cancellation"].firstMatch
+        XCTAssertTrue(reason.waitForExistence(timeout: 10))
+        reason.tap()
         let credit = web.buttons["Add to prepaid"].firstMatch
         XCTAssertTrue(credit.isHittable)
         screenshot("Paid player removal")
@@ -86,7 +89,7 @@ final class WorkspaceSwitchTests: XCTestCase {
 
     func testExploreOrganizerSessionStatistics() throws {
         continueAfterFailure = false
-        safari.open(URL(string: "http://127.0.0.1:4179/?role=admin#/weekly/manage")!)
+        safari.open(URL(string: "http://127.0.0.1:4179/?role=admin#/")!)
         let web = safari.webViews.firstMatch
         let statistics = web.buttons["Statistics"].firstMatch
         XCTAssertTrue(statistics.waitForExistence(timeout: 45), safari.debugDescription)
