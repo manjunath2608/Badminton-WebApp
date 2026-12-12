@@ -1624,3 +1624,25 @@
 .wk-cancellations summary span { font-size: .88rem; color: #40594c; }
 .wk-cancellations ol { padding-left: 1.25rem; }
 .wk-cancellations ol li { padding-bottom: .6rem; }
+
+.wk-sync-status { margin: 0 0 .5rem; color: var(--muted); font-size: .82rem; }
+.wk-schedule-loading {
+  display: grid;
+  align-content: center;
+  gap: .85rem;
+  min-height: 10rem;
+  padding: clamp(1rem, 3vw, 2rem);
+}
+.wk-schedule-loading span {
+  display: block;
+  height: .75rem;
+  width: 24%;
+  border-radius: .4rem;
+  background: var(--line);
+}
+.wk-schedule-loading span:nth-child(2) { width: 48%; height: 1.9rem; }
+.wk-schedule-loading span:last-child { width: 64%; }
+@media (prefers-reduced-motion: no-preference) {
+  .wk-schedule-loading span { animation: wk-loading-pulse 1.6s ease-in-out infinite alternate; }
+  @keyframes wk-loading-pulse { to { opacity: .45; } }
+}

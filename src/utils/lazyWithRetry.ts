@@ -1,4 +1,4 @@
-import { lazy, ComponentType } from 'react';
+import { lazy } from 'react';
 
 /**
  * Wraps `React.lazy` to recover from "Failed to fetch dynamically imported module"
@@ -23,7 +23,9 @@ function isChunkLoadError(err: unknown): boolean {
   );
 }
 
-export function lazyWithRetry<T extends ComponentType<Record<string, unknown>>>(
+type LazyComponent = Awaited<ReturnType<Parameters<typeof lazy>[0]>>['default'];
+
+export function lazyWithRetry<T extends LazyComponent>(
   factory: () => Promise<{ default: T }>,
 ): React.LazyExoticComponent<T> {
   return lazy(async () => {

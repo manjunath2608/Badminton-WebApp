@@ -3,14 +3,20 @@ import { Suspense, useEffect } from 'react';
 import { Routes, Route, Navigate, useParams } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { useAuth } from './components/AuthContext';
-import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { WorkspaceLoading } from './components/WorkspaceLoading';
 import { lazyWithRetry, clearChunkReloadFlag } from './utils/lazyWithRetry';
 
 // Lazy-loaded pages for code splitting. lazyWithRetry auto-recovers when
 // chunk hashes go stale after a deploy (one-shot hard reload).
-const WeeklyPage = lazyWithRetry(() => import('./pages/WeeklyPage').then(m => ({ default: m.WeeklyPage })));
+const loadWeeklyPage = () => import('./pages/WeeklyPage').then(m => ({ default: m.WeeklyPage }));
+// On a weekly deep link the browser can fetch the view while Firebase restores
+// the signed-in account. The protected route still decides who can enter it.
+if (/^#\/weekly(?:\/manage)?(?:[/?]|$)/.test(window.location.hash)) {
+  void loadWeeklyPage().catch(() => { /* The route retries failed imports. */ });
+}
+const WeeklyPage = lazyWithRetry(loadWeeklyPage);
+const HomePage = lazyWithRetry(() => import('./pages/HomePage').then(m => ({ default: m.HomePage })));
 const ProfilePage = lazyWithRetry(() => import('./pages/ProfilePage').then(m => ({ default: m.ProfilePage })));
 const UserManagementPage = lazyWithRetry(() => import('./pages/UserManagementPage').then(m => ({ default: m.UserManagementPage })));
 const Layout = lazyWithRetry(() => import('./components/Layout').then(m => ({ default: m.Layout })));
