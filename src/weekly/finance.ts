@@ -1,3 +1,4 @@
+import type { CancellationReason } from './cancellations';
 import type { RemovalChoice } from './rosterRemoval';
 import { checkName, playerKey } from './club';
 import { playerNames, type Session } from './schedule';
@@ -50,6 +51,10 @@ export interface Ledger {
       sessionId: string;
       name: string;
       removal?: RemovalChoice;
+      cancelReason?: CancellationReason;
+      sessionStart?: number;
+      cancelledAt?: number;
+      venue?: string;
       priorAt?: number;
       priorAmount?: number;
       action: 'payment' | 'reversal' | 'unpaid';

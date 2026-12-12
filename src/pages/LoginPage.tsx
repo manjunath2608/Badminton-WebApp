@@ -1,5 +1,6 @@
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { WorkspaceLoading } from '../components/WorkspaceLoading';
+import { useState } from 'react';
+import { Navigate } from 'react-router-dom';
 import { useAuth } from '../components/AuthContext';
 import { Button } from '../components/common/Button';
 import { Card } from '../components/common/Card';
@@ -8,20 +9,16 @@ import badmintonBg from '../assets/badminton-bg.jpg';
 import { APP_VERSION } from '../version';
 
 export function LoginPage() {
-  const navigate = useNavigate();
   const { user, signInWithGoogle, signInWithEmail, signUpWithEmail, error, clearError, loading } = useAuth();
   const [mode, setMode] = useState<'login' | 'register'>('login');
 
-  // Redirect to home when user is authenticated
-  useEffect(() => {
-    if (user && !loading) {
-      navigate('/', { replace: true });
-    }
-  }, [user, loading, navigate]);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  if (loading) return <WorkspaceLoading />;
+  if (user) return <Navigate to="/" replace />;
 
   const handleEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

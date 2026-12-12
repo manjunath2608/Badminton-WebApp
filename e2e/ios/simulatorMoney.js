@@ -18,7 +18,7 @@ export function useWeeklyLedger(enabled) {
       const parts = path.split('/').slice(2);
       const key = parts.pop();
       const parent = parts.reduce((current, child) => current[child] ??= {}, next);
-      parent[key] = value;
+      parent[key] = value.cancelledAt?.['.sv'] === 'timestamp' ? { ...value, cancelledAt: Date.now() } : value;
     }
     setLedger(next);
     window.dispatchEvent(new CustomEvent('fixture-roster-change', {detail: {id, session:patch['weeklyClub/sessions/' + id]}}));

@@ -1,3 +1,4 @@
+import { WorkspaceLoading } from './WorkspaceLoading';
 import { ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from './AuthContext';
@@ -17,16 +18,7 @@ export function ProtectedRoute({ children }: ProtectedRouteProps) {
   if (!isConfigured) return <>{children}</>;
 
   // Still loading auth state
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-900">
-        <div className="text-center">
-          <div className="w-12 h-12 border-4 border-primary-200 dark:border-primary-800 border-t-primary-600 dark:border-t-primary-400 rounded-full animate-spin mx-auto mb-4" />
-          <p className="text-sm text-slate-500 dark:text-slate-400">Loading...</p>
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <WorkspaceLoading />;
 
   // Not logged in
   if (!user) {

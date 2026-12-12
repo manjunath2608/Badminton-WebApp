@@ -1552,7 +1552,7 @@ describe('weekly finance and club directory', () => {
     const payment: Payment = {name:'Ada',status:'paid',method,...(method !== 'sheet' && { amount:10000, at:10 })};
     await set(ref(db,'weeklyClub'),{managed:true,sessions:{s:session}});
     await set(ref(db,'weeklyMoney'), {ledger:{credits:{initial:{name:'Ada',amount:15000,at:1,note:'Opening'}},payments:{s:{[key]:payment}}},statuses:{s:{[key]:'paid'}}});
-    const request = {session, name:'Ada', waiting:false, payment, refundAmount:removalCredit};
+    const request = {session, name:'Ada', waiting:false, cancellation:{reason:'player' as const}, payment, refundAmount:removalCredit};
     const patch = rosterRemovalPatch('s',request,choice,'receipt',20);
     const stale = rosterRemovalPatch('s',{...request,payment:undefined},'unpaid','stale',20);
     await assertFails(update(ref(db),stale));
@@ -1562,9 +1562,26 @@ describe('weekly finance and club directory', () => {
     await assertFails(update(ref(db),patch));
     const ledger = (await get(ref(db,'weeklyMoney/ledger'))).val();
     expect(playerBalances(ledger)[key].amount).toBe(balance);
-    expect(ledger.history.receipt.removal).toBe(choice);
+    expect(ledger.history.receipt).toMatchObject({ removal: choice, cancelReason: 'player', venue: 'Frescati', sessionStart: Date.parse('2026-11-29T09:00Z'), cancelledAt: expect.any(Number) });
+    expect(Object.keys(ledger.history)).toEqual(['receipt']);
+    await assertFails(get(ref(publicDb(), 'weeklyMoney/ledger/history/receipt')));
+    await assertFails(get(ref(dbAs('viewer'), 'weeklyMoney/ledger/history/receipt')));
     expect((await get(ref(publicDb(),'weeklyMoney/statuses/s/'+key))).val()).toBe('unpaid');
     expect((await get(ref(publicDb(),'weeklyClub/sessions/s/players'))).val()).toBe('Bo');
+  });
+  it('records an unpaid cancellation once without a financial adjustment even when a second admin retries', async () => {
+    const db = dbAs('admin');
+    const session = { venue:'Sollentuna', startsAt:'2026-12-13T10:00', courts:'6', duration:'2hrs', notes:'', players:'Ada, Bo', cancelled:false, revision:1 };
+    await set(ref(db,'weeklyClub'), {managed:true, sessions:{s:session}});
+    const request = { session, name:'Ada', waiting:false, cancellation:{reason:'admin' as const, reportedAt:100}, refundAmount:10000 };
+    const first = rosterRemovalPatch('s', request, 'unpaid', 'first', 200);
+    const retry = rosterRemovalPatch('s', request, 'unpaid', 'second', 200);
+    await assertSucceeds(update(ref(db), first));
+    await assertFails(update(ref(dbAs('owner')), retry));
+    const ledger = (await get(ref(db,'weeklyMoney/ledger'))).val();
+    expect(Object.keys(ledger.history)).toEqual(['first']);
+    expect(ledger.history.first).toMatchObject({cancelledAt:100, cancelReason:'admin', amount:0});
+    expect(ledger.credits).toBeUndefined();
   });
   it.each(['owner','legacyOwner','admin'])('shares settlement flags publicly while granting the ledger and member writes to a club %s', async role => {
     const paid = {name:'Ada',status:'paid',method:'external',amount:10000,at:100};
