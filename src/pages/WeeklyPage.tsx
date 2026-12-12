@@ -1,5 +1,5 @@
 import { canManageWeeklyGames } from '../types/auth';
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import {
   Activity,
   ArrowUpRight,
@@ -35,22 +35,33 @@ import { ScheduleFilters } from '../weekly/ScheduleFilters';
 import { SessionBrowser } from '../weekly/SessionBrowser';
 import { SessionRoster } from '../weekly/SessionRoster';
 import { Leaderboard, SkillMix } from '../weekly/Statistics';
-import { Statistics } from '../weekly/SessionInsightsPanel';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
 import { ActivityCardHeader } from '../weekly/ActivityCardHeader';
 import { ScrollableList } from '../weekly/ScrollableList';
 import { MemberDirectory } from '../weekly/MemberDirectory';
-import { Payments } from '../weekly/Payments';
 import { recordPayment, sessionFee } from '../weekly/finance';
 import type { Session } from '../weekly/schedule';
 import '../weekly/weekly.css';
+
+const Statistics = lazyWithRetry(() => import('../weekly/SessionInsightsPanel').then(m => ({ default: m.Statistics })));
+const Payments = lazyWithRetry(() => import('../weekly/Payments').then(m => ({ default: m.Payments })));
+
+function ScheduleLoading() {
+  return (
+    <div className="wk-schedule-loading" role="status" aria-label="Loading weekly schedule">
+      <span /><span /><span />
+    </div>
+  );
+}
 
 export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
   const board = useWeeklySchedule(),
     { appUser, user, signOut } = useAuth(),
     { statuses, error: statusError } = useWeeklyStatuses();
   const admin = workspace && !!user && canManageWeeklyGames(appUser?.role);
+  const managedWorkspace = admin && board.source !== 'sheet';
   const editable = admin && board.source === 'app';
-  const book = useWeeklyLedger(editable);
+  const book = useWeeklyLedger(managedWorkspace);
   const venueCodes = useVenueAccess();
   const [tab, setTab] = useState('Schedule'),
     [range, setRange] = useState('upcoming'),
@@ -182,7 +193,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
     { name: 'Schedule', icon: CalendarDays },
     { name: 'Players', icon: Users },
     ...(admin ? [{ name: 'Statistics', icon: BarChart3 }] : []),
-    ...(editable ? [{ name: 'Payments', icon: Wallet }] : []),
+    ...(managedWorkspace ? [{ name: 'Payments', icon: Wallet }] : []),
   ];
   const currentTab = tabs.some((item) => item.name === tab) ? tab : 'Schedule';
   return (
@@ -251,6 +262,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
             {tabs.map((t) => (
               <button
                 key={t.name}
+                disabled={t.name === 'Payments' && !editable}
                 aria-current={t.name === currentTab ? 'page' : undefined}
                 onClick={() => {
                   setTab(t.name);
@@ -272,6 +284,13 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
           <p className="wk-notice" role="alert">
             {board.sheetError || board.dbError || statusError || book.error}{' '}
             <button onClick={board.retry}>Retry</button>
+          </p>
+        )}
+        {board.cachedAt && (
+          <p className="wk-sync-status" role="status">
+            Saved schedule · {new Date(board.cachedAt).toLocaleString('en-GB', {
+              timeZone: 'Europe/Stockholm', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
+            })} Stockholm time{!board.dbError && !board.sheetError && ' · Checking for updates…'}
           </p>
         )}
         {admin && board.source === 'sheet' && (
@@ -302,7 +321,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
                   }}
                   onVenue={filterVenue}
                 />
-                {editable && (
+                {managedWorkspace && (
                   <div className="wk-actions wk-schedule-actions">
                     {sorted.length > 0 && (
                       <button
@@ -310,6 +329,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
                         type="button"
                         title="Repeat latest week"
                         aria-label="Repeat latest week"
+                        disabled={!editable}
                         onClick={() => {
                           setEditing(null);
                           setRepeat(nextWeekBookings(all));
@@ -320,6 +340,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
                     )}
                     <button
                       className="wk-btn"
+                      disabled={!editable}
                       onClick={() => {
                         setRepeat(null);
                         setEditing({ id: crypto.randomUUID() });
@@ -470,14 +491,11 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
                       }}
                     />
                   )}
-                  {!items.length && (
+                  {board.records === null && !board.dbError && !board.sheetError && <ScheduleLoading />}
+                  {board.records !== null && !items.length && (
                     <div className="wk-empty" role="status">
-                      <p>
-                        {board.records
-                          ? 'No sessions match this view.'
-                          : 'Loading sessions…'}
-                      </p>
-                      {board.records && (query || venue) && (
+                      <p>No sessions match this view.</p>
+                      {(query || venue) && (
                         <button
                           className="wk-mini"
                           onClick={() => {
@@ -493,7 +511,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
                 </div>
               </div>
             </section>
-            {(admin || recent.length > 0) && <aside className="wk-insights" aria-label="Club activity">
+            {board.records !== null && (admin || recent.length > 0) && <aside className="wk-insights" aria-label="Club activity">
               {activity && <Leaderboard
                 activity={activity}
                 includeUpcoming={includeUpcoming}
@@ -535,28 +553,31 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
             </aside>}
           </>
         )}
-        {currentTab === 'Players' && (
-          <MemberDirectory
-            showStatistics={admin}
-            stats={stats}
-            members={board.members}
-            onSave={editable ? board.saveMember : undefined}
-          />
-        )}
-        {currentTab === 'Statistics' && (
-          <Statistics sessions={board.records} now={now} workspace={admin}
-            ledger={editable ? book.ledger : undefined} ledgerError={book.error} />
-        )}
-        {currentTab === 'Payments' && editable && (
-          <Payments
-            book={book}
-            sessions={all}
-            stats={stats}
-            initialId={
-              payId || upcoming.find(([, s]) => !s.cancelled)?.[0] || ''
-            }
-          />
-        )}
+        <Suspense fallback={<ScheduleLoading />}>
+          {board.records === null && currentTab !== 'Schedule' && !board.dbError && !board.sheetError && <ScheduleLoading />}
+          {board.records !== null && currentTab === 'Players' && (
+            <MemberDirectory
+              showStatistics={admin}
+              stats={stats}
+              members={board.members}
+              onSave={editable ? board.saveMember : undefined}
+            />
+          )}
+          {board.records !== null && currentTab === 'Statistics' && (
+            <Statistics sessions={board.records} now={now} workspace={admin}
+              ledger={editable ? book.ledger : undefined} ledgerError={book.error} />
+          )}
+          {currentTab === 'Payments' && editable && (
+            <Payments
+              book={book}
+              sessions={all}
+              stats={stats}
+              initialId={
+                payId || upcoming.find(([, s]) => !s.cancelled)?.[0] || ''
+              }
+            />
+          )}
+        </Suspense>
         <ClubFooter />
       </div>
     </main>

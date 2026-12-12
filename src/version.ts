@@ -3,6 +3,11 @@ import { version } from '../package.json';
 export const APP_VERSION = version;
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
   {
+    version: '2.1.5',
+    date: '2026-12-12',
+    changes: ['Faster weekly startup with a saved schedule on return visits and accurate loading states for club statistics.'],
+  },
+  {
     version: '2.1.4',
     date: '2026-12-12',
     changes: ['Direct mobile workspace landing and private weekly cancellation tracking by player, reason and notice period.'],

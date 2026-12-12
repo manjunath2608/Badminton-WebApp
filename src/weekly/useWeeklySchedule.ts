@@ -4,23 +4,24 @@ import { get, onValue, ref, runTransaction, update } from 'firebase/database';
 import { saveWeeklySession } from './saveSession';
 import { getFirebaseAuth, getFirebaseDatabase } from '../lib/firebase';
 import { fetchSchedule, type Session, type Sessions } from './schedule';
-
-import { type Member, type Members, playerKey, nextWeekBookings } from './club';
+import { type Member, playerKey, nextWeekBookings } from './club';
+import { readScheduleCache, storeScheduleCache, type ScheduleSnapshot } from './scheduleCache';
 
 const boardPath = 'weeklyClub';
 type Source = 'loading' | 'sheet' | 'app';
 
 export function useWeeklySchedule() {
+  const db = getFirebaseDatabase();
+  const cacheKey = 'weekly-board:v1:' + (db?.app.options.databaseURL ?? 'sheet');
+  const [cached, setCached] = useState(() => readScheduleCache(cacheKey));
   const [source, setSource] = useState<Source>('loading');
-  const [sheetRecords, setSheetRecords] = useState<Sessions | null>(null);
-  const [appRecords, setAppRecords] = useState<Sessions | null>(null);
-  const records =
-    source === 'app' ? appRecords : source === 'sheet' ? sheetRecords : null;
-  const [members, setMembers] = useState<Members>({});
+  const [live, setLive] = useState<ScheduleSnapshot | null>(null);
+  const board = live ?? cached;
+  const records = board?.sessions ?? null;
+  const members = board?.members ?? {};
   const [sheetError, setSheetError] = useState('');
   const [dbError, setDbError] = useState('');
   const [refresh, setRefresh] = useState(0);
-  const db = getFirebaseDatabase();
 
   useEffect(() => {
     if (!db) {
@@ -37,15 +38,30 @@ export function useWeeklySchedule() {
         clearTimeout(timer);
         setDbError('');
         if (snapshot.exists()) {
-          setMembers(snapshot.child('members').val() ?? {});
-          setAppRecords(snapshot.child('sessions').val() ?? {});
+          const next: ScheduleSnapshot = {
+            source: 'app',
+            savedAt: Date.now(),
+            members: snapshot.child('members').val() ?? {},
+            sessions: snapshot.child('sessions').val() ?? {},
+          };
+          setLive(next);
+          setCached(null);
+          storeScheduleCache(cacheKey, next);
           setSource('app');
         } else {
+          setLive(previous => previous?.source === 'sheet' ? previous : null);
+          setCached(previous => previous?.source === 'sheet' ? previous : null);
+          // An empty board is authoritative, even if this device saw an app board earlier.
+          if (readScheduleCache(cacheKey)?.source === 'app') storeScheduleCache(cacheKey, null);
           setSource('sheet');
         }
       },
       () => {
         clearTimeout(timer);
+        setSource('loading');
+        setLive(null);
+        setCached(null);
+        storeScheduleCache(cacheKey, null);
         setDbError(
           'App storage is unavailable. Check the connection and weekly database rules.',
         );
@@ -55,7 +71,7 @@ export function useWeeklySchedule() {
       clearTimeout(timer);
       unsubscribe();
     };
-  }, [db, refresh]);
+  }, [db, refresh, cacheKey]);
 
   useEffect(() => {
     if (source !== 'sheet') return;
@@ -67,7 +83,10 @@ export function useWeeklySchedule() {
           AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]),
         );
         if (!controller.signal.aborted) {
-          setSheetRecords(sessions);
+          const next: ScheduleSnapshot = { source: 'sheet', sessions, members: {}, savedAt: Date.now() };
+          setLive(next);
+          setCached(null);
+          storeScheduleCache(cacheKey, next);
           setSheetError('');
         }
       } catch (err) {
@@ -84,10 +103,10 @@ export function useWeeklySchedule() {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [source, refresh]);
+  }, [source, refresh, cacheKey]);
 
   async function importSheet() {
-    if (!db || source !== 'sheet' || !records || sheetError || dbError)
+    if (!db || source !== 'sheet' || live?.source !== 'sheet' || sheetError || dbError)
       throw new Error('The schedule is unavailable for import.');
     const latest = await fetchSchedule(AbortSignal.timeout(30000));
     const result = await runTransaction(
@@ -111,9 +130,9 @@ export function useWeeklySchedule() {
     url.pathname += '.json';
     await saveWeeklySession(url, value, expectedRevision, () => user.getIdToken());
     // The HTTP acknowledgement may arrive before the realtime listener catches up.
-    setAppRecords((latest) =>
-      (latest?.[id]?.revision ?? 0) < value.revision
-        ? { ...latest, [id]: value }
+    setLive((latest) =>
+      latest?.source === 'app' && (latest.sessions[id]?.revision ?? 0) < value.revision
+        ? { ...latest, sessions: { ...latest.sessions, [id]: value } }
         : latest,
     );
   }
@@ -158,13 +177,14 @@ export function useWeeklySchedule() {
   return {
     source,
     records,
+    cachedAt: cached?.savedAt,
     members,
     saveMember,
     repeatWeek,
     sheetError: source === 'sheet' ? sheetError : '',
     dbError,
     canImport:
-      !!db && !dbError && !sheetError && records !== null && source === 'sheet',
+      !!db && !dbError && !sheetError && live?.source === 'sheet' && source === 'sheet',
     retry: () => setRefresh((value) => value + 1),
     importSheet,
     saveSession,
