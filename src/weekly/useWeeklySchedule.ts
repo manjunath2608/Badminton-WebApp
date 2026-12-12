@@ -4,24 +4,26 @@ import { get, onValue, ref, runTransaction, update } from 'firebase/database';
 import { saveWeeklySession } from './saveSession';
 import { getFirebaseAuth, getFirebaseDatabase } from '../lib/firebase';
 import { fetchSchedule, type Session, type Sessions } from './schedule';
-import { type Member, playerKey, nextWeekBookings } from './club';
-import { readScheduleCache, storeScheduleCache, type ScheduleSnapshot } from './scheduleCache';
+import { type Member, type Members, playerKey, nextWeekBookings } from './club';
 
 const boardPath = 'weeklyClub';
 type Source = 'loading' | 'sheet' | 'app';
 
 export function useWeeklySchedule() {
   const db = getFirebaseDatabase();
-  const cacheKey = 'weekly-board:v1:' + (db?.app.options.databaseURL ?? 'sheet');
-  const [cached, setCached] = useState(() => readScheduleCache(cacheKey));
   const [source, setSource] = useState<Source>('loading');
-  const [live, setLive] = useState<ScheduleSnapshot | null>(null);
-  const board = live ?? cached;
-  const records = board?.sessions ?? null;
-  const members = board?.members ?? {};
+  const [live, setLive] = useState<{ source: 'sheet' | 'app'; sessions: Sessions; members: Members } | null>(null);
+  const records = live?.sessions ?? null;
+  const members = live?.members ?? {};
   const [sheetError, setSheetError] = useState('');
   const [dbError, setDbError] = useState('');
   const [refresh, setRefresh] = useState(0);
+
+  useEffect(() => {
+    // Retire the roster snapshot saved by v2.1.5 on this device.
+    try { localStorage.removeItem('weekly-board:v1:' + (db?.app.options.databaseURL ?? 'sheet')); }
+    catch { /* Storage is optional. */ }
+  }, [db]);
 
   useEffect(() => {
     if (!db) {
@@ -38,21 +40,14 @@ export function useWeeklySchedule() {
         clearTimeout(timer);
         setDbError('');
         if (snapshot.exists()) {
-          const next: ScheduleSnapshot = {
+          setLive({
             source: 'app',
-            savedAt: Date.now(),
             members: snapshot.child('members').val() ?? {},
             sessions: snapshot.child('sessions').val() ?? {},
-          };
-          setLive(next);
-          setCached(null);
-          storeScheduleCache(cacheKey, next);
+          });
           setSource('app');
         } else {
           setLive(previous => previous?.source === 'sheet' ? previous : null);
-          setCached(previous => previous?.source === 'sheet' ? previous : null);
-          // An empty board is authoritative, even if this device saw an app board earlier.
-          if (readScheduleCache(cacheKey)?.source === 'app') storeScheduleCache(cacheKey, null);
           setSource('sheet');
         }
       },
@@ -60,8 +55,6 @@ export function useWeeklySchedule() {
         clearTimeout(timer);
         setSource('loading');
         setLive(null);
-        setCached(null);
-        storeScheduleCache(cacheKey, null);
         setDbError(
           'App storage is unavailable. Check the connection and weekly database rules.',
         );
@@ -71,7 +64,7 @@ export function useWeeklySchedule() {
       clearTimeout(timer);
       unsubscribe();
     };
-  }, [db, refresh, cacheKey]);
+  }, [db, refresh]);
 
   useEffect(() => {
     if (source !== 'sheet') return;
@@ -83,10 +76,7 @@ export function useWeeklySchedule() {
           AbortSignal.any([controller.signal, AbortSignal.timeout(30000)]),
         );
         if (!controller.signal.aborted) {
-          const next: ScheduleSnapshot = { source: 'sheet', sessions, members: {}, savedAt: Date.now() };
-          setLive(next);
-          setCached(null);
-          storeScheduleCache(cacheKey, next);
+          setLive({ source: 'sheet', sessions, members: {} });
           setSheetError('');
         }
       } catch (err) {
@@ -103,7 +93,7 @@ export function useWeeklySchedule() {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [source, refresh, cacheKey]);
+  }, [source, refresh]);
 
   async function importSheet() {
     if (!db || source !== 'sheet' || live?.source !== 'sheet' || sheetError || dbError)
@@ -177,7 +167,6 @@ export function useWeeklySchedule() {
   return {
     source,
     records,
-    cachedAt: cached?.savedAt,
     members,
     saveMember,
     repeatWeek,

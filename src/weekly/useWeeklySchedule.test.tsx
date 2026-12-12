@@ -1,7 +1,6 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { useWeeklySchedule } from './useWeeklySchedule';
-import { readScheduleCache, storeScheduleCache } from './scheduleCache';
 import type { Session } from './schedule';
 
 interface BoardEvent {
@@ -32,51 +31,27 @@ function publish(sessions: Record<string, Session>) {
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); localStorage.clear(); });
 
-it('opens a saved schedule read-only and accepts a live empty board on refresh', async () => {
-  const first = renderHook(useWeeklySchedule);
-  expect(first.result.current.records).toBeNull();
-  publish({ friday: session });
-  first.unmount();
+it('waits for a fresh schedule even when a previous release saved a roster', async () => {
+  localStorage.setItem(cacheKey, JSON.stringify({
+    source: 'app', sessions: { friday: session }, members: {}, savedAt: Date.now(),
+  }));
   const { result } = renderHook(useWeeklySchedule);
-  expect(result.current.records?.friday.venue).toBe('Frescati');
-  expect(result.current.cachedAt).toBeTruthy();
+  expect(result.current.records).toBeNull();
+  expect(localStorage.getItem(cacheKey)).toBeNull();
   await expect(result.current.saveSession('friday', session, 1)).rejects.toThrow('unavailable');
-  expect(result.current.canImport).toBe(false);
   publish({});
-  expect(result.current.source).toBe('app');
   expect(result.current.records).toEqual({});
-  expect(result.current.cachedAt).toBeUndefined();
-  expect(readScheduleCache(cacheKey)?.sessions).toEqual({});
 });
 
-it('drops a cached app board when Firebase confirms it was removed or access is denied', () => {
-  const first = renderHook(useWeeklySchedule);
-  publish({ friday: session });
-  first.unmount();
+it('drops the live board when Firebase confirms it was removed or access is denied', () => {
   const { result } = renderHook(useWeeklySchedule);
+  publish({ friday: session });
   vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})));
   act(() => receive({ exists: () => false, child: () => ({ val: () => null }) }));
   expect(result.current.source).toBe('sheet');
   expect(result.current.records).toBeNull();
-  expect(readScheduleCache(cacheKey)).toBeNull();
   publish({ friday: session });
   act(() => deny());
   expect(result.current.dbError).toBeTruthy();
-  expect(result.current.source).toBe('loading');
   expect(result.current.records).toBeNull();
-  expect(readScheduleCache(cacheKey)).toBeNull();
-});
-
-it('ignores expired, malformed or unavailable storage', () => {
-  storeScheduleCache(cacheKey, { sessions: {}, members: {}, source: 'app', savedAt: Date.now() - 86400000 });
-  expect(readScheduleCache(cacheKey)).toBeNull();
-  localStorage.setItem(cacheKey, '{');
-  expect(readScheduleCache(cacheKey)).toBeNull();
-  localStorage.setItem(cacheKey, JSON.stringify({ sessions: { a: {} }, members: {}, source: 'app', savedAt: Date.now() }));
-  expect(readScheduleCache(cacheKey)).toBeNull();
-  vi.stubGlobal('localStorage', { getItem() { throw Error(); }, setItem() { throw Error(); } });
-  expect(readScheduleCache(cacheKey)).toBeNull();
-  const { result } = renderHook(useWeeklySchedule);
-  publish({ friday: session });
-  expect(result.current.records?.friday).toEqual(session);
 });

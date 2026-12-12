@@ -1625,7 +1625,6 @@
 .wk-cancellations ol { padding-left: 1.25rem; }
 .wk-cancellations ol li { padding-bottom: .6rem; }
 
-.wk-sync-status { margin: 0 0 .5rem; color: var(--muted); font-size: .82rem; }
 .wk-schedule-loading {
   display: grid;
   align-content: center;
