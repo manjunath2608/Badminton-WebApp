@@ -12,6 +12,7 @@ import {
   Users,
   Wallet,
 } from 'lucide-react';
+import { WorkspaceLoading } from '../components/WorkspaceLoading';
 import { ClubFooter } from '../components/ClubFooter';
 import { ShuttlecockIcon } from '../assets/ShuttlecockIcon';
 import { WorkspaceNav } from '../components/WorkspaceNav';
@@ -62,7 +63,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
   const managedWorkspace = admin && board.source !== 'sheet';
   const editable = admin && board.source === 'app';
   const book = useWeeklyLedger(managedWorkspace);
-  const venueCodes = useVenueAccess();
+  const { codes: venueCodes, error: venueError } = useVenueAccess();
   const [tab, setTab] = useState('Schedule'),
     [range, setRange] = useState('upcoming'),
     [venue, setVenue] = useState('');
@@ -82,11 +83,14 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
     const timer = window.setInterval(() => setNow(Date.now()), 60000);
     return () => window.clearInterval(timer);
   }, []);
-  const all = board.records ?? {},
+  const [includeUpcoming, setIncludeUpcoming] = useState(true);
+  if (board.records === null || board.source === 'loading' || statuses === null || venueCodes === null || book.waitingForLedger) {
+    return <WorkspaceLoading error={board.dbError || board.sheetError || statusError || venueError || book.error} />;
+  }
+  const all = board.records,
     active = Object.fromEntries(
       Object.entries(all).filter(([, s]) => !s.archived),
     );
-  const [includeUpcoming, setIncludeUpcoming] = useState(true);
   const activity = admin ? recentActivity(all, board.members, now, includeUpcoming) : null;
   const ended = (s: Session) => (sessionTimes(s)?.end ?? Infinity) <= now;
   const counted = Object.fromEntries(
@@ -284,13 +288,6 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
           <p className="wk-notice" role="alert">
             {board.sheetError || board.dbError || statusError || book.error}{' '}
             <button onClick={board.retry}>Retry</button>
-          </p>
-        )}
-        {board.cachedAt && (
-          <p className="wk-sync-status" role="status">
-            Saved schedule · {new Date(board.cachedAt).toLocaleString('en-GB', {
-              timeZone: 'Europe/Stockholm', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit',
-            })} Stockholm time{!board.dbError && !board.sheetError && ' · Checking for updates…'}
           </p>
         )}
         {admin && board.source === 'sheet' && (
@@ -491,8 +488,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
                       }}
                     />
                   )}
-                  {board.records === null && !board.dbError && !board.sheetError && <ScheduleLoading />}
-                  {board.records !== null && !items.length && (
+                  {!items.length && (
                     <div className="wk-empty" role="status">
                       <p>No sessions match this view.</p>
                       {(query || venue) && (
@@ -511,7 +507,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
                 </div>
               </div>
             </section>
-            {board.records !== null && (admin || recent.length > 0) && <aside className="wk-insights" aria-label="Club activity">
+            {(admin || recent.length > 0) && <aside className="wk-insights" aria-label="Club activity">
               {activity && <Leaderboard
                 activity={activity}
                 includeUpcoming={includeUpcoming}
@@ -554,8 +550,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
           </>
         )}
         <Suspense fallback={<ScheduleLoading />}>
-          {board.records === null && currentTab !== 'Schedule' && !board.dbError && !board.sheetError && <ScheduleLoading />}
-          {board.records !== null && currentTab === 'Players' && (
+          {currentTab === 'Players' && (
             <MemberDirectory
               showStatistics={admin}
               stats={stats}
@@ -563,7 +558,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
               onSave={editable ? board.saveMember : undefined}
             />
           )}
-          {board.records !== null && currentTab === 'Statistics' && (
+          {currentTab === 'Statistics' && (
             <Statistics sessions={board.records} now={now} workspace={admin}
               ledger={editable ? book.ledger : undefined} ledgerError={book.error} />
           )}

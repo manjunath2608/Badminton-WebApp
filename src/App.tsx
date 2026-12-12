@@ -45,7 +45,7 @@ function TournamentHomeRedirect() {
 function ClubLanding({ weekly = false }: { weekly?: boolean }) {
   const { appUser, user } = useAuth();
   if (user && (!appUser || appUser.uid !== user.uid)) {
-    return <WorkspaceLoading retry />;
+    return <WorkspaceLoading />;
   }
   if (!user || !canManageWeeklyGames(appUser?.role)) return <Navigate to="/tournaments" replace />;
   return weekly ? <WeeklyPage workspace /> : <Navigate to="/weekly/manage" replace />;

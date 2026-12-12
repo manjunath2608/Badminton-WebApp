@@ -24,7 +24,10 @@ export function useWeeklyStatuses() {
         setStatuses(s.val() ?? {});
         setError('');
       },
-      () => setError('Payment statuses are currently unavailable.'),
+      () => {
+        setStatuses(null);
+        setError('Payment statuses are currently unavailable.');
+      },
     );
   }, []);
   return { statuses, error };
@@ -91,6 +94,7 @@ export function useWeeklyLedger(enabled: boolean) {
     );
   }
   return {
+    waitingForLedger: enabled && !!getFirebaseDatabase() && ledger === null,
     ledger: enabled ? ledger : null,
     error: enabled ? error : '',
     change,

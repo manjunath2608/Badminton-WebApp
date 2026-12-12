@@ -16,7 +16,7 @@ export function useWeeklySchedule() {
       ? { alex: { name: 'Alex', tier: '' }, alexander: { name: 'Alexander', tier: '' } }
       : board.members,
     source: 'app',
-    records: { ...board.records, ...saved },
+    records: board.records && { ...board.records, ...saved },
     saveSession: async (id, session) => setSaved(existing => ({ ...existing, [id]: session })),
   };
 }
