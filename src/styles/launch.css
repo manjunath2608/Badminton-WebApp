@@ -1,0 +1,78 @@
+/* The HTML shell and React share this view, including while the route loads. */
+.club-launch {
+  min-height: 100vh;
+  min-height: 100dvh;
+  box-sizing: border-box;
+  padding: 24px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+  background: radial-gradient(ellipse at 50% 45%, #fff 0%, #f1f6ef 75%);
+  color: #153e31;
+  text-align: center;
+  font: 600 17px/1.45 system-ui, sans-serif;
+  letter-spacing: -.025em;
+}
+.club-launch p { margin: 0; max-width: 32ch; }
+.club-launch p + p { font-size: 14px; font-weight: 450; }
+.club-launch button { padding: 10px 22px; background: #164d3d; color: white; border-radius: 12px; }
+.club-rally {
+  position: relative;
+  width: 156px;
+  height: 94px;
+  border-radius: 22px;
+  overflow: hidden;
+  background: linear-gradient(125deg, #1b654f, #0c3d31);
+  box-shadow: inset 0 1px 1px #ffffff63, 0 12px 26px -12px #13493380;
+}
+/* Court and net */
+.club-rally::before {
+  content: '';
+  position: absolute;
+  inset: 56px 22px 0;
+  transform: perspective(72px) rotateX(42deg);
+  border: 1px solid #c6e6ba9c;
+  background: linear-gradient(90deg, transparent 22%, #caeab780 22% 23%, transparent 23% 77%, #caeab780 77% 78%, transparent 78%),
+    linear-gradient(transparent 48%, #caeab780 48% 51%, transparent 51%), #69ba803b;
+}
+.club-rally::after {
+  content: '';
+  position: absolute;
+  inset: 46px 76px 12px;
+  border-radius: 3px;
+  background: #ecf9d8;
+  box-shadow: 0 2px 4px #0003;
+}
+.club-rally i {
+  position: absolute;
+  left: 50%;
+  top: 17px;
+  width: 16px;
+  height: 21px;
+  margin: -10px -8px;
+  transform: rotate(-90deg);
+}
+.club-rally i::before, .club-rally i::after { content: ''; position: absolute; }
+.club-rally i::before {
+  inset: 0 0 6px;
+  background: linear-gradient(90deg, #e7f4df, white 45%, #b7d8bd);
+  clip-path: polygon(0 10%, 21% 0, 40% 12%, 55% 0, 75% 12%, 100% 5%, 71% 100%, 29% 100%);
+}
+.club-rally i::after { inset: 16px 4px 0; border-radius: 0 0 5px 5px; background: #dcfc72; }
+@media (prefers-reduced-motion: no-preference) {
+  .club-launch[aria-busy=true] .club-rally i { animation: club-rally 2.1s linear infinite, club-arc 1.05s linear infinite; }
+}
+@keyframes club-rally {
+  0%, 100% { transform: translateX(-53px) rotate(-138deg); }
+  24% { transform: translateX(0) rotate(-90deg); }
+  48% { transform: translateX(53px) rotate(-42deg); }
+  50% { transform: translateX(53px) rotate(138deg); }
+  74% { transform: translateX(0) rotate(90deg); }
+  98% { transform: translateX(-53px) rotate(42deg); }
+}
+@keyframes club-arc {
+  0% { translate: 0 29px; animation-timing-function: ease-out; }
+  48% { translate: 0 0; animation-timing-function: ease-in; }
+  96%, 100% { translate: 0 29px; }
+}

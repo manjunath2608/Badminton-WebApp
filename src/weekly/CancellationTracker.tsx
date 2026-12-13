@@ -1,23 +1,45 @@
 import { useMemo, useState } from 'react';
-import { cancellationsByPlayer, cancellationLabels } from './cancellations';
+import { cancellationsByPlayer, cancellationLabels, cancellationWindow } from './cancellations';
 import type { Ledger } from './finance';
 import { ScrollableList } from './ScrollableList';
 
 const date = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Stockholm', dateStyle: 'medium', timeStyle: 'short' });
 
-export function CancellationTracker({ ledger, error }: { ledger: Ledger | null; error: string }) {
+const day = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Stockholm', dateStyle: 'medium' });
+
+export function CancellationTracker({ ledger, error, now }: { ledger: Ledger | null; error: string; now: number }) {
   const [search, setSearch] = useState('');
-  const players = useMemo(() => cancellationsByPlayer(ledger?.history), [ledger?.history]);
+  const [months, setMonths] = useState<3 | 6>(3);
+  const windows = useMemo(() => ([3, 6] as const).map(length => {
+    const period = cancellationWindow(now, length);
+    const rows = cancellationsByPlayer(ledger?.history, period);
+    const total = rows.reduce((count, row) => count + row.events.length, 0);
+    return { length, from: period.from, rows, total };
+  }), [ledger?.history, now]);
+  const { rows: players, from } = windows[months === 3 ? 0 : 1];
   const filtered = players.filter(p => p.name.toLocaleLowerCase('sv').includes(search.trim().toLocaleLowerCase('sv')));
   return (
     <section className="wk-panel wk-cancellations" aria-label="Booking cancellations">
-      <h2>Booking cancellations</h2>
-      <p className="wk-sub">Booked places only. Select a player to see who cancelled and how much notice they gave.</p>
+      <header className="wk-analytics-head">
+        <div>
+          <h2>Booking cancellations</h2>
+          <p className="wk-sub" aria-live="polite">{day.format(from)} – {day.format(now)} · Stockholm</p>
+        </div>
+        <div className="wk-analytics-period" role="group" aria-label="Cancellation period">
+          {windows.map(period => (
+            <button key={period.length} type="button" aria-pressed={months === period.length}
+              onClick={() => setMonths(period.length)}>
+              Last {period.length} months{' '}
+              {ledger && !error && <span className="wk-cancel-count">{period.total}</span>}
+            </button>
+          ))}
+        </div>
+      </header>
       {error ? <p role="alert">{error}</p> : !ledger ? <p role="status">Loading cancellations…</p> : players.length === 0
-        ? <p>No cancellations with a recorded reason yet.</p>
+        ? <p>No recorded cancellations in this period.</p>
         : <>
           <input type="search" aria-label="Find a player in cancellations" placeholder="Find a player" value={search} onChange={e => setSearch(e.target.value)} />
-          <ScrollableList label="Cancellations by player" items={filtered} renderItem={p => (
+          <ScrollableList key={months} label="Cancellations by player" items={filtered} renderItem={p => (
             <li key={p.name}>
               <details>
                 <summary><strong>{p.name} <small>({p.events.length})</small></strong><span>{p.player} user · {p.latePlayer} late · {p.admin} admin</span></summary>

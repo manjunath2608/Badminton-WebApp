@@ -3,6 +3,11 @@ import { version } from '../package.json';
 export const APP_VERSION = version;
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
   {
+    version: '2.1.7',
+    date: '2026-12-13',
+    changes: ['Compare cancellations over the last three and six months.', 'A badminton rally plays while the weekly schedule syncs.'],
+  },
+  {
     version: '2.1.6',
     date: '2026-12-12',
     changes: ['Weekly badminton waits for the live roster, payment statuses and venue details before opening.'],

@@ -21,6 +21,7 @@ import { useAuth } from '../components/AuthContext';
 import { getAppBaseUrl, shareOrCopyLink } from '../utils/shareLinks';
 import { Modal } from '../components/common/Modal';
 import { SessionEditor } from '../weekly/SessionEditor';
+import { releaseWeeklyPreload } from '../weekly/preloadWeekly';
 import { useVenueAccess } from '../weekly/useVenueAccess';
 import { useWeeklySchedule } from '../weekly/useWeeklySchedule';
 import { useWeeklyLedger, useWeeklyStatuses } from '../weekly/useWeeklyMoney';
@@ -64,6 +65,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
   const editable = admin && board.source === 'app';
   const book = useWeeklyLedger(managedWorkspace);
   const { codes: venueCodes, error: venueError } = useVenueAccess();
+  useEffect(releaseWeeklyPreload, []);
   const [tab, setTab] = useState('Schedule'),
     [range, setRange] = useState('upcoming'),
     [venue, setVenue] = useState('');
