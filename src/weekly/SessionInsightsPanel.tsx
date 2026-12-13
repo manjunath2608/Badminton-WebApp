@@ -236,7 +236,7 @@ export function Statistics({
       )}
       {view === 'overview' && <SiteVisitors workspace={workspace} />}
       {view === 'cancellations' && workspace && ledger !== undefined ? (
-        <CancellationTracker ledger={ledger} error={ledgerError} />
+        <CancellationTracker now={now} ledger={ledger} error={ledgerError} />
       ) : !sessions ? (
         <p role="status">Loading session history…</p>
       ) : view === 'active' ? (

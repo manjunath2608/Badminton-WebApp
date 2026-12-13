@@ -1,3 +1,4 @@
+import { preloadWeekly } from './weekly/preloadWeekly';
 import { canManageWeeklyGames } from './types/auth';
 import { Suspense, useEffect } from 'react';
 import { Routes, Route, Navigate, useParams } from 'react-router-dom';
@@ -13,6 +14,7 @@ const loadWeeklyPage = () => import('./pages/WeeklyPage').then(m => ({ default: 
 // On a weekly deep link the browser can fetch the view while Firebase restores
 // the signed-in account. The protected route still decides who can enter it.
 if (/^#\/weekly(?:\/manage)?(?:[/?]|$)/.test(window.location.hash)) {
+  preloadWeekly();
   void loadWeeklyPage().catch(() => { /* The route retries failed imports. */ });
 }
 const WeeklyPage = lazyWithRetry(loadWeeklyPage);

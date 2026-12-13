@@ -1619,6 +1619,21 @@
 .wk-notice-time summary, .wk-cancellations summary { cursor: pointer; padding-block: .65rem; }
 .wk-notice-time label, .wk-cancellations li span, .wk-cancellations li small { display: block; }
 .wk-cancellations { margin-top: 1rem; }
+.wk-cancellations .wk-analytics-head { margin-bottom: 12px; }
+.wk-cancel-count {
+  display: inline-block;
+  min-width: 1.55rem;
+  margin-left: .4rem;
+  padding: .15rem .35rem;
+  font-variant-numeric: tabular-nums;
+  border-radius: 1rem;
+  background: #fff9;
+}
+.wk-cancellations [aria-pressed=true] .wk-cancel-count { background: #ffffff26; }
+@media (max-width: 390px) {
+  .wk-cancellations .wk-analytics-period button { font-size: .78rem; }
+  .wk-cancel-count { margin-left: .2rem; min-width: 1.25rem; }
+}
 .wk-cancellations > input { margin-block: .5rem; max-width: 25rem; }
 .wk-cancellations > ul > li { border-bottom: 1px solid #d8e2da; }
 .wk-cancellations summary span { font-size: .88rem; color: #40594c; }
