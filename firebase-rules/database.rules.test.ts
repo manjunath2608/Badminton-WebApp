@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { createMockUserToken } from '@firebase/util';
 import { rosterRemovalPatch, removalCredit, saveRosterRemoval } from '../src/weekly/rosterRemoval';
-import { playerBalances, type Payment } from '../src/weekly/finance';
+import { playerBalances, publicBalances, type Payment } from '../src/weekly/finance';
 import { playerKey } from '../src/weekly/club';
 import { expireWeeklyArchives } from '../scripts/expire-weekly-archives.mjs';
 import { saveWeeklySession } from '../src/weekly/saveSession';
@@ -1541,6 +1541,23 @@ describe('weekly finance and club directory', () => {
     await assertFails(set(ref(dbAs('owner'), path), { ...correction, amount: -0.5 }));
   });
 
+  it('publishes only positive prepaid amounts and names, with writes limited to managers', async () => {
+    const path = 'weeklyMoney/balances/' + playerKey('Ada');
+    const entry = { name: 'Ada', amount: 12500 };
+    await set(ref(dbAs('owner'), 'weeklyMoney/ledger/credits/initial'), { ...entry, at: 1, note: 'private' });
+    await assertSucceeds(set(ref(dbAs('admin'), path), entry));
+    for (const db of [publicDb(), dbAs('viewer'), dbAs('editor'), dbAs('scorekeeper')]) {
+      expect((await get(ref(db, path))).val()).toEqual(entry);
+      await assertFails(set(ref(db, path), null));
+      await assertFails(set(ref(db, path), { ...entry, amount: 1 }));
+      await assertFails(get(ref(db, 'weeklyMoney/ledger')));
+    }
+    for (const invalid of [{ ...entry, note: 'private' }, { amount: 5 }, { ...entry, amount: 0 }, { ...entry, amount: -1 }]) {
+      await assertFails(set(ref(dbAs('owner'), path), invalid));
+    }
+    await assertSucceeds(set(ref(dbAs('owner'), path), null));
+  });
+
   it.each([
     ['external','swish',15000], ['external','prepaid',25000],
     ['prepaid','swish',5000], ['prepaid','prepaid',15000],
@@ -1551,7 +1568,8 @@ describe('weekly finance and club directory', () => {
     const session = { venue:'Frescati', startsAt:'2026-11-29T10:00', courts:'6',duration:'2hrs',notes:'',players:'Ada, Bo',cancelled:false,revision:1 };
     const payment: Payment = {name:'Ada',status:'paid',method,...(method !== 'sheet' && { amount:10000, at:10 })};
     await set(ref(db,'weeklyClub'),{managed:true,sessions:{s:session}});
-    await set(ref(db,'weeklyMoney'), {ledger:{credits:{initial:{name:'Ada',amount:15000,at:1,note:'Opening'}},payments:{s:{[key]:payment}}},statuses:{s:{[key]:'paid'}}});
+    const opening = {credits:{initial:{name:'Ada',amount:15000,at:1,note:'Opening'}},payments:{s:{[key]:payment}}};
+    await set(ref(db,'weeklyMoney'), {ledger:opening, balances:publicBalances(opening),statuses:{s:{[key]:'paid'}}});
     const request = {session, name:'Ada', waiting:false, cancellation:{reason:'player' as const}, payment, refundAmount:removalCredit};
     const patch = rosterRemovalPatch('s',request,choice,'receipt',20);
     const stale = rosterRemovalPatch('s',{...request,payment:undefined},'unpaid','stale',20);
@@ -1562,6 +1580,7 @@ describe('weekly finance and club directory', () => {
     await assertFails(update(ref(db),patch));
     const ledger = (await get(ref(db,'weeklyMoney/ledger'))).val();
     expect(playerBalances(ledger)[key].amount).toBe(balance);
+    expect((await get(ref(publicDb(), 'weeklyMoney/balances'))).val()).toEqual(publicBalances(ledger));
     expect(ledger.history.receipt).toMatchObject({ removal: choice, cancelReason: 'player', venue: 'Frescati', sessionStart: Date.parse('2026-11-29T09:00Z'), cancelledAt: expect.any(Number) });
     expect(Object.keys(ledger.history)).toEqual(['receipt']);
     await assertFails(get(ref(publicDb(), 'weeklyMoney/ledger/history/receipt')));

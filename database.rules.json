@@ -95,6 +95,22 @@
     "weeklyMoney": {
       ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin')",
       ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin') && newData.exists()",
+      "balances": {
+        ".read": true,
+        ".validate": "newData.hasChildren()",
+        "$pid": {
+          ".validate": "newData.hasChildren(['name', 'amount'])",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 80"
+          },
+          "amount": {
+            ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= 9007199254740991 && newData.val() % 1 === 0"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
       "statuses": {
         ".read": true,
         "$sid": {

@@ -40,6 +40,7 @@ import { Leaderboard, SkillMix } from '../weekly/Statistics';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 import { ActivityCardHeader } from '../weekly/ActivityCardHeader';
 import { ScrollableList } from '../weekly/ScrollableList';
+import { PublicBalance } from '../weekly/PublicBalance';
 import { MemberDirectory } from '../weekly/MemberDirectory';
 import { recordPayment, sessionFee } from '../weekly/finance';
 import type { Session } from '../weekly/schedule';
@@ -198,12 +199,13 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
   const tabs = [
     { name: 'Schedule', icon: CalendarDays },
     { name: 'Players', icon: Users },
+    ...(!admin ? [{ name: 'Balance', icon: Wallet }] : []),
     ...(admin ? [{ name: 'Statistics', icon: BarChart3 }] : []),
     ...(managedWorkspace ? [{ name: 'Payments', icon: Wallet }] : []),
   ];
   const currentTab = tabs.some((item) => item.name === tab) ? tab : 'Schedule';
   return (
-    <main className={admin ? 'wk wk-owner' : 'wk'}>
+    <main className={admin ? 'wk wk-owner' : 'wk wk-public'}>
       <div className="wk-top">
         <div className="wk-bound wk-top-inner">
           <a
@@ -552,6 +554,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
           </>
         )}
         <Suspense fallback={<ScheduleLoading />}>
+          {currentTab === 'Balance' && !admin && <PublicBalance />}
           {currentTab === 'Players' && (
             <MemberDirectory
               showStatistics={admin}

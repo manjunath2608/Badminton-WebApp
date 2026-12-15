@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { WeeklyPage } from '../WeeklyPage';
@@ -70,4 +70,26 @@ it('offers retry when payment sync fails and keeps the partial roster hidden', (
   expect(screen.getByRole('alert').textContent).toMatch(/Payment statuses/);
   expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
   expect(screen.queryByRole('article')).toBeNull();
+});
+
+it('subscribes only to the public balance list on demand, updates it and releases it on exit', () => {
+  render(<MemoryRouter><WeeklyPage /></MemoryRouter>);
+  deliver('weeklyClub', board);
+  deliver('weeklyVenueAccess', {});
+  deliver('weeklyMoney/statuses', {});
+  const path = 'weeklyMoney/balances';
+  expect(listeners.has(path)).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: 'Balance' }));
+  expect(listeners.has('weeklyMoney')).toBe(false);
+  expect(screen.getByText('Loading balances…')).toBeTruthy();
+  deliver(path, { a: { name: 'Ada', amount: 12500 }, b: { name: 'Bo', amount: 5000 }, c: { name: 'Cal', amount: 0 } });
+  expect(screen.getByText(/125\s*kr/)).toBeTruthy();
+  expect(screen.queryByText('Cal')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Set balance' })).toBeNull();
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'aDa' } });
+  expect(screen.queryByText('Bo')).toBeNull();
+  deliver(path, { b: { name: 'Bo', amount: 5000 } });
+  expect(screen.queryByText('Ada')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Schedule' }));
+  expect(listeners.has(path)).toBe(false);
 });

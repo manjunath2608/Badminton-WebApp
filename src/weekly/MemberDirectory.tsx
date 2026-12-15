@@ -5,6 +5,7 @@ import { useToastStore } from '../stores/toastStore';
 import { MemberEditor } from './MemberEditor';
 import { MemberStatusDialog } from './MemberStatusDialog';
 import { ScrollableList } from './ScrollableList';
+import { PlayerAvatar } from './PlayerAvatar';
 import { PlayerCharts } from './PlayerCharts';
 import {
   directoryTiers,
@@ -173,17 +174,7 @@ export function MemberDirectory({
                   label={tier.name + ' players'}
                   renderItem={(p) => (
                     <li key={p.name}>
-                      <span
-                        className={'wk-avatar tone-' + tier.tone}
-                        aria-hidden="true"
-                      >
-                        {p.name
-                          .split(/\s+/)
-                          .slice(0, 2)
-                          .map((word) => word[0])
-                          .join('')
-                          .toLocaleUpperCase()}
-                      </span>
+                      <PlayerAvatar name={p.name} tone={tier.tone} />
                       <div className="wk-player-identity">
                         <strong>{p.name}</strong>
                         {showStatistics && <small>

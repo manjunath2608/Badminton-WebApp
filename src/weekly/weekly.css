@@ -1660,3 +1660,83 @@
   .wk-schedule-loading span { animation: wk-loading-pulse 1.6s ease-in-out infinite alternate; }
   @keyframes wk-loading-pulse { to { opacity: .45; } }
 }
+
+/* The shared page uses the space reserved for management actions for player identity. */
+.wk-public .wk-detail-tools { margin-block: 2px 16px; gap: 12px; }
+.wk-public .wk-detail-tools .wk-fixture-utilities { margin-right: 0; }
+.wk-public .wk-roster-grid { gap: 16px; }
+.wk-public .wk-roster-section:only-child { grid-column: 1 / -1; }
+.wk-public .wk-roster-col li,
+.wk-public .wk-directory-group li,
+.wk-public .wk-activity-card .wk-history {
+  gap: 12px;
+  min-height: 52px;
+  padding-block: 8px;
+  font-size: .94rem;
+}
+.wk-public .wk-roster-name { gap: 5px 12px; font-weight: 600; }
+.wk-public .wk-roster-name > span:first-child { flex: 1 1 7rem; }
+.wk-public .wk-roster-name .wk-level { margin-left: auto; text-align: center; }
+.wk-public .wk-roster-col .wk-scroll-list { max-block-size: min(26rem, 56vh); }
+.wk-public .wk-fixture .wk-roster-col h4 { font-size: .94rem; margin-bottom: 8px; }
+.wk-public .wk-fixture .wk-roster-col h4 span { padding: 2px 7px; }
+.wk-public .wk-roster-col li:hover { background: #ffffff66; }
+.wk-public-balance .wk-section-title { justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.wk-public-balance h2 { display: flex; align-items: center; gap: 10px; }
+.wk-public-balance .wk-sub { margin-top: 6px; }
+.wk-public-balance .wk-search { flex: 0 1 21rem; min-width: 0; }
+.wk-public-balance .wk-search input { min-width: 0; }
+.wk-public-balance > p { padding-block: 18px; color: var(--muted); }
+.wk-balance-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: 0 32px;
+  margin-top: 20px;
+  max-block-size: min(35rem, 62vh);
+}
+.wk-balance-list li {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 15px 4px;
+  border-top: 1px solid var(--line);
+  font-size: 1rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.wk-balance-list strong {
+  color: #135238;
+  background: #e6f3e7;
+  padding: 5px 11px;
+  border-radius: 9px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+@container (min-width: 680px) {
+  .wk-public .wk-roster-section:only-child .wk-scroll-list {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    column-gap: 32px;
+  }
+  .wk-public .wk-roster-section:only-child li:nth-child(2) { border-top: 0; }
+}
+@media (min-width: 761px) {
+  .wk-public .wk-schedule-toolbar { grid-template-columns: 1fr auto; grid-template-areas: "title filters"; }
+  .wk-public .wk-fixture .wk-roster-col { padding: 16px 18px 8px; }
+}
+@media (max-width: 760px) {
+  .wk-public .wk-top-inner { min-height: 56px; }
+  .wk-public .wk-top-inner > .wk-actions { flex-wrap: nowrap; gap: 10px; }
+  .wk-public .wk-share { width: 44px; padding: 0; justify-content: center; }
+  .wk-public .wk-share span { display: none; }
+  .wk-public .wk-nav button { justify-content: center; }
+  .wk-public .wk-fixture .wk-session-body { padding: 15px 14px 10px; }
+  .wk-public .wk-detail-tools { margin: 0; }
+  .wk-public .wk-roster-title h3 { font-size: 1.05rem; }
+  .wk-public .wk-roster-filters { margin-block: 6px 3px; }
+  .wk-public .wk-roster-filters button[aria-pressed=true] { background: #edf5ec; border-radius: 9px 9px 0 0; }
+  .wk-public .wk-roster-col .wk-scroll-list { max-block-size: min(32.5rem, 62vh); }
+  .wk-public-balance .wk-search { flex-basis: 100%; }
+  .wk-balance-list { margin-top: 14px; }
+}

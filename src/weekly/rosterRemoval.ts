@@ -73,6 +73,12 @@ export function rosterRemovalPatch(
     },
     [`weeklyMoney/statuses/${id}/${key}`]: 'unpaid',
   };
+  // Only a return to credit changes the net balance. Increment on the server
+  // in this same patch so a concurrent top-up is preserved.
+  if (choice === 'prepaid') {
+    patch[`weeklyMoney/balances/${key}/name`] = name;
+    patch[`weeklyMoney/balances/${key}/amount`] = { '.sv': { increment: removalCredit } };
+  }
   // Reversing a prepaid payment already releases its original debit in playerBalances.
   const released =
     payment?.status === 'paid' && payment.method === 'prepaid'

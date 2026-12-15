@@ -11,6 +11,7 @@ import {
   amountInOre,
   paymentRows,
   playerBalances,
+  publicBalances,
   recordPayment,
   updateCredit,
   type Ledger,
@@ -204,6 +205,7 @@ describe('weekly club board', () => {
       'zero',
       4,
     );
+    expect(publicBalances(zero)[playerKey('A')]).toBeUndefined();
     expect(playerBalances(zero)[playerKey('A')].amount).toBe(0);
     expect(zero.payments?.s).toEqual(paid.payments?.s);
     const restored = recordPayment(
@@ -257,6 +259,7 @@ describe('weekly club board', () => {
       2,
       session,
     );
+    expect(publicBalances(paid)).toEqual({});
     expect(playerBalances(paid)[playerKey('A')].amount).toBe(0);
     expect(() =>
       recordPayment(paid, 's', 'A', 'prepaid', undefined, 3, session),
@@ -273,6 +276,7 @@ describe('weekly club board', () => {
       4,
       session,
     );
+    expect(publicBalances(refund)).toEqual({ [playerKey('A')]: { name: 'A', amount: 10000 } });
     expect(playerBalances(refund)[playerKey('A')].amount).toBe(10000);
     expect(Object.values(refund.history ?? {}).map((h) => h.action)).toEqual([
       'payment',
