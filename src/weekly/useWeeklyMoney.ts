@@ -7,9 +7,23 @@ import {
 import { useEffect, useState } from 'react';
 import { onValue, ref, runTransaction } from 'firebase/database';
 import { getFirebaseAuth, getFirebaseDatabase } from '../lib/firebase';
-import type { Ledger, StatusMap } from './finance';
+import { publicBalances, type PublicBalances, type Ledger, type StatusMap } from './finance';
 
-type MoneyBook = { ledger?: Ledger; statuses?: StatusMap };
+type MoneyBook = { ledger?: Ledger; statuses?: StatusMap; balances?: PublicBalances };
+
+// A manager using an older app can still write a book without the projection.
+// Recheck inside the transaction so a concurrent payment always wins.
+function reconcileBalances(book: MoneyBook | null) {
+  if (!book?.ledger) return;
+  const balances = publicBalances(book.ledger);
+  const published = book.balances ?? {};
+  const keys = Object.keys(balances);
+  if (keys.length === Object.keys(published).length && keys.every(key =>
+    balances[key].name === published[key]?.name && balances[key].amount === published[key]?.amount
+  )) return;
+  return { ...book, balances };
+}
+
 export function useWeeklyStatuses() {
   const [statuses, setStatuses] = useState<StatusMap | null>(() =>
     getFirebaseDatabase() ? null : {},
@@ -42,8 +56,13 @@ export function useWeeklyLedger(enabled: boolean) {
     return onValue(
       ref(db, 'weeklyMoney'),
       (s) => {
-        setLedger(s.child('ledger').val() ?? {});
+        const current = s.val() as MoneyBook | null;
+        setLedger(current?.ledger ?? {});
         setError('');
+        if (reconcileBalances(current)) {
+          void runTransaction(ref(db, 'weeklyMoney'), reconcileBalances, { applyLocally: false })
+            .catch(() => setError('Could not refresh public balances.'));
+        }
       },
       () => {
         setLedger(null);
@@ -64,7 +83,7 @@ export function useWeeklyLedger(enabled: boolean) {
           statuses[id] = Object.fromEntries(
             Object.entries(rows).map(([key, p]) => [key, p.status]),
           );
-        return { ledger: next, statuses };
+        return { ledger: next, statuses, balances: publicBalances(next) };
       },
       { applyLocally: false },
     );

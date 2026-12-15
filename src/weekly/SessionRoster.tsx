@@ -31,6 +31,7 @@ import { copyTextToClipboard } from '../utils/shareLinks';
 import { useIsAtLeast } from '../components/layout/breakpoints';
 import { ScrollableList } from './ScrollableList';
 import { CourtLineup } from './CourtLineup';
+import { PlayerAvatar } from './PlayerAvatar';
 import { PlayerPicker } from './PlayerPicker';
 import { Modal } from '../components/common/Modal';
 import {
@@ -332,6 +333,7 @@ export function SessionRoster({
                     <GripVertical size={15} />
                   </span>
                 )}
+                {!onSave && <PlayerAvatar name={n} tone={color === 'paid' ? 0 : color === 'unpaid' ? 2 : 5} />}
                 <span className="wk-roster-name">
                   <span>{n}</span>
                   <RosterLevel code={members[playerKey(n)]?.tier} />
@@ -427,6 +429,8 @@ export function SessionRoster({
         ]
       : []),
   ];
+  const populatedGroups = groups.filter(group => group.players.length);
+  const desktopGroups = onSave || !populatedGroups.length ? groups : populatedGroups;
   const currentGroup =
     groups.find((group) => group.id === chosenGroup) ??
     (onSave && unpaid.length
@@ -508,7 +512,8 @@ export function SessionRoster({
       </header>
       <div className="wk-session-body">
         <div className="wk-detail-tools">
-          {wide ? utilities : rosterTitle}
+          {(!wide || !onSave) && rosterTitle}
+          {wide && utilities}
           {onSave &&
             !s.cancelled &&
             !s.archived &&
@@ -559,7 +564,7 @@ export function SessionRoster({
           )}
         {!s.cancelled && (
           <>
-            {wide && rosterTitle}
+            {wide && onSave && rosterTitle}
             {!wide && (
               <div
                 className="wk-roster-filters"
@@ -579,7 +584,7 @@ export function SessionRoster({
               </div>
             )}
             <div className="wk-roster-grid">
-              {(wide ? groups : [currentGroup]).map((group) => (
+              {(wide ? desktopGroups : [currentGroup]).map((group) => (
                 <div key={group.id} className={'wk-roster-section ' + group.id}>
                   {list(
                     group.label,
