@@ -3,11 +3,12 @@ import { useState } from 'react';
 import { Modal } from '../components/common/Modal';
 import { normalizeName } from './club';
 import {
-  fourWeekWindow,
+  activeWindow,
   frequencyBand,
   rankPlayers,
   insightDate,
   frequencyLabels,
+  type ActivePeriod,
   type Breakdown,
   type Insights,
   type InsightGame,
@@ -51,22 +52,49 @@ function MemberList({ players }: { players: PlayerVisits[] }) {
   );
 }
 
-export function ActivePlayers({ data, now }: { data: Insights; now: number }) {
+export function ActivePlayers({
+  data,
+  now,
+  period,
+  onPeriod,
+}: {
+  data: Insights;
+  now: number;
+  period: ActivePeriod;
+  onPeriod: (period: ActivePeriod) => void;
+}) {
   const [minimum, setMinimum] = useState(2);
   const [search, setSearch] = useState('');
-  const range = fourWeekWindow(now);
+  const range = activeWindow(now, period);
   const active = data.ranked.filter((p) => p.games.length >= minimum);
   const matches = active.filter((p) =>
     normalizeName(p.name).includes(normalizeName(search)),
   );
   return (
     <section className="wk-panel wk-active-players">
-      <header>
-        <h3>Active players</h3>
-        <p>
-          {insightDate(range.start, true)} – {insightDate(range.end, true)} ·
-          Past 4 weeks
-        </p>
+      <header className="wk-analytics-head">
+        <div>
+          <h3>Active players</h3>
+          <p>
+            {insightDate(range.start, true)} – {insightDate(range.end, true)}
+          </p>
+        </div>
+        <div
+          className="wk-analytics-period wk-active-period"
+          role="group"
+          aria-label="Active player period"
+        >
+          {(['fourWeeks', 3, 6, 12] as const).map((option) => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={period === option}
+              onClick={() => onPeriod(option)}
+            >
+              {option === 'fourWeeks' ? '4 weeks' : option + ' months'}
+            </button>
+          ))}
+        </div>
       </header>
       <p className="wk-active-rule">
         Players listed in at least {minimum} completed sessions across both
@@ -103,6 +131,7 @@ export function ActivePlayers({ data, now }: { data: Insights; now: number }) {
         {search.trim() ? matches.length + ' of ' : ''}
         {active.length} active {active.length === 1 ? 'player' : 'players'} ·{' '}
         {data.sessions} completed {data.sessions === 1 ? 'session' : 'sessions'}
+        {data.first && ' · First recorded ' + insightDate(data.first, true)}
       </p>
       {matches.length ? (
         <div
@@ -117,7 +146,7 @@ export function ActivePlayers({ data, now }: { data: Insights; now: number }) {
         <p className="wk-sub">
           {search.trim() && active.length
             ? 'No names match your search.'
-            : 'No players reached this threshold in the past four weeks.'}
+            : 'No players reached this threshold in the selected period.'}
         </p>
       )}
     </section>

@@ -1,6 +1,8 @@
 import { useState } from 'react';
-import { Wallet, Check, CircleDollarSign, Clock3 } from 'lucide-react';
+import { Wallet, Check, CircleDollarSign, ReceiptText } from 'lucide-react';
 import { ActivityCardHeader } from './ActivityCardHeader';
+import { PaymentReport } from './PaymentReport';
+import './payments.css';
 import { SessionPicker } from './SessionPicker';
 import { type Stats } from './club';
 import {
@@ -20,11 +22,13 @@ export function Payments({
   sessions,
   stats,
   initialId,
+  openSession = false,
   book,
 }: {
   sessions: Sessions;
   stats: Stats;
   initialId: string;
+  openSession?: boolean;
   book: ReturnType<typeof useWeeklyLedger>;
 }) {
   const { ledger, error, change } = book;
@@ -33,7 +37,8 @@ export function Payments({
     [fee, setFee] = useState('');
   const [busy, setBusy] = useState(false),
     [message, setMessage] = useState(''),
-    [wallet, setWallet] = useState(false);
+    [wallet, setWallet] = useState(!openSession),
+    [report, setReport] = useState(false);
   const ordered = Object.entries(sessions).sort(([, a], [, b]) =>
     b.startsAt.localeCompare(a.startsAt),
   );
@@ -66,80 +71,60 @@ export function Payments({
   const currentFee = session
     ? sessionFee(selected, session, ledger)
     : undefined;
-  const totals = Object.entries(sessions).reduce(
-    (sum, [key, s]) => {
-      const f = sessionFee(key, s, ledger);
-      for (const r of paymentRows(key, s, ledger)) {
-        if (r.status === 'paid') sum.collected += r.payment?.amount ?? 0;
-        if (
-          !s.cancelled &&
-          !s.archived &&
-          r.active &&
-          r.status === 'unpaid' &&
-          f !== undefined
-        )
-          sum.due += f;
-      }
-      return sum;
-    },
-    { collected: 0, due: 0 },
-  );
+  const paidTotal = paid.reduce((sum, row) => sum + (row.payment?.amount ?? 0), 0);
   const totalCredit = Object.values(balances).reduce((n, p) => n + p.amount, 0);
   const visibleRows = rows.filter(
     (r) => filter === 'all' || r.status === filter,
   );
+  function selectSession(key: string) {
+    setId(key);
+    setFee('');
+    setMessage('');
+    setFilter('all');
+  }
   return (
     <div className="wk-stack wk-payments wk-workspace-tab">
-      <div className="wk-metric-grid wk-payment-metrics">
-        {[
-          {
-            title: 'Session payments',
-            value: totals.collected,
-            icon: CircleDollarSign,
-            tone: 'wk-ranking',
-          },
-          {
-            title: 'Outstanding fees',
-            value: totals.due,
-            icon: Clock3,
-            tone: 'wk-outstanding',
-          },
-          {
-            title: 'Prepaid credit',
-            value: totalCredit,
-            icon: Wallet,
-            tone: 'wk-skills',
-          },
-        ].map(({ title, value, icon, tone }) => (
-          <section className={'wk-panel wk-activity-card ' + tone} key={title}>
-            <ActivityCardHeader
-              title={title}
-              icon={icon}
-              count={money(value)}
-            />
-          </section>
-        ))}
-      </div>
-      <div
-        className="wk-segment wk-payment-switch"
-        role="group"
-        aria-label="Payment view"
-      >
-        <button aria-pressed={!wallet} onClick={() => setWallet(false)}>
-          <CircleDollarSign size={15} />
-          Session payments
-        </button>
-        <button
-          aria-pressed={wallet}
-          onClick={() => {
-            setWallet(true);
-            setMessage('');
-          }}
+      <div className="wk-payment-nav">
+        <div
+          className="wk-segment wk-payment-switch"
+          role="group"
+          aria-label="Payment view"
         >
-          <Wallet size={15} />
-          Prepaid balances
+          <button
+            aria-pressed={wallet}
+            onClick={() => {
+              setWallet(true);
+              setMessage('');
+            }}
+          >
+            <Wallet size={15} />
+            Prepaid balances
+          </button>
+          <button aria-pressed={!wallet} onClick={() => setWallet(false)}>
+            <CircleDollarSign size={15} />
+            Session payments
+          </button>
+        </div>
+        {wallet && (
+          <span className="wk-wallet-total">Total prepaid credit <strong>{money(totalCredit)}</strong></span>
+        )}
+        <button className="wk-btn secondary" aria-haspopup="dialog" disabled={busy} onClick={() => setReport(true)}>
+          <ReceiptText size={16} />
+          Payment report
         </button>
       </div>
+      {report && (
+        <PaymentReport
+          sessions={ordered}
+          ledger={ledger}
+          onClose={() => setReport(false)}
+          onOpen={key => {
+            selectSession(key);
+            setWallet(false);
+            setReport(false);
+          }}
+        />
+      )}
       {message && (
         <p className="wk-notice" role="status">
           {message}
@@ -155,11 +140,7 @@ export function Payments({
             <SessionPicker
               sessions={ordered}
               value={selected ?? ''}
-              onChange={(key) => {
-                setId(key);
-                setFee('');
-                setMessage('');
-              }}
+              onChange={selectSession}
             />
             {session && (
               <form
@@ -202,9 +183,15 @@ export function Payments({
             )}
           </div>
           <div className="wk-payment-filters">
-            <strong>
-              {paid.length} paid · {due.length} unpaid
-            </strong>
+            <div className="wk-session-totals">
+              <strong>This session</strong>
+              <span>{paid.length} paid · <b>{paid.some(row => row.payment?.amount === undefined)
+                ? 'Amount incomplete' : money(paidTotal)}</b></span>
+              <span>{due.length} unpaid
+                {due.length > 0 && !session.cancelled && !session.archived && currentFee !== undefined &&
+                  <> · <b>{money(due.length * currentFee)} due</b></>}
+              </span>
+            </div>
             <select
               aria-label="Filter payment status"
               value={filter}
@@ -295,7 +282,7 @@ export function Payments({
                           Pay
                         </>
                       ) : (
-                        'Refund'
+                        r.status === 'paid' ? 'Refund' : 'Set unpaid'
                       )}
                     </button>
                   ))}

@@ -3,6 +3,15 @@ import { version } from '../package.json';
 export const APP_VERSION = version;
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
   {
+    version: '2.2.0',
+    date: '2026-12-16',
+    changes: [
+      'Explore player activity across a full year and open participation groups to see who played.',
+      'Payments opens on prepaid balances. Filter session receipts by period and payment method.',
+      'Organizers can record shuttle use by session. Owners can review court costs and profit.',
+    ],
+  },
+  {
     version: '2.1.9',
     date: '2026-12-16',
     changes: ['The weekly schedule and payment details now load together while the live connection opens.'],

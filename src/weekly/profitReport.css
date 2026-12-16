@@ -1,0 +1,42 @@
+.wk-profit { display: grid; gap: 14px; font-variant-numeric: tabular-nums; }
+.wk-profit > * { min-width: 0; }
+.wk-profit h3, .wk-profit-period { display: flex; align-items: center; gap: 8px; }
+.wk-profit h3 svg, .wk-profit-period svg { flex: none; color: var(--muted); }
+.wk-profit .wk-venue-choices button { min-height: 40px; }
+.wk-profit-note, .wk-profit-session dt { color: var(--muted); font-size: .85rem; }
+.wk-profit .wk-cost-gap { border-radius: 10px; padding: 9px 12px; color: #774816; background: #fbf0de; font-size: .85rem; }
+.wk-profit .wk-cost-gap dt { color: inherit; }
+.wk-profit .wk-profit-list { max-block-size: min(40rem, 65vh); }
+.wk-profit-list > li { border-top: 1px solid var(--line); }
+.wk-profit summary {
+  display: grid; grid-template-columns: minmax(0, 1.65fr) repeat(3, minmax(0, 1fr)) minmax(0, 1.1fr);
+  align-items: center; gap: 10px; padding: 12px 6px; cursor: pointer; list-style: none;
+  font-weight: 630; font-size: .92rem; text-align: end; overflow-wrap: anywhere;
+}
+.wk-profit summary::-webkit-details-marker { display: none; }
+.wk-profit summary:hover, .wk-profit details[open] summary { background: #eff5ee; }
+.wk-profit summary:focus-visible { outline: 2px solid var(--green); outline-offset: -2px; }
+.wk-profit details[open] .wk-profit-period svg { transform: rotate(90deg); }
+.wk-profit-period { text-align: left; }
+.wk-profit small { display: block; font-size: .78rem; color: var(--muted); font-weight: 500; }
+.wk-net {
+  padding: 6px 10px; background: #e0f1e3; color: #1c5d3c; text-align: end;
+  font-size: 1.06rem; border-radius: 10px; line-height: 1.35;
+}
+.wk-net small { color: inherit; }
+.wk-net[data-state="pending"] { color: #774816; background: #fbefdc; }
+.wk-net[data-state="loss"] { color: #8c3632; background: #fae6df; }
+.wk-profit-session { max-width: 860px; padding: 14px 0; margin: 0 auto; font-size: .9rem; }
+.wk-profit-session + .wk-profit-session { border-top: 1px dashed var(--line); }
+.wk-profit-session > div, .wk-profit-session dl > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.wk-profit-session .wk-net, .wk-profit-session dd { flex: none; font-weight: 650; }
+.wk-profit-session dl { display: grid; gap: 6px; margin-top: 8px; }
+@media (max-width: 850px) {
+  .wk-profit summary { grid-template-columns: 1fr .8fr .2fr 1fr; padding-inline: 0; text-align: center; font-size: .85rem; }
+  .wk-profit-period { grid-column: span 2; gap: 4px; }
+  .wk-profit summary > span:nth-child(3) { grid-column: span 2; }
+  .wk-profit summary .wk-net { grid-row: 1; grid-column: 3 / -1; font-size: .95rem; padding: 5px; }
+  .wk-profit-session .wk-net { max-width: 46%; overflow-wrap: anywhere; font-size: .92rem; }
+  .wk-profit-session > div { overflow-wrap: anywhere; }
+  .wk-profit .wk-venue-choices button { min-height: 44px; padding-inline: 8px; flex: auto; }
+}

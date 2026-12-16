@@ -178,8 +178,7 @@ export function MemberDirectory({
                       <div className="wk-player-identity">
                         <strong>{p.name}</strong>
                         {showStatistics && <small>
-                          {p.sessions}{' '}
-                          {p.sessions === 1 ? 'session' : 'sessions'}
+                          {p.sessions ? p.sessions + (p.sessions === 1 ? ' session' : ' sessions') : 'No recorded signup'}
                         </small>}
                       </div>
                       {onSave && !showingRemoved && (

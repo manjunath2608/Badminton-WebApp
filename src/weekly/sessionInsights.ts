@@ -17,12 +17,24 @@ export const insightDate = (value: string, year = false) =>
     timeZone: 'UTC',
   });
 
-export type InsightPeriod = '8' | '20' | 'past' | 'upcoming' | 'fourWeeks';
+export type ActivePeriod = 'fourWeeks' | 3 | 6 | 12;
+export type InsightPeriod = '8' | '20' | 'past' | 'upcoming' | ActivePeriod;
 
 export function fourWeekWindow(now: number) {
   const end = stockholmDay(new Date(now));
   const start = new Date(end + 'T00:00:00Z');
   start.setUTCDate(start.getUTCDate() - 27);
+  return { start: start.toISOString().slice(0, 10), end };
+}
+
+// Use the same inclusive Stockholm calendar dates as cancellation statistics.
+// Start at the last day of the target month if today's date doesn't exist there.
+export function activeWindow(now: number, period: ActivePeriod) {
+  if (period === 'fourWeeks') return fourWeekWindow(now);
+  const end = stockholmDay(new Date(now));
+  const [year, month, day] = end.split('-').map(Number);
+  const start = new Date(Date.UTC(year, month - period, 0));
+  start.setUTCDate(Math.min(day, start.getUTCDate()));
   return { start: start.toISOString().slice(0, 10), end };
 }
 
@@ -90,7 +102,9 @@ export function sessionInsights(
   period: InsightPeriod,
 ) {
   const planning = period === 'upcoming';
-  const from = period === 'fourWeeks' ? fourWeekWindow(now).start : '';
+  const from = period === 'fourWeeks' || typeof period === 'number'
+    ? activeWindow(now, period).start
+    : '';
   const ordered = Object.entries(sessions)
     .filter(([, s]) => {
       if (s.cancelled || (planning && s.archived) || s.startsAt < from)

@@ -25,6 +25,8 @@ import {
 } from './club';
 import { sessionCapacity } from './courts';
 import { reviseSession, type Session } from './schedule';
+import { ShuttleButton } from './ShuttleButton';
+import type { ShuttleLog } from './useShuttleLog';
 import { CourtSVG } from '../assets/CourtSVG';
 import { WeeklyCalendarButton } from './WeeklyCalendarButton';
 import { copyTextToClipboard } from '../utils/shareLinks';
@@ -76,6 +78,7 @@ export function SessionRoster({
   onRemovePlayer,
   onConfirmPayment,
   fee,
+  shuttles,
 }: {
   id: string;
   session: Session;
@@ -96,6 +99,7 @@ export function SessionRoster({
   ) => Promise<void>;
   onConfirmPayment?: (name: string) => Promise<void>;
   fee?: number;
+  shuttles?: ShuttleLog;
 }) {
   const [picker, setPicker] = useState(false),
     [busy, setBusy] = useState(false);
@@ -699,6 +703,9 @@ export function SessionRoster({
             <button className="wk-mini" onClick={onPayments}>
               Payments
             </button>
+            {shuttles && !s.cancelled && (
+              <ShuttleButton id={id} session={s} log={shuttles} />
+            )}
             <button className="wk-mini" onClick={onArchive} aria-describedby="wk-archive-retention">
               {s.archived ? 'Restore session' : 'Archive session'}
             </button>

@@ -24,6 +24,7 @@ import { SessionEditor } from '../weekly/SessionEditor';
 import { clearManagerStart, completeStart, managerStart, type WeeklyStart } from '../weekly/weeklyStart';
 import { releaseWeeklyPreload } from '../weekly/preloadWeekly';
 import { useVenueAccess } from '../weekly/useVenueAccess';
+import { useShuttleLog } from '../weekly/useShuttleLog';
 import { useWeeklySchedule } from '../weekly/useWeeklySchedule';
 import { useWeeklyLedger, useWeeklyStatuses } from '../weekly/useWeeklyMoney';
 import {
@@ -68,6 +69,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
   const managedWorkspace = admin && live.source !== 'sheet';
   const editable = admin && live.source === 'app';
   const book = useWeeklyLedger(managedWorkspace, initial?.ledger);
+  const shuttles = useShuttleLog(managedWorkspace);
   useEffect(releaseWeeklyPreload, []);
   useEffect(() => {
     if (initial && user) clearManagerStart(user);
@@ -299,6 +301,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
                 disabled={t.name === 'Payments' && !editable}
                 aria-current={t.name === currentTab ? 'page' : undefined}
                 onClick={() => {
+                  setPayId('');
                   setTab(t.name);
                   setMessage('');
                 }}
@@ -461,6 +464,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
                       key={'roster:' + id}
                       id={id}
                       session={s}
+                      shuttles={editable ? shuttles : undefined}
                       statuses={statuses}
                       venueCodes={venueCodes}
                       otherSessions={sorted.filter(
@@ -591,10 +595,14 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
           )}
           {currentTab === 'Statistics' && (
             <Statistics sessions={board.records} now={now} workspace={admin}
+              shuttles={editable ? shuttles : undefined}
+              owner={editable && appUser?.role === 'owner'}
               ledger={editable ? book.ledger : undefined} ledgerError={book.error} />
           )}
           {currentTab === 'Payments' && editable && (
             <Payments
+              key={payId || 'wallet'}
+              openSession={!!payId}
               book={book}
               sessions={all}
               stats={stats}

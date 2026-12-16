@@ -73,3 +73,27 @@ it('opens the actual roster, waitlist and frequency members for the selected cha
   expect(week.getByText('4 roster entries · 2 waitlist entries')).toBeTruthy();
   expect(week.getAllByRole('heading', { level: 3 })).toHaveLength(2);
 });
+
+it('uses the chosen calendar window and keeps the active threshold when switching periods', () => {
+  const history = {
+    ...sessions,
+    one: { ...game, startsAt: '2026-09-03T10:00' },
+    two: { ...game, startsAt: '2026-06-03T10:00' },
+    three: { ...game, startsAt: '2025-12-03T10:00' },
+  };
+  render(<Statistics sessions={history} now={now} />);
+  const choose = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+  choose('Active players');
+  expect(screen.getByRole('status').textContent).toMatch(/1 active player · 2 completed/);
+  choose('3 months');
+  expect(screen.getByRole('status').textContent).toMatch(/2 active players · 3 completed/);
+  choose('4+ sessions');
+  expect(screen.queryByText('Ada')).toBeNull();
+  choose('6 months');
+  expect(screen.getByRole('status').textContent).toMatch(/1 active player · 4 completed/);
+  choose('12 months');
+  expect(screen.getByRole('status').textContent).toMatch(/2 active players · 5 completed/);
+  expect(screen.getByText('Bo')).toBeTruthy();
+  choose('4 weeks');
+  expect(screen.getByText(/No players reached/)).toBeTruthy();
+});

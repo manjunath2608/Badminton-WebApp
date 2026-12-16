@@ -186,3 +186,42 @@ it('offers the new levels to organizers and keeps removed members out of the pub
   await screen.findByText('Ada moved to L6 · Shuttle Strikers.');
   expect(save).toHaveBeenCalledWith({ name: 'Ada', tier: 'L6' }, undefined);
 });
+
+it('shows L codes, counts roster players once per session and separates directory-only records', () => {
+  const members: Members = {
+    [playerKey('Bo')]: { name: 'Bo', tier: 'L3' },
+    [playerKey('Cara')]: { name: 'Cara', tier: 'L6' },
+    [playerKey('Dee')]: { name: 'Dee', tier: 'L1', removed: true },
+  };
+  const history = {
+    ...sessions,
+    second: { ...sessions.game, players: 'Ada, ada, Eli, Dee', waitlist: 'Cara' },
+    third: { ...sessions.game, players: 'Ada' },
+    cancelled: { ...sessions.game, players: 'Cara', cancelled: true },
+  };
+  render(<MemberDirectory stats={clubStats(history, members)} members={members} showStatistics />);
+  expect(screen.getByRole('button', { name: /L3 Rally Masters 1/ })).toBeTruthy();
+  expect(screen.getByRole('button', { name: /L6 Shuttle Strikers 1/ })).toBeTruthy();
+  expect(screen.queryByText('0 sessions')).toBeNull();
+  const open = (name: string) => {
+    fireEvent.click(screen.getByRole('button', { name }));
+    return dialog();
+  };
+  const close = () => fireEvent.click(dialog().getByRole('button', { name: 'Close dialog' }));
+  let list = open('1 session, 3 players');
+  expect(list.getByText('Bo')).toBeTruthy();
+  expect(list.getByText('L3')).toBeTruthy();
+  expect(list.getByText('Eli')).toBeTruthy();
+  expect(list.getByText('Dee')).toBeTruthy();
+  expect(list.queryByText('Cara')).toBeNull();
+  close();
+  list = open('3+ sessions, 1 player');
+  expect(list.getByText('Ada')).toBeTruthy();
+  expect(list.getByText('3 sessions')).toBeTruthy();
+  close();
+  list = open('No recorded signup, 1 player');
+  expect(list.getByText('Cara')).toBeTruthy();
+  expect(list.queryByText('Bo')).toBeNull();
+  close();
+  expect(screen.getByText('Cara')).toBeTruthy();
+});

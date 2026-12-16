@@ -11,7 +11,14 @@ import { lazyWithRetry, clearChunkReloadFlag } from './utils/lazyWithRetry';
 
 // Lazy-loaded pages for code splitting. lazyWithRetry auto-recovers when
 // chunk hashes go stale after a deploy (one-shot hard reload).
-const loadWeeklyPage = () => import('./pages/WeeklyPage').then(m => ({ default: m.WeeklyPage }));
+const importWeeklyPage = () => import('./pages/WeeklyPage').then(m => ({ default: m.WeeklyPage }));
+let weeklyModule: ReturnType<typeof importWeeklyPage> | undefined;
+function loadWeeklyPage() {
+  return weeklyModule ??= importWeeklyPage().catch(error => {
+    weeklyModule = undefined;
+    throw error;
+  });
+}
 // On a weekly deep link the browser can fetch the view while Firebase restores
 // the signed-in account. The protected route still decides who can enter it.
 if (isClubLanding(window.location.hash) || /^#\/weekly(?:\/manage)?(?:[/?]|$)/.test(window.location.hash)) {
@@ -22,7 +29,7 @@ const WeeklyPage = lazyWithRetry(loadWeeklyPage);
 // Resolve the route and the account in parallel. Mounting a second lazy
 // boundary after authorization delayed an already-downloaded page by ~300ms.
 const WeeklyManagement = lazyWithRetry(async () => {
-  const { WeeklyPage: Page } = await import('./pages/WeeklyPage');
+  const { default: Page } = await loadWeeklyPage();
   return {
     default: function WeeklyManagementRoute() {
       return <ProtectedRoute><ClubLanding Page={Page} /></ProtectedRoute>;
