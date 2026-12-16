@@ -36,13 +36,15 @@ function Result({ totals }: { totals: Group['totals'] }) {
   );
 }
 
+const hours = (count: number) =>
+  count.toLocaleString('en-GB', { maximumFractionDigits: 3 }) + (count === 1 ? ' court-hour' : ' court-hours');
+
 function SessionCosts({ game, rates }: { game: Game; rates: CostRates }) {
   const { session, hall, shuttles, paid, prepaid, unpaid, unverified } = game;
   const totals = profitTotals([game], rates);
-  const frescati = session.venue.trim().toLowerCase() === 'frescati';
   const booking = hall && [
-    hall.contract && hall.contract + ' contract × ' + money(rates.frescatiContract * 100),
-    hall.other && hall.other + (frescati ? ' by clip card × ' : ' × ') + money((frescati ? rates.frescatiOther : rates.sollentuna) * 100),
+    hall.contractHours > 0 && 'Contract · ' + hours(hall.contractHours) + ' × ' + money(rates.frescatiContract * 100),
+    hall.clipHours > 0 && 'MATCHi clip card · ' + hours(hall.clipHours) + ' × ' + money(hall.clipRate * 100),
   ].filter(Boolean).join(' + ');
   return (
     <div className="wk-profit-session">
@@ -59,7 +61,7 @@ function SessionCosts({ game, rates }: { game: Game; rates: CostRates }) {
           <dt>Payment status or amount missing</dt><dd>{unverified}</dd>
         </div>}
         <div>
-          <dt>{hall ? 'Courts ' + session.courts + ' · ' + hall.hours + ' h · ' + booking + ' per hour'
+          <dt>{hall ? 'Courts ' + session.courts + ' · ' + booking
             : 'Check venue, court numbers and duration'}</dt>
           <dd>{totals.courts === null ? 'Pending' : money(totals.courts)}</dd>
         </div>
@@ -88,6 +90,8 @@ export function ProfitReport({ sessions, ledger, usage, rates, now }: {
   const selected = venues.includes(venue) ? venue : '';
   const shown = games.filter(game => !selected || game.session.venue === selected);
   const groups = profitGroups(shown, period, rates);
+  const window = rates.contractWindow;
+  const weekday = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][window.weekday];
   const missing = shown.filter(game => game.shuttles === null).length;
   return (
     <section className="wk-panel wk-profit" aria-label="Session profit">
@@ -116,6 +120,10 @@ export function ProfitReport({ sessions, ledger, usage, rates, now }: {
       {!shown.length ? <p>No completed sessions yet.</p> : <>
         <p className="wk-profit-note">Paid fees include prepaid charges and exclude top-ups. Profit deducts court hire and shuttles.
           {' '}Expand a row for the calculation.</p>
+        <p className="wk-profit-note">
+          Frescati contract · Courts {rates.contractCourts.join(', ')} · {weekday} {window.start}–{window.end} (Stockholm).
+          {' '}All other court time uses MATCHi clip cards.
+        </p>
         {missing > 0 && (
           <p className="wk-cost-gap" role="status">
             {missing} {missing === 1 ? 'session needs a shuttle count' : 'sessions need shuttle counts'} in Statistics → Shuttles.
