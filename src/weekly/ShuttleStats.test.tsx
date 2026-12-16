@@ -14,7 +14,7 @@ vi.mock('firebase/database', () => ({
   ref: (_db: unknown, path: string) => path,
   onValue: (path: string, listener: (snap: {val(): unknown}) => void) => {
     rates.get(path);
-    listener({ val: () => ({ frescatiContract: 15, frescatiOther: 20, sollentuna: 13, tube: 30, perTube: 3, contractCourts: ['1'] }) });
+    listener({ val: () => ({ frescatiContract: 15, frescatiOther: 20, sollentuna: 13, tube: 30, perTube: 3, contractCourts: ['1'], contractWindow: { weekday: 3, start: '15:00', end: '17:00' } }) });
     return rates.release;
   },
 }));

@@ -11,27 +11,46 @@ export type CostRates = {
   tube: number;
   perTube: number;
   contractCourts: string[];
+  contractWindow: { weekday: number; start: string; end: string };
 };
 export type ProfitPeriod = 'session' | 'week' | 'month';
+
+function minuteOfDay(clock: string) {
+  const [hours, minutes] = clock.split(':').map(Number);
+  return hours * 60 + minutes;
+}
+
+function contractOverlap(startsAt: string, minutes: number, window: CostRates['contractWindow']) {
+  // startsAt is Stockholm wall time. Get the weekday from its calendar date
+  // without converting through the organizer's device time zone.
+  const local = startsAt.trim();
+  const weekday = new Date(local.slice(0, 10) + 'T00:00Z').getUTCDay();
+  if (weekday !== window.weekday) return 0;
+  const start = minuteOfDay(local.slice(11));
+  return Math.max(0, Math.min(start + minutes, minuteOfDay(window.end))
+    - Math.max(start, minuteOfDay(window.start)));
+}
 
 function hallCost(game: Session, rates: CostRates) {
   const venue = game.venue.trim().toLowerCase();
   const minutes = durationMinutes(game.duration);
   const count = courtCount(game.courts);
-  if (!minutes || !count) return null;
+  if (!minutes || !count || (venue !== 'frescati' && venue !== 'sollentuna')) return null;
 
-  const hours = minutes / 60;
-  if (venue === 'sollentuna') {
-    return { hours, contract: 0, other: count, cost: hours * count * rates.sollentuna * 100 };
-  }
-
-  // A court count alone cannot tell us how many had the contract price.
+  const overlap = venue === 'frescati' ? contractOverlap(game.startsAt, minutes, rates.contractWindow) : 0;
   const courts = numberedCourts(game.courts);
-  if (venue !== 'frescati' || !courts) return null;
-  const contract = courts.filter(n => rates.contractCourts.includes(String(n))).length;
-  const other = count - contract;
-  const hourly = contract * rates.frescatiContract + other * rates.frescatiOther;
-  return { hours, contract, other, cost: hours * hourly * 100 };
+  // Outside the contract window a count alone is sufficient to price a booking.
+  if (overlap && !courts) return null;
+  const eligible = courts?.filter(n => rates.contractCourts.includes(String(n))).length ?? 0;
+  const contractMinutes = eligible * overlap;
+  const clipMinutes = count * minutes - contractMinutes;
+  const clipRate = venue === 'frescati' ? rates.frescatiOther : rates.sollentuna;
+  return {
+    contractHours: contractMinutes / 60,
+    clipHours: clipMinutes / 60,
+    clipRate,
+    cost: (contractMinutes * rates.frescatiContract + clipMinutes * clipRate) * 100 / 60,
+  };
 }
 
 export function completedGames(

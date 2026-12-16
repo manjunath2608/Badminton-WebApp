@@ -7,7 +7,10 @@ import type { ShuttleLog } from './useShuttleLog';
 import { ProfitReport, type CostRates } from './ProfitReport';
 
 function validRates(value: CostRates | null): value is CostRates {
-  return !!value && [value.frescatiContract, value.frescatiOther, value.sollentuna, value.tube, value.perTube]
+  const window = value?.contractWindow;
+  const clock = /^([01]\d|2[0-3]):[0-5]\d$/;
+  return !!value && !!window && Number.isInteger(window.weekday) && window.weekday >= 0 && window.weekday <= 6 &&
+    clock.test(window.start) && clock.test(window.end) && window.start < window.end && [value.frescatiContract, value.frescatiOther, value.sollentuna, value.tube, value.perTube]
     .every(rate => Number.isFinite(rate) && rate > 0) && Number.isInteger(value.perTube) &&
     Array.isArray(value.contractCourts) && value.contractCourts.every(court => typeof court === 'string');
 }

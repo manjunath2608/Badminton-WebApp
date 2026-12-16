@@ -9,10 +9,11 @@ import type { Session } from './schedule';
 const rates: CostRates = {
   frescatiContract: 41, frescatiOther: 53, sollentuna: 71,
   tube: 11, perTube: 3, contractCourts: ['1', '3'],
+  contractWindow: { weekday: 5, start: '18:00', end: '20:00' },
 };
 const now = Date.parse('2031-01-01T12:00Z');
 const game: Session = {
-  startsAt: '2030-02-01T14:00', venue: 'Frescati', duration: '1h 30min', courts: '1-3, 1',
+  startsAt: '2030-02-01T18:00', venue: 'Frescati', duration: '1h 30min', courts: '1-3, 1',
   players: 'Ada, Bo, Cam', cancelled: false, notes: '', revision: 1,
 };
 const ledger: Ledger = {
@@ -31,7 +32,7 @@ afterEach(cleanup);
 it('charges mixed bookings for fractional hours and counts only current paid fees', () => {
   const games = completedGames({ a: game }, ledger, { a: 2 }, rates, now);
   expect(games[0]).toMatchObject({ paid: 27000, prepaid: 12000, unpaid: 1,
-    hall: { hours: 1.5, contract: 2, other: 1, cost: 20250 } });
+    hall: { contractHours: 3, clipHours: 1.5, cost: 20250 } });
   expect(profitTotals(games, rates)).toMatchObject({ courts: 20250, shuttles: 733, profit: 6017 });
 });
 
@@ -96,4 +97,38 @@ it('opens a period breakdown, changes grouping and filters by venue', () => {
   const months = screen.getByRole('list', { name: 'Profit by month' });
   expect(within(months).getByText('February 2030')).toBeTruthy();
   expect(months.querySelector('summary')?.textContent).toContain('60,17');
+});
+
+it.each([
+  ['2030-02-01T18:00', '2hrs', 4, 2],
+  ['2030-02-01T16:00', '2hrs', 0, 6],
+  ['2030-02-01T20:00', '2hrs', 0, 6],
+  ['2030-02-01T17:30', '1hr', 1, 2],
+  ['2030-02-01T19:30', '2hrs', 1, 5],
+  ['2030-02-01T17:00', '4hrs', 4, 8],
+  ['2030-02-03T18:00', '2hrs', 0, 6],
+  ['2030-02-03T10:00', '2hrs', 0, 6],
+  ['2030-07-05T18:30', '1hr', 2, 1],
+] as const)('prices Stockholm court time at %s for %s', (startsAt, duration, contractHours, clipHours) => {
+  const [result] = completedGames({ a: { ...game, startsAt, duration } }, ledger, {}, rates, now);
+  expect(result.hall).toMatchObject({
+    contractHours, clipHours, cost: 100 * (contractHours * 41 + clipHours * 53),
+  });
+});
+
+it('uses clip cards for unnumbered off-contract bookings and rolls both prices into each period', () => {
+  const games = completedGames({
+    a: { ...game, duration: '2hrs', courts: '1' },
+    b: { ...game, duration: '2hrs', courts: '2 courts', startsAt: '2030-02-03T10:00' },
+  }, ledger, {}, rates, now);
+  for (const period of ['week', 'month'] as const) {
+    expect(profitGroups(games, period, rates)[0].totals.courts).toBe(29400);
+  }
+});
+
+it('shows the two rates as separate court-hours for an overlapping booking', () => {
+  render(<ProfitReport sessions={{ a: { ...game, startsAt: '2030-02-01T19:30', duration: '2hrs' } }}
+    usage={{ a: 0 }} now={now} ledger={ledger} rates={rates} />);
+  expect(screen.getByText(/Friday 18:00–20:00/)).toBeTruthy();
+  expect(screen.getByText(/Contract · 1 court-hour × 41.*MATCHi clip card · 5 court-hours × 53/)).toBeTruthy();
 });
