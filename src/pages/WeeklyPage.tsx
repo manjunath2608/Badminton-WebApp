@@ -21,6 +21,7 @@ import { useAuth } from '../components/AuthContext';
 import { getAppBaseUrl, shareOrCopyLink } from '../utils/shareLinks';
 import { Modal } from '../components/common/Modal';
 import { SessionEditor } from '../weekly/SessionEditor';
+import { clearManagerStart, completeStart, managerStart, type WeeklyStart } from '../weekly/weeklyStart';
 import { releaseWeeklyPreload } from '../weekly/preloadWeekly';
 import { useVenueAccess } from '../weekly/useVenueAccess';
 import { useWeeklySchedule } from '../weekly/useWeeklySchedule';
@@ -58,15 +59,40 @@ function ScheduleLoading() {
 }
 
 export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
-  const board = useWeeklySchedule(),
-    { appUser, user, signOut } = useAuth(),
-    { statuses, error: statusError } = useWeeklyStatuses();
+  const { appUser, user, signOut } = useAuth();
   const admin = workspace && !!user && canManageWeeklyGames(appUser?.role);
-  const managedWorkspace = admin && board.source !== 'sheet';
-  const editable = admin && board.source === 'app';
-  const book = useWeeklyLedger(managedWorkspace);
-  const { codes: venueCodes, error: venueError } = useVenueAccess();
+  const initial = admin ? managerStart(user) : undefined;
+  const live = useWeeklySchedule(initial);
+  const { statuses: liveStatuses, error: statusError } = useWeeklyStatuses(initial?.statuses);
+  const { codes: liveCodes, error: venueError } = useVenueAccess(initial?.codes);
+  const managedWorkspace = admin && live.source !== 'sheet';
+  const editable = admin && live.source === 'app';
+  const book = useWeeklyLedger(managedWorkspace, initial?.ledger);
   useEffect(releaseWeeklyPreload, []);
+  useEffect(() => {
+    if (initial && user) clearManagerStart(user);
+  }, [initial, user]);
+
+  // Public startup is one complete read. Hand off only when all live
+  // subscriptions are ready, and never cover up a live error or sheet fallback.
+  const [group, setGroup] = useState<WeeklyStart | null>(null);
+  const waiting = live.records === null || liveStatuses === null || liveCodes === null;
+  const error = live.dbError || live.sheetError || statusError || venueError || book.error;
+  const allowGroup = !workspace && waiting && !error && live.source !== 'sheet';
+  useEffect(() => {
+    const request = window.weeklyStart;
+    if (!allowGroup || !request) return;
+    let active = true;
+    void request.then(data => {
+      if (active && completeStart(data)) setGroup(data);
+      if (window.weeklyStart === request) delete window.weeklyStart;
+    });
+    return () => { active = false; };
+  }, [allowGroup]);
+  const start = allowGroup ? group : null;
+  const board = start ? { ...live, records: start.sessions, members: start.members, source: 'app' } : live;
+  const statuses = start?.statuses ?? liveStatuses;
+  const venueCodes = start?.codes ?? liveCodes;
   const [tab, setTab] = useState('Schedule'),
     [range, setRange] = useState('upcoming'),
     [venue, setVenue] = useState('');
@@ -88,7 +114,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
   }, []);
   const [includeUpcoming, setIncludeUpcoming] = useState(true);
   if (board.records === null || board.source === 'loading' || statuses === null || venueCodes === null || book.waitingForLedger) {
-    return <WorkspaceLoading error={board.dbError || board.sheetError || statusError || venueError || book.error} />;
+    return <WorkspaceLoading error={error} />;
   }
   const all = board.records,
     active = Object.fromEntries(

@@ -1,3 +1,4 @@
+import { isClubLanding } from './weekly/weeklyStart';
 import { preloadWeekly } from './weekly/preloadWeekly';
 import { canManageWeeklyGames } from './types/auth';
 import { Suspense, useEffect } from 'react';
@@ -13,7 +14,7 @@ import { lazyWithRetry, clearChunkReloadFlag } from './utils/lazyWithRetry';
 const loadWeeklyPage = () => import('./pages/WeeklyPage').then(m => ({ default: m.WeeklyPage }));
 // On a weekly deep link the browser can fetch the view while Firebase restores
 // the signed-in account. The protected route still decides who can enter it.
-if (/^#\/weekly(?:\/manage)?(?:[/?]|$)/.test(window.location.hash)) {
+if (isClubLanding(window.location.hash) || /^#\/weekly(?:\/manage)?(?:[/?]|$)/.test(window.location.hash)) {
   preloadWeekly();
   void loadWeeklyPage().catch(() => { /* The route retries failed imports. */ });
 }
@@ -50,7 +51,7 @@ function ClubLanding({ weekly = false }: { weekly?: boolean }) {
     return <WorkspaceLoading />;
   }
   if (!user || !canManageWeeklyGames(appUser?.role)) return <Navigate to="/tournaments" replace />;
-  return weekly ? <WeeklyPage workspace /> : <Navigate to="/weekly/manage" replace />;
+  return weekly ? <WeeklyPage key={user.uid} workspace /> : <Navigate to="/weekly/manage" replace />;
 }
 
 export default function App() {

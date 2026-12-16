@@ -3,6 +3,11 @@ import { version } from '../package.json';
 export const APP_VERSION = version;
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
   {
+    version: '2.1.9',
+    date: '2026-12-16',
+    changes: ['The weekly schedule and payment details now load together while the live connection opens.'],
+  },
+  {
     version: '2.1.8',
     date: '2026-12-15',
     changes: ['The group link now shows available prepaid credit in a searchable Balance tab and has roomier player lists.'],

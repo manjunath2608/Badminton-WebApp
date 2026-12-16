@@ -1,3 +1,4 @@
+import type { WeeklyStart } from './weeklyStart';
 import { validateSessionStart } from './sessionSlots';
 import { useEffect, useState } from 'react';
 import { get, onValue, ref, runTransaction, update } from 'firebase/database';
@@ -9,10 +10,12 @@ import { type Member, type Members, playerKey, nextWeekBookings } from './club';
 const boardPath = 'weeklyClub';
 type Source = 'loading' | 'sheet' | 'app';
 
-export function useWeeklySchedule() {
+export function useWeeklySchedule(initial?: WeeklyStart) {
   const db = getFirebaseDatabase();
-  const [source, setSource] = useState<Source>('loading');
-  const [live, setLive] = useState<{ source: 'sheet' | 'app'; sessions: Sessions; members: Members } | null>(null);
+  const [source, setSource] = useState<Source>(initial ? 'app' : 'loading');
+  const [live, setLive] = useState<{ source: 'sheet' | 'app'; sessions: Sessions; members: Members } | null>(() =>
+    initial ? { source: 'app', sessions: initial.sessions, members: initial.members } : null,
+  );
   const records = live?.sessions ?? null;
   const members = live?.members ?? {};
   const [sheetError, setSheetError] = useState('');

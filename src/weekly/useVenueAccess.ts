@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 import { onValue, ref } from 'firebase/database';
 import { getFirebaseDatabase } from '../lib/firebase';
 
-export function useVenueAccess() {
-  const [codes, setCodes] = useState<Record<string, string> | null>(() => getFirebaseDatabase() ? null : {});
+export function useVenueAccess(initial?: Record<string, string>) {
+  const [codes, setCodes] = useState<Record<string, string> | null>(() => initial ?? (getFirebaseDatabase() ? null : {}));
   const [error, setError] = useState('');
   useEffect(() => {
     const db = getFirebaseDatabase();

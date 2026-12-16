@@ -1,6 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
+import type { User } from 'firebase/auth';
+import { managerStart, readLandingProfile } from '../../weekly/weeklyStart';
 import { WeeklyPage } from '../WeeklyPage';
 import { playerKey } from '../../weekly/club';
 
@@ -17,12 +19,13 @@ vi.mock('firebase/database', () => ({
     return () => listeners.delete(path);
   },
 }));
+const admin = { uid: 'test', getIdToken: async () => 'fake-token' } as User;
 vi.mock('../../components/AuthContext', () => ({
-  useAuth: () => ({ user: { uid: 'test' }, appUser: { uid: 'test', role: 'admin' } }),
+  useAuth: () => ({ user: admin, appUser: { uid: 'test', role: 'admin' } }),
 }));
 const board = { sessions: { next: { startsAt: '2099-01-01T10:00', players: 'Ada', venue: 'Frescati',
   duration: '2hrs', courts: '6', cancelled: false, revision: 1, notes: '' } } };
-const statuses = { next: { [playerKey('Ada')]: 'paid' } };
+const statuses = { next: { [playerKey('Ada')]: 'paid' as const } };
 function snapshot(value: unknown): Snapshot {
   return { exists: () => value != null, val: () => value,
     child: key => snapshot((value as Record<string, unknown> | null)?.[key]) };
@@ -35,7 +38,12 @@ function expectLoading() {
   expect(screen.queryByText('Ada')).toBeNull();
   expect(screen.queryByText('Unverified')).toBeNull();
 }
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  delete window.weeklyStart;
+});
 
 it('holds an admin roster until the statuses, private ledger and venue details arrive', () => {
   render(<MemoryRouter><WeeklyPage workspace /></MemoryRouter>);
@@ -92,4 +100,51 @@ it('subscribes only to the public balance list on demand, updates it and release
   expect(screen.queryByText('Ada')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Schedule' }));
   expect(listeners.has(path)).toBe(false);
+});
+
+it('shows the complete group response while connecting, then hands off to live data', async () => {
+  window.weeklyStart = Promise.resolve({ ...board, members: {}, statuses, codes: {} });
+  render(<MemoryRouter><WeeklyPage /></MemoryRouter>);
+  await screen.findByText('Confirmed · paid');
+  expect(screen.getByText('Confirmed · paid').parentElement?.textContent).toContain('Ada');
+  expect(listeners.has('weeklyMoney')).toBe(false);
+  deliver('weeklyMoney/statuses', {});
+  deliver('weeklyClub', board);
+  expect(screen.getByText('Confirmed · paid').parentElement?.textContent).toContain('Ada');
+  deliver('weeklyVenueAccess', {});
+  expect(screen.getByText('Unpaid', { selector: 'h4' }).parentElement?.textContent).toContain('Ada');
+  expect(screen.queryByText('Unverified')).toBeNull();
+});
+
+it('ignores a late group response after the live connection wins', async () => {
+  const data = { ...board, members: {}, statuses, codes: {} };
+  let finish!: (value: typeof data) => void;
+  window.weeklyStart = new Promise(resolve => { finish = resolve; });
+  render(<MemoryRouter><WeeklyPage /></MemoryRouter>);
+  deliver('weeklyMoney/statuses', {});
+  deliver('weeklyClub', board);
+  deliver('weeklyVenueAccess', {});
+  await act(async () => finish(data));
+  expect(screen.getByText('Unpaid', { selector: 'h4' }).parentElement?.textContent).toContain('Ada');
+});
+
+it('rejects incomplete group responses and continues waiting for verified data', async () => {
+  window.weeklyStart = Promise.resolve({ ...board, members: {}, statuses: null!, codes: {} });
+  render(<MemoryRouter><WeeklyPage /></MemoryRouter>);
+  await act(async () => {});
+  expectLoading();
+});
+
+it('opens the authenticated workspace with the verified book before the live socket is ready', async () => {
+  vi.stubEnv('PROD', true);
+  const data = { ...board, members: {}, statuses, codes: {}, profile: { uid: 'test', role: 'admin' }, ledger: {} };
+  vi.stubGlobal('fetch', async () => Response.json(data));
+  await readLandingProfile(admin, new Promise(() => {}));
+  render(<MemoryRouter><WeeklyPage workspace /></MemoryRouter>);
+  expect(screen.getByText('Confirmed · paid').parentElement?.textContent).toContain('Ada');
+  expect(screen.getByRole('button', { name: 'New session' }).hasAttribute('disabled')).toBe(false);
+  expect(managerStart(admin)).toBeUndefined();
+  expect(listeners.has('weeklyMoney')).toBe(true);
+  deliver('weeklyMoney/statuses', {});
+  expect(screen.getByText('Unpaid', { selector: 'h4' }).parentElement?.textContent).toContain('Ada');
 });
