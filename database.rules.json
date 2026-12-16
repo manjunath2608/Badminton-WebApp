@@ -1,5 +1,15 @@
 {
   "rules": {
+    "weeklyOwnerRates": {
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true))"
+    },
+    "weeklyShuttles": {
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin')",
+      "$sid": {
+        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin') && (!newData.exists() || root.child('weeklyClub/sessions').child($sid).child('cancelled').val() === false)",
+        ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 9007199254740991 && newData.val() % 1 === 0"
+      }
+    },
     "weeklyVenueAccess": {
       ".read": true
     },

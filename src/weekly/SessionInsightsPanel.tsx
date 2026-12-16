@@ -1,3 +1,6 @@
+import { OwnerProfit } from './OwnerProfit';
+import { ShuttleStats } from './ShuttleStats';
+import type { ShuttleLog } from './useShuttleLog';
 import { CancellationTracker } from './CancellationTracker';
 import type { Ledger } from './finance';
 import { SiteVisitors } from './SiteVisitors';
@@ -10,6 +13,7 @@ import {
   type Insights,
   type Breakdown,
   type InsightPeriod,
+  type ActivePeriod,
 } from './sessionInsights';
 import type { Sessions } from './schedule';
 
@@ -154,7 +158,7 @@ function WeeklyDemand({
 }
 
 export function Statistics({
-  workspace = false,
+  workspace = false, owner = false, shuttles,
   ledger, ledgerError = '',
   sessions,
   now,
@@ -162,13 +166,16 @@ export function Statistics({
   sessions: Sessions | null;
   now: number;
   workspace?: boolean;
+  owner?: boolean;
+  shuttles?: ShuttleLog;
   ledger?: Ledger | null;
   ledgerError?: string;
 }) {
   const [period, setPeriod] = useState<InsightPeriod>('20');
-  const [view, setView] = useState<'overview' | 'active' | 'cancellations'>('overview');
+  const [activePeriod, setActivePeriod] = useState<ActivePeriod>('fourWeeks');
+  const [view, setView] = useState<'overview' | 'active' | 'cancellations' | 'shuttles' | 'profit'>('overview');
   const [selection, setSelection] = useState<Breakdown | null>(null);
-  const scope = view === 'active' ? 'fourWeeks' : period;
+  const scope = view === 'active' ? activePeriod : view === 'shuttles' && period === 'upcoming' ? '20' : period;
   const data = useMemo(
     () => sessionInsights(sessions ?? {}, now, scope),
     [sessions, now, scope],
@@ -192,7 +199,7 @@ export function Statistics({
           )}
         </div>
         <div
-          className="wk-analytics-period"
+          className="wk-analytics-period wk-stat-tabs"
           role="group"
           aria-label="Statistics views"
         >
@@ -211,19 +218,25 @@ export function Statistics({
             Active players
           </button>
           {workspace && ledger !== undefined && <button type="button" aria-pressed={view === 'cancellations'} onClick={() => setView('cancellations')}>Cancellations</button>}
+          {workspace && shuttles && (
+            <button type="button" aria-pressed={view === 'shuttles'} onClick={() => setView('shuttles')}>Shuttles</button>
+          )}
+          {workspace && owner && shuttles && (
+            <button type="button" aria-pressed={view === 'profit'} onClick={() => setView('profit')}>Profit</button>
+          )}
         </div>
       </header>
-      {view === 'overview' && (
+      {(view === 'overview' || view === 'shuttles') && (
         <div
           className="wk-analytics-period wk-analytics-window"
           role="group"
           aria-label="Sessions to analyse"
         >
-          {periods.map(([key, label]) => (
+          {periods.filter(([key]) => view !== 'shuttles' || key !== 'upcoming').map(([key, label]) => (
             <button
               type="button"
               key={key}
-              aria-pressed={period === key}
+              aria-pressed={scope === key}
               onClick={() => {
                 setPeriod(key);
                 setSelection(null);
@@ -239,8 +252,12 @@ export function Statistics({
         <CancellationTracker now={now} ledger={ledger} error={ledgerError} />
       ) : !sessions ? (
         <p role="status">Loading session history…</p>
+      ) : view === 'profit' && workspace && owner && shuttles ? (
+        <OwnerProfit sessions={sessions} ledger={ledger} now={now} log={shuttles} />
+      ) : view === 'shuttles' && workspace && shuttles ? (
+        <ShuttleStats games={data.games} sessions={sessions} log={shuttles} />
       ) : view === 'active' ? (
-        <ActivePlayers data={data} now={now} />
+        <ActivePlayers data={data} now={now} period={activePeriod} onPeriod={setActivePeriod} />
       ) : !data.sessions ? (
         <p className="wk-panel wk-analytics-empty">
           {planning

@@ -1453,6 +1453,37 @@ describe('Realtime Database tournament data rules', () => {
 describe('weekly club schedule', () => {
   const session = { startsAt: '2026-11-29T10:00', duration: '2hrs', venue: 'Hall',
     courts: '1,2', players: '', notes: '', cancelled: false, revision: 1 };
+  it('keeps cost settings exclusive to owners and shuttle use exclusive to organizers', async () => {
+    await testEnv.withSecurityRulesDisabled(async context => {
+      await update(ref(context.database()), {
+        weeklyOwnerRates: { tube: 42 },
+        weeklyClub: { managed: true, sessions: { test: session, off: { ...session, cancelled: true } } },
+      });
+    });
+    for (const db of [publicDb(), dbAs('viewer'), dbAs('editor'), dbAs('scorekeeper')]) {
+      await assertFails(get(ref(db, 'weeklyShuttles')));
+      await assertFails(get(ref(db, 'weeklyShuttles/test')));
+      await assertFails(set(ref(db, 'weeklyShuttles/test'), 2));
+      await assertFails(get(ref(db, 'weeklyOwnerRates/tube')));
+    }
+    await assertFails(get(ref(dbAs('admin'), 'weeklyOwnerRates')));
+    await assertFails(get(ref(dbAs('admin'), 'weeklyOwnerRates/tube')));
+    await assertFails(set(ref(dbAs('admin'), 'weeklyOwnerRates/tube'), 12));
+    for (const uid of ['owner', 'legacyOwner']) {
+      await assertSucceeds(get(ref(dbAs(uid), 'weeklyOwnerRates')));
+    }
+    for (const uid of ['admin', 'owner', 'legacyOwner']) {
+      const db = dbAs(uid);
+      await assertSucceeds(get(ref(db, 'weeklyShuttles')));
+      await assertSucceeds(set(ref(db, 'weeklyShuttles/test'), 0));
+      await assertSucceeds(set(ref(db, 'weeklyShuttles/test'), 3));
+      await assertSucceeds(set(ref(db, 'weeklyShuttles/test'), null));
+      await assertFails(set(ref(db, 'weeklyShuttles/phantom'), 3));
+      await assertFails(set(ref(db, 'weeklyShuttles/off'), 3));
+      for (const value of [-1, 2.1, '5', { count: 2 }]) await assertFails(set(ref(db, 'weeklyShuttles/test'), value));
+    }
+  });
+
   it('starts the retention clock on archive, keeps it on edits and clears it on restore', async () => {
     const path = 'weeklyClub/sessions/test';
     const db = dbAs('owner');

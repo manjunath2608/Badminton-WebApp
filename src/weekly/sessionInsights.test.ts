@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   sessionInsights,
   fourWeekWindow,
+  activeWindow,
   rankPlayers,
 } from './sessionInsights';
 import type { Session } from './schedule';
@@ -132,5 +133,33 @@ describe('weekly session insights', () => {
     });
     expect(sessionInsights(history, now, '20').sessions).toBe(20);
     expect(sessionInsights(history, now, 'past').sessions).toBe(25);
+  });
+});
+
+describe('active player windows', () => {
+  it('clamps shorter months and leap days using Stockholm local dates', () => {
+    const may = Date.parse('2024-05-30T22:15Z');
+    expect(activeWindow(may, 3)).toEqual({ start: '2024-02-29', end: '2024-05-31' });
+    expect(activeWindow(may, 6)).toEqual({ start: '2023-11-30', end: '2024-05-31' });
+    expect(activeWindow(Date.parse('2024-02-29T12:00Z'), 12)).toEqual({
+      start: '2023-02-28', end: '2024-02-29',
+    });
+  });
+
+  it('includes completed rosters on each boundary without counting waitlists or sessions outside the window', () => {
+    const sessions = {
+      oldest: { ...base, startsAt: '2025-11-27T20:00' },
+      annual: { ...base, startsAt: '2025-11-28T10:00', archived: true },
+      halfYear: { ...base, startsAt: '2026-05-28T10:00' },
+      quarter: { ...base, startsAt: '2026-08-28T10:00' },
+      recent: base,
+      cancelled: { ...base, cancelled: true },
+      ongoing: { ...base, startsAt: '2026-11-28T10:00' },
+    };
+    for (const [period, count] of [[3, 2], [6, 3], [12, 4]] as const) {
+      const data = sessionInsights(sessions, now, period);
+      expect(data.sessions).toBe(count);
+      expect(data.ranked.map(p => [p.name, p.games.length])).toEqual([['Ada', count], ['BO', count]]);
+    }
   });
 });

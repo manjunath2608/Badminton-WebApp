@@ -508,7 +508,7 @@ describe('weekly session controls', () => {
     fireEvent.click(chip);
     expect(screen.getByText('Charlie')).toBeTruthy();
     expect(screen.queryByText('Ada')).toBeNull();
-    expect(screen.getByText('0 sessions', { selector: 'small' })).toBeTruthy();
+    expect(screen.getByText('No recorded signup', { selector: 'small' })).toBeTruthy();
     fireEvent.click(chip);
     expect(screen.getByText('Ada')).toBeTruthy();
   });
