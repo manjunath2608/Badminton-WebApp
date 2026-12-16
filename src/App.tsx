@@ -1,3 +1,4 @@
+import { isClubLanding } from './weekly/weeklyStart';
 import { preloadWeekly } from './weekly/preloadWeekly';
 import { canManageWeeklyGames } from './types/auth';
 import { Suspense, useEffect } from 'react';
@@ -13,11 +14,21 @@ import { lazyWithRetry, clearChunkReloadFlag } from './utils/lazyWithRetry';
 const loadWeeklyPage = () => import('./pages/WeeklyPage').then(m => ({ default: m.WeeklyPage }));
 // On a weekly deep link the browser can fetch the view while Firebase restores
 // the signed-in account. The protected route still decides who can enter it.
-if (/^#\/weekly(?:\/manage)?(?:[/?]|$)/.test(window.location.hash)) {
+if (isClubLanding(window.location.hash) || /^#\/weekly(?:\/manage)?(?:[/?]|$)/.test(window.location.hash)) {
   preloadWeekly();
   void loadWeeklyPage().catch(() => { /* The route retries failed imports. */ });
 }
 const WeeklyPage = lazyWithRetry(loadWeeklyPage);
+// Resolve the route and the account in parallel. Mounting a second lazy
+// boundary after authorization delayed an already-downloaded page by ~300ms.
+const WeeklyManagement = lazyWithRetry(async () => {
+  const { WeeklyPage: Page } = await import('./pages/WeeklyPage');
+  return {
+    default: function WeeklyManagementRoute() {
+      return <ProtectedRoute><ClubLanding Page={Page} /></ProtectedRoute>;
+    },
+  };
+});
 const HomePage = lazyWithRetry(() => import('./pages/HomePage').then(m => ({ default: m.HomePage })));
 const ProfilePage = lazyWithRetry(() => import('./pages/ProfilePage').then(m => ({ default: m.ProfilePage })));
 const UserManagementPage = lazyWithRetry(() => import('./pages/UserManagementPage').then(m => ({ default: m.UserManagementPage })));
@@ -44,13 +55,13 @@ function TournamentHomeRedirect() {
   return <Navigate to={id ? `/tournament/${id}/dashboard` : '/'} replace />;
 }
 
-function ClubLanding({ weekly = false }: { weekly?: boolean }) {
+function ClubLanding({ Page }: { Page?: typeof import('./pages/WeeklyPage').WeeklyPage }) {
   const { appUser, user } = useAuth();
   if (user && (!appUser || appUser.uid !== user.uid)) {
     return <WorkspaceLoading />;
   }
   if (!user || !canManageWeeklyGames(appUser?.role)) return <Navigate to="/tournaments" replace />;
-  return weekly ? <WeeklyPage workspace /> : <Navigate to="/weekly/manage" replace />;
+  return Page ? <Page key={user.uid} workspace /> : <Navigate to="/weekly/manage" replace />;
 }
 
 export default function App() {
@@ -63,7 +74,7 @@ export default function App() {
       <Routes>
         {/* Public routes */}
         <Route path="/weekly" element={<WeeklyPage />} />
-        <Route path="/weekly/manage" element={<ProtectedRoute><ClubLanding weekly /></ProtectedRoute>} />
+        <Route path="/weekly/manage" element={<WeeklyManagement />} />
         <Route path="/login" element={<LoginPage />} />
         {/* Standalone pages — no sidebar, no auth required (spectator views) */}
         <Route path="/tournament/:id/follow" element={<ScoreboardPage />} />

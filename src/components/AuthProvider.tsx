@@ -10,6 +10,7 @@ import {
   updateProfile,
 } from 'firebase/auth';
 import { ref, get, set, update, onValue } from 'firebase/database';
+import { readLandingProfile } from '../weekly/weeklyStart';
 import { AuthContext } from './AuthContext';
 import { getFirebaseAuth, getFirebaseDatabase, isFirebaseConfigured } from '../lib/firebase';
 import { AppUser, normalizeUserRole } from '../types/auth';
@@ -80,9 +81,9 @@ async function getOrCreateUserProfile(user: User, pendingDisplayName?: string): 
 
   const userRef = ref(db, `users/${user.uid}`);
 
-  let snap;
+  let existing: AppUser | null;
   try {
-    snap = await get(userRef);
+    existing = await readLandingProfile(user, get(userRef).then(snap => snap.exists() ? snap.val() : null));
   } catch (err: unknown) {
     const details = firebaseErrorDetails(err);
     console.error('[Auth] Failed to read user profile:', details.code, details.message);
@@ -90,9 +91,8 @@ async function getOrCreateUserProfile(user: User, pendingDisplayName?: string): 
     return null;
   }
 
-  if (snap.exists()) {
+  if (existing) {
     // Update last login
-    const existing = snap.val() as AppUser;
     const updated: AppUser = {
       ...existing,
       displayName: resolvedName || existing.displayName || null,

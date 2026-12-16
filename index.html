@@ -2,6 +2,15 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // Start the read-only group request before downloading the app bundle.
+      if (/^#\/weekly\/?(?:\?.*)?$/.test(location.hash) && typeof AbortSignal?.timeout === 'function') {
+        window.weeklyStart = fetch('./api/weekly-start', {
+          cache: 'no-store', credentials: 'omit', signal: AbortSignal.timeout(4500)
+        }).then(response => response.ok ? response.json() : null).catch(() => null);
+        setTimeout(() => { delete window.weeklyStart; }, 5000);
+      }
+    </script>
     <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png" />
     <link rel="icon" type="image/png" sizes="192x192" href="./favicon-192.png" />
     <link rel="apple-touch-icon" href="./favicon-192.png" />

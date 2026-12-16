@@ -24,9 +24,9 @@ function reconcileBalances(book: MoneyBook | null) {
   return { ...book, balances };
 }
 
-export function useWeeklyStatuses() {
+export function useWeeklyStatuses(initial?: StatusMap) {
   const [statuses, setStatuses] = useState<StatusMap | null>(() =>
-    getFirebaseDatabase() ? null : {},
+    initial ?? (getFirebaseDatabase() ? null : {}),
   );
   const [error, setError] = useState('');
   useEffect(() => {
@@ -47,8 +47,8 @@ export function useWeeklyStatuses() {
   return { statuses, error };
 }
 // The public board never subscribes to the private ledger.
-export function useWeeklyLedger(enabled: boolean) {
-  const [ledger, setLedger] = useState<Ledger | null>(null),
+export function useWeeklyLedger(enabled: boolean, initial?: Ledger) {
+  const [ledger, setLedger] = useState<Ledger | null>(enabled && initial ? initial : null),
     [error, setError] = useState('');
   useEffect(() => {
     const db = getFirebaseDatabase();
