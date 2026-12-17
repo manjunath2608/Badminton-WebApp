@@ -1,6 +1,6 @@
 import { visitPeriods } from '../utils/visitPeriods';
 import { courtCount, numberedCourts } from './courts';
-import { paymentRows, type Ledger } from './finance';
+import { sessionPayments, type Ledger } from './finance';
 import type { Session, Sessions } from './schedule';
 import { durationMinutes, sessionTimes } from './sessionCalendar';
 
@@ -66,15 +66,19 @@ export function completedGames(
     let paid = 0, prepaid = 0, unverified = 0, unpaid = 0;
     // Use current charges only. Top-ups, refunded payments and payment
     // history are not additional revenue for a session.
-    for (const { status, payment } of paymentRows(id, session, ledger)) {
+    const fees = sessionPayments(id, session, ledger);
+    const excluded = fees.excluded.map(row => row.name);
+    let paidCount = 0;
+    for (const { status, payment } of fees.roster) {
       if (status === 'unpaid') unpaid++;
       else if (status === 'review' || payment?.amount == null) unverified++;
       else {
+        paidCount++;
         paid += payment.amount;
         if (payment.method === 'prepaid') prepaid += payment.amount;
       }
     }
-    return [{ id, session, periods, hall, shuttles, paid, prepaid, unverified, unpaid }];
+    return [{ id, session, periods, hall, shuttles, paid, paidCount, excluded, prepaid, unverified, unpaid }];
   }).sort((a, b) => b.session.startsAt.localeCompare(a.session.startsAt) ||
     a.session.venue.localeCompare(b.session.venue, 'sv'));
 }

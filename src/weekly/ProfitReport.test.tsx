@@ -132,3 +132,19 @@ it('shows the two rates as separate court-hours for an overlapping booking', () 
   expect(screen.getByText(/Friday 18:00–20:00/)).toBeTruthy();
   expect(screen.getByText(/Contract · 1 court-hour × 41.*MATCHi clip card · 5 court-hours × 53/)).toBeTruthy();
 });
+
+it('reconciles 23 charges to 20 paid places for each reporting period without changing the ledger', () => {
+  const players = Array.from({ length: 23 }, (_, i) => 'Player ' + i);
+  const payments: NonNullable<Ledger['payments']> = { a: {} };
+  players.forEach((name, i) => {
+    payments.a[playerKey(name)] = { name, amount: 10000, status: 'paid',
+      method: i === 20 ? 'sheet' : i === 21 ? 'prepaid' : 'external' };
+  });
+  const games = completedGames({ a: { ...game, players: players.slice(0, 20).join(', ') + ', PLAYER 0',
+    waitlist: players[20] } }, { payments }, { a: 4 }, rates, now);
+  expect(games[0]).toMatchObject({ paidCount: 20, prepaid: 0, excluded: players.slice(20) });
+  for (const period of ['session', 'week', 'month'] as const) {
+    expect(profitGroups(games, period, rates)[0].totals.paid).toBe(200000);
+  }
+  expect(Object.keys(payments.a)).toHaveLength(23);
+});

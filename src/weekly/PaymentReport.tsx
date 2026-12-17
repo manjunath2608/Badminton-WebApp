@@ -31,7 +31,7 @@ function charges(sessions: ReportProps['sessions'], ledger: Ledger) {
     const date = sessionDate(session, { day: 'numeric', month: 'short', year: 'numeric' });
     return paymentRows(id, session, ledger)
       .filter(row => row.status === 'paid' || (
-        row.status === 'unpaid' && row.active && !session.cancelled && !session.archived
+        row.status === 'unpaid' && !session.cancelled && !session.archived
       ))
       .map(row => ({
         ...row, id, session, date,
@@ -124,7 +124,7 @@ export function PaymentReport({ sessions, ledger, onOpen, onClose }: ReportProps
         </div>
         <p className="wk-sub">
           {paid
-            ? 'Current payments by session date, including upcoming, archived and cancelled sessions. Refunds and credit top-ups are excluded.'
+            ? 'Paid roster places by session date, including upcoming, archived and cancelled sessions. Off-roster payments, refunds and top-ups are excluded.'
             : 'Unpaid bookings on current rosters, excluding archived and cancelled sessions. Fees awaiting review are excluded.'}
         </p>
         <ul aria-label="Matching fees" className="wk-report-rows">
@@ -136,7 +136,6 @@ export function PaymentReport({ sessions, ledger, onOpen, onClose }: ReportProps
                   <span>{row.date} · {row.session.startsAt.slice(11)} · {row.session.venue}
                     {row.session.cancelled && ' · Cancelled'}
                     {row.session.archived && ' · Archived'}
-                    {!row.active && ' · Withdrawn'}
                   </span>
                   {paid && row.payment && (
                     <small>{methods[row.payment.method]}

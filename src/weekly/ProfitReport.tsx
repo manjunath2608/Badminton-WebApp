@@ -54,9 +54,12 @@ function SessionCosts({ game, rates }: { game: Game; rates: CostRates }) {
       </div>
       <dl>
         <div>
-          <dt>Paid fees{prepaid > 0 && ' · ' + money(prepaid) + ' from prepaid'}{unpaid > 0 && ' · ' + unpaid + ' unpaid'}</dt>
+          <dt>Paid fees · {game.paidCount} of {game.paidCount + unpaid + unverified} players{prepaid > 0 && ' · ' + money(prepaid) + ' from prepaid'}{unpaid > 0 && ' · ' + unpaid + ' unpaid'}</dt>
           <dd>{money(paid)}</dd>
         </div>
+        {game.excluded.length > 0 && <div className="wk-cost-gap">
+          <dt>Off roster · excluded from fees</dt><dd>{game.excluded.join(', ')}</dd>
+        </div>}
         {unverified > 0 && <div className="wk-cost-gap">
           <dt>Payment status or amount missing</dt><dd>{unverified}</dd>
         </div>}
@@ -118,7 +121,7 @@ export function ProfitReport({ sessions, ledger, usage, rates, now }: {
         </div>
       )}
       {!shown.length ? <p>No completed sessions yet.</p> : <>
-        <p className="wk-profit-note">Paid fees include prepaid charges and exclude top-ups. Profit deducts court hire and shuttles.
+        <p className="wk-profit-note">Paid fees count players on the roster, including those who used prepaid credit. Profit deducts court hire and shuttles.
           {' '}Expand a row for the calculation.</p>
         <p className="wk-profit-note">
           Frescati contract · Courts {rates.contractCourts.join(', ')} · {weekday} {window.start}–{window.end} (Stockholm).

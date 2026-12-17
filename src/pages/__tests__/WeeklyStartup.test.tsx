@@ -16,6 +16,7 @@ vi.mock('firebase/database', () => ({
   ref: (_db: unknown, path: string) => path,
   onValue: (path: string, next: (value: Snapshot) => void, fail: () => void) => {
     listeners.set(path, { next, fail });
+    if (path.startsWith('weeklyAccess/')) next(snapshot(null));
     return () => listeners.delete(path);
   },
 }));
@@ -103,7 +104,7 @@ it('subscribes only to the public balance list on demand, updates it and release
 });
 
 it('shows the complete group response while connecting, then hands off to live data', async () => {
-  window.weeklyStart = Promise.resolve({ ...board, members: {}, statuses, codes: {} });
+  window.weeklyStart = Promise.resolve({ ...board, access: {}, members: {}, statuses, codes: {} });
   render(<MemoryRouter><WeeklyPage /></MemoryRouter>);
   await screen.findByText('Confirmed · paid');
   expect(screen.getByText('Confirmed · paid').parentElement?.textContent).toContain('Ada');
@@ -117,7 +118,7 @@ it('shows the complete group response while connecting, then hands off to live d
 });
 
 it('ignores a late group response after the live connection wins', async () => {
-  const data = { ...board, members: {}, statuses, codes: {} };
+  const data = { ...board, access: {}, members: {}, statuses, codes: {} };
   let finish!: (value: typeof data) => void;
   window.weeklyStart = new Promise(resolve => { finish = resolve; });
   render(<MemoryRouter><WeeklyPage /></MemoryRouter>);
@@ -129,7 +130,7 @@ it('ignores a late group response after the live connection wins', async () => {
 });
 
 it('rejects incomplete group responses and continues waiting for verified data', async () => {
-  window.weeklyStart = Promise.resolve({ ...board, members: {}, statuses: null!, codes: {} });
+  window.weeklyStart = Promise.resolve({ ...board, access: {}, members: {}, statuses: null!, codes: {} });
   render(<MemoryRouter><WeeklyPage /></MemoryRouter>);
   await act(async () => {});
   expectLoading();
@@ -137,7 +138,7 @@ it('rejects incomplete group responses and continues waiting for verified data',
 
 it('opens the authenticated workspace with the verified book before the live socket is ready', async () => {
   vi.stubEnv('PROD', true);
-  const data = { ...board, members: {}, statuses, codes: {}, profile: { uid: 'test', role: 'admin' }, ledger: {} };
+  const data = { ...board, access: {}, members: {}, statuses, codes: {}, profile: { uid: 'test', role: 'admin' }, ledger: {} };
   vi.stubGlobal('fetch', async () => Response.json(data));
   await readLandingProfile(admin, new Promise(() => {}));
   render(<MemoryRouter><WeeklyPage workspace /></MemoryRouter>);
@@ -147,4 +148,40 @@ it('opens the authenticated workspace with the verified book before the live soc
   expect(listeners.has('weeklyMoney')).toBe(true);
   deliver('weeklyMoney/statuses', {});
   expect(screen.getByText('Unpaid', { selector: 'h4' }).parentElement?.textContent).toContain('Ada');
+});
+
+it('revokes public features live and keeps one readable roster without payment labels or levels', () => {
+  render(<MemoryRouter><WeeklyPage /></MemoryRouter>);
+  deliver('weeklyClub', board);
+  deliver('weeklyVenueAccess', { frescati: 'TEST' });
+  deliver('weeklyMoney/statuses', statuses);
+  fireEvent.click(screen.getByRole('button', { name: 'Balance' }));
+  deliver('weeklyAccess/public', { directory: false, balances: false, codes: false, statuses: false });
+  deliver('weeklyClub/sessions', board.sessions);
+  for (const path of ['weeklyClub', 'weeklyMoney/statuses', 'weeklyVenueAccess', 'weeklyMoney/balances']) {
+    expect(listeners.has(path)).toBe(false);
+  }
+  expect(screen.queryByText(/Confirmed · paid|Unpaid|Unassigned|TEST/)).toBeNull();
+  expect(screen.queryByRole('button', { name: /^(Balance|Players)$/ })).toBeNull();
+  expect(screen.getByText('Signed up', { selector: 'h4' }).parentElement?.textContent).toContain('Ada');
+});
+
+it('applies individual exceptions and drops private data on revocation without losing the roster', () => {
+  render(<MemoryRouter><WeeklyPage workspace /></MemoryRouter>);
+  deliver('weeklyAccess/defaults', { payments: false, shuttles: false, sessions: false, statistics: false });
+  deliver('weeklyAccess/admins/test', { shuttles: true });
+  deliver('weeklyClub', board);
+  deliver('weeklyVenueAccess', {});
+  deliver('weeklyMoney/statuses', statuses);
+  deliver('weeklyShuttles', { next: 2 });
+  expect(screen.getByRole('button', { name: /Shuttles used/ })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Payments|New session|Add players|Statistics|Cancel booking/ })).toBeNull();
+  expect(listeners.has('weeklyMoney')).toBe(false);
+  deliver('weeklyAccess/admins/test', { sessions: true });
+  deliver('weeklyClub', board);
+  deliver('weeklyVenueAccess', {});
+  deliver('weeklyMoney/statuses', statuses);
+  expect(screen.getByRole('button', { name: 'Add players' })).toBeTruthy();
+  expect(listeners.has('weeklyShuttles')).toBe(false);
+  expect(screen.queryByRole('button', { name: /Payments|Cancel booking|Shuttles used/ })).toBeNull();
 });

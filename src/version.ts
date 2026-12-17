@@ -3,6 +3,14 @@ import { version } from '../package.json';
 export const APP_VERSION = version;
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
   {
+    version: '2.3.0',
+    date: '2026-12-17',
+    changes: [
+      'Session fees and profit count current roster payments. Review excluded charges in Session payments.',
+      'Owners can choose weekly admin defaults, individual permissions and what the group link shows.',
+    ],
+  },
+  {
     version: '2.2.1',
     date: '2026-12-16',
     changes: ['Court costs now split contract and MATCHi clip-card time for each booking.'],

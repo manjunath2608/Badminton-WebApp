@@ -22,17 +22,21 @@ export async function visitorAccess(
   if (!account.ok) throw Error('Could not verify account');
   const uid = (await account.json()).users?.[0]?.localId;
   if (typeof uid !== 'string' || !uid || /[.#$/[\]]/.test(uid)) return 401;
-  const roleUrl = new URL(
-    'users/' + encodeURIComponent(uid) + '/role.json',
-    database.replace(/\/?$/, '/'),
-  );
-  roleUrl.searchParams.set('auth', token);
-  const roleResponse = await fetch(roleUrl, {
-    signal: AbortSignal.timeout(6000),
-    redirect: 'error',
-  });
-  if (roleResponse.status === 401 || roleResponse.status === 403) return 403;
-  if (!roleResponse.ok) throw Error('Could not verify organizer role');
-  const role = await roleResponse.json();
-  return role === 'owner' || role === 'admin' ? 200 : 403;
+  async function read(path: string) {
+    const url = new URL(path + '.json', database!.replace(/\/?$/, '/'));
+    url.searchParams.set('auth', token!);
+    const response = await fetch(url, { signal: AbortSignal.timeout(6000), redirect: 'error' });
+    if (response.status === 401 || response.status === 403) return undefined;
+    if (!response.ok) throw Error('Could not verify organizer access');
+    return response.json();
+  }
+  const profile = await read('users/' + encodeURIComponent(uid));
+  if (profile?.role === 'owner') return 200;
+  if (profile?.role !== 'admin') return 403;
+  if (profile.isOwner === true) return 200;
+  const [defaults, overrides] = await Promise.all([
+    read('weeklyAccess/defaults'), read('weeklyAccess/admins/' + encodeURIComponent(uid)),
+  ]);
+  if (defaults === undefined || overrides === undefined) return 403;
+  return (overrides?.statistics ?? defaults?.statistics ?? true) === true ? 200 : 403;
 }

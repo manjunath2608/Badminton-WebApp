@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react';
 import { onValue, ref } from 'firebase/database';
 import { getFirebaseDatabase } from '../lib/firebase';
 
-export function useVenueAccess(initial?: Record<string, string>) {
+export function useVenueAccess(initial?: Record<string, string>, enabled = true) {
   const [codes, setCodes] = useState<Record<string, string> | null>(() => initial ?? (getFirebaseDatabase() ? null : {}));
   const [error, setError] = useState('');
   useEffect(() => {
     const db = getFirebaseDatabase();
-    if (!db) return;
+    if (!db || !enabled) return;
     return onValue(
       ref(db, 'weeklyVenueAccess'),
       (snapshot) => {
@@ -19,6 +19,6 @@ export function useVenueAccess(initial?: Record<string, string>) {
         setError('Venue access details are unavailable.');
       },
     );
-  }, []);
-  return { codes, error };
+  }, [enabled]);
+  return enabled ? { codes, error } : { codes: {}, error: '' };
 }

@@ -1,3 +1,5 @@
+import { useWeeklyAccess } from '../weekly/useWeeklyAccess';
+import { accessKey, type Access } from '../weekly/access';
 import { canManageWeeklyGames } from '../types/auth';
 import { Suspense, useEffect, useState } from 'react';
 import {
@@ -21,7 +23,7 @@ import { useAuth } from '../components/AuthContext';
 import { getAppBaseUrl, shareOrCopyLink } from '../utils/shareLinks';
 import { Modal } from '../components/common/Modal';
 import { SessionEditor } from '../weekly/SessionEditor';
-import { clearManagerStart, completeStart, managerStart, type WeeklyStart } from '../weekly/weeklyStart';
+import { clearManagerStart, managerStart, type WeeklyStart } from '../weekly/weeklyStart';
 import { releaseWeeklyPreload } from '../weekly/preloadWeekly';
 import { useVenueAccess } from '../weekly/useVenueAccess';
 import { useShuttleLog } from '../weekly/useShuttleLog';
@@ -60,38 +62,50 @@ function ScheduleLoading() {
 }
 
 export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
-  const { appUser, user, signOut } = useAuth();
+  const { user, appUser } = useAuth();
   const admin = workspace && !!user && canManageWeeklyGames(appUser?.role);
-  const initial = admin ? managerStart(user) : undefined;
-  const live = useWeeklySchedule(initial);
-  const { statuses: liveStatuses, error: statusError } = useWeeklyStatuses(initial?.statuses);
-  const { codes: liveCodes, error: venueError } = useVenueAccess(initial?.codes);
-  const managedWorkspace = admin && live.source !== 'sheet';
-  const editable = admin && live.source === 'app';
-  const book = useWeeklyLedger(managedWorkspace, initial?.ledger);
-  const shuttles = useShuttleLog(managedWorkspace);
+  const owner = admin && appUser?.role === 'owner';
+  const uid = admin ? user.uid : undefined;
+  return <AccessGate key={JSON.stringify([uid, owner])} uid={uid} owner={owner} />;
+}
+
+function AccessGate({ uid, owner }: { uid?: string; owner: boolean }) {
+  const { user } = useAuth();
+  const initial = uid && user ? managerStart(user) : undefined;
+  const { access, error, seed } = useWeeklyAccess(uid, owner, initial);
   useEffect(releaseWeeklyPreload, []);
   useEffect(() => {
     if (initial && user) clearManagerStart(user);
   }, [initial, user]);
+  if (error || !access) return <WorkspaceLoading error={error} />;
+  // Drop private state and any open editor when a permission changes.
+  return <WeeklyBoard key={accessKey(access)} admin={!!uid} owner={owner} access={access} seed={seed} />;
+}
 
-  // Public startup is one complete read. Hand off only when all live
-  // subscriptions are ready, and never cover up a live error or sheet fallback.
-  const [group, setGroup] = useState<WeeklyStart | null>(null);
+function WeeklyBoard({ admin, owner, access, seed }: {
+  admin: boolean; owner: boolean; access: Access; seed?: WeeklyStart;
+}) {
+  const { user, signOut } = useAuth();
+  const [initial] = useState(() => admin ? seed as ReturnType<typeof managerStart> : undefined);
+  const directory = access.directory !== false;
+  const showStatuses = access.statuses !== false;
+  const live = useWeeklySchedule(initial, directory);
+  const { statuses: liveStatuses, error: statusError } = useWeeklyStatuses(initial?.statuses, showStatuses);
+  const { codes: liveCodes, error: venueError } = useVenueAccess(initial?.codes, access.codes !== false);
+  const managedWorkspace = admin && live.source !== 'sheet';
+  const ready = admin && live.source === 'app';
+  const editable = ready && access.sessions !== false;
+  const payments = managedWorkspace && access.payments !== false;
+  const statistics = admin && access.statistics !== false;
+  const book = useWeeklyLedger(payments, initial?.ledger);
+  const shuttles = useShuttleLog(managedWorkspace && access.shuttles !== false);
+  const log = ready && access.shuttles !== false ? shuttles : undefined;
+
+  // Hand the group snapshot over only after all allowed subscriptions arrive.
+  const group = !admin ? seed : undefined;
   const waiting = live.records === null || liveStatuses === null || liveCodes === null;
   const error = live.dbError || live.sheetError || statusError || venueError || book.error;
-  const allowGroup = !workspace && waiting && !error && live.source !== 'sheet';
-  useEffect(() => {
-    const request = window.weeklyStart;
-    if (!allowGroup || !request) return;
-    let active = true;
-    void request.then(data => {
-      if (active && completeStart(data)) setGroup(data);
-      if (window.weeklyStart === request) delete window.weeklyStart;
-    });
-    return () => { active = false; };
-  }, [allowGroup]);
-  const start = allowGroup ? group : null;
+  const start = waiting && !error && live.source !== 'sheet' ? group : null;
   const board = start ? { ...live, records: start.sessions, members: start.members, source: 'app' } : live;
   const statuses = start?.statuses ?? liveStatuses;
   const venueCodes = start?.codes ?? liveCodes;
@@ -122,7 +136,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
     active = Object.fromEntries(
       Object.entries(all).filter(([, s]) => !s.archived),
     );
-  const activity = admin ? recentActivity(all, board.members, now, includeUpcoming) : null;
+  const activity = statistics ? recentActivity(all, board.members, now, includeUpcoming) : null;
   const ended = (s: Session) => (sessionTimes(s)?.end ?? Infinity) <= now;
   const counted = Object.fromEntries(
     Object.entries(all).filter(([, s]) => !s.archived || ended(s)),
@@ -203,7 +217,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
     session: Session,
     name: string,
   ) {
-    if (!editable || !book.ledger)
+    if (!payments || !ready || !book.ledger)
       throw Error('The payment ledger is unavailable.');
     const expected = book.ledger.payments?.[id]?.[playerKey(name)];
     const fee = sessionFee(id, session, book.ledger);
@@ -226,10 +240,10 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
   }
   const tabs = [
     { name: 'Schedule', icon: CalendarDays },
-    { name: 'Players', icon: Users },
-    ...(!admin ? [{ name: 'Balance', icon: Wallet }] : []),
-    ...(admin ? [{ name: 'Statistics', icon: BarChart3 }] : []),
-    ...(managedWorkspace ? [{ name: 'Payments', icon: Wallet }] : []),
+    ...(directory ? [{ name: 'Players', icon: Users }] : []),
+    ...(!admin && access.balances !== false ? [{ name: 'Balance', icon: Wallet }] : []),
+    ...(statistics ? [{ name: 'Statistics', icon: BarChart3 }] : []),
+    ...(payments ? [{ name: 'Payments', icon: Wallet }] : []),
   ];
   const currentTab = tabs.some((item) => item.name === tab) ? tab : 'Schedule';
   return (
@@ -298,7 +312,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
             {tabs.map((t) => (
               <button
                 key={t.name}
-                disabled={t.name === 'Payments' && !editable}
+                disabled={t.name === 'Payments' && !ready}
                 aria-current={t.name === currentTab ? 'page' : undefined}
                 onClick={() => {
                   setPayId('');
@@ -323,7 +337,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
             <button onClick={board.retry}>Retry</button>
           </p>
         )}
-        {admin && board.source === 'sheet' && (
+        {admin && access.sessions !== false && access.players !== false && board.source === 'sheet' && (
           <div className="wk-notice">
             The schedule is linked to Google Sheets. Import it once to manage
             sessions here.{' '}
@@ -351,7 +365,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
                   }}
                   onVenue={filterVenue}
                 />
-                {managedWorkspace && (
+                {managedWorkspace && access.sessions !== false && (
                   <div className="wk-actions wk-schedule-actions">
                     {sorted.length > 0 && (
                       <button
@@ -429,7 +443,7 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
                     query={query}
                     onQuery={setQuery}
                     loaded={!!board.records}
-                    pastPayments={effectiveRange === 'past' ? { statuses, payments: book.ledger?.payments } : undefined}
+                    pastPayments={showStatuses && effectiveRange === 'past' ? { statuses, payments: book.ledger?.payments } : undefined}
                   />
                 </div>
                 <div className="wk-booking">
@@ -464,8 +478,11 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
                       key={'roster:' + id}
                       id={id}
                       session={s}
-                      shuttles={editable ? shuttles : undefined}
+                      shuttles={log}
                       statuses={statuses}
+                      showStatuses={showStatuses}
+                      showLevels={directory}
+                      allowCancellation={editable && payments}
                       venueCodes={venueCodes}
                       otherSessions={sorted.filter(
                         ([key, booking]) =>
@@ -479,10 +496,10 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
                       fee={
                         book.ledger ? sessionFee(id, s, book.ledger) : undefined
                       }
-                      removalPayments={editable ? book.ledger ? book.ledger.payments?.[id] ?? {} : null : undefined}
-                      onRemovePlayer={editable ? (request, choice) => book.removePlayer(id, request, choice) : undefined}
+                      removalPayments={payments && ready ? book.ledger ? book.ledger.payments?.[id] ?? {} : null : undefined}
+                      onRemovePlayer={editable && payments ? (request, choice) => book.removePlayer(id, request, choice) : undefined}
                       onConfirmPayment={
-                        editable && book.ledger
+                        payments && ready && book.ledger
                           ? (name) => confirmRosterPayment(id, s, name)
                           : undefined
                       }
@@ -516,10 +533,10 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
                             : 'Session archived. You have 7 days to restore it.',
                         )
                       }
-                      onPayments={() => {
+                      onPayments={payments && ready ? () => {
                         setPayId(id);
                         setTab('Payments');
-                      }}
+                      } : undefined}
                     />
                   )}
                   {!items.length && (
@@ -541,13 +558,13 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
                 </div>
               </div>
             </section>
-            {(admin || recent.length > 0) && <aside className="wk-insights" aria-label="Club activity">
+            {(statistics || recent.length > 0) && <aside className="wk-insights" aria-label="Club activity">
               {activity && <Leaderboard
                 activity={activity}
                 includeUpcoming={includeUpcoming}
                 onIncludeUpcoming={setIncludeUpcoming}
               />}
-              {admin && <SkillMix stats={stats} />}
+              {statistics && <SkillMix stats={stats} />}
               {recent.length > 0 && (
                 <section className="wk-panel wk-activity-card wk-signups">
                   <ActivityCardHeader
@@ -587,19 +604,19 @@ export function WeeklyPage({ workspace = false }: { workspace?: boolean }) {
           {currentTab === 'Balance' && !admin && <PublicBalance />}
           {currentTab === 'Players' && (
             <MemberDirectory
-              showStatistics={admin}
+              showStatistics={statistics}
               stats={stats}
               members={board.members}
-              onSave={editable ? board.saveMember : undefined}
+              onSave={ready && access.players !== false ? board.saveMember : undefined}
             />
           )}
           {currentTab === 'Statistics' && (
             <Statistics sessions={board.records} now={now} workspace={admin}
-              shuttles={editable ? shuttles : undefined}
-              owner={editable && appUser?.role === 'owner'}
-              ledger={editable ? book.ledger : undefined} ledgerError={book.error} />
+              shuttles={log}
+              owner={ready && owner}
+              ledger={ready && payments ? book.ledger : undefined} ledgerError={book.error} />
           )}
-          {currentTab === 'Payments' && editable && (
+          {currentTab === 'Payments' && payments && ready && (
             <Payments
               key={payId || 'wallet'}
               openSession={!!payId}

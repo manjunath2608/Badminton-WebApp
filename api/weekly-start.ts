@@ -21,28 +21,42 @@ export default async function weeklyStart(req: IncomingMessage, res: ServerRespo
   }
 
   try {
-    // The public path never accepts an account or fetches the private book.
-    async function payments() {
-      if (req.method === 'GET') {
-        return { statuses: (await read('weeklyMoney/statuses')) ?? {} };
-      }
-      const token = req.headers.authorization?.match(/^Bearer (\S+)$/i)?.[1];
-      const uid = req.headers['x-weekly-uid'];
-      if (!token || typeof uid !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(uid)) return null;
-      const profile = await read('users/' + uid, token);
-      if (profile?.uid !== uid || !['admin', 'owner'].includes(profile.role)) return null;
-      const book = await read('weeklyMoney', token);
-      return { profile, ledger: book?.ledger ?? {}, statuses: book?.statuses ?? {} };
+    if (req.method === 'GET') {
+      // Never forward credentials from a group link. Skip protected reads
+      // entirely, and do not mistake an unexpected denial for an empty map.
+      const access = await read('weeklyAccess/public') ?? {};
+      const [club, codes, statuses] = await Promise.all([
+        access.directory === false
+          ? read('weeklyClub/sessions').then(sessions => ({ sessions }))
+          : read('weeklyClub'),
+        access.codes === false ? {} : read('weeklyVenueAccess'),
+        access.statuses === false ? {} : read('weeklyMoney/statuses'),
+      ]);
+      if (!club) return res.writeHead(404).end();
+      return res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({
+        sessions: club.sessions ?? {}, members: club.members ?? {}, codes: codes ?? {}, statuses: statuses ?? {}, access,
+      }));
     }
 
-    const [club, codes, money] = await Promise.all([
-      read('weeklyClub'), read('weeklyVenueAccess'), payments(),
+    const token = req.headers.authorization?.match(/^Bearer (\S+)$/i)?.[1];
+    const uid = req.headers['x-weekly-uid'];
+    if (!token || typeof uid !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(uid)) return res.writeHead(403).end();
+    const profile = await read('users/' + uid, token);
+    if (profile?.uid !== uid || !['admin', 'owner'].includes(profile.role)) return res.writeHead(403).end();
+    const owner = profile.role === 'owner' || profile.isOwner === true;
+    const flags = owner ? Promise.resolve({}) : Promise.all([
+      read('weeklyAccess/defaults', token), read('weeklyAccess/admins/' + uid, token),
+    ]).then(([defaults, overrides]) => ({ ...defaults, ...overrides }));
+    const [club, codes, access, book] = await Promise.all([
+      read('weeklyClub', token), read('weeklyVenueAccess', token), flags,
+      flags.then(async (permissions: { payments?: boolean }) => permissions.payments === false
+        ? { statuses: await read('weeklyMoney/statuses', token) }
+        : read('weeklyMoney', token)),
     ]);
-    if (!money) return res.writeHead(403).end();
-    // An unimported club must still take the spreadsheet fallback.
     if (!club) return res.writeHead(404).end();
     res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({
-      sessions: club.sessions ?? {}, members: club.members ?? {}, codes: codes ?? {}, ...money,
+      sessions: club.sessions ?? {}, members: club.members ?? {}, codes: codes ?? {}, access,
+      profile, ledger: book?.ledger ?? {}, statuses: book?.statuses ?? {},
     }));
   } catch {
     // Never log upstream URLs or expose partial data on any failure.
