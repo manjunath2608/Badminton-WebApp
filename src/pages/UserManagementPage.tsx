@@ -1,3 +1,4 @@
+import { WeeklyPermissions } from '../weekly/WeeklyPermissions';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../components/AuthContext';
@@ -244,9 +245,12 @@ export function UserManagementPage() {
           )
         }
         actions={
-          <Button variant="secondary" onClick={loadUsers} disabled={loading}>
-            <RefreshCw size={16} className={loading ? 'animate-spin' : ''} /> Refresh
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <WeeklyPermissions users={users} />
+            <Button variant="secondary" onClick={loadUsers} disabled={loading}>
+              <RefreshCw size={16} className={loading ? 'animate-spin' : ''} /> Refresh
+            </Button>
+          </div>
         }
       />
 

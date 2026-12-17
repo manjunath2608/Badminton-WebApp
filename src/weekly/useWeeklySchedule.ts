@@ -10,7 +10,7 @@ import { type Member, type Members, playerKey, nextWeekBookings } from './club';
 const boardPath = 'weeklyClub';
 type Source = 'loading' | 'sheet' | 'app';
 
-export function useWeeklySchedule(initial?: WeeklyStart) {
+export function useWeeklySchedule(initial?: WeeklyStart, directory = true) {
   const db = getFirebaseDatabase();
   const [source, setSource] = useState<Source>(initial ? 'app' : 'loading');
   const [live, setLive] = useState<{ source: 'sheet' | 'app'; sessions: Sessions; members: Members } | null>(() =>
@@ -38,15 +38,15 @@ export function useWeeklySchedule(initial?: WeeklyStart) {
       15000,
     );
     const unsubscribe = onValue(
-      ref(db, boardPath),
+      ref(db, directory ? boardPath : boardPath + '/sessions'),
       (snapshot) => {
         clearTimeout(timer);
         setDbError('');
-        if (snapshot.exists()) {
+        if (!directory || snapshot.exists()) {
           setLive({
             source: 'app',
-            members: snapshot.child('members').val() ?? {},
-            sessions: snapshot.child('sessions').val() ?? {},
+            members: directory ? snapshot.child('members').val() ?? {} : {},
+            sessions: (directory ? snapshot.child('sessions') : snapshot).val() ?? {},
           });
           setSource('app');
         } else {
@@ -67,7 +67,7 @@ export function useWeeklySchedule(initial?: WeeklyStart) {
       clearTimeout(timer);
       unsubscribe();
     };
-  }, [db, refresh]);
+  }, [db, refresh, directory]);
 
   useEffect(() => {
     if (source !== 'sheet') return;

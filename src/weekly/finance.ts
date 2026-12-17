@@ -135,15 +135,17 @@ export function updateCredit(
   return { ...ledger, credits: { ...ledger.credits, [id]: entry } };
 }
 
-export function paymentRows(id: string, session: Session, ledger: Ledger) {
+// A ledger can retain old payments after a roster edit or import. Only the
+// current roster earns session revenue. Keep unmatched payments for review.
+export function sessionPayments(id: string, session: Session, ledger: Ledger) {
   const payments = ledger.payments?.[id] ?? {};
   const names = new Map(
     playerNames(session.players).map((name) => [playerKey(name), name]),
   );
   const roster = new Set(names.keys());
   for (const [key, payment] of Object.entries(payments))
-    if (payment.status === 'paid') names.set(key, payment.name);
-  return [...names].map(([key, name]) => {
+    if (!roster.has(key) && payment.status === 'paid') names.set(key, payment.name);
+  const rows = [...names].map(([key, name]) => {
     const payment = Object.hasOwn(payments, key) ? payments[key] : undefined;
     const imported =
       id.startsWith('sheet-') &&
@@ -155,9 +157,13 @@ export function paymentRows(id: string, session: Session, ledger: Ledger) {
       name,
       payment,
       active: roster.has(key),
-      status: payment?.status ?? (imported ? 'review' : 'unpaid'),
+      status: payment?.status ?? (imported ? 'review' as const : 'unpaid' as const),
     };
   });
+  return { rows, roster: rows.filter(row => row.active), excluded: rows.filter(row => !row.active) };
+}
+export function paymentRows(id: string, session: Session, ledger: Ledger) {
+  return sessionPayments(id, session, ledger).roster;
 }
 export function recordPayment(
   ledger: Ledger,

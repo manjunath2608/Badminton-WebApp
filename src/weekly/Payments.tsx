@@ -8,7 +8,7 @@ import { type Stats } from './club';
 import {
   amountInOre,
   money,
-  paymentRows,
+  sessionPayments,
   playerBalances,
   recordPayment,
   sessionFee,
@@ -65,16 +65,18 @@ export function Payments({
       </p>
     );
   const balances = playerBalances(ledger);
-  const rows = session ? paymentRows(selected, session, ledger) : [];
-  const paid = rows.filter((r) => r.status === 'paid'),
-    due = rows.filter((r) => r.active && r.status === 'unpaid');
+  const { rows, roster, excluded } = session
+    ? sessionPayments(selected, session, ledger)
+    : { rows: [], roster: [], excluded: [] };
+  const paid = roster.filter(r => r.status === 'paid'),
+    due = roster.filter(r => r.status === 'unpaid');
   const currentFee = session
     ? sessionFee(selected, session, ledger)
     : undefined;
   const paidTotal = paid.reduce((sum, row) => sum + (row.payment?.amount ?? 0), 0);
   const totalCredit = Object.values(balances).reduce((n, p) => n + p.amount, 0);
   const visibleRows = rows.filter(
-    (r) => filter === 'all' || r.status === filter,
+    (r) => filter === 'all' || (r.active ? r.status === filter : filter === 'excluded'),
   );
   function selectSession(key: string) {
     setId(key);
@@ -197,7 +199,7 @@ export function Payments({
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
             >
-              {['all', 'paid', 'unpaid', 'review'].map((v) => (
+              {['all', 'paid', 'unpaid', 'review', 'excluded'].map((v) => (
                 <option key={v} value={v}>
                   {
                     {
@@ -205,19 +207,27 @@ export function Payments({
                       paid: 'Paid',
                       unpaid: 'Unpaid',
                       review: 'Needs review',
+                      excluded: 'Off roster',
                     }[v]
                   }
                 </option>
               ))}
             </select>
           </div>
+          {excluded.length > 0 && (
+            <p className="wk-notice">
+              {excluded.length} off-roster {excluded.length === 1 ? 'payment is' : 'payments are'} excluded from fees and profit.
+              {' '}Review before issuing any refund.
+              {' '}<button onClick={() => setFilter('excluded')}>Show excluded</button>
+            </p>
+          )}
           <ul className="wk-payrows">
             {visibleRows.map((r) => (
               <li key={r.key} data-status={r.status}>
                 <div className="wk-payment-player">
                   <strong>{r.name}</strong>
                   <small className="wk-payment-status">
-                    {r.active ? '' : 'Withdrawn · '}
+                    {r.active ? '' : 'Off roster · Excluded · '}
                     {r.status === 'paid'
                       ? r.payment?.method === 'prepaid'
                         ? 'Prepaid credit'

@@ -8,12 +8,11 @@ let release: (() => void) | undefined;
 export function preloadWeekly() {
   const db = getFirebaseDatabase();
   if (!db || release) return;
-  const subscriptions = ['weeklyClub', 'weeklyMoney/statuses', 'weeklyVenueAccess']
-    .map(path => onValue(ref(db, path), () => {}));
+  const unsubscribe = onValue(ref(db, 'weeklyAccess/public'), () => {});
   const timer = window.setTimeout(releaseWeeklyPreload, 15000);
   release = () => {
     window.clearTimeout(timer);
-    for (const unsubscribe of subscriptions) unsubscribe();
+    unsubscribe();
     release = undefined;
   };
 }

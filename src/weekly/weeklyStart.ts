@@ -1,3 +1,4 @@
+import type { Access } from './access';
 import type { User } from 'firebase/auth';
 import type { AppUser } from '../types/auth';
 import type { Members } from './club';
@@ -5,6 +6,7 @@ import type { Ledger, StatusMap } from './finance';
 import type { Sessions } from './schedule';
 
 export type WeeklyStart = {
+  access: Access;
   sessions: Sessions;
   members: Members;
   statuses: StatusMap;
@@ -19,7 +21,7 @@ declare global {
 }
 
 export function completeStart(data: WeeklyStart | null): data is WeeklyStart {
-  return !!(data?.sessions && data.members && data.statuses && data.codes);
+  return !!(data?.access && data.sessions && data.members && data.statuses && data.codes);
 }
 
 export function isClubLanding(hash: string) {

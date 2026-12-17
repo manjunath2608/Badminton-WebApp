@@ -65,6 +65,9 @@ export function SessionRoster({
   id,
   session: s,
   statuses,
+  showStatuses = true,
+  showLevels = true,
+  allowCancellation = true,
   onEdit,
   onSave,
   onPayments,
@@ -83,6 +86,9 @@ export function SessionRoster({
   id: string;
   session: Session;
   statuses: StatusMap | null;
+  showStatuses?: boolean;
+  showLevels?: boolean;
+  allowCancellation?: boolean;
   onEdit?: () => void;
   onSave?: (s: Session) => Promise<void>;
   onPayments?: () => void;
@@ -340,7 +346,7 @@ export function SessionRoster({
                 {!onSave && <PlayerAvatar name={n} tone={color === 'paid' ? 0 : color === 'unpaid' ? 2 : 5} />}
                 <span className="wk-roster-name">
                   <span>{n}</span>
-                  <RosterLevel code={members[playerKey(n)]?.tier} />
+                  {showLevels && <RosterLevel code={members[playerKey(n)]?.tier} />}
                 </span>
                 {onSave && (
                   <div className="wk-actions">
@@ -367,7 +373,7 @@ export function SessionRoster({
                         Promote
                       </button>
                     )}
-                    <button
+                    {allowCancellation && <button
                       type="button"
                       className={
                         booking ? 'wk-cancel-player' : 'wk-remove-player'
@@ -394,7 +400,7 @@ export function SessionRoster({
                           <span>Remove</span>
                         </>
                       )}
-                    </button>
+                    </button>}
                   </div>
                 )}
               </li>
@@ -410,18 +416,20 @@ export function SessionRoster({
     paid = names.filter((n) => status(n) === 'paid'),
     unknown = names.filter((n) => status(n) === 'review');
   const groups = [
-    { id: 'paid', label: 'Confirmed · paid', short: 'Paid', players: paid },
-    { id: 'unpaid', label: 'Unpaid', short: 'Unpaid', players: unpaid },
-    ...(unknown.length
-      ? [
-          {
-            id: 'unknown',
-            label: statuses ? 'Needs review' : 'Status unavailable',
-            short: statuses ? 'Review' : 'Unverified',
-            players: unknown,
-          },
-        ]
-      : []),
+    ...(showStatuses ? [
+      { id: 'paid', label: 'Confirmed · paid', short: 'Paid', players: paid },
+      { id: 'unpaid', label: 'Unpaid', short: 'Unpaid', players: unpaid },
+      ...(unknown.length
+        ? [
+            {
+              id: 'unknown',
+              label: statuses ? 'Needs review' : 'Status unavailable',
+              short: statuses ? 'Review' : 'Unverified',
+              players: unknown,
+            },
+          ]
+        : []),
+    ] : [{ id: 'roster', label: 'Signed up', short: 'Players', players: names }]),
     ...(queue.length || onSave
       ? [
           {
@@ -694,32 +702,34 @@ export function SessionRoster({
             </div>
           </Modal>
         )}
-        {onEdit && (
+        {(onEdit || onPayments || (shuttles && !s.cancelled)) && (
           <div className="wk-actions wk-management">
-            <button className="wk-mini" onClick={onEdit}>
+            {onEdit && <button className="wk-mini" onClick={onEdit}>
               <Pencil size={13} />
               Edit session
-            </button>
-            <button className="wk-mini" onClick={onPayments}>
+            </button>}
+            {onPayments && <button className="wk-mini" onClick={onPayments}>
               Payments
-            </button>
+            </button>}
             {shuttles && !s.cancelled && (
               <ShuttleButton id={id} session={s} log={shuttles} />
             )}
-            <button className="wk-mini" onClick={onArchive} aria-describedby="wk-archive-retention">
-              {s.archived ? 'Restore session' : 'Archive session'}
-            </button>
-            <small id="wk-archive-retention">
-              {s.archived && s.archivedAt
-                ? 'Scheduled for deletion after ' +
-                  new Intl.DateTimeFormat('en-GB', {
-                    timeZone: 'Europe/Stockholm',
-                    day: 'numeric', month: 'short', year: 'numeric',
-                    hour: '2-digit', minute: '2-digit',
-                  }).format(s.archivedAt + 7 * 24 * 60 * 60 * 1000) +
-                  ' (Stockholm).'
-                : 'Archived sessions are deleted after 7 days.'}
-            </small>
+            {onEdit && <>
+              <button className="wk-mini" onClick={onArchive} aria-describedby="wk-archive-retention">
+                {s.archived ? 'Restore session' : 'Archive session'}
+              </button>
+              <small id="wk-archive-retention">
+                {s.archived && s.archivedAt
+                  ? 'Scheduled for deletion after ' +
+                    new Intl.DateTimeFormat('en-GB', {
+                      timeZone: 'Europe/Stockholm',
+                      day: 'numeric', month: 'short', year: 'numeric',
+                      hour: '2-digit', minute: '2-digit',
+                    }).format(s.archivedAt + 7 * 24 * 60 * 60 * 1000) +
+                    ' (Stockholm).'
+                  : 'Archived sessions are deleted after 7 days.'}
+              </small>
+            </>}
           </div>
         )}
       </div>

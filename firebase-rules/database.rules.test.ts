@@ -1667,3 +1667,57 @@ describe('weekly venue access', () => {
     }
   });
 });
+
+describe('weekly access settings', () => {
+  it('enforces admin defaults, individual exceptions and owner access at the data paths', async () => {
+    const owner = dbAs('owner'), admin = dbAs('admin');
+    const game = { startsAt: '2026-11-29T10:00', duration: '2hrs', venue: 'Hall',
+      courts: '1,2', players: '', notes: '', cancelled: false, revision: 1 };
+    const path = 'weeklyClub/sessions/game';
+    await set(ref(owner, 'weeklyClub'), { managed: true, sessions: { game } });
+    const defaults = { sessions: false, players: false, payments: false, shuttles: false, statistics: false };
+    await assertSucceeds(set(ref(owner, 'weeklyAccess/defaults'), defaults));
+    await assertFails(set(ref(owner, 'weeklyAccess/defaults/players'), 'yes'));
+    await assertFails(set(ref(owner, 'weeklyAccess/defaults/profit'), true));
+    for (const db of [admin, publicDb(), dbAs('viewer')]) {
+      await assertFails(get(ref(db, 'weeklyAccess')));
+      await assertFails(set(ref(db, 'weeklyAccess/admins/admin/payments'), true));
+      await assertFails(set(ref(db, 'weeklyAccess/public/codes'), true));
+      await assertFails(get(ref(db, 'weeklyAccess/admins/another')));
+    }
+    await assertSucceeds(get(ref(admin, 'weeklyAccess/defaults')));
+    await assertSucceeds(get(ref(admin, 'weeklyAccess/admins/admin')));
+    await assertFails(get(ref(admin, 'weeklyShuttles')));
+    await assertFails(get(ref(admin, 'weeklyMoney')));
+    await assertFails(set(ref(admin, 'weeklyMoney/ledger/fees/game'), 5000));
+    await assertFails(set(ref(admin, 'weeklyClub'), { managed: true }));
+    await assertFails(set(ref(admin, path), { ...game, revision: 2 }));
+    const member = { name: 'Ada', tier: 'L3' };
+    await assertFails(set(ref(admin, 'weeklyClub/members/ada'), member));
+    await assertSucceeds(set(ref(dbAs('legacyOwner'), 'weeklyShuttles/game'), 3));
+    await assertSucceeds(get(ref(owner, 'weeklyMoney')));
+    await set(ref(owner, 'weeklyAccess/admins/admin'), { sessions: true, shuttles: true });
+    await assertSucceeds(set(ref(admin, 'weeklyShuttles/game'), 4));
+    await assertSucceeds(set(ref(admin, path), { ...game, revision: 2 }));
+    await assertFails(set(ref(admin, 'weeklyClub/members/ada'), member));
+    await set(ref(owner, 'weeklyAccess/defaults'), null);
+    await set(ref(owner, 'weeklyAccess/admins/admin'), { sessions: false, payments: false });
+    await assertFails(set(ref(admin, path), { ...game, revision: 3 }));
+    await assertFails(get(ref(admin, 'weeklyMoney/ledger')));
+    await assertSucceeds(set(ref(admin, 'weeklyClub/members/ada'), member));
+  });
+
+  it('hides optional group data even on direct reads while sessions stay readable', async () => {
+    await set(ref(dbAs('owner'), 'weeklyAccess/public'), {
+      balances: false, statuses: false, directory: false, codes: false,
+    });
+    for (const db of [publicDb(), dbAs('viewer'), dbAs('editor'), dbAs('scorekeeper')]) {
+      for (const path of ['weeklyMoney/balances', 'weeklyMoney/statuses', 'weeklyVenueAccess', 'weeklyClub', 'weeklyClub/members']) {
+        await assertFails(get(ref(db, path)));
+        await assertSucceeds(get(ref(dbAs('admin'), path)));
+      }
+      await assertSucceeds(get(ref(db, 'weeklyClub/sessions')));
+      await assertSucceeds(get(ref(db, 'weeklyAccess/public')));
+    }
+  });
+});

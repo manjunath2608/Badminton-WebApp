@@ -24,14 +24,14 @@ function reconcileBalances(book: MoneyBook | null) {
   return { ...book, balances };
 }
 
-export function useWeeklyStatuses(initial?: StatusMap) {
+export function useWeeklyStatuses(initial?: StatusMap, enabled = true) {
   const [statuses, setStatuses] = useState<StatusMap | null>(() =>
     initial ?? (getFirebaseDatabase() ? null : {}),
   );
   const [error, setError] = useState('');
   useEffect(() => {
     const db = getFirebaseDatabase();
-    if (!db) return;
+    if (!db || !enabled) return;
     return onValue(
       ref(db, 'weeklyMoney/statuses'),
       (s) => {
@@ -43,8 +43,8 @@ export function useWeeklyStatuses(initial?: StatusMap) {
         setError('Payment statuses are currently unavailable.');
       },
     );
-  }, []);
-  return { statuses, error };
+  }, [enabled]);
+  return enabled ? { statuses, error } : { statuses: {}, error: '' };
 }
 // The public board never subscribes to the private ledger.
 export function useWeeklyLedger(enabled: boolean, initial?: Ledger) {

@@ -24,7 +24,7 @@ const sessions = {
 const ledger: Ledger = {
   credits: { d: { name: 'Bo', amount: 50000, note: '', at: 1 } },
   payments: {
-    one: { [playerKey('Ada')]: { name: 'Ada', amount: 10000, status: 'paid', method: 'external', at: Date.parse('2026-11-28T12:00Z') } },
+    one: { [playerKey('Former')]: { name: 'Former', amount: 10000, status: 'paid', method: 'external' }, [playerKey('Ada')]: { name: 'Ada', amount: 10000, status: 'paid', method: 'external', at: Date.parse('2026-11-28T12:00Z') } },
     two: { [playerKey('Bo')]: { name: 'Bo', amount: 8000, status: 'paid', method: 'prepaid', at: Date.parse('2026-11-30T16:00Z') } },
     three: { [playerKey('Ada')]: { name: 'Ada', status: 'unpaid', method: 'external' } },
     four: { [playerKey('Chris')]: { name: 'Chris', status: 'paid', method: 'sheet' } },
@@ -49,6 +49,9 @@ it('defaults to prepaid on the left, and scopes session amounts to the picker', 
   fireEvent.click(session);
   expect(screen.getByText(/1 paid/).textContent).toMatch(/100\s*kr/);
   expect(screen.getByText(/1 unpaid/).textContent).toMatch(/100\s*kr due/);
+  fireEvent.click(screen.getByRole('button', { name: 'Show excluded' }));
+  expect(screen.getByText('Former')).toBeTruthy();
+  expect(screen.queryByText('Ada')).toBeNull();
 });
 
 it('preserves the explicit schedule shortcut into that session', () => {
@@ -63,9 +66,8 @@ it('breaks down settled fees by session month, venue, method and player and link
   const report = within(screen.getByRole('dialog', { name: 'Payment report' }));
   const total = () => report.getByRole('status').textContent;
   expect(total()).toMatch(/180\s*kr/);
-  expect(total()).toContain('3 paid fees');
-  expect(total()).toContain('1 with no recorded amount');
-  expect(report.getByText(/Archived · Withdrawn/)).toBeTruthy();
+  expect(total()).toContain('2 paid fees');
+  expect(report.queryByText('Chris')).toBeNull();
   fireEvent.click(report.getByRole('button', { name: /^Prepaid credit 80/ }));
   expect(total()).toMatch(/80\s*kr/);
   fireEvent.click(report.getByRole('button', { name: 'Clear filters' }));

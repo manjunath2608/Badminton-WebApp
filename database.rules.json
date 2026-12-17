@@ -1,29 +1,107 @@
 {
   "rules": {
+    "weeklyAccess": {
+      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true))",
+      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true))",
+      ".validate": "newData.hasChildren()",
+      "public": {
+        ".read": true,
+        ".validate": "newData.hasChildren()",
+        "codes": {
+          ".validate": "newData.isBoolean()"
+        },
+        "balances": {
+          ".validate": "newData.isBoolean()"
+        },
+        "statuses": {
+          ".validate": "newData.isBoolean()"
+        },
+        "directory": {
+          ".validate": "newData.isBoolean()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      },
+      "defaults": {
+        ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin')",
+        ".validate": "newData.hasChildren()",
+        "sessions": {
+          ".validate": "newData.isBoolean()"
+        },
+        "players": {
+          ".validate": "newData.isBoolean()"
+        },
+        "shuttles": {
+          ".validate": "newData.isBoolean()"
+        },
+        "payments": {
+          ".validate": "newData.isBoolean()"
+        },
+        "statistics": {
+          ".validate": "newData.isBoolean()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      },
+      "admins": {
+        ".validate": "newData.hasChildren()",
+        "$uid": {
+          ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin') && auth.uid === $uid",
+          ".validate": "newData.hasChildren()",
+          "sessions": {
+            ".validate": "newData.isBoolean()"
+          },
+          "players": {
+            ".validate": "newData.isBoolean()"
+          },
+          "shuttles": {
+            ".validate": "newData.isBoolean()"
+          },
+          "payments": {
+            ".validate": "newData.isBoolean()"
+          },
+          "statistics": {
+            ".validate": "newData.isBoolean()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "$other": {
+        ".validate": false
+      }
+    },
     "weeklyOwnerRates": {
       ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true))"
     },
     "weeklyShuttles": {
-      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin')",
+      ".read": "(auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true)) || (auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin') && (root.child('weeklyAccess/admins').child(auth.uid).child('shuttles').exists() ? root.child('weeklyAccess/admins').child(auth.uid).child('shuttles').val() === true : root.child('weeklyAccess/defaults/shuttles').val() !== false)))",
       "$sid": {
-        ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin') && (!newData.exists() || root.child('weeklyClub/sessions').child($sid).child('cancelled').val() === false)",
+        ".write": "(auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true)) || (auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin') && (root.child('weeklyAccess/admins').child(auth.uid).child('shuttles').exists() ? root.child('weeklyAccess/admins').child(auth.uid).child('shuttles').val() === true : root.child('weeklyAccess/defaults/shuttles').val() !== false))) && (!newData.exists() || root.child('weeklyClub/sessions').child($sid).child('cancelled').val() === false)",
         ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 9007199254740991 && newData.val() % 1 === 0"
       }
     },
     "weeklyVenueAccess": {
-      ".read": true
+      ".read": "root.child('weeklyAccess/public/codes').val() !== false || (auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin'))"
     },
     "weeklyClub": {
-      ".read": true,
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin') && newData.exists()",
+      ".read": "root.child('weeklyAccess/public/directory').val() !== false || (auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin'))",
+      ".write": "(auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true)) || (auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin') && (root.child('weeklyAccess/admins').child(auth.uid).child('players').exists() ? root.child('weeklyAccess/admins').child(auth.uid).child('players').val() === true : root.child('weeklyAccess/defaults/players').val() !== false))) && (auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true)) || (auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin') && (root.child('weeklyAccess/admins').child(auth.uid).child('sessions').exists() ? root.child('weeklyAccess/admins').child(auth.uid).child('sessions').val() === true : root.child('weeklyAccess/defaults/sessions').val() !== false))) && newData.exists()",
       ".validate": "newData.child('managed').val() === true",
       "managed": {
+        ".read": true,
         ".validate": "newData.val() === true"
       },
       "sessions": {
-        ".indexOn": ["archived"],
+        ".read": true,
+        ".indexOn": [
+          "archived"
+        ],
         "$id": {
-          ".write": "auth != null && auth.uid === root.child('weeklyMaintenance/cleanupUid').val() && !newData.exists() && data.child('archived').val() === true && data.child('archivedAt').isNumber() && data.child('archivedAt').val() <= now - 604800000",
+          ".write": "((auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true)) || (auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin') && (root.child('weeklyAccess/admins').child(auth.uid).child('sessions').exists() ? root.child('weeklyAccess/admins').child(auth.uid).child('sessions').val() === true : root.child('weeklyAccess/defaults/sessions').val() !== false))) && newData.exists()) || (auth != null && auth.uid === root.child('weeklyMaintenance/cleanupUid').val() && !newData.exists() && data.child('archived').val() === true && data.child('archivedAt').isNumber() && data.child('archivedAt').val() <= now - 604800000)",
           ".validate": "newData.hasChildren(['startsAt','venue','duration','courts','players','notes','cancelled','revision']) && (newData.child('revision').val() === (data.exists() ? data.child('revision').val() + 1 : 1) || (auth != null && auth.uid === root.child('weeklyMaintenance/cleanupUid').val() && newData.child('revision').val() === data.child('revision').val())) && (newData.child('archived').val() === true ? (!data.child('archivedAt').exists() || newData.child('archivedAt').exists()) : !newData.child('archivedAt').exists())",
           "duration": {
             ".validate": "newData.isString()"
@@ -86,6 +164,7 @@
       },
       "members": {
         "$pid": {
+          ".write": "(auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true)) || (auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin') && (root.child('weeklyAccess/admins').child(auth.uid).child('players').exists() ? root.child('weeklyAccess/admins').child(auth.uid).child('players').val() === true : root.child('weeklyAccess/defaults/players').val() !== false))) && newData.exists()",
           ".validate": "newData.hasChildren(['name','tier'])",
           "name": {
             ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 80"
@@ -103,10 +182,10 @@
       }
     },
     "weeklyMoney": {
-      ".read": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin')",
-      ".write": "auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin') && newData.exists()",
+      ".read": "(auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true)) || (auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin') && (root.child('weeklyAccess/admins').child(auth.uid).child('payments').exists() ? root.child('weeklyAccess/admins').child(auth.uid).child('payments').val() === true : root.child('weeklyAccess/defaults/payments').val() !== false)))",
+      ".write": "(auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || (root.child('users').child(auth.uid).child('role').val() === 'admin' && root.child('users').child(auth.uid).child('isOwner').val() === true)) || (auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin') && (root.child('weeklyAccess/admins').child(auth.uid).child('payments').exists() ? root.child('weeklyAccess/admins').child(auth.uid).child('payments').val() === true : root.child('weeklyAccess/defaults/payments').val() !== false))) && newData.exists()",
       "balances": {
-        ".read": true,
+        ".read": "root.child('weeklyAccess/public/balances').val() !== false",
         ".validate": "newData.hasChildren()",
         "$pid": {
           ".validate": "newData.hasChildren(['name', 'amount'])",
@@ -122,7 +201,7 @@
         }
       },
       "statuses": {
-        ".read": true,
+        ".read": "root.child('weeklyAccess/public/statuses').val() !== false || (auth != null && (root.child('users').child(auth.uid).child('role').val() === 'owner' || root.child('users').child(auth.uid).child('role').val() === 'admin'))",
         "$sid": {
           "$pid": {
             ".validate": "(newData.val() === 'paid' || newData.val() === 'unpaid') && newData.val() === newData.parent().parent().parent().child('ledger').child('payments').child($sid).child($pid).child('status').val()"
@@ -163,9 +242,15 @@
             "cancelReason": {
               ".validate": "(newData.val() === 'player' || newData.val() === 'admin') && newData.parent().hasChildren(['removal','cancelledAt','sessionStart','venue'])"
             },
-            "sessionStart": { ".validate": "newData.isNumber() && newData.parent().hasChild('cancelReason')" },
-            "cancelledAt": { ".validate": "newData.isNumber() && newData.val() <= now && newData.parent().hasChild('cancelReason')" },
-            "venue": { ".validate": "newData.isString() && newData.parent().hasChild('cancelReason')" },
+            "sessionStart": {
+              ".validate": "newData.isNumber() && newData.parent().hasChild('cancelReason')"
+            },
+            "cancelledAt": {
+              ".validate": "newData.isNumber() && newData.val() <= now && newData.parent().hasChild('cancelReason')"
+            },
+            "venue": {
+              ".validate": "newData.isString() && newData.parent().hasChild('cancelReason')"
+            },
             "priorAt": {
               ".validate": "newData.isNumber()"
             },
