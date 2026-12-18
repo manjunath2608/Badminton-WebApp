@@ -47,6 +47,18 @@ describe('weekly schedule', () => {
     expect(() =>
       changeRoster({ ...full, waitlist: 'More' }, 'More', 'promote'),
     ).toThrow('full');
+    const override = { overrideCapacity: true };
+    const more = changeRoster(full, 'More', 'add', override);
+    expect(() => changeRoster(more, 'Last extra', 'add')).toThrow('full');
+    const max = changeRoster(more, 'Last extra', 'add', override);
+    expect(sessionCapacity(max)).toBe(20);
+    expect(() => changeRoster(max, 'Third', 'add', override)).toThrow(
+      'Both extra',
+    );
+    expect(changeRoster(max, 'Third', 'wait').waitlist).toBe('Third');
+    const freed = changeRoster(max, 'More', 'remove');
+    expect(() => changeRoster(freed, 'Third', 'add')).toThrow('full');
+    expect(() => changeRoster(freed, 'Third', 'add', override)).not.toThrow();
   });
   it('imports simultaneous venues, cancellation and waitlist notes, stopping before the dashboard', () => {
     const sessions = Object.values(

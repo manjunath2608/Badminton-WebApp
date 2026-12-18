@@ -1,32 +1,25 @@
 import { useRef, useState } from 'react';
 import { Check, Plus, Search, UserPlus, X } from 'lucide-react';
-import {
-  changeRoster,
-  checkName,
-  normalizeName,
-  rosterNames,
-  type Stats,
-} from './club';
-import { sessionCapacity } from './courts';
-import { reviseSession, type Session } from './schedule';
+import { checkName, normalizeName, rosterNames, type Stats } from './club';
+import { maxExtraPlayers, sessionCapacity } from './courts';
+import type { Session } from './schedule';
 
 export function PlayerPicker({
   session,
   directory,
-  onSave,
+  onAdd,
   onClose,
-  onAdded,
+  busy,
 }: {
   session: Session;
   directory: Stats['directory'];
-  onSave: (s: Session) => Promise<void>;
+  onAdd: (players: string[], destination: 'add' | 'wait') => void;
   onClose: () => void;
-  onAdded: (message: string) => void;
+  busy: boolean;
 }) {
   const capacity = sessionCapacity(session);
-  const remaining = capacity
-    ? Math.max(0, capacity - rosterNames(session.players).length)
-    : undefined;
+  const count = rosterNames(session.players).length;
+  const remaining = capacity ? Math.max(0, capacity - count) : undefined;
   const [destination, setDestination] = useState<'add' | 'wait'>(
     remaining === 0 ? 'wait' : 'add',
   );
@@ -34,8 +27,7 @@ export function PlayerPicker({
   const [list, setList] = useState<'quick' | 'all' | 'closed'>('quick');
   const [query, setQuery] = useState(''),
     [selected, setSelected] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false),
-    [error, setError] = useState('');
+  const [error, setError] = useState('');
   const taken = new Set(
     [
       ...rosterNames(session.players),
@@ -62,6 +54,9 @@ export function PlayerPicker({
   const playerLabel =
     players.length === 1 ? players[0] : players.length + ' players';
   const canSubmit = players.length > 0 && (!term || resolved);
+  const limit = capacity ? capacity + maxExtraPlayers : Infinity;
+  const extraLeft = limit - count;
+  const exceedsLimit = destination === 'add' && players.length > extraLeft;
   const overCapacity =
     destination === 'add' &&
     remaining !== undefined &&
@@ -106,37 +101,19 @@ export function PlayerPicker({
       setError(e instanceof Error ? e.message : 'Check the player name.');
     }
   }
-  async function add() {
-    if (!canSubmit || overCapacity || busy) return;
-    setBusy(true);
-    setError('');
-    try {
-      const updated = players.reduce(
-        (s, name) => changeRoster(s, name, destination),
-        session,
-      );
-      await onSave(reviseSession(updated, session));
-      onAdded(
-        players.length +
-          ' ' +
-          (players.length === 1 ? 'player' : 'players') +
-          ' added to the ' +
-          (destination === 'wait' ? 'waitlist.' : 'roster.'),
-      );
-      onClose();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not add players.');
-    } finally {
-      setBusy(false);
-    }
-  }
   return (
     <form
       className="wk-picker"
       aria-label="Add players"
       onSubmit={(event) => {
         event.preventDefault();
-        void add();
+        if (canSubmit && !exceedsLimit && !busy) {
+          try {
+            onAdd(players.map(checkName), destination);
+          } catch (e) {
+            setError(e instanceof Error ? e.message : 'Check the player name.');
+          }
+        }
       }}
     >
       <header className="wk-picker-head">
@@ -277,11 +254,23 @@ export function PlayerPicker({
             </small>
           )}
         </div>
-        {overCapacity && (
+        {exceedsLimit ? (
           <p role="alert">
-            Only {remaining} spaces available. Select fewer players or choose
-            Waitlist.
+            Maximum {limit} players including both extra places.
+            {count >= limit
+              ? ' Use the waitlist.'
+              : ' Select fewer players or choose Waitlist.'}
           </p>
+        ) : overCapacity ? (
+          <small role="status">This selection needs a capacity override.</small>
+        ) : (
+          remaining === 0 &&
+          count < limit && (
+            <small>
+              Choose Unpaid roster to add up to {extraLeft} extra{' '}
+              {extraLeft === 1 ? 'player' : 'players'} with confirmation.
+            </small>
+          )
         )}
         {error && <p role="alert">{error}</p>}
         <div className="wk-picker-footer">
@@ -300,7 +289,7 @@ export function PlayerPicker({
           <button
             className="wk-btn"
             type="submit"
-            disabled={!canSubmit || overCapacity || busy}
+            disabled={!canSubmit || exceedsLimit || busy}
           >
             <UserPlus size={15} />{' '}
             {busy

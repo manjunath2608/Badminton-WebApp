@@ -1,4 +1,6 @@
 export const playersPerCourt = 5;
+// The exception applies to the whole session, regardless of court count.
+export const maxExtraPlayers = 2;
 
 // A bare number identifies one court. "4 courts" gives the count explicitly.
 export function courtCount(value: string): number | undefined {

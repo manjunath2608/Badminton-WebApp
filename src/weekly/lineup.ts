@@ -1,5 +1,5 @@
 import { normalizeName, sessionDate, tiers, type Stats } from './club';
-import { playersPerCourt } from './courts';
+import { maxExtraPlayers, playersPerCourt } from './courts';
 import type { Session } from './schedule';
 
 export const groupingLabels = {
@@ -16,7 +16,10 @@ export function draftLineup(
   directory: Stats['directory'],
   mode: Grouping,
 ): CourtGroup[] {
-  if (!courts.length || names.length > courts.length * playersPerCourt)
+  if (
+    !courts.length ||
+    names.length > courts.length * playersPerCourt + maxExtraPlayers
+  )
     throw Error('The roster exceeds the booked court capacity.');
   const groups = courts.map((court) => ({ court, players: [] as string[] }));
   const order = [...names];
@@ -62,13 +65,21 @@ export function validLineup(
   roster: string[],
 ): value is CourtGroup[] {
   if (!Array.isArray(value) || value.length !== courts.length) return false;
+  if (roster.length > courts.length * playersPerCourt + maxExtraPlayers)
+    return false;
+  const limit = Math.max(
+    playersPerCourt,
+    Math.ceil(roster.length / courts.length),
+  );
   const remaining = new Set(roster);
   return (
     value.every(
       (g, i) =>
         g?.court === courts[i] &&
         Array.isArray(g.players) &&
-        g.players.length <= playersPerCourt &&
+        g.players.length <= limit &&
+        (roster.length <= courts.length * playersPerCourt ||
+          g.players.length >= playersPerCourt) &&
         g.players.every(
           (n: unknown) => typeof n === 'string' && remaining.delete(n),
         ),

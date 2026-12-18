@@ -38,8 +38,8 @@ describe('weekly court lineups', () => {
   it.each(['similar', 'mixed', 'roster'] as const)(
     'fills each roster spot exactly once in %s mode',
     (mode) => {
-      for (let count = 1; count <= 20; count++) {
-        const players = names.slice(0, count);
+      for (let count = 1; count <= 22; count++) {
+        const players = [...names, 'Extra', 'Second'].slice(0, count);
         const groups = draftLineup(players, courts, [], mode);
         expect(validLineup(groups, courts, players)).toBe(true);
         const lengths = groups.map((g) => g.players.length);
@@ -49,10 +49,41 @@ describe('weekly court lineups', () => {
         if (count === 20) expect(lengths).toEqual([5, 5, 5, 5]);
       }
       expect(() =>
-        draftLineup([...names, 'Extra'], courts, [], mode),
+        draftLineup([...names, 'Extra', 'Second', 'Third'], courts, [], mode),
       ).toThrow();
     },
   );
+  it('includes extra players in both venues and restores their court edits', () => {
+    const first = { ...session, players: [...names, 'Extra'].join(', ') };
+    const second = {
+      ...session,
+      venue: 'Sollentuna',
+      courts: '1',
+      players: 'A,B,C,D,E,F,G',
+    };
+    render(
+      <CourtLineup
+        {...props}
+        session={first}
+        otherSessions={[['second', second]]}
+      />,
+    );
+    const toggle = screen.getByRole('button', { name: /court lineup/i });
+    fireEvent.click(toggle);
+    fireEvent.click(screen.getByRole('button', { name: 'Player 1' }));
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'Move Player 1 here' })[0],
+    );
+    const preview = () =>
+      (screen.getByLabelText('WhatsApp message') as HTMLTextAreaElement).value;
+    const message = preview();
+    expect(message).toContain('Extra');
+    expect(message).toContain('Player 11, Player 1');
+    expect(message).toContain('A, B, C, D, E, F, G');
+    fireEvent.click(toggle);
+    fireEvent.click(toggle);
+    expect(preview()).toBe(message);
+  });
   it('uses the directory to group similar levels or spread levels across courts', () => {
     const players = ['A', 'B', 'C', 'D'];
     const directory = players.map((name, i) => ({

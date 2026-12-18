@@ -23,7 +23,7 @@ import {
   rosterNames,
   type Stats,
 } from './club';
-import { sessionCapacity } from './courts';
+import { maxExtraPlayers, playersPerCourt, sessionCapacity } from './courts';
 import { reviseSession, type Session } from './schedule';
 import { ShuttleButton } from './ShuttleButton';
 import type { ShuttleLog } from './useShuttleLog';
@@ -35,6 +35,7 @@ import { ScrollableList } from './ScrollableList';
 import { CourtLineup } from './CourtLineup';
 import { PlayerAvatar } from './PlayerAvatar';
 import { PlayerPicker } from './PlayerPicker';
+import { Button } from '../components/common/Button';
 import { Modal } from '../components/common/Modal';
 import {
   removalCredit,
@@ -47,6 +48,11 @@ import {
   type Payment,
   type StatusMap,
 } from './finance';
+
+type Addition = {
+  players: string[];
+  action: 'add' | 'wait' | 'promote';
+};
 
 function RosterLevel({ code }: { code?: string }) {
   const tier = tiers.find((item) => item.code === code);
@@ -127,23 +133,49 @@ export function SessionRoster({
   const [earlier, setEarlier] = useState('');
   const status = (name: string) =>
     rosterPaymentStatus(id, s, name, statuses, removalPayments);
-  async function write(
-    name: string,
-    action: Parameters<typeof changeRoster>[2],
-  ) {
-    if (!onSave) return;
-    setBusy(true);
+  const [override, setOverride] = useState<(Addition & {
+    revision: number;
+    total: number;
+    capacity: number;
+  }) | null>(null);
+  const stale = !!override && override.revision !== s.revision;
+  const atLimit = !!capacity && names.length >= capacity + maxExtraPlayers;
+  async function addPlayers(request: Addition, overrideCapacity = false) {
+    if (!onSave || busy || confirming.current || (overrideCapacity && stale)) return;
+    const { players, action } = request;
+    const total = names.length + players.length;
     setError('');
+    setNotice('');
+    if (action !== 'wait' && capacity && total > capacity) {
+      if (total > capacity + maxExtraPlayers) {
+        setError('Both extra places are taken. Use the waitlist or book another court.');
+        return;
+      }
+      if (!overrideCapacity) {
+        setOverride({ ...request, total, capacity, revision: s.revision });
+        return;
+      }
+    }
+    confirming.current = true;
+    setBusy(true);
     try {
-      await onSave(reviseSession(changeRoster(s, name, action), s));
+      const updated = players.reduce(
+        (current, name) => changeRoster(current, name, action, { overrideCapacity }),
+        s,
+      );
+      await onSave(reviseSession(updated, s));
+      if (action !== 'promote') setPicker(false);
       setNotice(
         action === 'promote'
-          ? name + ' moved to the roster.'
-          : name + ' removed.',
+          ? players[0] + ' moved to the roster.'
+          : players.length + (players.length === 1 ? ' player' : ' players') +
+            ' added to the ' + (action === 'wait' ? 'waitlist.' : 'roster.'),
       );
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not update roster.');
     } finally {
+      setOverride(null);
+      confirming.current = false;
       setBusy(false);
     }
   }
@@ -303,6 +335,9 @@ export function SessionRoster({
           <i />
           {label} <span>{list.length}</span>
         </h4>
+        {waiting && onSave && atLimit && list.length > 0 && (
+          <p className="wk-roster-help">Both extra places are taken. A spot must open before you can promote someone.</p>
+        )}
         {list.length ? (
           <ScrollableList
             items={list}
@@ -366,9 +401,9 @@ export function SessionRoster({
                       )}
                     {waiting && (
                       <button
-                        disabled={busy}
+                        disabled={busy || atLimit || s.cancelled || s.archived}
                         className="wk-mini"
-                        onClick={() => void write(n, 'promote')}
+                        onClick={() => void addPlayers({ players: [n], action: 'promote' })}
                       >
                         Promote
                       </button>
@@ -533,9 +568,9 @@ export function SessionRoster({
               <PlayerPicker
                 session={s}
                 directory={directory}
-                onSave={onSave}
+                busy={busy}
+                onAdd={(players, action) => void addPlayers({ players, action })}
                 onClose={() => setPicker(false)}
-                onAdded={setNotice}
               />
             ) : (
               <button
@@ -560,6 +595,45 @@ export function SessionRoster({
             />
           )}
         </div>
+        {override && onSave && (
+          <Modal
+            isOpen
+            size="sm"
+            title="Exceed court capacity?"
+            onClose={() => { if (!busy) setOverride(null); }}
+            footer={
+              <div className="wk-session-actions">
+                <Button type="button" variant="secondary" disabled={busy} onClick={() => setOverride(null)}>
+                  {stale && !busy ? 'Review roster' : 'Go back'}
+                </Button>
+                <Button
+                  type="button"
+                  loading={busy}
+                  disabled={stale}
+                  onClick={() => void addPlayers(override, true)}
+                >
+                  Add anyway
+                </Button>
+              </div>
+            }
+          >
+            {stale && !busy ? (
+              <p role="alert">The session changed. Review the latest roster before adding players.</p>
+            ) : (
+              <div className="space-y-3 text-sm leading-6 text-slate-700 dark:text-slate-200">
+                <p className="rounded-xl bg-amber-50 px-4 py-3 font-semibold text-amber-950">
+                  {override.total} players · {override.total - override.capacity} over the usual {override.capacity}
+                </p>
+                <p className="break-words">
+                  Adding <strong>{override.players.join(', ')}</strong> at {s.venue} will
+                  exceed {playersPerCourt} players per court. You can add up to {maxExtraPlayers} extra
+                  players across the whole session.
+                </p>
+              </div>
+            )}
+          </Modal>
+        )}
+        {error && !removal && <p role="alert">{error}</p>}
         {notice && (
           <p className="wk-roster-notice" role="status">
             {notice}
@@ -610,7 +684,6 @@ export function SessionRoster({
           </>
         )}
         {s.notes && <p className="wk-note">{s.notes}</p>}
-        {error && !removal && <p role="alert">{error}</p>}
         {removal && (
           <Modal
             isOpen

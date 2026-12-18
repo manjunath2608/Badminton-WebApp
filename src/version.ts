@@ -3,6 +3,11 @@ import { version } from '../package.json';
 export const APP_VERSION = version;
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
   {
+    version: '2.3.1',
+    date: '2026-12-18',
+    changes: ['Session managers can confirm up to two extra players per session, including waitlist promotions. Court lineups include the extra players.'],
+  },
+  {
     version: '2.3.0',
     date: '2026-12-17',
     changes: [
