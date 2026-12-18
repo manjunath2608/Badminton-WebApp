@@ -352,7 +352,12 @@ describe('weekly session controls', () => {
     const submit = screen.getByRole('button', {
       name: 'Add 2 players to roster',
     });
-    expect(submit.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(submit);
+    const popup = screen.getByRole('dialog', { name: 'Exceed court capacity?' });
+    expect(popup.textContent).toContain('6 players · 1 over the usual 5');
+    expect(popup.textContent).toContain('Charlie, Devi');
+    fireEvent.click(within(popup).getByRole('button', { name: 'Go back' }));
+    expect(save).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Waitlist' }));
     fireEvent.click(
       screen.getByRole('button', { name: 'Add 2 players to waitlist' }),
@@ -364,6 +369,57 @@ describe('weekly session controls', () => {
       revision: 5,
     });
   });
+  it('requires confirmation for two extras and keeps the booked capacity', async () => {
+    const save = vi.fn().mockResolvedValue(undefined);
+    render(
+      <SessionRoster {...base} session={{ ...session, players: 'A, B, C, D, E' }} onSave={save} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Add players' }));
+    const form = within(screen.getByRole('form', { name: 'Add players' }));
+    fireEvent.click(form.getByRole('button', { name: 'Unpaid roster' }));
+    fireEvent.click(form.getByRole('button', { name: 'Charlie' }));
+    fireEvent.change(form.getByRole('textbox'), { target: { value: 'Devi' } });
+    fireEvent.click(form.getByRole('button', { name: 'Add 2 players to roster' }));
+    expect(save).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog').textContent).toContain('7 players · 2 over the usual 5');
+    fireEvent.click(screen.getByRole('button', { name: 'Add anyway' }));
+    await screen.findByText('2 players added to the roster.');
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(save.mock.calls[0][0]).toMatchObject({
+      capacity: 5, players: 'A, B, C, D, E, Charlie, Devi', revision: 5,
+    });
+    expect(Object.keys(save.mock.calls[0][0].signups)).toHaveLength(2);
+  });
+
+  it('reviews a changed roster before promoting, then blocks a third extra', async () => {
+    const save = vi.fn().mockResolvedValue(undefined);
+    const full = { ...session, players: 'A, B, C, D, E', waitlist: 'Charlie, Devi' };
+    const view = (game: Session) => <SessionRoster {...base} session={game} onSave={save} />;
+    const { rerender } = render(view(full));
+    const promote = () => fireEvent.click(screen.getAllByRole('button', { name: 'Promote' })[0]);
+    promote();
+    const changed = { ...full, players: full.players + ', F', revision: 5 };
+    rerender(view(changed));
+    expect(screen.getByRole('button', { name: 'Add anyway' })).toHaveProperty('disabled', true);
+    fireEvent.click(screen.getByRole('button', { name: 'Review roster' }));
+    expect(save).not.toHaveBeenCalled();
+    promote();
+    fireEvent.click(screen.getByRole('button', { name: 'Add anyway' }));
+    await screen.findByText('Charlie moved to the roster.');
+    const updated = save.mock.calls[0][0];
+    expect(updated).toMatchObject({ players: changed.players + ', Charlie', waitlist: 'Devi', revision: 6 });
+    rerender(view(updated));
+    expect(screen.getByRole('button', { name: 'Promote' })).toHaveProperty('disabled', true);
+    expect(screen.getByText(/Both extra places are taken/)).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Add players' }));
+    const form = within(screen.getByRole('form', { name: 'Add players' }));
+    fireEvent.change(form.getByRole('textbox'), { target: { value: 'New' } });
+    fireEvent.click(form.getByRole('button', { name: 'Unpaid roster' }));
+    expect(form.getByRole('button', { name: 'Add New to roster' })).toHaveProperty('disabled', true);
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
   it('confirms only the dragged player or the player whose payment button was pressed', async () => {
     const confirm = vi.fn().mockResolvedValue(undefined);
     const { container } = render(

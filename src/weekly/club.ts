@@ -1,4 +1,4 @@
-import { sessionCapacity } from './courts';
+import { maxExtraPlayers, sessionCapacity } from './courts';
 import { sessionTimes } from './sessionCalendar';
 export { sessionTimes } from './sessionCalendar';
 import { playerNames, type Session, type Sessions } from './schedule';
@@ -132,6 +132,7 @@ export function changeRoster(
   s: Session,
   rawName: string,
   action: 'add' | 'wait' | 'remove' | 'promote' | 'unwait',
+  { overrideCapacity = false } = {},
 ) {
   const name = checkName(rawName);
   const match = (n: string) => normalizeName(n) === normalizeName(name);
@@ -147,8 +148,14 @@ export function changeRoster(
     if (action === 'wait') queue.push(name);
     else {
       const capacity = sessionCapacity(s);
-      if (capacity && roster.length >= capacity)
-        throw Error('This session is full. Add the player to the waitlist.');
+      if (capacity && roster.length >= capacity + maxExtraPlayers)
+        throw Error(
+          'Both extra places are taken. Use the waitlist or book another court.',
+        );
+      if (capacity && roster.length >= capacity && !overrideCapacity)
+        throw Error(
+          'This session is full. Confirm the override or use the waitlist.',
+        );
       roster.push(name);
       queue = queue.filter((n) => !match(n));
     }

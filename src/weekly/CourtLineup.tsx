@@ -3,7 +3,7 @@ import { useIsAtLeast } from '../components/layout/breakpoints';
 import { Check, Copy, ExternalLink, LayoutGrid } from 'lucide-react';
 import { copyTextToClipboard } from '../utils/shareLinks';
 import { rosterNames, type Stats } from './club';
-import { numberedCourts, playersPerCourt } from './courts';
+import { maxExtraPlayers, numberedCourts, playersPerCourt } from './courts';
 import {
   draftLineup,
   groupingLabels,
@@ -102,7 +102,7 @@ function LineupEditor({
       if (
         !booked ||
         !roster.length ||
-        roster.length > booked.length * playersPerCourt
+        roster.length > booked.length * playersPerCourt + maxExtraPlayers
       ) {
         issues.push(
           'Review the courts and roster for ' +
@@ -199,7 +199,9 @@ function LineupEditor({
             <h4>
               Court {g.court}{' '}
               <small>
-                {g.players.length}/{playersPerCourt}
+                {g.players.length > playersPerCourt
+                  ? '+' + (g.players.length - playersPerCourt) + ' extra'
+                  : g.players.length + '/' + playersPerCourt}
               </small>
             </h4>
             <ul>
@@ -218,7 +220,13 @@ function LineupEditor({
             </ul>
             {picked &&
               !g.players.includes(picked) &&
-              g.players.length < playersPerCourt && (
+              (g.players.length < playersPerCourt ||
+                (g.players.length === playersPerCourt &&
+                  draft.groups.some(
+                    (source) =>
+                      source.players.includes(picked) &&
+                      source.players.length > playersPerCourt,
+                  ))) && (
                 <button
                   type="button"
                   className="wk-mini"
@@ -333,10 +341,10 @@ export function CourtLineup({
           <p className="wk-sub">
             Add players to the roster to prepare the lineup.
           </p>
-        ) : names.length > courts.length * playersPerCourt ? (
+        ) : names.length > courts.length * playersPerCourt + maxExtraPlayers ? (
           <p role="alert">
-            The roster exceeds five players per court. Update the roster or
-            booked courts before sharing.
+            The roster exceeds the two extra places allowed. Update the roster
+            or booked courts before sharing.
           </p>
         ) : (
           <LineupEditor
