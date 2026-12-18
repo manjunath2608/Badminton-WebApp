@@ -129,7 +129,8 @@ export function preserveUnknownSeekingPartners(
 export function withoutSeekingPartners(updates: Record<string, unknown>): Record<string, unknown> {
   const result: Record<string, unknown> = {};
   for (const [path, value] of Object.entries(updates)) {
-    if (path.endsWith('/seekingPartners')) continue;
+    // Whole-list writes and per-child delta writes alike.
+    if (path.endsWith('/seekingPartners') || path.includes('/seekingPartners/')) continue;
     if (/^publicTournaments\/[^/]+$/.test(path) && value && typeof value === 'object' && 'seekingPartners' in value) {
       const { seekingPartners: _drop, ...rest } = value as Record<string, unknown>;
       void _drop;

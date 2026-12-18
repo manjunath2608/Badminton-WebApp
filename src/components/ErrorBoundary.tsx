@@ -1,4 +1,28 @@
 import { Component, ReactNode } from 'react';
+import { reportClientError } from '../utils/clientErrorReporting';
+
+/**
+ * Clear app localStorage, but never the persisted pending sync writes:
+ * those are unsynced edits (possibly the only copy of offline scores) and
+ * must survive a panicked "clear local data" so they can replay on restart.
+ */
+export function clearBadmintonLocalData(storage: Storage): string[] {
+  const removed: string[] = [];
+  // Enumerate via length/key(): Object.keys(storage) does not reliably list
+  // stored keys across browsers/jsdom.
+  const keys: string[] = [];
+  for (let index = 0; index < storage.length; index += 1) {
+    const key = storage.key(index);
+    if (key) keys.push(key);
+  }
+  keys.forEach((key) => {
+    if (!key.startsWith('badminton-')) return;
+    if (key.startsWith('badminton-pending-sync-writes')) return;
+    storage.removeItem(key);
+    removed.push(key);
+  });
+  return removed;
+}
 
 interface Props {
   children: ReactNode;
@@ -45,6 +69,10 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
     console.error('ErrorBoundary caught an error:', error, errorInfo);
+    // Stale-chunk errors self-heal via reload; reporting them is just noise.
+    if (!isChunkLoadError(error)) {
+      reportClientError({ source: 'error-boundary', error });
+    }
   }
 
   handleReset = () => {
@@ -52,13 +80,8 @@ export class ErrorBoundary extends Component<Props, State> {
   };
 
   handleClearAndReset = () => {
-    // Clear all localStorage data and reload
-    const keys = Object.keys(localStorage);
-    keys.forEach(k => {
-      if (k.startsWith('badminton-')) {
-        localStorage.removeItem(k);
-      }
-    });
+    // Clear local data and reload, preserving unsynced pending writes.
+    clearBadmintonLocalData(localStorage);
     window.location.hash = '#/';
     window.location.reload();
   };
@@ -98,7 +121,7 @@ export class ErrorBoundary extends Component<Props, State> {
               onClick={this.handleClearAndReset}
               className="mt-4 text-xs text-slate-400 hover:text-red-500 underline"
             >
-              Clear local data &amp; restart
+              Clear local data &amp; restart (unsynced changes are kept)
             </button>
           </div>
         </div>

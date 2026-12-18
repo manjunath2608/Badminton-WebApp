@@ -1,5 +1,6 @@
 import type { Announcement, Court, Group, Match, Pair, Tournament } from '../types';
 import type { PublicSeekingPartner } from '../types/registrationRequest';
+import { buildChildRecordUpdates } from './firebaseSyncDeltas';
 import { sanitizePublicSeekingPartner } from './seekingPartners';
 
 export interface PublicTournamentSnapshot {
@@ -199,5 +200,60 @@ export function buildPublicTournamentSnapshotUpdates({
     );
   });
 
+  return updates;
+}
+
+const SNAPSHOT_COLLECTIONS = [
+  'tournaments',
+  'pairs',
+  'matches',
+  'groups',
+  'courts',
+  'announcements',
+] as const;
+
+/**
+ * Per-child delta between the last snapshot this client published and the
+ * next one, as RTDB multi-path updates. A score change then republishes one
+ * match child (+ updatedAt) instead of the whole tournament snapshot.
+ *
+ * Seeking partners follow the whole-snapshot contract: when `next` has no
+ * `seekingPartners` key the list is unknown to this client and the published
+ * list is left untouched; when it is present (even empty) it is diffed.
+ * Callers must publish the whole snapshot first when there is no baseline,
+ * so the node exists (rules validate updatedAt + tournaments on the node)
+ * and any drift from other clients is cleaned up once per session.
+ */
+export function buildPublicSnapshotDeltaUpdates(
+  tournamentId: string,
+  previous: PublicTournamentSnapshot,
+  next: PublicTournamentSnapshot
+): Record<string, unknown> {
+  const base = `publicTournaments/${tournamentId}`;
+  const updates: Record<string, unknown> = {};
+
+  SNAPSHOT_COLLECTIONS.forEach((collection) => {
+    const { updates: childUpdates } = buildChildRecordUpdates(
+      `${base}/${collection}`,
+      next[collection] as Record<string, unknown>,
+      previous[collection] as Record<string, unknown>
+    );
+    Object.assign(updates, childUpdates);
+  });
+
+  if ('seekingPartners' in next) {
+    const { updates: partnerUpdates } = buildChildRecordUpdates(
+      `${base}/seekingPartners`,
+      (next.seekingPartners ?? {}) as Record<string, unknown>,
+      (previous.seekingPartners ?? {}) as Record<string, unknown>
+    );
+    Object.assign(updates, partnerUpdates);
+  }
+
+  // No public child changed (e.g. a private-only field edit): publish
+  // nothing at all rather than churning updatedAt on every scoreboard.
+  if (Object.keys(updates).length > 0) {
+    updates[`${base}/updatedAt`] = next.updatedAt;
+  }
   return updates;
 }

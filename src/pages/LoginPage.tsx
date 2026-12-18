@@ -4,7 +4,9 @@ import { Navigate } from 'react-router-dom';
 import { useAuth } from '../components/AuthContext';
 import { Button } from '../components/common/Button';
 import { Card } from '../components/common/Card';
-import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
+// Single logo copy lives in public/ (also used by the manifest and
+// notifications); importing a second copy from src/assets shipped it twice.
+const shuttleSmashersLogo = import.meta.env.BASE_URL + 'shuttle-smashers-logo.jpg';
 import badmintonBg from '../assets/badminton-bg.jpg';
 import { APP_VERSION } from '../version';
 

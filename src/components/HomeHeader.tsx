@@ -5,7 +5,9 @@ import { NotificationBell } from './NotificationBell';
 import { AccountMenu, AvatarImage, HEADER_ICON_BUTTON } from './AccountMenu';
 import { IconButton } from './common/IconButton';
 import { usePermissions } from '../hooks/usePermissions';
-import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
+// Single logo copy lives in public/ (also used by the manifest and
+// notifications); importing a second copy from src/assets shipped it twice.
+const shuttleSmashersLogo = import.meta.env.BASE_URL + 'shuttle-smashers-logo.jpg';
 
 /**
  * Signed-in app bar for the tournament list: one 56px row (plus the iOS safe area), solid background,
