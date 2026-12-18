@@ -115,7 +115,7 @@ function combinedAddress(p?: PhotonProperties): string {
 
 export function VenueSearch({ value, onChange, onSelect, placeholder = 'e.g. Kista Sports Hall', className = '' }: Props) {
   const [results, setResults] = useState<PhotonFeature[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [resultsQuery, setResultsQuery] = useState('');
   const [showDropdown, setShowDropdown] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -128,21 +128,14 @@ export function VenueSearch({ value, onChange, onSelect, placeholder = 'e.g. Kis
 
     const q = value.trim();
     if (!q || q.length < MIN_QUERY) {
-      setResults([]);
-      setLoading(false);
       return;
     }
 
-    // Cache hit → instant
-    const cacheKey = q.toLowerCase();
-    const cached = cache.get(cacheKey);
-    if (cached) {
-      setResults(cached);
-      setLoading(false);
+    // Cache hit → rendered instantly from cache below; no fetch needed.
+    if (cache.has(q.toLowerCase())) {
       return;
     }
 
-    setLoading(true);
     debounceRef.current = setTimeout(async () => {
       const controller = new AbortController();
       abortRef.current = controller;
@@ -158,15 +151,15 @@ export function VenueSearch({ value, onChange, onSelect, placeholder = 'e.g. Kis
           const firstKey = cache.keys().next().value;
           if (firstKey) cache.delete(firstKey);
         }
-        cache.set(cacheKey, features);
+        cache.set(q.toLowerCase(), features);
         setResults(features);
+        setResultsQuery(q);
       } catch (err: unknown) {
         if ((err as { name?: string } | null)?.name !== 'AbortError') {
           console.warn('[VenueSearch] Photon error', err);
           setResults([]);
+          setResultsQuery(q);
         }
-      } finally {
-        setLoading(false);
       }
     }, DEBOUNCE_MS);
 
@@ -209,7 +202,12 @@ export function VenueSearch({ value, onChange, onSelect, placeholder = 'e.g. Kis
   };
 
   const listboxId = 'venue-search-listbox';
-  const dropdownOpen = showDropdown && results.length > 0;
+  // Short queries never show stale results/spinner (derived, not effect-reset).
+  const queryActive = value.trim().length >= MIN_QUERY;
+  const cachedResults = queryActive ? cache.get(value.trim().toLowerCase()) : undefined;
+  const visibleResults = queryActive ? cachedResults ?? results : [];
+  const visibleLoading = queryActive && !cachedResults && resultsQuery !== value.trim();
+  const dropdownOpen = showDropdown && visibleResults.length > 0;
 
   return (
     <div ref={containerRef} className={`relative ${dropdownOpen ? 'z-40' : 'z-10'} ${className}`}>
@@ -228,9 +226,9 @@ export function VenueSearch({ value, onChange, onSelect, placeholder = 'e.g. Kis
           aria-autocomplete="list"
           aria-expanded={dropdownOpen}
           aria-controls={listboxId}
-          aria-busy={loading || undefined}
+          aria-busy={visibleLoading || undefined}
         />
-        {loading ? (
+        {visibleLoading ? (
           <Loader2 size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 animate-spin" aria-hidden="true" />
         ) : value ? (
           <button type="button" onClick={handleClear} aria-label="Clear venue" className="absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 dark:hover:text-slate-300">
@@ -246,7 +244,7 @@ export function VenueSearch({ value, onChange, onSelect, placeholder = 'e.g. Kis
           aria-label="Venue suggestions"
           className="absolute z-50 left-0 right-0 mt-1 max-h-72 overflow-y-auto rounded-lg border border-white/70 bg-white/95 shadow-2xl shadow-slate-950/20 backdrop-blur-xl dark:border-slate-700/80 dark:bg-slate-900/95"
         >
-          {results.map((f, idx) => {
+          {visibleResults.map((f, idx) => {
             const p = f.properties;
             const primary = primaryLabel(p);
             const secondary = secondaryLabel(p);

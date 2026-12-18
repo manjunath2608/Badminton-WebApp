@@ -86,14 +86,9 @@ export function UserManagementPage() {
 
   useEffect(() => {
     if (appUser?.role !== 'owner') {
-      setUsers([]);
-      setLoading(false);
-      setLoadError(null);
+      // Non-owners hit the render gate below; no state reset needed here.
       return;
     }
-
-    setLoading(true);
-    setLoadError(null);
 
     const unsubscribe = subscribeToUsers(
       (all) => {

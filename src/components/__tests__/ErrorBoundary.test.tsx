@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clearBadmintonLocalData } from '../ErrorBoundary';
+import { clearBadmintonLocalData } from '../clearLocalData';
 
 describe('clearBadmintonLocalData', () => {
   it('clears app keys but preserves unsynced pending sync writes', () => {

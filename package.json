@@ -1,7 +1,7 @@
 {
   "name": "badminton-tournament",
   "private": true,
-  "version": "2.4.1",
+  "version": "2.4.2",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -21,7 +21,7 @@
     "@vercel/blob": "^2.9.0",
     "date-fns": "^4.4.0",
     "firebase": "^13.5.1",
-    "lucide-react": "^0.563.0",
+    "lucide-react": "^0.577.0",
     "qrcode-generator": "^2.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -44,8 +44,8 @@
     "@types/uuid": "^10.0.0",
     "@vitejs/plugin-react": "^6.3.1",
     "eslint": "^9.39.1",
-    "eslint-plugin-react-hooks": "7.0.1",
-    "eslint-plugin-react-refresh": "0.4.24",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "eslint-plugin-react-refresh": "0.5.8",
     "firebase-tools": "^15.40.0",
     "globals": "^16.5.0",
     "jsdom": "^31.3.0",

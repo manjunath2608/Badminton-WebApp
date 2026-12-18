@@ -5,6 +5,13 @@ export const APP_VERSION = version;
 // in docs/CHANGELOG.md. Keep this list capped at 12 entries.
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
   {
+    version: '2.4.2',
+    date: '2026-12-18',
+    changes: [
+      'Updated icon and code-quality tooling libraries, with small internal cleanups to venue search, knockout celebration, and weekly schedule loading.',
+    ],
+  },
+  {
     version: '2.4.1',
     date: '2026-12-18',
     changes: [
@@ -71,11 +78,6 @@ export const CHANGELOG: { version: string; date: string; changes: string[] }[] =
     version: '2.1.5',
     date: '2026-12-12',
     changes: ['Faster weekly startup with a saved schedule on return visits and accurate loading states for club statistics.'],
-  },
-  {
-    version: '2.1.4',
-    date: '2026-12-12',
-    changes: ['Direct mobile workspace landing and private weekly cancellation tracking by player, reason and notice period.'],
   },
 ];
 

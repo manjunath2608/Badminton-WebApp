@@ -12,7 +12,7 @@ type Source = 'loading' | 'sheet' | 'app';
 
 export function useWeeklySchedule(initial?: WeeklyStart, directory = true) {
   const db = getFirebaseDatabase();
-  const [source, setSource] = useState<Source>(initial ? 'app' : 'loading');
+  const [source, setSource] = useState<Source>(initial ? 'app' : db ? 'loading' : 'sheet');
   const [live, setLive] = useState<{ source: 'sheet' | 'app'; sessions: Sessions; members: Members } | null>(() =>
     initial ? { source: 'app', sessions: initial.sessions, members: initial.members } : null,
   );
@@ -30,7 +30,6 @@ export function useWeeklySchedule(initial?: WeeklyStart, directory = true) {
 
   useEffect(() => {
     if (!db) {
-      setSource('sheet');
       return;
     }
     const timer = setTimeout(
