@@ -31,8 +31,16 @@ describe('breakpoints', () => {
   });
 
   it('useIsAtLeast does not throw without matchMedia and reports the fallback', () => {
-    expect(typeof window.matchMedia).not.toBe('function');
-    expect(renderHook(() => useIsAtLeast(BP.md)).result.current).toBe(true);
-    expect(renderHook(() => useIsAtLeast(BP.md, false)).result.current).toBe(false);
+    // jsdom >= 31 implements matchMedia; remove it to exercise the fallback.
+    const original = window.matchMedia;
+    // @ts-expect-error simulating an environment without matchMedia
+    delete window.matchMedia;
+    try {
+      expect(typeof window.matchMedia).not.toBe('function');
+      expect(renderHook(() => useIsAtLeast(BP.md)).result.current).toBe(true);
+      expect(renderHook(() => useIsAtLeast(BP.md, false)).result.current).toBe(false);
+    } finally {
+      window.matchMedia = original;
+    }
   });
 });

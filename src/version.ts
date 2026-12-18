@@ -5,6 +5,13 @@ export const APP_VERSION = version;
 // in docs/CHANGELOG.md. Keep this list capped at 12 entries.
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
   {
+    version: '2.4.1',
+    date: '2026-12-18',
+    changes: [
+      'Updated core libraries (Firebase, React, Vite and build/test tooling) to current versions for security and performance fixes.',
+    ],
+  },
+  {
     version: '2.4.0',
     date: '2026-12-18',
     changes: [
@@ -69,12 +76,6 @@ export const CHANGELOG: { version: string; date: string; changes: string[] }[] =
     version: '2.1.4',
     date: '2026-12-12',
     changes: ['Direct mobile workspace landing and private weekly cancellation tracking by player, reason and notice period.'],
-  },
-  {
-    version: '2.1.3',
-    date: '2026-12-06',
-    changes: ['Tournament setup keeps the chosen finals format and checks the schedule and courts.',
-      'Score entry protects live teams, court availability and qualification. Public standings reflect withdrawals.'],
   },
 ];
 
