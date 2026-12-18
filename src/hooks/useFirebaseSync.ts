@@ -19,16 +19,19 @@ import {
   withoutSeekingPartners,
 } from '../utils/seekingPartners';
 import {
+  buildPublicSnapshotDeltaUpdates,
   buildPublicTournamentSnapshotUpdates,
   type PublicTournamentSnapshot,
 } from '../utils/publicTournamentSnapshot';
 import {
   buildChildRecordUpdates,
+  estimateJsonBytes,
   getPublicSnapshotIdsForTournamentIds,
   getTouchedTournamentIdsForSyncChange,
   shouldReplayPersistedWrite,
   type SyncCollectionKey,
 } from '../utils/firebaseSyncDeltas';
+import { reportClientError } from '../utils/clientErrorReporting';
 
 export type SyncStatus = 'disconnected' | 'syncing' | 'synced' | 'offline';
 export type SyncStoreKey = SyncCollectionKey;
@@ -314,6 +317,11 @@ export function useFirebaseSync({
   const pendingChildWrites = useRef<Record<string, unknown>>({});
   const pendingPublicSnapshotIds = useRef<Set<string>>(new Set());
   const pendingDeletedPublicSnapshotIds = useRef<Set<string>>(new Set());
+  // Last public snapshot this client published per tournament. The first
+  // publish in a session is a whole snapshot (creates/repairs the node);
+  // later publishes are per-child deltas against this baseline. Cleared on
+  // publish failure so the next attempt self-heals with a whole snapshot.
+  const lastPublishedSnapshots = useRef<Map<string, PublicTournamentSnapshot>>(new Map());
   const isRemoteUpdate = useRef(false);
   // Unacked batches survive effect re-runs; reset when the signed-in uid changes.
   const queueState = useRef<{ uid: string | null; unacked: Map<number, Record<string, unknown>>; seq: number; replayed: boolean }>(
@@ -826,6 +834,11 @@ export function useFirebaseSync({
             persistQueue();
             clearDisconnectTimer();
             setStatus('disconnected');
+            reportClientError({
+              source: 'sync-permanent-failure',
+              error: err,
+              context: { syncContext: context, paths: paths.join(',').slice(0, 200) },
+            });
             useToastStore.getState().addToast({
               type: 'error',
               message: `Some changes could not be saved (${paths.join(', ')}) and were discarded.`,
@@ -886,6 +899,10 @@ export function useFirebaseSync({
           .then(() => setStatus('synced'))
           .catch((err) => {
             console.error('Firebase public snapshot sync error:', err);
+            // Baseline may no longer match what is published; force the
+            // next publish for every tournament to be a whole snapshot.
+            lastPublishedSnapshots.current.clear();
+            reportClientError({ source: 'public-snapshot-sync', error: err });
             clearDisconnectTimer();
             setStatus('disconnected');
           });
@@ -929,13 +946,44 @@ export function useFirebaseSync({
         ),
       });
 
+      // First publish per tournament (or an explicit replace-all) writes the
+      // whole snapshot; later publishes write only changed children.
       const updates: Record<string, unknown> = {};
       Object.entries(scopedUpdates).forEach(([path, snapshot]) => {
-        updates[path] = snapshot ?? null;
+        const tournamentId = path.slice('publicTournaments/'.length);
+        if (!snapshot) {
+          updates[path] = null;
+          lastPublishedSnapshots.current.delete(tournamentId);
+          return;
+        }
+        const baseline = allTournamentIds
+          ? undefined
+          : lastPublishedSnapshots.current.get(tournamentId);
+        if (baseline) {
+          Object.assign(updates, buildPublicSnapshotDeltaUpdates(tournamentId, baseline, snapshot));
+        } else {
+          updates[path] = snapshot;
+        }
+        // Optimistic baseline: a failed publish clears all baselines in the
+        // caller's catch, so the next attempt republishes whole snapshots.
+        // Keep the previously known seeking-partner list in the baseline
+        // when this snapshot's list is unknown, so a later known list diffs
+        // against what is actually published.
+        lastPublishedSnapshots.current.set(tournamentId, {
+          ...snapshot,
+          ...(!('seekingPartners' in snapshot) && baseline?.seekingPartners
+            ? { seekingPartners: baseline.seekingPartners }
+            : {}),
+        });
       });
 
       if (Object.keys(updates).length === 0) return Promise.resolve();
       const outgoing = preserveUnknownSeekingPartners(updates);
+      if (import.meta.env.DEV) {
+        console.debug(
+          `[sync] public snapshot publish: ${Object.keys(outgoing).length} paths, ~${estimateJsonBytes(outgoing)} bytes`
+        );
+      }
       return update(ref(database), stripUndefined(outgoing) as Record<string, unknown>).catch((err) => {
         // Database rules that predate `seekingPartners` reject the whole atomic update. Retry
         // once without the list so scores and teams keep publishing until the rules are deployed.
@@ -944,7 +992,17 @@ export function useFirebaseSync({
         const message = String((err as { message?: unknown })?.message ?? '').toLowerCase();
         const denied = code.includes('permission') || message.includes('permission');
         if (!denied || JSON.stringify(stripped) === JSON.stringify(outgoing)) throw err;
-        return update(ref(database), stripUndefined(stripped) as Record<string, unknown>);
+        return update(ref(database), stripUndefined(stripped) as Record<string, unknown>).then(() => {
+          // The partner list did not publish; forget it in the baselines so
+          // the next delta retries it instead of diffing against a phantom.
+          lastPublishedSnapshots.current.forEach((baseline, tournamentId) => {
+            if (baseline.seekingPartners) {
+              const { seekingPartners: _dropped, ...rest } = baseline;
+              void _dropped;
+              lastPublishedSnapshots.current.set(tournamentId, rest);
+            }
+          });
+        });
       });
     }
 

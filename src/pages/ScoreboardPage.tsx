@@ -66,7 +66,9 @@ import { RegistrationLanding } from '../components/spectator/RegistrationLanding
 import { getSpectatorPhase } from '../utils/spectatorPhase';
 import { APP_VERSION } from '../version';
 import { browserNotificationSupport } from '../utils/browserNotify';
-import shuttleSmashersLogo from '../assets/shuttle-smashers-logo.jpg';
+// Single logo copy lives in public/ (also used by the manifest and
+// notifications); importing a second copy from src/assets shipped it twice.
+const shuttleSmashersLogo = import.meta.env.BASE_URL + 'shuttle-smashers-logo.jpg';
 
 const STARTS_TIME = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Stockholm', hour: '2-digit', minute: '2-digit' });
 const STARTS_DAY = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Stockholm', weekday: 'short', day: 'numeric', month: 'short' });

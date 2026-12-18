@@ -153,3 +153,12 @@ export function shouldReplayPersistedWrite(
   }
   return true;
 }
+
+/** Approximate UTF-8 byte size of a sync payload, for dev instrumentation. */
+export function estimateJsonBytes(value: unknown): number {
+  try {
+    return new TextEncoder().encode(JSON.stringify(value) ?? '').length;
+  } catch {
+    return 0;
+  }
+}

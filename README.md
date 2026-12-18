@@ -133,12 +133,25 @@ npm run lint && npm run test:run && npm run test:rules && npm run build
 GitHub Actions runs on pushes to `main` and pull requests:
 
 - install dependencies with `npm ci`
+- dependency audit (non-blocking, high severity and above)
 - lint
 - unit tests
 - Firebase rules tests
-- production build
+- production build + bundle-size budget (`npm run check:bundle`)
+- Playwright e2e in Chromium (specs seed local stores and run against the
+  dev server with empty Firebase env, so no secrets are needed; traces are
+  uploaded on failure)
 
-The workflow lives in `.github/workflows/ci.yml`.
+The workflow lives in `.github/workflows/ci.yml`. Dependabot opens weekly
+npm and GitHub Actions update PRs (`.github/dependabot.yml`).
+
+A separate scheduled workflow (`.github/workflows/live-rules.yml`) compares
+the deployed Realtime Database rules with `database.rules.json` daily —
+deployed-rules drift is a known failure mode ("scores vanishing"), so run
+`npm run test:live-rules` manually after any rules deploy until it is
+configured. It needs two repository secrets: `FIREBASE_TOKEN` (a Firebase CI
+token) and `FIREBASE_DATABASE_INSTANCE` (the RTDB instance name). Until both
+are set, the job posts a notice and passes.
 
 ## Deployment
 
@@ -160,4 +173,25 @@ Make sure the Firebase environment variables are configured in the hosting provi
 
 ## Releasing app changes
 
-Bump the version for each app release with `npm version patch --no-git-tag-version` (use `minor` or `major` when appropriate). Add the new version, date, and changes at the top of `CHANGELOG` in `src/version.ts`. Both club footers read the version from `package.json`.
+Bump the version for each app release with `npm version patch --no-git-tag-version` (use `minor` or `major` when appropriate). Add the new version, date, and changes at the top of `CHANGELOG` in `src/version.ts` and `docs/CHANGELOG.md`; keep the in-app list capped at 12 entries so release history does not ride in the bundle. Both club footers read the version from `package.json`.
+
+## Development gotchas
+
+- **Firebase `undefined` kills writes.** `set()`/`update()` reject the entire
+  write if any nested value is `undefined`. Always strip `undefined` before
+  writing (`stripUndefined()` in `src/hooks/useFirebaseSync.ts`).
+- **Firebase turns arrays into objects.** `["a","b"]` becomes
+  `{"0":"a","1":"b"}` on round-trip; sanitizers in `useFirebaseSync.ts`
+  convert them back on read.
+- **Public snapshots publish as deltas.** The first publish per tournament
+  in a session writes the whole `publicTournaments/{id}` snapshot; later
+  publishes write only changed children (see
+  `buildPublicSnapshotDeltaUpdates`). A failed publish resets the baseline,
+  so the next attempt republishes the whole snapshot.
+- **Error reporting is redacted.** Production errors from the error boundary
+  and permanent sync failures are posted to `/api/client-error`, which
+  re-redacts server-side and logs one structured line to the Vercel function
+  log. Reports carry version/route/record IDs, never contact data or tokens.
+- **Light mode only.** Dark mode was intentionally removed; stray `dark:`
+  classes are drift, not a feature, and `src/stores/themeStore.ts` is a
+  deliberate no-op.

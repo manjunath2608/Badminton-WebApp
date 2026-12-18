@@ -2,10 +2,13 @@ import { describe, expect, it } from 'vitest';
 import rulesSource from '../../../database.rules.json?raw';
 import type { Announcement, Court, Group, Match, Pair, Tournament } from '../../types';
 import {
+  buildPublicSnapshotDeltaUpdates,
   buildPublicTournamentSnapshot,
   buildPublicTournamentSnapshots,
   buildPublicTournamentSnapshotUpdates,
+  type PublicTournamentSnapshot,
 } from '../publicTournamentSnapshot';
+import { estimateJsonBytes } from '../firebaseSyncDeltas';
 
 const baseTournament: Tournament = {
   id: 't1',
@@ -236,5 +239,85 @@ describe('registration window in public snapshot', () => {
     Object.keys(snapshot?.pairs.p1 ?? {}).forEach((key) => expect(pairFields.has(key), `pair field "${key}" is not in database.rules.json`).toBe(true));
     const topFields = fieldsOf(rules);
     Object.keys(snapshot ?? {}).forEach((key) => expect(topFields.has(key), `snapshot field "${key}" is not in database.rules.json`).toBe(true));
+  });
+});
+
+
+describe('buildPublicSnapshotDeltaUpdates', () => {
+  function deltaSnapshot(
+    overrides: Partial<PublicTournamentSnapshot> = {}
+  ): PublicTournamentSnapshot {
+    return {
+      tournaments: { t1: baseTournament },
+      pairs: {},
+      matches: {
+        m1: { ...match, status: 'in_progress' },
+        m2: { ...match, id: 'm2', status: 'scheduled' },
+      },
+      groups: {},
+      courts: {},
+      announcements: {},
+      updatedAt: '2026-12-18T10:00:00.000Z',
+      ...overrides,
+    };
+  }
+
+  it('publishes only the changed match child plus updatedAt', () => {
+    const previous = deltaSnapshot();
+    const next = deltaSnapshot({
+      matches: { ...previous.matches, m1: { ...previous.matches.m1, status: 'completed' } },
+      updatedAt: '2026-12-18T10:01:00.000Z',
+    });
+    const updates = buildPublicSnapshotDeltaUpdates('t1', previous, next);
+    expect(Object.keys(updates).sort()).toEqual([
+      'publicTournaments/t1/matches/m1',
+      'publicTournaments/t1/updatedAt',
+    ]);
+    expect(updates['publicTournaments/t1/updatedAt']).toBe(next.updatedAt);
+  });
+
+  it('publishes deletions as null child updates', () => {
+    const previous = deltaSnapshot();
+    const next = deltaSnapshot({
+      matches: { m1: previous.matches.m1 },
+      updatedAt: '2026-12-18T10:01:00.000Z',
+    });
+    expect(buildPublicSnapshotDeltaUpdates('t1', previous, next)['publicTournaments/t1/matches/m2']).toBeNull();
+  });
+
+  it('publishes nothing when no public child changed', () => {
+    const previous = deltaSnapshot();
+    const next = deltaSnapshot({ updatedAt: '2026-12-18T10:01:00.000Z' });
+    expect(buildPublicSnapshotDeltaUpdates('t1', previous, next)).toEqual({});
+  });
+
+  it('leaves seeking partners untouched when the list is unknown', () => {
+    const previous = deltaSnapshot({
+      seekingPartners: { s1: { id: 's1', categoryId: 't1', firstName: 'Alex' } },
+    });
+    const next = deltaSnapshot({
+      matches: { ...previous.matches, m1: { ...previous.matches.m1, status: 'completed' } },
+      updatedAt: '2026-12-18T10:01:00.000Z',
+    });
+    const updates = buildPublicSnapshotDeltaUpdates('t1', previous, next);
+    expect(Object.keys(updates).some((path) => path.includes('seekingPartners'))).toBe(false);
+  });
+
+  it('diffs seeking partners when the list is known, including clearing it', () => {
+    const previous = deltaSnapshot({
+      seekingPartners: { s1: { id: 's1', categoryId: 't1', firstName: 'Alex' } },
+    });
+    const next = deltaSnapshot({
+      seekingPartners: {},
+      updatedAt: '2026-12-18T10:01:00.000Z',
+    });
+    expect(buildPublicSnapshotDeltaUpdates('t1', previous, next)['publicTournaments/t1/seekingPartners/s1']).toBeNull();
+  });
+});
+
+describe('estimateJsonBytes', () => {
+  it('measures UTF-8 payload size', () => {
+    expect(estimateJsonBytes({ a: 1 })).toBe(7);
+    expect(estimateJsonBytes(undefined)).toBe(0);
   });
 });
