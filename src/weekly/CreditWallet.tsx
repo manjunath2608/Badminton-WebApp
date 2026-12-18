@@ -249,6 +249,8 @@ function AccountEditor({
     setStatus('');
     setError('');
     try {
+      // Event-handler timestamp, not render: purity rule false positive here.
+      // eslint-disable-next-line react-hooks/purity
       const at = Date.now();
       if (mode === 'session') {
         if (!selected || fee === undefined)

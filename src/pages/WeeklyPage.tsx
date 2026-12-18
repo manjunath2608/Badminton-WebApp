@@ -221,6 +221,8 @@ function WeeklyBoard({ admin, owner, access, seed }: {
       throw Error('The payment ledger is unavailable.');
     const expected = book.ledger.payments?.[id]?.[playerKey(name)];
     const fee = sessionFee(id, session, book.ledger);
+    // Event-handler timestamp, not render: purity rule false positive here.
+    // eslint-disable-next-line react-hooks/purity
     const at = Date.now();
     await book.change((current) => {
       if (sessionFee(id, session, current) !== fee)

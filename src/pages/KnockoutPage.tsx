@@ -236,6 +236,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   const [scoringId, setScoringId] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
   const [showCelebration, setShowCelebration] = useState(false);
+  const [celebratedWinnerId, setCelebratedWinnerId] = useState<string | null>(null);
   const [scoreErrors, setScoreErrors] = useState<string[]>([]);
   const [confirmAction, setConfirmAction] = useState<{ action: () => void; title: string; message: string } | null>(null);
   const es = (): SetScore => ({ pair1Points: 0, pair2Points: 0, isComplete: false });
@@ -259,7 +260,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
       n[setIdx] = { ...n[setIdx], [key]: Math.max(0, (n[setIdx][key] || 0) + delta) };
       return n;
     });
-  }, []);
+  }, [setSets]);
   const knockoutScoringSettings = useMemo(() => {
     if (!tournament) {
       return {
@@ -307,10 +308,11 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   }, [courts]);
   // The plate bracket has its own state: it is read straight from the tournament record and never
   // goes through the main bracket's local state / localStorage mirror.
+  const rawPlateBracket = tournament?.plateBracket;
   const plateBracket = useMemo(() => {
-    const normalized = normalizeBracket(tournament?.plateBracket, tournamentId);
+    const normalized = normalizeBracket(rawPlateBracket, tournamentId);
     return normalized && normalized.slots.length > 0 ? normalized : null;
-  }, [tournament?.plateBracket, tournamentId]);
+  }, [rawPlateBracket, tournamentId]);
   const plateLabel = getPlateLabel(tournament);
   const bracketMatches = getBracketMatches(bracket ?? undefined, allTournamentMatches);
   const plateMatches = getBracketMatches(plateBracket ?? undefined, allTournamentMatches);
@@ -324,11 +326,12 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   const placementSummary = getTournamentPlacementSummary(tournament, allTournamentMatches, pairNames);
   const activeTab: MatchBracket = plateBracket ? activeBracketTab : 'main';
 
-  useEffect(() => {
-    if (placementStatus.complete && finalWinnerId) {
-      setShowCelebration(true);
-    }
-  }, [placementStatus.complete, finalWinnerId]);
+  // Show the celebration once per champion (dismissible, so it cannot be
+  // purely derived); adjust state during render per React guidance.
+  if (placementStatus.complete && finalWinnerId && finalWinnerId !== celebratedWinnerId) {
+    setCelebratedWinnerId(finalWinnerId);
+    setShowCelebration(true);
+  }
 
   useEffect(() => {
     if (!tournamentStatus || !bracket) return;
@@ -343,6 +346,9 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
   useEffect(() => {
     const syncedBracket = normalizeBracket(tournament?.knockoutBracket, tournamentId);
     if (syncedBracket) {
+      // Synchronizing local bracket state with the external tournament
+      // record / localStorage mirror is exactly what this effect is for.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setBracket(syncedBracket);
       return;
     }
@@ -398,7 +404,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
     return { sbg, gn, advancersPerGroup };
   }, [tournament.format, knockoutAdvancersPerGroup, competingPairs, groups, getMatchesByGroup, pairNames, withdrawnPairIds]);
 
-  const handleGenerate = useCallback(() => {
+  const handleGenerate = () => {
     if (!tournament) return;
     if (generating) return;
     if (!canManageKnockout) {
@@ -450,26 +456,7 @@ function BracketKnockoutView({ tournamentId }: { tournamentId: string }) {
         setGenerating(false);
       }
     }, 50);
-  }, [
-    tournamentId,
-    tournament,
-    pairs,
-    competingPairs,
-    groups,
-    allTournamentMatches,
-    buildStageInputs,
-    knockoutAdvancersPerGroup,
-    addMatches,
-    addToast,
-    updateTournament,
-    canManageKnockout,
-    bracket,
-    generating,
-    baseSettings.wildcardAdvancers,
-    baseSettings.qualifiedTeamsCount,
-    baseSettings.placementPlayoffType,
-    baseSettings.thirdPlacePlayoff,
-  ]);
+  };
 
   const resetKnockoutStage = () => {
     if (!canManageKnockout) return;

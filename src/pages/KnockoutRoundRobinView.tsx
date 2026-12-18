@@ -230,7 +230,7 @@ export function KnockoutRoundRobinView({ tournamentId }: Props) {
       n[setIdx] = { ...n[setIdx], [key]: Math.max(0, (n[setIdx][key] || 0) + delta) };
       return n;
     });
-  }, []);
+  }, [setSets]);
 
   const pairNames = useMemo(() => {
     const m = new Map<string, string>();
