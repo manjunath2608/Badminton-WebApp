@@ -50,10 +50,12 @@ export default defineConfig({
   build: {
     rollupOptions: {
       output: {
-        manualChunks: {
-          'vendor-firebase': ['firebase/app', 'firebase/auth', 'firebase/database'],
-          'vendor-router': ['react-router-dom'],
-          'vendor-icons': ['lucide-react'],
+        // Vite 8 (Rolldown) manualChunks is function-only.
+        manualChunks(id) {
+          if (id.includes('node_modules/@firebase/') || id.includes('node_modules/firebase/')) return 'vendor-firebase'
+          if (id.includes('node_modules/react-router')) return 'vendor-router'
+          if (id.includes('node_modules/lucide-react/')) return 'vendor-icons'
+          return undefined
         },
       },
     },

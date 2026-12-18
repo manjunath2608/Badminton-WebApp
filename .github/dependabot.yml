@@ -6,6 +6,12 @@ updates:
       interval: weekly
       day: monday
     open-pull-requests-limit: 5
+    # Major npm updates are done manually (they often need companion
+    # bumps and code changes, e.g. firebase/vite); Dependabot handles
+    # minor/patch only.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       minor-and-patch:
         update-types:

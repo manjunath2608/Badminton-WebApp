@@ -4,6 +4,11 @@ Full release history. The app ships only the most recent entries
 (`CHANGELOG` in `src/version.ts`); older releases live here so they do not
 ride in the JavaScript bundle.
 
+## 2.4.1 — 2026-12-18
+
+- Updated core libraries (Firebase, React, Vite and build/test tooling) to current versions for security and performance fixes.
+- Dependency updates: minor/patch group plus firebase 13, vite 8, @vitejs/plugin-react 6, jsdom 31, with companion bumps (@firebase/rules-unit-testing 6, vite-plugin-pwa 2, vitest 5, tailwindcss 4.3). eslint-plugin-react-hooks/refresh held at 7.0.1/0.4.24 (newer rules flag existing code; revisit separately). Dependabot now ignores npm major updates (manual majors).
+
 ## 2.4.0 — 2026-12-18
 
 - Public scoreboards now update with small per-match changes instead of republishing the whole tournament on every score.
