@@ -18,6 +18,9 @@ jobs:
           fetch-depth: 0
 
       - name: Check release version
+        # Dependabot dependency bumps don't ship a release on their own;
+        # the version bump happens when they're merged/released by a human.
+        if: github.actor != 'dependabot[bot]'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
@@ -46,6 +49,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # Non-blocking for now: surfaces new advisories without breaking
+      # event-day fixes; tighten once the baseline is clean.
+      - name: Dependency audit
+        continue-on-error: true
+        run: npm audit --audit-level=high
+
       - name: Lint
         run: npm run lint
 
@@ -57,3 +66,47 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Bundle size budget
+        run: npm run check:bundle
+
+  e2e:
+    name: Playwright e2e (Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      # Specs seed local stores and run against the dev server with empty
+      # Firebase env (see playwright.config.ts) — no secrets needed.
+      - name: Run e2e tests
+        run: npm run test:e2e
+
+      - name: Upload Playwright traces on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-test-results
+          path: test-results/
+          retention-days: 7
+          if-no-files-found: ignore

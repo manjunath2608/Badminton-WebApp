@@ -1,0 +1,59 @@
+name: Live Firebase rules check
+
+# Deployed-rules drift has bitten before ("scores vanishing"): this compares
+# the live Realtime Database rules with database.rules.json daily.
+# Requires repository secrets FIREBASE_TOKEN and FIREBASE_DATABASE_INSTANCE;
+# until they are configured the job reports a notice and passes, so the
+# schedule does not go red for a setup step only the owner can do.
+
+on:
+  schedule:
+    - cron: '23 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-rules
+  cancel-in-progress: false
+
+jobs:
+  live-rules:
+    name: Deployed rules match repo rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Check configuration
+        id: config
+        env:
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+          FIREBASE_DATABASE_INSTANCE: ${{ secrets.FIREBASE_DATABASE_INSTANCE }}
+        run: |
+          if [ -z "$FIREBASE_TOKEN" ] || [ -z "$FIREBASE_DATABASE_INSTANCE" ]; then
+            echo "::notice::FIREBASE_TOKEN / FIREBASE_DATABASE_INSTANCE secrets are not configured; skipping live rules check. Add them in repository settings to enable drift detection."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Node
+        if: steps.config.outputs.configured == 'true'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        if: steps.config.outputs.configured == 'true'
+        run: npm ci
+
+      - name: Compare live rules with repo rules
+        if: steps.config.outputs.configured == 'true'
+        env:
+          FIREBASE_TOKEN: ${{ secrets.FIREBASE_TOKEN }}
+          FIREBASE_DATABASE_INSTANCE: ${{ secrets.FIREBASE_DATABASE_INSTANCE }}
+        run: npm run test:live-rules
