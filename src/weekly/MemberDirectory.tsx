@@ -85,7 +85,8 @@ export function MemberDirectory({
                 );
               await onSave(value, editor.previous);
               if (creating) setSearch('');
-              if (creating || filter !== '*') setFilter(value.tier);
+              // The tier filter only changes when the user picks another
+              // option; assigning a level must not jump the view to it.
               const level = directoryTiers.find((t) => t.code === value.tier)!;
               const label = level.code
                 ? level.code + ' · ' + level.name

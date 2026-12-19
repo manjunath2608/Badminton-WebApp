@@ -4,6 +4,10 @@ Full release history. The app ships only the most recent entries
 (`CHANGELOG` in `src/version.ts`); older releases live here so they do not
 ride in the JavaScript bundle.
 
+## 2.4.3 — 2026-12-19
+
+- Player directory tier filter no longer jumps to the level just assigned; it stays on the selected dropdown option (e.g. Unassigned) until the user picks another. Regression test added.
+
 ## 2.4.2 — 2026-12-18
 
 - lucide-react 0.577, eslint-plugin-react-hooks 7.1.1, eslint-plugin-react-refresh 0.5.8 (Dependabot #70). Fixed the 13 new lint findings properly: derived venue-search/user-management/weekly-schedule state instead of effect resets, render-time celebration adjustment, stable setter memo deps, plate-bracket dep extraction, dropped unpreservable handleGenerate memo, moved clearBadmintonLocalData out of ErrorBoundary; targeted disables only for event-handler Date.now purity false positives and the external bracket-sync effect.
