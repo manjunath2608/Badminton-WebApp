@@ -74,6 +74,39 @@ it('assigns a roster-only player, changes a saved member and keeps skill counts 
   );
 });
 
+it('keeps the selected tier filter when a player is assigned a level', async () => {
+  const initial = { [playerKey('Bo')]: { name: 'Bo', tier: 'L3' } };
+  function Board() {
+    const [members, setMembers] = useState<Members>(initial);
+    return (
+      <MemberDirectory
+        stats={clubStats(sessions, members)}
+        members={members}
+        onSave={async (value) =>
+          setMembers((m) => ({ ...m, [playerKey(value.name)]: value }))
+        }
+      />
+    );
+  }
+  render(<Board />);
+  const filter = screen.getByLabelText('Filter by skill tier') as HTMLSelectElement;
+  fireEvent.change(filter, { target: { value: '' } });
+  expect(filter.value).toBe('');
+  expect(screen.getByText('Ada')).toBeTruthy();
+  edit('Ada');
+  fireEvent.click(dialog().getByRole('radio', { name: /L7/ }));
+  fireEvent.click(dialog().getByRole('button', { name: 'Save level' }));
+  await screen.findByText('Ada moved to L7 · Court Commanders.');
+  // Still on Unassigned: Ada leaves the list, the dropdown does not jump to L7.
+  expect(filter.value).toBe('');
+  expect(screen.queryByText('Ada')).toBeNull();
+  expect(screen.getByText('No matching players.')).toBeTruthy();
+  // Only an explicit user change moves the filter.
+  fireEvent.change(filter, { target: { value: 'L7' } });
+  expect(filter.value).toBe('L7');
+  expect(screen.getByText('Ada')).toBeTruthy();
+});
+
 it('retains the draft and original member for retry and leaves writes untouched on cancellation', async () => {
   const member: Member = { name: 'Ada', tier: 'L1' };
   const save = vi

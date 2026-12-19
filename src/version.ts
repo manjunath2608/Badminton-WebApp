@@ -5,6 +5,13 @@ export const APP_VERSION = version;
 // in docs/CHANGELOG.md. Keep this list capped at 12 entries.
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
   {
+    version: '2.4.3',
+    date: '2026-12-19',
+    changes: [
+      'Player directory now stays on the tier filter you selected when you assign a player a level, instead of jumping to that level.',
+    ],
+  },
+  {
     version: '2.4.2',
     date: '2026-12-18',
     changes: [
@@ -73,11 +80,6 @@ export const CHANGELOG: { version: string; date: string; changes: string[] }[] =
     version: '2.1.6',
     date: '2026-12-12',
     changes: ['Weekly badminton waits for the live roster, payment statuses and venue details before opening.'],
-  },
-  {
-    version: '2.1.5',
-    date: '2026-12-12',
-    changes: ['Faster weekly startup with a saved schedule on return visits and accurate loading states for club statistics.'],
   },
 ];
 
