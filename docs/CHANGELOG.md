@@ -4,6 +4,10 @@ Full release history. The app ships only the most recent entries
 (`CHANGELOG` in `src/version.ts`); older releases live here so they do not
 ride in the JavaScript bundle.
 
+## 2.5.1 — 2026-12-20
+
+- Owner-only "Spring test data" button on the Tournaments home (`src/utils/springTestSeed.ts`, idempotent by name): creates "Spring Test" (Tourny Style, Men's Doubles + Mixed Doubles, 15 dummy teams each, left in registration) and "Spring agent test" (Men's Doubles Beginner, Men's Doubles Intermediate, Mixed Doubles; 16 dummy teams each, 4 groups of 4, top 2 advance, groups best-of-3 to 15 no-deuce, knockout best-of-3 to 21, third-place match) played through the real group/bracket engines to a champion per category. Dummy teams are clearly named (Dummy Men/Mixed, Agent Beginner/Intermediate/Mixed) and both events delete like any tournament.
+
 ## 2.5.0 — 2026-12-20
 
 - New weekly venue Sundbyberg (pink 💅🏻) alongside Frescati and Sollentuna: selectable in the session editor, pink accent/tint in the session browser, fixture header, venue picker and capacity-by-venue usage, "Su" phone badge, court artwork in the fixture header. Venue list/labels centralised in `src/weekly/venues.ts`.
