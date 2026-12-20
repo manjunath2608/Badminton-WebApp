@@ -17,7 +17,8 @@ import { TournamentCardSkeleton } from '../components/common/Skeleton';
 import { EmptyState } from '../components/common/EmptyState';
 import { AppBackground } from '../components/AppBackground';
 import organizerManjunath from '../assets/organizer-manjunath.png';
-import { Plus, Search, Phone, Mail, Layers, Trophy, Calendar, MapPin, Clock, Activity, Repeat, Target, Zap, Shuffle, Settings, Grid3X3, Medal } from 'lucide-react';
+import { Plus, Search, Phone, Mail, Layers, Trophy, Calendar, MapPin, Clock, Activity, Repeat, Target, Zap, Shuffle, Settings, Grid3X3, Medal, Sprout } from 'lucide-react';
+import { seedSpringTestTournaments } from '../utils/springTestSeed';
 import { useMemo, useState } from 'react';
 import { formatDate, formatDateRange } from '../utils/formatters';
 import { deleteTournamentCascade, duplicateTournamentCascade, reconcileChildTournaments } from '../utils/tournamentActions';
@@ -57,7 +58,7 @@ export function HomePage() {
   const createCourts = useCourtStore((s) => s.createCourts);
   const addToast = useToastStore((s) => s.addToast);
   const { user, appUser, signOut, isConfigured } = useAuth();
-  const { canCreateTournament, canDeleteTournament, label: currentRoleLabel } = usePermissions();
+  const { canCreateTournament, canDeleteTournament, label: currentRoleLabel, role } = usePermissions();
   const syncStatus = useSyncStatus();
   const defaultEventDate = useMemo(() => new Date().toISOString().split('T')[0], []);
 
@@ -244,6 +245,23 @@ export function HomePage() {
     navigate(`/tournament/${id}/registration`);
   };
 
+  // Owner-only dummy data: "Spring Test" (15+15 teams) and the fully played
+  // "Spring agent test". Idempotent — existing tournaments are left untouched.
+  const handleSeedSpringTests = () => {
+    const result = seedSpringTestTournaments();
+    if (result.created.length === 0) {
+      addToast({ type: 'info', message: 'Spring Test and Spring agent test already exist — nothing created.' });
+      return;
+    }
+    const winners = Object.entries(result.winners)
+      .map(([category, winner]) => `${category}: ${winner}`)
+      .join(' · ');
+    addToast({
+      type: 'success',
+      message: `Created ${result.created.join(' and ')}.${winners ? ` Champions — ${winners}` : ''}`,
+    });
+  };
+
   const handleDelete = () => {
     if (!deleteId) return;
     const t = tournaments[deleteId];
@@ -342,6 +360,18 @@ export function HomePage() {
                 <p>Shuttle Smashers Club</p>
                 <h1>Tournaments</h1>
               </div>
+              <div className="flex items-center gap-2">
+              {role === 'owner' && (
+                <button
+                  className="event-create"
+                  aria-label="Create Spring test tournaments"
+                  onClick={handleSeedSpringTests}
+                >
+                  <Sprout size={18} aria-hidden="true" />
+                  <span className="hidden sm:inline">Spring test data</span>
+                  <span className="sm:hidden">Spring</span>
+                </button>
+              )}
               {canCreateTournament && (
                 <button
                   className="event-create"
@@ -353,6 +383,7 @@ export function HomePage() {
                   <span className="sm:hidden">New</span>
                 </button>
               )}
+              </div>
             </div>
             {featured && (
               <TournamentPoster event={featured} status={statusOf(featured)} live={featuredIsLive} />

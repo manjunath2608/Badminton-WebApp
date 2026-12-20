@@ -5,6 +5,13 @@ export const APP_VERSION = version;
 // in docs/CHANGELOG.md. Keep this list capped at 12 entries.
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
   {
+    version: '2.5.1',
+    date: '2026-12-20',
+    changes: [
+      'Owner-only "Spring test data" button on the Tournaments page creates the Spring Test dummy event (15 Men + 15 Mixed teams) and the fully played Spring agent test with champions in Beginner, Intermediate and Mixed.',
+    ],
+  },
+  {
     version: '2.5.0',
     date: '2026-12-20',
     changes: [
@@ -78,11 +85,6 @@ export const CHANGELOG: { version: string; date: string; changes: string[] }[] =
     version: '2.1.8',
     date: '2026-12-15',
     changes: ['The group link now shows available prepaid credit in a searchable Balance tab and has roomier player lists.'],
-  },
-  {
-    version: '2.1.7',
-    date: '2026-12-13',
-    changes: ['Compare cancellations over the last three and six months.', 'A badminton rally plays while the weekly schedule syncs.'],
   },
 ];
 
