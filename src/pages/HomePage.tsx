@@ -245,20 +245,26 @@ export function HomePage() {
     navigate(`/tournament/${id}/registration`);
   };
 
-  // Owner-only dummy data: "Spring Test" (15+15 teams) and the fully played
-  // "Spring agent test". Idempotent — existing tournaments are left untouched.
+  // Owner-only dummy data: "Spring Test" (15+15 dummy teams; an existing one is
+  // topped up, real teams preserved) and the fully played "Spring agent test".
   const handleSeedSpringTests = () => {
     const result = seedSpringTestTournaments();
-    if (result.created.length === 0) {
-      addToast({ type: 'info', message: 'Spring Test and Spring agent test already exist — nothing created.' });
+    const toppedUpTotal = Object.values(result.toppedUp).reduce((sum, n) => sum + n, 0);
+    if (result.created.length === 0 && toppedUpTotal === 0) {
+      addToast({ type: 'info', message: 'Spring Test already has its 15 + 15 dummy teams and Spring agent test already exists — nothing added.' });
       return;
+    }
+    const parts: string[] = [];
+    if (result.created.length > 0) parts.push(`Created ${result.created.join(' and ')}.`);
+    if (toppedUpTotal > 0) {
+      parts.push(`Added ${result.toppedUp["Men's Doubles"] ?? 0} Men's + ${result.toppedUp['Mixed Doubles'] ?? 0} Mixed dummy teams to Spring Test.`);
     }
     const winners = Object.entries(result.winners)
       .map(([category, winner]) => `${category}: ${winner}`)
       .join(' · ');
     addToast({
       type: 'success',
-      message: `Created ${result.created.join(' and ')}.${winners ? ` Champions — ${winners}` : ''}`,
+      message: `${parts.join(' ')}${winners ? ` Champions — ${winners}` : ''}`,
     });
   };
 

@@ -5,6 +5,13 @@ export const APP_VERSION = version;
 // in docs/CHANGELOG.md. Keep this list capped at 12 entries.
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
   {
+    version: '2.5.2',
+    date: '2026-12-20',
+    changes: [
+      '"Spring test data" now tops up an existing Spring Test with 15 Men + 15 Mixed dummy teams, preserving real teams; tapping again adds nothing.',
+    ],
+  },
+  {
     version: '2.5.1',
     date: '2026-12-20',
     changes: [
@@ -80,11 +87,6 @@ export const CHANGELOG: { version: string; date: string; changes: string[] }[] =
     version: '2.1.9',
     date: '2026-12-16',
     changes: ['The weekly schedule and payment details now load together while the live connection opens.'],
-  },
-  {
-    version: '2.1.8',
-    date: '2026-12-15',
-    changes: ['The group link now shows available prepaid credit in a searchable Balance tab and has roomier player lists.'],
   },
 ];
 
