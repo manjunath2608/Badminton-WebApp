@@ -18,7 +18,8 @@ import type { CategoryConfig, Match, SetScore, SkillLevel, TournamentSettings } 
  *   Men's Doubles Beginner, Men's Doubles Intermediate and Mixed Doubles.
  * Everything is created through the normal stores/engines, so it syncs like real data and
  * can be deleted from the tournament list like any other tournament. Idempotent by name:
- * a tournament that already exists is left untouched.
+ * "Spring agent test" is left untouched if it exists; an existing "Spring Test" is topped
+ * up to 15 dummy teams per category (real teams preserved, never counted or duplicated).
  */
 
 export const SPRING_TEST_NAME = 'Spring Test';
@@ -50,9 +51,16 @@ interface CategorySpec {
 export interface SpringSeedResult {
   created: string[];
   skipped: string[];
+  /** Dummy teams added to an existing Spring Test, by category label. */
+  toppedUp: Record<string, number>;
   /** Category label → champion team name + final score, for Spring agent test. */
   winners: Record<string, string>;
 }
+
+const SPRING_TEST_SPECS: CategorySpec[] = [
+  { name: "Men's Doubles", skillLevel: 'intermediate', teamPrefix: 'Dummy Men', teamCount: 15 },
+  { name: 'Mixed Doubles', skillLevel: 'intermediate', teamPrefix: 'Dummy Mixed', teamCount: 15 },
+];
 
 function categoryConfig(spec: CategorySpec, index: number): CategoryConfig {
   return {
@@ -92,13 +100,25 @@ function createEvent(name: string, specs: CategorySpec[]): Map<string, string> {
   return childByCategory;
 }
 
+/**
+ * Add the dummy teams from `spec` that are not already in this category, by team
+ * name ("Dummy Men 01" … "Dummy Men 15"). Existing real teams are untouched and
+ * do not count toward the dummy total; seeding continues after the highest
+ * existing seed so it never collides with a real team's seed.
+ * Returns the ids of the teams actually added.
+ */
 function addDummyTeams(childId: string, spec: CategorySpec): string[] {
   const pairStore = usePairStore.getState();
+  const existing = pairStore.getPairsByTournament(childId);
+  const existingNames = new Set(existing.map((p) => p.teamName));
+  let nextSeed = Math.max(0, ...existing.map((p) => p.seeding ?? 0)) + 1;
   const ids: string[] = [];
   for (let i = 1; i <= spec.teamCount; i++) {
     const nn = String(i).padStart(2, '0');
+    const teamName = `${spec.teamPrefix} ${nn}`;
+    if (existingNames.has(teamName)) continue;
     const id = pairStore.addPair({
-      teamName: `${spec.teamPrefix} ${nn}`,
+      teamName,
       player1: { name: `Dummy ${spec.teamPrefix} ${nn} A` },
       player2: { name: `Dummy ${spec.teamPrefix} ${nn} B` },
       tournamentId: childId,
@@ -106,11 +126,65 @@ function addDummyTeams(childId: string, spec: CategorySpec): string[] {
       paymentStatus: 'paid',
       paymentConfirmed: true,
     });
-    pairStore.setSeeding(id, i);
+    pairStore.setSeeding(id, nextSeed++);
     pairStore.setPairCheckIn(id, true);
     ids.push(id);
   }
   return ids;
+}
+
+function normalizeLabel(label: string | undefined): string {
+  return (label ?? '').toLowerCase().replace(/[’‘]/g, "'").trim();
+}
+
+/** Find the existing child category for a spec, preferring an exact label match. */
+function findCategoryChild(parentId: string, spec: CategorySpec) {
+  const children = useTournamentStore.getState().getChildTournaments(parentId);
+  const target = normalizeLabel(spec.name);
+  const exact = children.find((c) => normalizeLabel(c.categoryLabel) === target);
+  if (exact) return exact;
+  // Fall back to a close label (e.g. "Men's" / "Mixed") but never cross Men's/Mixed.
+  return children.find((c) => {
+    const label = normalizeLabel(c.categoryLabel);
+    return spec.name === 'Mixed Doubles'
+      ? label.includes('mixed')
+      : label.includes('men') && !label.includes('mixed') && !label.includes('women');
+  });
+}
+
+/**
+ * Top up an existing Spring Test to 15 dummy teams in Men's + Mixed, preserving
+ * its date/venue/status, categories and real teams. A missing category is added
+ * alongside the existing ones via reconcile (existing category configs are passed
+ * through unchanged, so their children and teams survive).
+ */
+function topUpSpringTest(parentId: string): Record<string, number> {
+  const added: Record<string, number> = {};
+  const missingSpecs = SPRING_TEST_SPECS.filter((spec) => !findCategoryChild(parentId, spec));
+  if (missingSpecs.length > 0) {
+    const store = useTournamentStore.getState();
+    const parent = store.getTournament(parentId)!;
+    const existingConfigs: CategoryConfig[] = parent.tournyStyleCategories?.length
+      ? parent.tournyStyleCategories
+      : store.getChildTournaments(parentId).map((child, i) => ({
+          id: child.categoryId ?? `cat_existing_${i}`,
+          name: child.categoryLabel,
+          isActive: true,
+          format: child.format,
+          numberOfCourts: child.numberOfCourts,
+        }));
+    const courtNames = useCourtStore.getState().getCourtsByTournament(parentId).map((c) => c.name);
+    reconcileChildTournaments(
+      parentId,
+      [...existingConfigs, ...missingSpecs.map((spec, i) => categoryConfig(spec, existingConfigs.length + i))],
+      courtNames.length ? courtNames : undefined,
+    );
+  }
+  for (const spec of SPRING_TEST_SPECS) {
+    const child = findCategoryChild(parentId, spec);
+    if (child) added[spec.name] = addDummyTeams(child.id, spec).length;
+  }
+  return added;
 }
 
 /** Deterministic pseudo-random in [0,1) from a string, so scores look varied but reproducible. */
@@ -230,23 +304,22 @@ function runCategory(childId: string, pairIds: string[]): { champion: string; fi
 }
 
 export function seedSpringTestTournaments(): SpringSeedResult {
-  const result: SpringSeedResult = { created: [], skipped: [], winners: {} };
-  const existingNames = new Set(
-    Object.values(useTournamentStore.getState().tournaments)
-      .filter((t) => !t.parentTournamentId)
-      .map((t) => t.name),
-  );
+  const result: SpringSeedResult = { created: [], skipped: [], toppedUp: {}, winners: {} };
+  const parents = Object.values(useTournamentStore.getState().tournaments)
+    .filter((t) => !t.parentTournamentId);
+  const existingNames = new Set(parents.map((t) => t.name));
 
   // 1) Spring Test — 15 Men's + 15 Mixed dummy teams, left in registration.
-  if (existingNames.has(SPRING_TEST_NAME)) {
-    result.skipped.push(SPRING_TEST_NAME);
+  //    An existing Spring Test (with real teams) is topped up, not skipped.
+  const existingSpringTest = parents.find((t) => t.name === SPRING_TEST_NAME);
+  if (existingSpringTest) {
+    result.toppedUp = topUpSpringTest(existingSpringTest.id);
+    if (Object.values(result.toppedUp).every((n) => n === 0)) {
+      result.skipped.push(SPRING_TEST_NAME);
+    }
   } else {
-    const specs: CategorySpec[] = [
-      { name: "Men's Doubles", skillLevel: 'intermediate', teamPrefix: 'Dummy Men', teamCount: 15 },
-      { name: 'Mixed Doubles', skillLevel: 'intermediate', teamPrefix: 'Dummy Mixed', teamCount: 15 },
-    ];
-    const children = createEvent(SPRING_TEST_NAME, specs);
-    for (const spec of specs) {
+    const children = createEvent(SPRING_TEST_NAME, SPRING_TEST_SPECS);
+    for (const spec of SPRING_TEST_SPECS) {
       const childId = children.get(spec.name);
       if (childId) addDummyTeams(childId, spec);
     }

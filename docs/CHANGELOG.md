@@ -4,6 +4,10 @@ Full release history. The app ships only the most recent entries
 (`CHANGELOG` in `src/version.ts`); older releases live here so they do not
 ride in the JavaScript bundle.
 
+## 2.5.2 — 2026-12-20
+
+- "Spring test data" seed now tops up an existing "Spring Test" instead of skipping it by name: adds dummy teams by name up to 15 Men's Doubles + 15 Mixed Doubles, creates a missing category alongside existing ones if needed, preserves the tournament's date/venue/status and real teams (real teams don't count toward the 15, dummy seeding continues after existing seeds), and is idempotent on re-tap. Toast reports the added counts. "Spring agent test" behaviour unchanged.
+
 ## 2.5.1 — 2026-12-20
 
 - Owner-only "Spring test data" button on the Tournaments home (`src/utils/springTestSeed.ts`, idempotent by name): creates "Spring Test" (Tourny Style, Men's Doubles + Mixed Doubles, 15 dummy teams each, left in registration) and "Spring agent test" (Men's Doubles Beginner, Men's Doubles Intermediate, Mixed Doubles; 16 dummy teams each, 4 groups of 4, top 2 advance, groups best-of-3 to 15 no-deuce, knockout best-of-3 to 21, third-place match) played through the real group/bracket engines to a champion per category. Dummy teams are clearly named (Dummy Men/Mixed, Agent Beginner/Intermediate/Mixed) and both events delete like any tournament.
