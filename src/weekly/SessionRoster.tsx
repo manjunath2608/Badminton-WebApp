@@ -25,6 +25,7 @@ import {
 } from './club';
 import { maxExtraPlayers, playersPerCourt, sessionCapacity } from './courts';
 import { reviseSession, type Session } from './schedule';
+import { isKnownVenue, venueKey as toVenueKey } from './venues';
 import { ShuttleButton } from './ShuttleButton';
 import type { ShuttleLog } from './useShuttleLog';
 import { CourtSVG } from '../assets/CourtSVG';
@@ -123,7 +124,7 @@ export function SessionRoster({
   const wide = useIsAtLeast(761);
   const [chosenGroup, setChosenGroup] = useState<string | null>(null);
   const confirming = useRef(false);
-  const venueKey = s.venue.trim().toLowerCase();
+  const venueKey = toVenueKey(s.venue);
   const entranceCode = venueCodes[venueKey];
   const capacity = sessionCapacity(s);
   const names = rosterNames(s.players),
@@ -522,7 +523,7 @@ export function SessionRoster({
   return (
     <article className="wk-fixture" aria-label={s.venue + ' session'}>
       <header className="wk-fixture-head" data-venue={venueKey}>
-        {(venueKey === 'frescati' || venueKey === 'sollentuna') && (
+        {isKnownVenue(s.venue) && (
           <span className="wk-court-art" aria-hidden="true"><CourtSVG /></span>
         )}
         <div className="wk-fixture-date">

@@ -9,9 +9,14 @@ import {
   type SessionDraft,
   type Sessions,
 } from './schedule';
-import { halfHours, regularSlots } from './sessionSlots';
-
-const venues = ['Frescati', 'Sollentuna'];
+import {
+  dateForWeekday,
+  halfHours,
+  regularSlots,
+  weekdayOf,
+  weekdays,
+} from './sessionSlots';
+import { venues } from './venues';
 
 export function SessionEditor({
   initial,
@@ -180,7 +185,29 @@ export function SessionEditor({
             </fieldset>
           )}
           {!preset && (
-            <div className="wk-session-pair">
+            <div className="wk-session-pair wk-custom-start">
+              <label>
+                Start day
+                <select
+                  aria-label="Start day"
+                  value={weekdayOf(date)}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      startsAt:
+                        dateForWeekday(date, Number(e.target.value)) +
+                        'T' +
+                        time,
+                    })
+                  }
+                >
+                  {weekdays.map((day, index) => (
+                    <option key={day} value={index}>
+                      {day}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <label>
                 Session date
                 <input

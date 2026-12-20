@@ -62,3 +62,28 @@ it('badges only known unpaid roster places in past sessions and updates when pai
   );
   expect(button().getAttribute('aria-label')).not.toContain('unpaid');
 });
+
+it('labels Sundbyberg sessions with the pink venue key and Su badge', () => {
+  const session = {
+    venue: 'Sundbyberg',
+    startsAt: '2026-12-09T19:30',
+    duration: '2hrs',
+    courts: '1,2,3',
+    notes: '',
+    cancelled: false,
+    revision: 1,
+    players: 'Ada',
+  };
+  render(
+    <SessionBrowser
+      onSelect={vi.fn()}
+      query=""
+      onQuery={vi.fn()}
+      loaded
+      items={[['sundbyberg-1', session]]}
+    />,
+  );
+  const button = screen.getByRole('button', { name: /Sundbyberg/ });
+  expect(button.getAttribute('data-venue')).toBe('sundbyberg');
+  expect(button.textContent).toContain('Su');
+});

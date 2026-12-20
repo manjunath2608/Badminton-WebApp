@@ -4,6 +4,11 @@ Full release history. The app ships only the most recent entries
 (`CHANGELOG` in `src/version.ts`); older releases live here so they do not
 ride in the JavaScript bundle.
 
+## 2.5.0 — 2026-12-20
+
+- New weekly venue Sundbyberg (pink 💅🏻) alongside Frescati and Sollentuna: selectable in the session editor, pink accent/tint in the session browser, fixture header, venue picker and capacity-by-venue usage, "Su" phone badge, court artwork in the fixture header. Venue list/labels centralised in `src/weekly/venues.ts`.
+- Custom session starts: the custom date/time section now also has a Start day (weekday) picker that moves the date to the next occurrence of the chosen weekday; custom date + half-hour start time already existed. Regression tests for Sundbyberg creation on a custom Wednesday 19:30, weekday date math, and the Sundbyberg browser badge.
+
 ## 2.4.3 — 2026-12-19
 
 - Player directory tier filter no longer jumps to the level just assigned; it stays on the selected dropdown option (e.g. Unassigned) until the user picks another. Regression test added.

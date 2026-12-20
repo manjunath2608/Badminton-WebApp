@@ -11,6 +11,31 @@ export const halfHours = Array.from(
     (index % 2 ? ':30' : ':00'),
 );
 
+export const weekdays = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
+
+// Next date (YYYY-MM-DD) on or after `date` that falls on `weekday`
+// (0 = Sunday). Lets the custom-start picker choose a day of the week and
+// have the calendar date follow it.
+export function dateForWeekday(date: string, weekday: number) {
+  const day = new Date(date + 'T00:00:00Z');
+  if (Number.isNaN(day.getTime())) return date;
+  day.setUTCDate(day.getUTCDate() + ((weekday - day.getUTCDay() + 7) % 7));
+  return day.toISOString().slice(0, 10);
+}
+
+export function weekdayOf(date: string) {
+  const day = new Date(date + 'T00:00:00Z');
+  return Number.isNaN(day.getTime()) ? 0 : day.getUTCDay();
+}
+
 export function validateSessionStart(startsAt: string) {
   if (
     !halfHours.includes(startsAt.slice(11)) ||

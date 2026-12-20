@@ -4,6 +4,7 @@ import { rosterNames, sessionDate } from './club';
 import { rosterPaymentStatus, type Ledger, type StatusMap } from './finance';
 import { sessionCapacity } from './courts';
 import type { Session } from './schedule';
+import { shortVenueLabel, venueKey } from './venues';
 
 export function SessionBrowser({
   items,
@@ -109,18 +110,13 @@ export function SessionBrowser({
             day: 'numeric',
             month: 'short',
           });
-          const venueKey = s.venue.trim().toLowerCase();
-          const shortVenue =
-            venueKey === 'frescati'
-              ? 'F'
-              : venueKey === 'sollentuna'
-                ? 'S'
-                : s.venue;
+          const key = venueKey(s.venue);
+          const shortVenue = shortVenueLabel(s.venue);
           return (
             <button
               type="button"
               key={id}
-              data-venue={venueKey}
+              data-venue={key}
               aria-label={[
                 date,
                 s.venue,
