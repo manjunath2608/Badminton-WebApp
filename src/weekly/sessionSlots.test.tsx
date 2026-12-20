@@ -7,7 +7,12 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { SessionEditor } from './SessionEditor';
-import { regularSlots, validateSessionStart } from './sessionSlots';
+import {
+  dateForWeekday,
+  regularSlots,
+  validateSessionStart,
+  weekdayOf,
+} from './sessionSlots';
 
 const session = {
   venue: 'Frescati',
@@ -118,6 +123,49 @@ it('saves the next Friday at the filtered venue and preserves an old off-grid ti
         startsAt: '2026-11-20T18:15',
         players: 'Ada',
         revision: 2,
+      }),
+    ),
+  );
+});
+
+it('moves a custom start to the chosen weekday', () => {
+  // 2026-12-04 is a Friday.
+  expect(weekdayOf('2026-12-04')).toBe(5);
+  expect(dateForWeekday('2026-12-04', 5)).toBe('2026-12-04');
+  expect(dateForWeekday('2026-12-04', 3)).toBe('2026-12-09');
+  expect(dateForWeekday('2026-12-04', 0)).toBe('2026-12-06');
+});
+
+it('creates a Sundbyberg session on a custom day and time', async () => {
+  vi.setSystemTime(new Date('2026-11-29T07:00Z'));
+  const save = vi.fn().mockResolvedValue(undefined);
+  render(<SessionEditor onSave={save} onClose={vi.fn()} />);
+  const sundbyberg = screen.getByRole('radio', { name: 'Sundbyberg' });
+  expect(sundbyberg.closest('label')?.getAttribute('data-venue')).toBe(
+    'sundbyberg',
+  );
+  fireEvent.click(sundbyberg);
+  fireEvent.click(screen.getByRole('button', { name: 'Custom date and time' }));
+  fireEvent.change(screen.getByLabelText('Session date'), {
+    target: { value: '2026-12-04' },
+  });
+  fireEvent.change(screen.getByLabelText('Start day'), {
+    target: { value: '3' },
+  });
+  fireEvent.change(screen.getByLabelText('Start time (Stockholm)'), {
+    target: { value: '19:30' },
+  });
+  fireEvent.change(screen.getByLabelText('Court numbers'), {
+    target: { value: '1,2,3' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Create session' }));
+  await waitFor(() =>
+    expect(save).toHaveBeenCalledWith(
+      expect.objectContaining({
+        venue: 'Sundbyberg',
+        // Wednesday after the Friday 4 Dec 2026 preset the custom form opened on.
+        startsAt: '2026-12-09T19:30',
+        courts: '1,2,3',
       }),
     ),
   );

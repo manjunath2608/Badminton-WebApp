@@ -5,6 +5,14 @@ export const APP_VERSION = version;
 // in docs/CHANGELOG.md. Keep this list capped at 12 entries.
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
   {
+    version: '2.5.0',
+    date: '2026-12-20',
+    changes: [
+      'New venue: Sundbyberg joins Frescati and Sollentuna for weekly sessions — in pink.',
+      'Custom session starts now let you pick the start day of the week as well as the date and time.',
+    ],
+  },
+  {
     version: '2.4.3',
     date: '2026-12-19',
     changes: [
@@ -75,11 +83,6 @@ export const CHANGELOG: { version: string; date: string; changes: string[] }[] =
     version: '2.1.7',
     date: '2026-12-13',
     changes: ['Compare cancellations over the last three and six months.', 'A badminton rally plays while the weekly schedule syncs.'],
-  },
-  {
-    version: '2.1.6',
-    date: '2026-12-12',
-    changes: ['Weekly badminton waits for the live roster, payment statuses and venue details before opening.'],
   },
 ];
 

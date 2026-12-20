@@ -537,7 +537,7 @@ describe('weekly session controls', () => {
     ).toBeNull();
     expect(container.querySelector('[draggable="true"]')).toBeNull();
   });
-  it('offers the two venues for new sessions and keeps older venues editable', () => {
+  it('offers the venues for new sessions and keeps older venues editable', () => {
     const { unmount } = render(
       <SessionEditor onSave={vi.fn()} onClose={vi.fn()} />,
     );
@@ -545,7 +545,7 @@ describe('weekly session controls', () => {
       screen
         .getAllByRole('radio')
         .map((input) => (input as HTMLInputElement).value),
-    ).toEqual(['Frescati', 'Sollentuna']);
+    ).toEqual(['Frescati', 'Sollentuna', 'Sundbyberg']);
     unmount();
     render(
       <SessionEditor

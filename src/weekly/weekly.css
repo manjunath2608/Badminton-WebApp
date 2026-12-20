@@ -1462,6 +1462,8 @@
 .wk-session-form legend small { font-weight: 450; color: var(--muted); margin-left: 5px; }
 .wk-session-form .wk-radio-choices label span { display: flex; align-items: center; min-height: 44px; padding-inline: 16px; }
 .wk-slot-options, .wk-session-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.wk-custom-start { grid-template-columns: repeat(3,minmax(0,1fr)); }
+@media (max-width: 560px) { .wk-custom-start { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 .wk-slot-options button { text-align: left; display: grid; gap: 2px; padding: 10px 14px; border-radius: 12px; color: var(--ink); background: var(--surface); border: 1px solid #bdcdc3; }
 .wk-slot-options button[aria-pressed=true] { background: #184e3c; color: white; border-color: #184e3c; }
 .wk-slot-options span { display: flex; justify-content: space-between; align-items: center; font-size: .88rem; font-weight: 650; }
@@ -1528,6 +1530,13 @@
   --court-edge: #76a98d;
   --court-line: #fff;
 }
+/* Sundbyberg is pink, by request. Accent is deep enough for white text. */
+.wk [data-venue="sundbyberg"] {
+  --court-accent: #b81c5c;
+  --court-tint: #fde7f1;
+  --court-edge: #ec7cab;
+  --court-line: #fff;
+}
 .wk-agenda-list button[data-venue] :is(.wk-ticket, .wk-phone-session b) {
   color: var(--court-accent, var(--ink));
   background-color: var(--court-tint, var(--surface));
@@ -1557,9 +1566,14 @@
   color: #fff;
   background: linear-gradient(105deg, #093e2d 0%, #11583e 45%, #228657 100%);
 }
+.wk .wk-fixture-head[data-venue="sundbyberg"] {
+  color: #fff;
+  background: linear-gradient(105deg, #7e0f3e 0%, #b81c5c 48%, #e7548f 100%);
+}
 .wk-fixture-head:has(.wk-court-art) { position: relative; isolation: isolate; overflow: hidden; }
 .wk-fixture-head[data-venue="frescati"] .wk-fixture-date { color: #533c25; }
 .wk-fixture-head[data-venue="sollentuna"] .wk-fixture-date { color: #e1f3e7; }
+.wk-fixture-head[data-venue="sundbyberg"] .wk-fixture-date { color: #ffe3ef; }
 .wk-court-art {
   position: absolute; z-index: -1; pointer-events: none;
   right: -3%; top: 50%; width: min(45%, 29rem);
@@ -1575,6 +1589,9 @@
 }
 .wk-fixture-head[data-venue="sollentuna"] .wk-fixture-utilities button {
   background: #114f38; border-color: #93bea5; color: #fff;
+}
+.wk-fixture-head[data-venue="sundbyberg"] .wk-fixture-utilities button {
+  background: #8f1448; border-color: #f2a7c6; color: #fff;
 }
 .wk-title-shuttle {
   display: inline-flex; vertical-align: middle; margin-inline-start: .22em;
