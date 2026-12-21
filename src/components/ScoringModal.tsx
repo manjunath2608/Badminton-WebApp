@@ -3,6 +3,7 @@ import { Button } from './common/Button';
 import { AlertTriangle, Minus, Plus } from 'lucide-react';
 import { SetScore } from '../types';
 import { formatSetLabel } from '../utils/formatters';
+import { useWakeLock } from '../hooks/useWakeLock';
 
 interface ScoringModalProps {
   isOpen: boolean;
@@ -31,11 +32,14 @@ interface ScoringModalProps {
   swipeHandlers?: Record<string, unknown>;
 }
 
+// Courtside tap zones: 56px tall buttons (64px from sm up) so a thumb
+// between rallies lands on +/− without looking. The grid columns below
+// match these widths.
 const scoreButtonBase =
-  'flex h-12 w-12 shrink-0 items-center justify-center rounded-full border transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 active:translate-y-px dark:focus-visible:ring-offset-slate-900';
+  'flex h-14 w-14 shrink-0 items-center justify-center rounded-full border transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 active:translate-y-px sm:h-16 sm:w-16 dark:focus-visible:ring-offset-slate-900';
 
 const scoreInputBase =
-  'h-12 w-full min-w-0 rounded-xl border bg-white px-2 text-center text-xl font-black tabular-nums text-slate-950 shadow-inner shadow-slate-900/5 outline-none transition-all duration-150 sm:text-2xl dark:bg-slate-950/70 dark:text-slate-100';
+  'h-14 w-full min-w-0 rounded-xl border bg-white px-2 text-center text-2xl font-black tabular-nums text-slate-950 shadow-inner shadow-slate-900/5 outline-none transition-all duration-150 sm:h-16 sm:text-3xl dark:bg-slate-950/70 dark:text-slate-100';
 
 function getScoreButtonClass(kind: 'increase' | 'decrease', isKillGame: boolean) {
   if (kind === 'increase') {
@@ -112,6 +116,8 @@ export function ScoringModal({
   swipeHandlers,
 }: ScoringModalProps) {
   const regularSetsToShow = hasKillGame ? 2 : configuredSetCount;
+  // Courtside: keep the screen awake while scoring.
+  useWakeLock(isOpen);
 
   return (
     <Modal
@@ -230,7 +236,7 @@ export function ScoringModal({
                     <div className="mb-2 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
                       Team 1
                     </div>
-                    <div className="grid grid-cols-[3rem_minmax(4.5rem,1fr)_3rem] items-center gap-2">
+                    <div className="grid grid-cols-[3.5rem_minmax(3.5rem,1fr)_3.5rem] sm:grid-cols-[4rem_minmax(4.5rem,1fr)_4rem] items-center gap-2">
                       <button
                         type="button"
                         onFocus={() => setActiveSetIndex(i)}
@@ -238,7 +244,7 @@ export function ScoringModal({
                         aria-label={`Decrease ${pair1Name} ${setLabel} score`}
                         className={getScoreButtonClass('decrease', isKillGame)}
                       >
-                        <Minus size={18} aria-hidden="true" />
+                        <Minus size={22} aria-hidden="true" />
                       </button>
                       <input
                         type="number"
@@ -263,7 +269,7 @@ export function ScoringModal({
                         aria-label={`Increase ${pair1Name} ${setLabel} score`}
                         className={getScoreButtonClass('increase', isKillGame)}
                       >
-                        <Plus size={18} aria-hidden="true" />
+                        <Plus size={22} aria-hidden="true" />
                       </button>
                     </div>
                   </div>
@@ -273,7 +279,7 @@ export function ScoringModal({
                     <div className="mb-2 text-[11px] font-bold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
                       Team 2
                     </div>
-                    <div className="grid grid-cols-[3rem_minmax(4.5rem,1fr)_3rem] items-center gap-2">
+                    <div className="grid grid-cols-[3.5rem_minmax(3.5rem,1fr)_3.5rem] sm:grid-cols-[4rem_minmax(4.5rem,1fr)_4rem] items-center gap-2">
                       <button
                         type="button"
                         onFocus={() => setActiveSetIndex(i)}
@@ -281,7 +287,7 @@ export function ScoringModal({
                         aria-label={`Decrease ${pair2Name} ${setLabel} score`}
                         className={getScoreButtonClass('decrease', isKillGame)}
                       >
-                        <Minus size={18} aria-hidden="true" />
+                        <Minus size={22} aria-hidden="true" />
                       </button>
                       <input
                         type="number"
@@ -306,7 +312,7 @@ export function ScoringModal({
                         aria-label={`Increase ${pair2Name} ${setLabel} score`}
                         className={getScoreButtonClass('increase', isKillGame)}
                       >
-                        <Plus size={18} aria-hidden="true" />
+                        <Plus size={22} aria-hidden="true" />
                       </button>
                     </div>
                   </div>

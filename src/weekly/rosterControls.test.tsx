@@ -405,7 +405,7 @@ describe('weekly session controls', () => {
     expect(save).not.toHaveBeenCalled();
     promote();
     fireEvent.click(screen.getByRole('button', { name: 'Add anyway' }));
-    await screen.findByText('Charlie moved to the roster.');
+    await screen.findByText('Charlie moved to the roster. Let them know they have a spot.');
     const updated = save.mock.calls[0][0];
     expect(updated).toMatchObject({ players: changed.players + ', Charlie', waitlist: 'Devi', revision: 6 });
     rerender(view(updated));

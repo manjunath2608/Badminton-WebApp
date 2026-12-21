@@ -5,6 +5,15 @@ export const APP_VERSION = version;
 // in docs/CHANGELOG.md. Keep this list capped at 12 entries.
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
   {
+    version: '2.6.0',
+    date: '2026-12-21',
+    changes: [
+      'When a confirmed player drops out of a weekly session, the app now offers to promote the next waitlisted player into the freed spot in one tap.',
+      'Installable app: an install prompt on supported phones, and the installed app opens offline courtside.',
+      'Courtside scoring keeps the screen awake, with larger +/− tap zones for one-thumb use.',
+    ],
+  },
+  {
     version: '2.5.2',
     date: '2026-12-20',
     changes: [
@@ -82,11 +91,6 @@ export const CHANGELOG: { version: string; date: string; changes: string[] }[] =
       'Payments opens on prepaid balances. Filter session receipts by period and payment method.',
       'Organizers can record shuttle use by session. Owners can review court costs and profit.',
     ],
-  },
-  {
-    version: '2.1.9',
-    date: '2026-12-16',
-    changes: ['The weekly schedule and payment details now load together while the live connection opens.'],
   },
 ];
 
