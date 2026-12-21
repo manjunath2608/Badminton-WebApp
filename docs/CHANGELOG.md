@@ -4,6 +4,12 @@ Full release history. The app ships only the most recent entries
 (`CHANGELOG` in `src/version.ts`); older releases live here so they do not
 ride in the JavaScript bundle.
 
+## 2.6.0 — 2026-12-21
+
+- Waitlist auto-promote prompt: removing a confirmed player from a weekly session now offers (modal, one tap) to promote the head of the waitlist into the freed spot when the roster drops below court capacity; chains to the next waitlisted player if another spot remains. No prompt for cancelled/archived/ended sessions, at-capacity rosters (extra places remain an explicit override), or empty waitlists. Logic in `src/weekly/waitlistPromotion.ts`; weekly players are name-only, so the promotion notice reminds the organizer to tell the player.
+- PWA finished: dismissible, remembered install prompt (`src/components/InstallPrompt.tsx`, beforeinstallprompt; hidden when already installed or previously dismissed) and Workbox `navigateFallback` to the precached shell (API routes denylisted) so the installed app opens offline. Service worker/precache already existed via vite-plugin-pwa; precache stays lean (no large images).
+- Courtside scoring: Screen Wake Lock while ScoringModal is open (`src/hooks/useWakeLock.ts`; re-requests on visibility return, no-op where unsupported/refused) and larger +/− tap zones (56px, 64px from sm) with matching grid columns.
+
 ## 2.5.2 — 2026-12-20
 
 - "Spring test data" seed now tops up an existing "Spring Test" instead of skipping it by name: adds dummy teams by name up to 15 Men's Doubles + 15 Mixed Doubles, creates a missing category alongside existing ones if needed, preserves the tournament's date/venue/status and real teams (real teams don't count toward the 15, dummy seeding continues after existing seeds), and is idempotent on re-tap. Toast reports the added counts. "Spring agent test" behaviour unchanged.

@@ -33,6 +33,12 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         skipWaiting: true,
         clientsClaim: true,
+        // Offline shell: navigations fall back to the precached app so an
+        // installed PWA opens courtside without signal (hash routing does
+        // the rest; Firebase sync queues writes as before). API routes
+        // must never be answered with the shell.
+        navigateFallback: 'index.html',
+        navigateFallbackDenylist: [/^\/api\//],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/.*firebaseio\.com\/.*/i,

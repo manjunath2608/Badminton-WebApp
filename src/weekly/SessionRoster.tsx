@@ -38,6 +38,7 @@ import { PlayerAvatar } from './PlayerAvatar';
 import { PlayerPicker } from './PlayerPicker';
 import { Button } from '../components/common/Button';
 import { Modal } from '../components/common/Modal';
+import { waitlistPromotionCandidate } from './waitlistPromotion';
 import {
   removalCredit,
   type RemovalChoice,
@@ -130,6 +131,7 @@ export function SessionRoster({
   const names = rosterNames(s.players),
     queue = rosterNames(s.waitlist ?? '');
   const [removal, setRemoval] = useState<RemovalRequest | null>(null);
+  const [promotePrompt, setPromotePrompt] = useState<string | null>(null);
   const [reason, setReason] = useState<CancellationReason | null>(null);
   const [earlier, setEarlier] = useState('');
   const status = (name: string) =>
@@ -166,9 +168,18 @@ export function SessionRoster({
       );
       await onSave(reviseSession(updated, s));
       if (action !== 'promote') setPicker(false);
+      if (action === 'promote') {
+        // Another spot may still be open (multiple dropouts): offer the
+        // next waitlisted player too.
+        const next = waitlistPromotionCandidate(
+          updated,
+          rosterNames(updated.players),
+        );
+        if (next) setPromotePrompt(next);
+      }
       setNotice(
         action === 'promote'
-          ? players[0] + ' moved to the roster.'
+          ? players[0] + ' moved to the roster. Let them know they have a spot.'
           : players.length + (players.length === 1 ? ' player' : ' players') +
             ' added to the ' + (action === 'wait' ? 'waitlist.' : 'roster.'),
       );
@@ -219,6 +230,13 @@ export function SessionRoster({
               ? ' ' + money(removalCredit) + ' added to prepaid.'
               : ''),
       );
+      if (!request.waiting && onSave) {
+        const remaining = names.filter(
+          (n) => playerKey(n) !== playerKey(request.name),
+        );
+        const candidate = waitlistPromotionCandidate(s, remaining);
+        if (candidate) setPromotePrompt(candidate);
+      }
     } catch (err) {
       setError(
         err instanceof Error
@@ -685,6 +703,38 @@ export function SessionRoster({
           </>
         )}
         {s.notes && <p className="wk-note">{s.notes}</p>}
+        {promotePrompt && onSave && (
+          <Modal
+            isOpen
+            size="sm"
+            title="A spot opened up"
+            onClose={() => { if (!busy) setPromotePrompt(null); }}
+            footer={
+              <div className="wk-session-actions">
+                <Button type="button" variant="secondary" disabled={busy} onClick={() => setPromotePrompt(null)}>
+                  Not now
+                </Button>
+                <Button
+                  type="button"
+                  loading={busy}
+                  onClick={() => {
+                    const candidate = promotePrompt;
+                    setPromotePrompt(null);
+                    void addPlayers({ players: [candidate], action: 'promote' });
+                  }}
+                >
+                  Promote {promotePrompt}
+                </Button>
+              </div>
+            }
+          >
+            <p className="text-sm leading-6 text-slate-700 dark:text-slate-200">
+              <strong>{promotePrompt}</strong> is next on the waitlist for {s.venue} on{' '}
+              {sessionDate(s, { day: 'numeric', month: 'short' })}. Promote them into the
+              freed spot?
+            </p>
+          </Modal>
+        )}
         {removal && (
           <Modal
             isOpen
