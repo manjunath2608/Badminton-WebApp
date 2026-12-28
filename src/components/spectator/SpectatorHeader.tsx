@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ArrowLeft, Bell, CalendarDays, MapPin, RefreshCw, Share2, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Bell, CalendarDays, MapPin, Maximize, Minimize, RefreshCw, Share2, ShieldCheck } from 'lucide-react';
 import type { SyncStatus } from '../../hooks/useFirebaseSync';
 import { syncPresentation } from './syncPresentation';
 
@@ -26,6 +26,9 @@ interface SpectatorHeaderProps {
   children?: ReactNode;
   /** False before the event starts: the connection pill then never says "Live". */
   eventLive?: boolean;
+  /** Hall display mode (fullscreen + wake-lock + larger cards); hub only. */
+  displayMode?: boolean;
+  onToggleDisplayMode?: () => void;
 }
 
 const iconButton = 'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800';
@@ -34,7 +37,7 @@ const metaChip = 'inline-flex max-w-full items-center gap-1.5 rounded-lg border 
 /** Teal-tinted hero band: utility bar (club, live pill, actions), a modest title and meta chips. */
 export function SpectatorHeader({
   title, venue, dateLabel, statusLabel, logoSrc, clubName, syncStatus, updatedAt,
-  onShare, organizerHref, alertsOpen, onToggleAlerts, onRefresh, refreshing, variant = 'hub', children, eventLive = true,
+  onShare, organizerHref, alertsOpen, onToggleAlerts, onRefresh, refreshing, variant = 'hub', children, eventLive = true, displayMode = false, onToggleDisplayMode,
 }: SpectatorHeaderProps) {
   const sync = syncPresentation(syncStatus, eventLive && variant !== 'registration');
   const SyncIcon = sync.Icon;
@@ -72,6 +75,19 @@ export function SpectatorHeader({
               className={`${iconButton} ${alertsOpen ? '!border-primary-700 !bg-primary-700 !text-white' : ''}`}
             >
               <Bell size={16} aria-hidden="true" />
+            </button>
+          )}
+          {isHub && onToggleDisplayMode && (
+            <button
+              type="button"
+              onClick={onToggleDisplayMode}
+              aria-label={displayMode ? 'Exit display mode' : 'Display mode'}
+              aria-pressed={displayMode}
+              title={displayMode ? 'Exit display mode' : 'Display mode — fullscreen for a hall tablet/TV'}
+              className={`${iconButton} ${displayMode ? '!border-primary-700 !bg-primary-700 !text-white' : ''}`}
+              data-testid="display-mode-toggle"
+            >
+              {displayMode ? <Minimize size={16} aria-hidden="true" /> : <Maximize size={16} aria-hidden="true" />}
             </button>
           )}
           <button type="button" onClick={onRefresh} aria-label="Refresh" className={iconButton}>

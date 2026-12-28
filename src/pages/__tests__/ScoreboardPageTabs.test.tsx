@@ -120,4 +120,29 @@ describe('ScoreboardPage spectator hub', () => {
     expect(pill.getAttribute('aria-current')).toBe('true');
     expect(document.getElementById('sp-groups')).toBeTruthy();
   });
+
+  it('Display mode goes fullscreen, keeps the screen awake, and exits cleanly', async () => {
+    const release = vi.fn().mockResolvedValue(undefined);
+    const request = vi.fn().mockResolvedValue({ release, addEventListener: vi.fn() });
+    Object.defineProperty(navigator, 'wakeLock', { value: { request }, configurable: true });
+    const requestFullscreen = vi.fn().mockResolvedValue(undefined);
+    Element.prototype.requestFullscreen = requestFullscreen as unknown as typeof Element.prototype.requestFullscreen;
+    const exitFullscreen = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(document, 'exitFullscreen', { value: exitFullscreen, configurable: true });
+    Object.defineProperty(document, 'fullscreenElement', { value: document.body, configurable: true });
+
+    renderPage();
+    const toggle = screen.getByTestId('display-mode-toggle');
+    expect(toggle.getAttribute('aria-label')).toBe('Display mode');
+    fireEvent.click(toggle);
+    expect(requestFullscreen).toHaveBeenCalled();
+    expect(request).toHaveBeenCalledWith('screen');
+    expect(screen.getByTestId('display-mode-toggle').getAttribute('aria-label')).toBe('Exit display mode');
+    expect(document.querySelector('.sp-display')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('display-mode-toggle'));
+    expect(exitFullscreen).toHaveBeenCalled();
+    expect(screen.getByTestId('display-mode-toggle').getAttribute('aria-label')).toBe('Display mode');
+    expect(document.querySelector('.sp-display')).toBeNull();
+  });
 });

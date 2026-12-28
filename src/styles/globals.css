@@ -593,6 +593,11 @@ input[type="time"] {
   html:has(.sp-tv) { font-size: 150%; }
 }
 
+/* Hall display mode: larger cards/type for a tablet or TV at the desk.
+   The rem scale grows every card, gap and column proportionally. */
+html:has(.sp-display) { font-size: 125%; }
+.sp-display:fullscreen { height: 100dvh; }
+
 /* Loading skeleton shimmer */
 .sp-skeleton {
   background: linear-gradient(90deg, #e2e8f0 0%, #f1f5f9 50%, #e2e8f0 100%);

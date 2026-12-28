@@ -1,6 +1,7 @@
+import { useCallback, useEffect, useState } from 'react';
 import { Modal } from './common/Modal';
 import { Button } from './common/Button';
-import { AlertTriangle, Minus, Plus } from 'lucide-react';
+import { AlertTriangle, Minus, Plus, Undo2 } from 'lucide-react';
 import { SetScore } from '../types';
 import { formatSetLabel } from '../utils/formatters';
 import { useWakeLock } from '../hooks/useWakeLock';
@@ -119,6 +120,56 @@ export function ScoringModal({
   // Courtside: keep the screen awake while scoring.
   useWakeLock(isOpen);
 
+  // Undo last point: snapshot the sets (and active set) before every change
+  // while the modal is open, whatever caused it — +/− taps, swipe, keyboard
+  // or typing. Restoring a snapshot also un-completes a set the last point
+  // finished and returns to that set. History resets when the modal opens
+  // or the match changes (Save & Next), so undo never crosses matches.
+  type Snapshot = { sets: SetScore[]; activeSetIndex: number };
+  const [history, setHistory] = useState<Snapshot[]>([]);
+  const [prev, setPrev] = useState<{ sets: SetScore[]; activeSetIndex: number; matchKey: string } | null>(null);
+  const [undoTarget, setUndoTarget] = useState<string | null>(null);
+  const matchKey = `${pair1Name} vs ${pair2Name}`;
+
+  // Adjusting state during render when props change (React docs pattern):
+  // record the previous sets before accepting the new ones.
+  if (!isOpen) {
+    if (prev !== null) setPrev(null);
+    if (history.length) setHistory([]);
+  } else if (!prev || prev.matchKey !== matchKey) {
+    setPrev({ sets, activeSetIndex, matchKey });
+    if (history.length) setHistory([]);
+  } else if (JSON.stringify(prev.sets) !== JSON.stringify(sets) || prev.activeSetIndex !== activeSetIndex) {
+    if (JSON.stringify(prev.sets) !== JSON.stringify(sets) && JSON.stringify(sets) !== undoTarget) {
+      setHistory((h) => [...h.slice(-49), { sets: prev.sets, activeSetIndex: prev.activeSetIndex }]);
+    }
+    if (undoTarget !== null) setUndoTarget(null);
+    setPrev({ sets, activeSetIndex, matchKey });
+  }
+
+  const undoLastPoint = useCallback(() => {
+    setHistory((h) => {
+      const last = h[h.length - 1];
+      if (!last) return h;
+      setUndoTarget(JSON.stringify(last.sets));
+      setSets(last.sets);
+      setActiveSetIndex(last.activeSetIndex);
+      return h.slice(0, -1);
+    });
+  }, [setSets, setActiveSetIndex]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        undoLastPoint();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [isOpen, undoLastPoint]);
+
   return (
     <Modal
       isOpen={isOpen}
@@ -127,6 +178,18 @@ export function ScoringModal({
       size="lg"
       footer={(
         <div className="space-y-2 sm:space-y-3">
+          <Button
+            onClick={undoLastPoint}
+            variant="secondary"
+            size="lg"
+            className="w-full"
+            disabled={history.length === 0}
+            data-testid="undo-last-point"
+            aria-label="Undo last point"
+          >
+            <Undo2 size={18} aria-hidden="true" className="mr-2" />
+            Undo last point
+          </Button>
           {onSaveProgress && (
             <Button
               onClick={onSaveProgress}
