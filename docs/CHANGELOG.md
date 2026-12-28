@@ -4,6 +4,11 @@ Full release history. The app ships only the most recent entries
 (`CHANGELOG` in `src/version.ts`); older releases live here so they do not
 ride in the JavaScript bundle.
 
+## 2.7.0 — 2026-12-28
+
+- Undo last point in ScoringModal: snapshots sets + active set before every change while the modal is open (taps, swipe, keyboard, typing), so one "Undo last point" button (also Ctrl/Cmd+Z) reverts the last point and un-completes a set it finished, returning to that set. Disabled with no history; history resets on open and on match change (Save & Next), capped at 50 steps.
+- Scoreboard display mode: header toggle on the spectator hub requests fullscreen on the scoreboard root, keeps the screen awake via `useWakeLock`, and scales type/cards up (`sp-display` CSS, 125% rem). Exiting via the toggle or Esc/fullscreen-exit turns it off; where fullscreen is refused (e.g. iOS Safari) the larger layout and wake-lock still apply.
+
 ## 2.6.0 — 2026-12-21
 
 - Waitlist auto-promote prompt: removing a confirmed player from a weekly session now offers (modal, one tap) to promote the head of the waitlist into the freed spot when the roster drops below court capacity; chains to the next waitlisted player if another spot remains. No prompt for cancelled/archived/ended sessions, at-capacity rosters (extra places remain an explicit override), or empty waitlists. Logic in `src/weekly/waitlistPromotion.ts`; weekly players are name-only, so the promotion notice reminds the organizer to tell the player.

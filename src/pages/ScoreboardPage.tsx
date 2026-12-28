@@ -1,7 +1,7 @@
 import { MyNextMatch } from '../components/spectator/MyNextMatch';
 import { LiveKnockoutDraw } from '../components/LiveKnockoutDraw';
 import { hasLiveDraw } from '../utils/liveKnockout';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import {
   Bell,
@@ -66,6 +66,7 @@ import { RegistrationLanding } from '../components/spectator/RegistrationLanding
 import { getSpectatorPhase } from '../utils/spectatorPhase';
 import { APP_VERSION } from '../version';
 import { browserNotificationSupport } from '../utils/browserNotify';
+import { useWakeLock } from '../hooks/useWakeLock';
 // Single logo copy lives in public/ (also used by the manifest and
 // notifications); importing a second copy from src/assets shipped it twice.
 const shuttleSmashersLogo = import.meta.env.BASE_URL + 'shuttle-smashers-logo.jpg';
@@ -152,6 +153,28 @@ export function ScoreboardPage() {
   const [showNotifSettings, setShowNotifSettings] = useState(false);
   const pushSupport = browserNotificationSupport();
   const [activeScheduleCategoryId, setActiveScheduleCategoryId] = useState<string | null>(null);
+  // Hall display mode: fullscreen + wake-lock + larger cards (sp-display CSS).
+  const [displayMode, setDisplayMode] = useState(false);
+  const displayRootRef = useRef<HTMLDivElement>(null);
+  useWakeLock(displayMode);
+  const toggleDisplayMode = useCallback(() => {
+    if (displayMode) {
+      setDisplayMode(false);
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+    } else {
+      setDisplayMode(true);
+      // Fullscreen may be refused (iOS Safari, permissions): display mode
+      // still applies the larger layout and wake-lock.
+      void displayRootRef.current?.requestFullscreen?.().catch(() => undefined);
+    }
+  }, [displayMode]);
+  useEffect(() => {
+    const onFullscreenChange = () => {
+      if (!document.fullscreenElement) setDisplayMode(false);
+    };
+    document.addEventListener('fullscreenchange', onFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
+  }, []);
   const [activeStandingsCategoryId, setActiveStandingsCategoryId] = useState<string | null>(null);
   const syncStatus = useSyncStatus();
   const announcementsById = useAnnouncementStore((s) => s.announcements);
@@ -680,7 +703,7 @@ export function ScoreboardPage() {
   const section = 'scroll-mt-20';
 
   return (
-    <div className="sp-tv min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+    <div ref={displayRootRef} data-display-mode={displayMode || undefined} className={`sp-tv min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 ${displayMode ? 'sp-display overflow-y-auto' : ''}`}>
       <SpectatorHeader
         title={tournament.name}
         venue={tournament.venue}
@@ -697,6 +720,8 @@ export function ScoreboardPage() {
         onToggleAlerts={() => setShowNotifSettings(!showNotifSettings)}
         onRefresh={handleRefresh}
         refreshing={refreshing}
+        displayMode={displayMode}
+        onToggleDisplayMode={toggleDisplayMode}
       >
         <MyNextMatch key={tid} {...nextMatchProps} displayMatches={displayMatches} sections={courtSections} />
         <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-start" data-testid="spectator-summary">

@@ -161,6 +161,48 @@ describe('ScoringModal', () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
+  it('Undo last point is disabled until a point is scored, then reverts it', () => {
+    const setSets = vi.fn();
+    const setActiveSetIndex = vi.fn();
+    const before = [emptySet(), emptySet(), emptySet()];
+    const after = [{ pair1Points: 1, pair2Points: 0, isComplete: false }, emptySet(), emptySet()];
+    const props = makeProps({ sets: before, setSets, setActiveSetIndex });
+    const { rerender } = render(<ScoringModal {...props} />);
+    expect(screen.getByTestId('undo-last-point').hasAttribute('disabled')).toBe(true);
+
+    rerender(<ScoringModal {...props} sets={after} />);
+    const undo = screen.getByTestId('undo-last-point');
+    expect(undo.hasAttribute('disabled')).toBe(false);
+    fireEvent.click(undo);
+    expect(setSets).toHaveBeenCalledWith(before);
+    expect(setActiveSetIndex).toHaveBeenCalledWith(0);
+  });
+
+  it('Undo un-completes a set the last point finished and returns to that set', () => {
+    const setSets = vi.fn();
+    const setActiveSetIndex = vi.fn();
+    const before = [{ pair1Points: 20, pair2Points: 18, isComplete: false }, emptySet(), emptySet()];
+    const after = [{ pair1Points: 21, pair2Points: 18, isComplete: true }, emptySet(), emptySet()];
+    const props = makeProps({ sets: before, setSets, setActiveSetIndex, activeSetIndex: 0 });
+    const { rerender } = render(<ScoringModal {...props} />);
+    // Parent auto-advances to set 2 when the point completes set 1.
+    rerender(<ScoringModal {...props} sets={after} activeSetIndex={1} />);
+    fireEvent.click(screen.getByTestId('undo-last-point'));
+    expect(setSets).toHaveBeenCalledWith(before);
+    expect(setActiveSetIndex).toHaveBeenCalledWith(0);
+  });
+
+  it('Undo history does not cross into the next match (Save & Next)', () => {
+    const before = [emptySet(), emptySet(), emptySet()];
+    const after = [{ pair1Points: 5, pair2Points: 3, isComplete: false }, emptySet(), emptySet()];
+    const props = makeProps({ sets: before });
+    const { rerender } = render(<ScoringModal {...props} />);
+    rerender(<ScoringModal {...props} sets={after} />);
+    expect(screen.getByTestId('undo-last-point').hasAttribute('disabled')).toBe(false);
+    rerender(<ScoringModal {...props} sets={before} pair1Name="Aces" pair2Name="Nets" />);
+    expect(screen.getByTestId('undo-last-point').hasAttribute('disabled')).toBe(true);
+  });
+
   it('disables Save progress while a score conflict warning is active', () => {
     render(<ScoringModal {...makeProps({ onSaveProgress: vi.fn(), saveDisabled: true })} />);
     expect(screen.getByTestId('save-progress').hasAttribute('disabled')).toBe(true);

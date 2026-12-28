@@ -5,6 +5,14 @@ export const APP_VERSION = version;
 // in docs/CHANGELOG.md. Keep this list capped at 12 entries.
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
   {
+    version: '2.7.0',
+    date: '2026-12-28',
+    changes: [
+      'Courtside scoring: an "Undo last point" button reverts the last point tapped — including un-finishing a set it completed.',
+      'Scoreboard display mode: fullscreen with the screen kept awake and larger court cards, for a tablet or TV in the hall.',
+    ],
+  },
+  {
     version: '2.6.0',
     date: '2026-12-21',
     changes: [
@@ -82,15 +90,6 @@ export const CHANGELOG: { version: string; date: string; changes: string[] }[] =
     version: '2.2.1',
     date: '2026-12-16',
     changes: ['Court costs now split contract and MATCHi clip-card time for each booking.'],
-  },
-  {
-    version: '2.2.0',
-    date: '2026-12-16',
-    changes: [
-      'Explore player activity across a full year and open participation groups to see who played.',
-      'Payments opens on prepaid balances. Filter session receipts by period and payment method.',
-      'Organizers can record shuttle use by session. Owners can review court costs and profit.',
-    ],
   },
 ];
 
