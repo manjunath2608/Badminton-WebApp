@@ -5,6 +5,16 @@ export const APP_VERSION = version;
 // in docs/CHANGELOG.md. Keep this list capped at 12 entries.
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
   {
+    version: '2.9.0',
+    date: '2026-12-31',
+    changes: [
+      'Past weekly sessions are now visible on the public group page, in their own section below the upcoming schedule.',
+      'Filter past sessions by month or venue, or search by player, date or venue; long histories page in with Show more, and tapping a session opens its roster.',
+      'Player names are saved in one consistent form everywhere, so "nishanth" and "Nishanth" are the same person with the same level.',
+      'New public Stats tab: attendance titles (Regular, Real Shuttle Smasher, Disciplined Shuttler…), players by skill tier, session insights and who cancels most. Only payments and shuttles stay admin-only.',
+    ],
+  },
+  {
     version: '2.8.0',
     date: '2026-12-31',
     changes: [
@@ -86,14 +96,6 @@ export const CHANGELOG: { version: string; date: string; changes: string[] }[] =
     version: '2.3.1',
     date: '2026-12-18',
     changes: ['Session managers can confirm up to two extra players per session, including waitlist promotions. Court lineups include the extra players.'],
-  },
-  {
-    version: '2.3.0',
-    date: '2026-12-17',
-    changes: [
-      'Session fees and profit count current roster payments. Review excluded charges in Session payments.',
-      'Owners can choose weekly admin defaults, individual permissions and what the group link shows.',
-    ],
   },
 ];
 

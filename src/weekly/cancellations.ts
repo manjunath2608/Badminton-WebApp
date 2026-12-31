@@ -1,5 +1,5 @@
 import { instantToStockholmLocal, stockholmLocalToInstant } from '../utils/stockholmTime';
-import { playerKey } from './club';
+import { canonicalPlayerName, playerKey } from './club';
 import type { Ledger } from './finance';
 
 export type CancellationReason = 'player' | 'admin';
@@ -32,7 +32,7 @@ export function cancellationsByPlayer(history: Ledger['history'], period?: { fro
     if (!entry.removal || (reason !== 'player' && reason !== 'admin') || typeof start !== 'number' || typeof at !== 'number') continue;
     if (period && (at < period.from || at >= period.until)) continue;
     const key = playerKey(entry.name);
-    const row = players.get(key) ?? { name: entry.name, player: 0, admin: 0, latePlayer: 0, events: [] };
+    const row = players.get(key) ?? { name: canonicalPlayerName(entry.name), player: 0, admin: 0, latePlayer: 0, events: [] };
     const notice = noticePeriod(start, at);
     row[reason]++;
     if (reason === 'player' && notice === 'late') row.latePlayer++;
@@ -41,4 +41,29 @@ export function cancellationsByPlayer(history: Ledger['history'], period?: { fro
   }
   for (const row of players.values()) row.events.sort((a, b) => b.at - a.at);
   return [...players.values()].sort((a, b) => b.player - a.player || b.latePlayer - a.latePlayer || b.admin - a.admin || a.name.localeCompare(b.name));
+}
+
+/**
+ * Public cancellation counts, published from the private ledger history so
+ * the group page can show who cancels most without reading payments.
+ * Only player-initiated cancellations count; admin removals stay private.
+ */
+export type PublicCancellations = Record<
+  string,
+  { name: string; player: number; late: number }
+>;
+
+export function publicCancellations(
+  history: Ledger['history'],
+): PublicCancellations {
+  const published: PublicCancellations = {};
+  for (const row of cancellationsByPlayer(history)) {
+    if (row.player === 0) continue;
+    published[playerKey(row.name)] = {
+      name: row.name,
+      player: row.player,
+      late: row.latePlayer,
+    };
+  }
+  return published;
 }

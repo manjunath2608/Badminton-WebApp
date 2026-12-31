@@ -185,3 +185,51 @@ it('applies individual exceptions and drops private data on revocation without l
   expect(listeners.has('weeklyShuttles')).toBe(false);
   expect(screen.queryByRole('button', { name: /Payments|Cancel booking|Shuttles used/ })).toBeNull();
 });
+
+it('shows past sessions to the public below the upcoming schedule, without archived ones', () => {
+  const history = { sessions: {
+    next: board.sessions.next,
+    old: { startsAt: '2020-12-27T10:00', players: 'Ada, Bo', venue: 'Sollentuna',
+      duration: '2hrs', courts: '6,7,8', cancelled: false, revision: 1, notes: '' },
+    trashed: { startsAt: '2020-12-20T10:00', players: 'Cal', venue: 'Frescati',
+      duration: '2hrs', courts: '6', cancelled: false, revision: 2, notes: '', archived: true },
+  } };
+  render(<MemoryRouter><WeeklyPage /></MemoryRouter>);
+  deliver('weeklyVenueAccess', {});
+  deliver('weeklyClub', history);
+  deliver('weeklyMoney/statuses', {});
+  expect(screen.getByRole('heading', { name: /Past sessions/ })).toBeTruthy();
+  expect(screen.getByLabelText('Filter past sessions by month')).toBeTruthy();
+  expect(screen.getByRole('button', { name: /Sollentuna/ })).toBeTruthy();
+  expect(screen.getByText('December 2020')).toBeTruthy();
+  // The archived (trashed) session stays owner-only, and no owner controls leak.
+  expect(screen.queryByText('Cal')).toBeNull();
+  expect(screen.queryByRole('button', { name: /New session|Payments/ })).toBeNull();
+});
+
+it('gives the public a Stats tab with attendance, skill tiers and cancellations, but no payment or shuttle details', async () => {
+  const recent = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 16);
+  const data = { sessions: {
+    next: board.sessions.next,
+    played: { startsAt: recent, players: 'nishanth, Ada', venue: 'Frescati',
+      duration: '2hrs', courts: '6,7,8', cancelled: false, revision: 1, notes: '' },
+  }, members: { x: { name: 'nishanth', tier: 'L5' } } };
+  render(<MemoryRouter><WeeklyPage /></MemoryRouter>);
+  deliver('weeklyVenueAccess', {});
+  deliver('weeklyClub', data);
+  deliver('weeklyMoney/statuses', {});
+  fireEvent.click(screen.getByRole('button', { name: 'Stats' }));
+  expect(await screen.findByRole('heading', { name: /Attendance titles/ })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: /Players by skill tier/ })).toBeTruthy();
+  expect(screen.getByText('Smashers')).toBeTruthy();
+  expect(screen.getAllByText('Nishanth').length).toBeGreaterThan(0);
+  expect(screen.getByRole('heading', { name: /Cancellation champions/ })).toBeTruthy();
+  deliver('weeklyMoney/cancellations', { a: { name: 'Ada', player: 3, late: 1 } });
+  expect(screen.getByText(/3 cancellations/)).toBeTruthy();
+  // Session insights overview is public; money/shuttle views stay admin-only.
+  expect(screen.getByRole('heading', { name: 'Session insights' })).toBeTruthy();
+  for (const label of ['Payments', 'Shuttles', 'Profit', 'Cancellations']) {
+    expect(screen.queryByRole('button', { name: label })).toBeNull();
+  }
+  expect(screen.queryByText(/kr\b|profit|prepaid balance/i)).toBeNull();
+});
