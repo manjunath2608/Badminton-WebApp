@@ -5,6 +5,13 @@ export const APP_VERSION = version;
 // in docs/CHANGELOG.md. Keep this list capped at 12 entries.
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
   {
+    version: '2.9.1',
+    date: '2026-12-31',
+    changes: [
+      'Attendance titles rebalanced: Real Shuttle Smasher is now the top title, earned at 16+ sessions in the last 3 months. The ladder is First Smash, Warming Up, Regular, Smash Enthusiast, Disciplined Shuttler, Court Legend, then Real Shuttle Smasher.',
+    ],
+  },
+  {
     version: '2.9.0',
     date: '2026-12-31',
     changes: [
@@ -91,11 +98,6 @@ export const CHANGELOG: { version: string; date: string; changes: string[] }[] =
       'App errors are reported (redacted) so event-day failures can be diagnosed, and clearing local data no longer deletes unsynced changes.',
       'Faster, lighter installs: one app manifest, large images no longer precached, and a shorter in-app changelog.',
     ],
-  },
-  {
-    version: '2.3.1',
-    date: '2026-12-18',
-    changes: ['Session managers can confirm up to two extra players per session, including waitlist promotions. Court lineups include the extra players.'],
   },
 ];
 

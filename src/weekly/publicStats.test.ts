@@ -21,14 +21,17 @@ const game = (startsAt: string, players: string): Session => ({
 });
 
 describe('attendance titles', () => {
-  it('uses his ladder: 4+ Regular, 5+ Real Shuttle Smasher, 8+ Disciplined', () => {
+  it('uses his ladder: 4+ Regular, 8+ Disciplined, 16+ Real Shuttle Smasher (top, open-ended)', () => {
     expect(attendanceTier(1).title).toBe('First Smash');
     expect(attendanceTier(3).title).toBe('Warming Up');
     expect(attendanceTier(4).title).toBe('Regular');
-    expect(attendanceTier(5).title).toBe('Real Shuttle Smasher');
+    expect(attendanceTier(5).title).toBe('Smash Enthusiast');
+    expect(attendanceTier(7).title).toBe('Smash Enthusiast');
     expect(attendanceTier(8).title).toBe('Disciplined Shuttler');
     expect(attendanceTier(12).title).toBe('Court Legend');
-    expect(attendanceTier(16).title).toBe('Shuttle Machine');
+    expect(attendanceTier(15).title).toBe('Court Legend');
+    expect(attendanceTier(16).title).toBe('Real Shuttle Smasher');
+    expect(attendanceTier(40).title).toBe('Real Shuttle Smasher');
   });
 
   it('counts the last 3 months and combines name case variants', () => {
@@ -47,7 +50,7 @@ describe('attendance titles', () => {
       expect.objectContaining({
         name: 'Nishanth',
         sessions: 5,
-        tier: expect.objectContaining({ title: 'Real Shuttle Smasher' }),
+        tier: expect.objectContaining({ title: 'Smash Enthusiast' }),
       }),
     ]);
   });

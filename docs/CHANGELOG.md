@@ -4,6 +4,10 @@ Full release history. The app ships only the most recent entries
 (`CHANGELOG` in `src/version.ts`); older releases live here so they do not
 ride in the JavaScript bundle.
 
+## 2.9.1 — 2026-12-31
+
+- Attendance titles rebalanced at the owner's request: **Real Shuttle Smasher** is now the top, open-ended title at 16+ completed sessions in the last 3 months (was 5–7; the old 16+ "Shuttle Machine" is retired). Ladder: 1 First Smash, 2–3 Warming Up, 4 Regular, 5–7 Smash Enthusiast, 8–11 Disciplined Shuttler, 12–15 Court Legend, 16+ Real Shuttle Smasher (`src/weekly/publicStats.ts`).
+
 ## 2.9.0 — 2026-12-31
 
 - Past weekly sessions are visible in the public view: a "Past sessions" section below the upcoming schedule on the group page (`src/weekly/PastSessions.tsx`), grouped by month with venue-themed cards (Sundbyberg pink included). Tapping a card opens the same roster detail as an upcoming session, with the same public visibility rules — no owner-only data (ledger, profit, editing) is exposed, and archived/trashed sessions stay owner-only.
