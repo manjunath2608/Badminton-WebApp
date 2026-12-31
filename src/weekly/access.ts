@@ -10,6 +10,7 @@ export const publicFeatures = {
   statuses: ['Payment status', 'Separate paid and unpaid players. When off, everyone appears in one roster.'],
   balances: ['Prepaid balances', 'Show names and positive balances to anyone with the group link.'],
   codes: ['Entrance codes', 'Show the door code and copy button on each session.'],
+  cancellations: ['Cancellation counts', 'Show who cancels most on the public Stats tab. Counts only, no payment details.'],
 } as const;
 export type AdminFlags = Partial<Record<keyof typeof adminFeatures, boolean>>;
 export type PublicFlags = Partial<Record<keyof typeof publicFeatures, boolean>>;

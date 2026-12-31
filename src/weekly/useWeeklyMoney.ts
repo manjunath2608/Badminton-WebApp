@@ -8,20 +8,27 @@ import { useEffect, useState } from 'react';
 import { onValue, ref, runTransaction } from 'firebase/database';
 import { getFirebaseAuth, getFirebaseDatabase } from '../lib/firebase';
 import { publicBalances, type PublicBalances, type Ledger, type StatusMap } from './finance';
+import { publicCancellations, type PublicCancellations } from './cancellations';
 
-type MoneyBook = { ledger?: Ledger; statuses?: StatusMap; balances?: PublicBalances };
+type MoneyBook = { ledger?: Ledger; statuses?: StatusMap; balances?: PublicBalances; cancellations?: PublicCancellations };
 
 // A manager using an older app can still write a book without the projection.
 // Recheck inside the transaction so a concurrent payment always wins.
+function sameProjection<T extends Record<string, object>>(next: T, published: T | undefined) {
+  const keys = Object.keys(next);
+  return keys.length === Object.keys(published ?? {}).length && keys.every(key =>
+    JSON.stringify(next[key]) === JSON.stringify(published?.[key])
+  );
+}
 function reconcileBalances(book: MoneyBook | null) {
   if (!book?.ledger) return;
   const balances = publicBalances(book.ledger);
-  const published = book.balances ?? {};
-  const keys = Object.keys(balances);
-  if (keys.length === Object.keys(published).length && keys.every(key =>
-    balances[key].name === published[key]?.name && balances[key].amount === published[key]?.amount
-  )) return;
-  return { ...book, balances };
+  const cancellations = publicCancellations(book.ledger.history);
+  if (sameProjection(balances, book.balances) && sameProjection(cancellations, book.cancellations)) return;
+  return { ...book, balances, cancellations };
+}
+function balancesStale(book: MoneyBook | null) {
+  return !!book?.ledger && !sameProjection(publicBalances(book.ledger), book.balances);
 }
 
 export function useWeeklyStatuses(initial?: StatusMap, enabled = true) {
@@ -60,8 +67,13 @@ export function useWeeklyLedger(enabled: boolean, initial?: Ledger) {
         setLedger(current?.ledger ?? {});
         setError('');
         if (reconcileBalances(current)) {
+          const stale = balancesStale(current);
           void runTransaction(ref(db, 'weeklyMoney'), reconcileBalances, { applyLocally: false })
-            .catch(() => setError('Could not refresh public balances.'));
+            .catch(() => {
+              // A cancellations-only refresh can fail until the updated
+              // database rules are deployed; payments must not be blocked.
+              if (stale) setError('Could not refresh public balances.');
+            });
         }
       },
       () => {
@@ -83,7 +95,14 @@ export function useWeeklyLedger(enabled: boolean, initial?: Ledger) {
           statuses[id] = Object.fromEntries(
             Object.entries(rows).map(([key, p]) => [key, p.status]),
           );
-        return { ledger: next, statuses, balances: publicBalances(next) };
+        return {
+          ledger: next,
+          statuses,
+          balances: publicBalances(next),
+          ...(book?.cancellations
+            ? { cancellations: publicCancellations(next.history) }
+            : {}),
+        };
       },
       { applyLocally: false },
     );

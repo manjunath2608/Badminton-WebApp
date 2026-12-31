@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware';
 import { v4 as uuidv4 } from 'uuid';
 import { Pair, PaymentStatus, Player, SkillLevel } from '../types';
 import { getActivePairsForTournament } from '../utils/pairs';
+import { canonicalPlayerName } from '../utils/playerName';
 
 function pairHasChanges(pair: Pair, data: Partial<Pair>) {
   return Object.entries(data).some(([key, value]) => !Object.is(pair[key as keyof Pair], value));
@@ -57,8 +58,8 @@ export const usePairStore = create<PairState>()(
         const pair: Pair = {
           id,
           teamName: data.teamName,
-          player1: { id: data.id ? `${id}-p1` : uuidv4(), ...data.player1 },
-          player2: { id: data.id ? `${id}-p2` : uuidv4(), ...data.player2 },
+          player1: { id: data.id ? `${id}-p1` : uuidv4(), ...data.player1, name: canonicalPlayerName(data.player1.name) },
+          player2: { id: data.id ? `${id}-p2` : uuidv4(), ...data.player2, name: canonicalPlayerName(data.player2.name) },
           ...(data.skillLevel ? { skillLevel: data.skillLevel } : {}),
           ...(data.paymentStatus ? { paymentStatus: data.paymentStatus } : {}),
           ...(data.paymentStatus === 'paid' && data.paymentConfirmed ? { paymentConfirmed: true } : {}),
@@ -80,7 +81,16 @@ export const usePairStore = create<PairState>()(
           const existing = state.pairs[id];
           if (!existing) return state;
           if (!pairHasChanges(existing, data)) return state;
-          const nextPair = { ...existing, ...data };
+          const nextPair = {
+            ...existing,
+            ...data,
+            ...(data.player1
+              ? { player1: { ...data.player1, name: canonicalPlayerName(data.player1.name) } }
+              : {}),
+            ...(data.player2
+              ? { player2: { ...data.player2, name: canonicalPlayerName(data.player2.name) } }
+              : {}),
+          };
           return {
             pairs: { ...state.pairs, [id]: nextPair },
           };

@@ -39,12 +39,15 @@ import {
 } from '../weekly/club';
 import { ScheduleFilters } from '../weekly/ScheduleFilters';
 import { SessionBrowser } from '../weekly/SessionBrowser';
+import { PastSessions } from '../weekly/PastSessions';
+import { pastMonthOptions, sessionMonth } from '../weekly/pastSessions';
 import { SessionRoster } from '../weekly/SessionRoster';
 import { Leaderboard, SkillMix } from '../weekly/Statistics';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
 import { ActivityCardHeader } from '../weekly/ActivityCardHeader';
 import { ScrollableList } from '../weekly/ScrollableList';
 import { PublicBalance } from '../weekly/PublicBalance';
+import { PublicStats } from '../weekly/PublicStats';
 import { MemberDirectory } from '../weekly/MemberDirectory';
 import { recordPayment, sessionFee } from '../weekly/finance';
 import type { Session } from '../weekly/schedule';
@@ -113,6 +116,7 @@ function WeeklyBoard({ admin, owner, access, seed }: {
     [range, setRange] = useState('upcoming'),
     [venue, setVenue] = useState('');
   const [query, setQuery] = useState('');
+  const [pastMonth, setPastMonth] = useState('');
   const [expanded, setExpanded] = useState<string | null>(null),
     [editing, setEditing] = useState<{ id: string; session?: Session } | null>(
       null,
@@ -136,7 +140,7 @@ function WeeklyBoard({ admin, owner, access, seed }: {
     active = Object.fromEntries(
       Object.entries(all).filter(([, s]) => !s.archived),
     );
-  const activity = statistics ? recentActivity(all, board.members, now, includeUpcoming) : null;
+  const activity = recentActivity(all, board.members, now, includeUpcoming, admin);
   const ended = (s: Session) => (sessionTimes(s)?.end ?? Infinity) <= now;
   const counted = Object.fromEntries(
     Object.entries(all).filter(([, s]) => !s.archived || ended(s)),
@@ -155,7 +159,7 @@ function WeeklyBoard({ admin, owner, access, seed }: {
     ...new Set(Object.values(editable ? all : active).map((s) => s.venue)),
   ].sort();
   const effectiveRange =
-    range === 'archived' && !editable
+    (range === 'archived' && !editable) || (range === 'past' && !admin)
       ? 'upcoming'
       : range;
   const rangeItems =
@@ -165,6 +169,8 @@ function WeeklyBoard({ admin, owner, access, seed }: {
         ? archived
         : upcoming;
   const items = rangeItems.filter(([, s]) => {
+    if (effectiveRange === 'past' && pastMonth && sessionMonth(s) !== pastMonth)
+      return false;
     if (venue && s.venue !== venue) return false;
     const term = query.trim().toLocaleLowerCase('sv');
     if (!term) return true;
@@ -240,11 +246,78 @@ function WeeklyBoard({ admin, owner, access, seed }: {
       );
     });
   }
+  const rosterFor = (rosterId: string, rosterSession: Session) => (
+    <SessionRoster
+      key={'roster:' + rosterId}
+      id={rosterId}
+      session={rosterSession}
+      shuttles={log}
+      statuses={statuses}
+      showStatuses={showStatuses}
+      showLevels={directory}
+      allowCancellation={editable && payments}
+      venueCodes={venueCodes}
+      otherSessions={sorted.filter(
+        ([key, booking]) =>
+          key !== rosterId &&
+          !booking.cancelled &&
+          booking.startsAt === rosterSession.startsAt,
+      )}
+      ownerId={editable ? user?.uid : undefined}
+      directory={stats.directory}
+      members={board.members}
+      fee={
+        book.ledger ? sessionFee(rosterId, rosterSession, book.ledger) : undefined
+      }
+      removalPayments={payments && ready ? book.ledger ? book.ledger.payments?.[rosterId] ?? {} : null : undefined}
+      onRemovePlayer={editable && payments ? (request, choice) => book.removePlayer(rosterId, request, choice) : undefined}
+      onConfirmPayment={
+        payments && ready && book.ledger
+          ? (name) => confirmRosterPayment(rosterId, rosterSession, name)
+          : undefined
+      }
+      onSave={
+        editable
+          ? (value) => board.saveSession(rosterId, value, rosterSession.revision)
+          : undefined
+      }
+      onEdit={
+        editable
+          ? () => {
+              setEditing({ id: rosterId, session: rosterSession });
+              setRepeat(null);
+            }
+          : undefined
+      }
+      onArchive={() =>
+        void act(
+          () =>
+            board.saveSession(
+              rosterId,
+              {
+                ...rosterSession,
+                archived: !rosterSession.archived,
+                revision: rosterSession.revision + 1,
+              },
+              rosterSession.revision,
+            ),
+          rosterSession.archived
+            ? 'Session restored.'
+            : 'Session archived. You have 7 days to restore it.',
+        )
+      }
+      onPayments={payments && ready ? () => {
+        setPayId(rosterId);
+        setTab('Payments');
+      } : undefined}
+    />
+  );
   const tabs = [
     { name: 'Schedule', icon: CalendarDays },
     ...(directory ? [{ name: 'Players', icon: Users }] : []),
     ...(!admin && access.balances !== false ? [{ name: 'Balance', icon: Wallet }] : []),
     ...(statistics ? [{ name: 'Statistics', icon: BarChart3 }] : []),
+    ...(!admin ? [{ name: 'Stats', icon: BarChart3 }] : []),
     ...(payments ? [{ name: 'Payments', icon: Wallet }] : []),
   ];
   const currentTab = tabs.some((item) => item.name === tab) ? tab : 'Schedule';
@@ -361,11 +434,18 @@ function WeeklyBoard({ admin, owner, access, seed }: {
                   venue={venue}
                   venues={scheduleVenues}
                   canViewArchive={editable}
+                  showPast={admin}
+                  month={pastMonth}
+                  months={pastMonthOptions(past)}
                   onRange={(value) => {
                     setRange(value);
                     setExpanded(null);
                   }}
                   onVenue={filterVenue}
+                  onMonth={(value) => {
+                    setPastMonth(value);
+                    setExpanded(null);
+                  }}
                 />
                 {managedWorkspace && access.sessions !== false && (
                   <div className="wk-actions wk-schedule-actions">
@@ -475,81 +555,17 @@ function WeeklyBoard({ admin, owner, access, seed }: {
                       }}
                     />
                   )}
-                  {id && s && (
-                    <SessionRoster
-                      key={'roster:' + id}
-                      id={id}
-                      session={s}
-                      shuttles={log}
-                      statuses={statuses}
-                      showStatuses={showStatuses}
-                      showLevels={directory}
-                      allowCancellation={editable && payments}
-                      venueCodes={venueCodes}
-                      otherSessions={sorted.filter(
-                        ([key, booking]) =>
-                          key !== id &&
-                          !booking.cancelled &&
-                          booking.startsAt === s.startsAt,
-                      )}
-                      ownerId={editable ? user?.uid : undefined}
-                      directory={stats.directory}
-                      members={board.members}
-                      fee={
-                        book.ledger ? sessionFee(id, s, book.ledger) : undefined
-                      }
-                      removalPayments={payments && ready ? book.ledger ? book.ledger.payments?.[id] ?? {} : null : undefined}
-                      onRemovePlayer={editable && payments ? (request, choice) => book.removePlayer(id, request, choice) : undefined}
-                      onConfirmPayment={
-                        payments && ready && book.ledger
-                          ? (name) => confirmRosterPayment(id, s, name)
-                          : undefined
-                      }
-                      onSave={
-                        editable
-                          ? (value) => board.saveSession(id, value, s.revision)
-                          : undefined
-                      }
-                      onEdit={
-                        editable
-                          ? () => {
-                              setEditing({ id, session: s });
-                              setRepeat(null);
-                            }
-                          : undefined
-                      }
-                      onArchive={() =>
-                        void act(
-                          () =>
-                            board.saveSession(
-                              id,
-                              {
-                                ...s,
-                                archived: !s.archived,
-                                revision: s.revision + 1,
-                              },
-                              s.revision,
-                            ),
-                          s.archived
-                            ? 'Session restored.'
-                            : 'Session archived. You have 7 days to restore it.',
-                        )
-                      }
-                      onPayments={payments && ready ? () => {
-                        setPayId(id);
-                        setTab('Payments');
-                      } : undefined}
-                    />
-                  )}
+                  {id && s && rosterFor(id, s)}
                   {!items.length && (
                     <div className="wk-empty" role="status">
                       <p>No sessions match this view.</p>
-                      {(query || venue) && (
+                      {(query || venue || pastMonth) && (
                         <button
                           className="wk-mini"
                           onClick={() => {
                             setQuery('');
                             setVenue('');
+                            setPastMonth('');
                           }}
                         >
                           Clear filters
@@ -559,14 +575,17 @@ function WeeklyBoard({ admin, owner, access, seed }: {
                   )}
                 </div>
               </div>
+              {!admin && (
+                <PastSessions items={past} renderDetail={rosterFor} />
+              )}
             </section>
-            {(statistics || recent.length > 0) && <aside className="wk-insights" aria-label="Club activity">
+            {(activity.ranked.length > 0 || recent.length > 0) && <aside className="wk-insights" aria-label="Club activity">
               {activity && <Leaderboard
                 activity={activity}
                 includeUpcoming={includeUpcoming}
                 onIncludeUpcoming={setIncludeUpcoming}
               />}
-              {statistics && <SkillMix stats={stats} />}
+              {(statistics || directory) && <SkillMix stats={stats} />}
               {recent.length > 0 && (
                 <section className="wk-panel wk-activity-card wk-signups">
                   <ActivityCardHeader
@@ -611,6 +630,18 @@ function WeeklyBoard({ admin, owner, access, seed }: {
               members={board.members}
               onSave={ready && access.players !== false ? board.saveMember : undefined}
             />
+          )}
+          {currentTab === 'Stats' && !admin && (
+            <>
+              <PublicStats
+                sessions={board.records}
+                stats={stats}
+                now={now}
+                showSkillTiers={directory}
+                showCancellations={access.cancellations !== false}
+              />
+              <Statistics sessions={active} now={now} workspace={false} />
+            </>
           )}
           {currentTab === 'Statistics' && (
             <Statistics sessions={board.records} now={now} workspace={admin}

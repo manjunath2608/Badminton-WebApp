@@ -1,6 +1,7 @@
 import { validateEmail } from './email';
 import { normalizePlayerName } from './pairs';
 import { normalizeSwedishMobile } from './swedishPhone';
+import { canonicalPlayerName } from './playerName';
 
 /**
  * Field-level validation of the public team form. One implementation shared by the page (inline
@@ -34,7 +35,7 @@ export interface TeamFieldsResult {
 }
 
 export function cleanPlayerName(name: string | undefined | null): string {
-  return (name ?? '').trim().replace(/\s+/g, ' ');
+  return canonicalPlayerName(name ?? '');
 }
 
 export function validateTeamFields(input: { player1: TeamPlayerFields; player2: TeamPlayerFields }): TeamFieldsResult {

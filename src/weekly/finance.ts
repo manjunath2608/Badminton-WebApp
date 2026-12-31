@@ -91,8 +91,9 @@ export function playerBalances(ledger: Ledger) {
   );
   return balances;
 }
-// This is the entire public projection. Credit notes, individual charges and
-// cancellation history belong only to the management ledger.
+// Public balance projection. Credit notes and individual charges belong
+// only to the management ledger; cancellation counts publish separately
+// (see publicCancellations) without any payment details.
 export type PublicBalances = Record<string, { name: string; amount: number }>;
 export function publicBalances(ledger: Ledger): PublicBalances {
   return Object.fromEntries(

@@ -1,6 +1,7 @@
 import { validateSessionStart } from './sessionSlots';
 import { sessionCapacity } from './courts';
 import type { CalendarSession } from './sessionCalendar';
+import { canonicalPlayerName } from '../utils/playerName';
 export interface Session extends CalendarSession {
   players: string;
   notes: string;
@@ -37,7 +38,7 @@ export function reviseSession(
   previous?: Session,
 ): Session {
   if (draft.startsAt !== previous?.startsAt) validateSessionStart(draft.startsAt);
-  const names = playerNames(draft.players);
+  const names = playerNames(draft.players).map(canonicalPlayerName);
   const normalize = (name: string) => name.toLocaleLowerCase('sv');
   const currentNames = new Set(names.map(normalize));
   if (currentNames.size !== names.length)
@@ -58,6 +59,7 @@ export function reviseSession(
     ...draft,
     ...(capacity ? { capacity } : {}),
     players: names.join(', '),
+    waitlist: playerNames(draft.waitlist ?? '').map(canonicalPlayerName).join(', '),
     signups,
     revision: (previous?.revision ?? 0) + 1,
   };

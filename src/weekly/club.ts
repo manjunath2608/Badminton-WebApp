@@ -2,6 +2,8 @@ import { maxExtraPlayers, sessionCapacity } from './courts';
 import { sessionTimes } from './sessionCalendar';
 export { sessionTimes } from './sessionCalendar';
 import { playerNames, type Session, type Sessions } from './schedule';
+import { canonicalPlayerName } from '../utils/playerName';
+export { canonicalPlayerName };
 
 export const tiers = [
   { code: 'L1', name: 'Birdie Battlers', color: '#397753', tone: 0 },
@@ -26,7 +28,7 @@ export function playerKey(name: string) {
   ).join('');
 }
 export function checkName(value: string) {
-  const name = value.trim().replace(/\s+/g, ' ');
+  const name = canonicalPlayerName(value);
   if (!name || name.length > 80 || /[,\n]/.test(value))
     throw Error('Enter one player name, up to 80 characters.');
   return name;
@@ -35,7 +37,7 @@ export function rosterNames(value: string) {
   const unique = new Map<string, string>();
   for (const name of playerNames(value)) {
     const key = normalizeName(name);
-    if (!unique.has(key)) unique.set(key, name);
+    if (!unique.has(key)) unique.set(key, canonicalPlayerName(name));
   }
   return [...unique.values()];
 }
@@ -45,7 +47,7 @@ export function clubStats(sessions: Sessions, members: Members) {
   const active = all.filter((s) => !s.cancelled);
   const players = new Map<string, Member & { sessions: number }>();
   for (const member of Object.values(members))
-    players.set(playerKey(member.name), { ...member, sessions: 0 });
+    players.set(playerKey(member.name), { ...member, name: canonicalPlayerName(member.name), sessions: 0 });
   let slots = 0,
     populated = 0;
   for (const session of active) {
@@ -95,6 +97,7 @@ export function recentActivity(
   members: Members,
   now: number,
   includeUpcoming = false,
+  includeArchived = true,
 ) {
   let completedCount = 0,
     upcomingCount = 0;
@@ -105,7 +108,7 @@ export function recentActivity(
       idA.localeCompare(idB),
   );
   const window = ordered.filter(([, s]) => {
-    if (s.cancelled) return false;
+    if (s.cancelled || (!includeArchived && s.archived)) return false;
     const times = sessionTimes(s);
     if (!times) return false;
     if (times.end <= now) {

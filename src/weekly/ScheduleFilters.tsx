@@ -12,21 +12,29 @@ export function ScheduleFilters({
   venue,
   venues,
   canViewArchive,
+  showPast = true,
+  month = '',
+  months = [],
   onRange,
   onVenue,
+  onMonth,
 }: {
   range: string;
   venue: string;
   venues: string[];
   canViewArchive: boolean;
+  showPast?: boolean;
+  month?: string;
+  months?: { value: string; label: string; count: number }[];
   onRange: (value: string) => void;
   onVenue: (value: string) => void;
+  onMonth?: (value: string) => void;
 }) {
   const desktop = useIsAtLeast(761);
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const panelId = useId();
-  const dates = ['Upcoming', 'Past', ...(canViewArchive ? ['Archived'] : [])];
+  const dates = ['Upcoming', ...(showPast ? ['Past'] : []), ...(canViewArchive ? ['Archived'] : [])];
   const period = dates.find((item) => item.toLowerCase() === range) ?? dates[0];
   const summary = period + ' · ' + (venue || 'All venues');
   const venueOptions = ['', ...venues].map((value) => (
@@ -34,6 +42,23 @@ export function ScheduleFilters({
       {value || 'All venues'}
     </option>
   ));
+  const monthFilter = range === 'past' && onMonth && (
+    <label>
+      <CalendarDays size={16} aria-hidden="true" />
+      <select
+        aria-label="Filter past sessions by month"
+        value={month}
+        onChange={(e) => onMonth(e.target.value)}
+      >
+        <option value="">All months</option>
+        {months.map((item) => (
+          <option key={item.value} value={item.value}>
+            {item.label} ({item.count})
+          </option>
+        ))}
+      </select>
+    </label>
+  );
 
   if (desktop) {
     return (
@@ -66,6 +91,7 @@ export function ScheduleFilters({
             {venueOptions}
           </select>
         </label>
+        {monthFilter}
       </div>
     );
   }
@@ -119,6 +145,23 @@ export function ScheduleFilters({
             </select>
             <ChevronDown size={15} aria-hidden="true" />
           </label>
+          {monthFilter && (
+            <label className="wk-mobile-venue">
+              <select
+                aria-label="Filter past sessions by month"
+                value={month}
+                onChange={(e) => onMonth?.(e.target.value)}
+              >
+                <option value="">All months</option>
+                {months.map((item) => (
+                  <option key={item.value} value={item.value}>
+                    {item.label} ({item.count})
+                  </option>
+                ))}
+              </select>
+              <ChevronDown size={15} aria-hidden="true" />
+            </label>
+          )}
         </div>
       )}
     </div>

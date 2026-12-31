@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest';
+import {
+  attendanceLadder,
+  attendanceTier,
+  cancellationLeaderboard,
+  skillTierGroups,
+} from './publicStats';
+import { publicCancellations } from './cancellations';
+import type { Session, Sessions } from './schedule';
+
+const now = Date.parse('2026-12-31T12:00:00Z');
+const game = (startsAt: string, players: string): Session => ({
+  venue: 'Frescati',
+  startsAt,
+  duration: '2hrs',
+  courts: '6,7,8',
+  notes: '',
+  cancelled: false,
+  revision: 1,
+  players,
+});
+
+describe('attendance titles', () => {
+  it('uses his ladder: 4+ Regular, 5+ Real Shuttle Smasher, 8+ Disciplined', () => {
+    expect(attendanceTier(1).title).toBe('First Smash');
+    expect(attendanceTier(3).title).toBe('Warming Up');
+    expect(attendanceTier(4).title).toBe('Regular');
+    expect(attendanceTier(5).title).toBe('Real Shuttle Smasher');
+    expect(attendanceTier(8).title).toBe('Disciplined Shuttler');
+    expect(attendanceTier(12).title).toBe('Court Legend');
+    expect(attendanceTier(16).title).toBe('Shuttle Machine');
+  });
+
+  it('counts the last 3 months and combines name case variants', () => {
+    const sessions: Sessions = {};
+    for (let i = 0; i < 5; i++) {
+      sessions['s' + i] = game(
+        '2026-12-' + String(20 - i).padStart(2, '0') + 'T10:00',
+        i % 2 ? 'nishanth' : 'Nishanth',
+      );
+    }
+    sessions.old = game('2026-01-10T10:00', 'Nishanth, Ada');
+    sessions.future = game('2027-02-01T10:00', 'Ada');
+    const ladder = attendanceLadder(sessions, now);
+    expect(ladder.sessionCount).toBe(5);
+    expect(ladder.players).toEqual([
+      expect.objectContaining({
+        name: 'Nishanth',
+        sessions: 5,
+        tier: expect.objectContaining({ title: 'Real Shuttle Smasher' }),
+      }),
+    ]);
+  });
+});
+
+describe('skill tier groups', () => {
+  it('groups players by tier, highest first, skipping empty tiers', () => {
+    const groups = skillTierGroups([
+      { name: 'Ada', tier: 'L5', sessions: 9 },
+      { name: 'Bo', tier: '', sessions: 1 },
+      { name: 'Cal', tier: 'L8+', sessions: 20 },
+    ]);
+    expect(groups.map((g) => g.tier.code)).toEqual(['L8+', 'L5', '']);
+    expect(groups[0].players[0].name).toBe('Cal');
+  });
+});
+
+describe('public cancellations', () => {
+  it('publishes player cancellation counts only, combining case variants', () => {
+    const start = Date.parse('2026-12-20T09:00:00Z');
+    const entry = (name: string, reason: 'player' | 'admin', hoursBefore: number) => ({
+      sessionId: 's',
+      name,
+      removal: 'unpaid' as const,
+      cancelReason: reason,
+      sessionStart: start,
+      cancelledAt: start - hoursBefore * 3600000,
+      venue: 'Frescati',
+      at: start,
+      method: 'external' as const,
+      action: 'unpaid' as const,
+      amount: 0,
+    });
+    const published = publicCancellations({
+      a: entry('nishanth', 'player', 2),
+      b: entry('Nishanth', 'player', 72),
+      c: entry('Ada', 'admin', 2),
+      d: entry('Bo', 'player', 48),
+    });
+    expect(Object.values(published)).toHaveLength(2);
+    expect(cancellationLeaderboard(published)).toEqual([
+      { name: 'Nishanth', player: 2, late: 1 },
+      { name: 'Bo', player: 1, late: 0 },
+    ]);
+    expect(JSON.stringify(published)).not.toMatch(/amount|method|paid/);
+  });
+});
