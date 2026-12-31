@@ -8,8 +8,8 @@ import type { PublicCancellations } from './cancellations';
  * so the ladder stays current as people come and go.
  */
 export const attendanceTiers = [
-  { min: 16, title: 'Real Shuttle Smasher', badge: '💥' },
-  { min: 12, title: 'Court Legend', badge: '👑' },
+  { min: 12, title: 'Real Shuttle Smasher', badge: '💥' },
+  { min: 10, title: 'Court Legend', badge: '👑' },
   { min: 8, title: 'Disciplined Shuttler', badge: '🎯' },
   { min: 5, title: 'Smash Enthusiast', badge: '🚀' },
   { min: 4, title: 'Regular', badge: '🏸' },

@@ -21,16 +21,18 @@ const game = (startsAt: string, players: string): Session => ({
 });
 
 describe('attendance titles', () => {
-  it('uses his ladder: 4+ Regular, 8+ Disciplined, 16+ Real Shuttle Smasher (top, open-ended)', () => {
+  it('uses his ladder: 4+ Regular, 8+ Disciplined, 10+ Court Legend, 12+ Real Shuttle Smasher (top, open-ended)', () => {
     expect(attendanceTier(1).title).toBe('First Smash');
+    expect(attendanceTier(2).title).toBe('Warming Up');
     expect(attendanceTier(3).title).toBe('Warming Up');
     expect(attendanceTier(4).title).toBe('Regular');
     expect(attendanceTier(5).title).toBe('Smash Enthusiast');
     expect(attendanceTier(7).title).toBe('Smash Enthusiast');
     expect(attendanceTier(8).title).toBe('Disciplined Shuttler');
-    expect(attendanceTier(12).title).toBe('Court Legend');
-    expect(attendanceTier(15).title).toBe('Court Legend');
-    expect(attendanceTier(16).title).toBe('Real Shuttle Smasher');
+    expect(attendanceTier(9).title).toBe('Disciplined Shuttler');
+    expect(attendanceTier(10).title).toBe('Court Legend');
+    expect(attendanceTier(11).title).toBe('Court Legend');
+    expect(attendanceTier(12).title).toBe('Real Shuttle Smasher');
     expect(attendanceTier(40).title).toBe('Real Shuttle Smasher');
   });
 
