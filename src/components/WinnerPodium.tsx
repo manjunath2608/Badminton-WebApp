@@ -84,7 +84,7 @@ export function WinnerPodium({
                   <Sparkles size={14} />
                   Champion
                 </div>
-                <div className="mt-1 max-w-xs truncate text-xl font-black text-amber-950 dark:text-amber-100">{champion.teamName}</div>
+                <div className="mt-1 max-w-xs break-words text-xl font-black leading-snug text-amber-950 dark:text-amber-100">{champion.teamName}</div>
               </div>
             )}
           </div>
@@ -106,14 +106,12 @@ export function WinnerPodium({
               <div key={`${entry.place}-${entry.pairId}`} className={`${style.orderClass}`}>
                 <div className={`relative overflow-hidden rounded-lg border ${compact ? 'p-3' : isChampion ? 'p-3 sm:p-5' : 'p-3 sm:p-4'} ${style.cardClass}`}>
                   <div className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${style.accentClass}`} />
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-col items-center gap-2 text-center">
                     <span className={`flex ${isChampion && !compact ? 'h-10 w-10 sm:h-12 sm:w-12' : 'h-10 w-10'} shrink-0 items-center justify-center rounded-lg shadow-md ${style.iconClass}`}>
                       <Icon size={isChampion && !compact ? 22 : 18} />
                     </span>
-                    <div className="min-w-0">
-                      <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">{style.label}</div>
-                      <div className={`truncate ${isChampion && !compact ? 'text-xl sm:text-2xl' : 'text-lg'} font-black ${style.textClass}`}>{entry.teamName}</div>
-                    </div>
+                    <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">{style.label}</div>
+                    <div className={`w-full break-words leading-snug ${isChampion && !compact ? 'text-xl sm:text-2xl' : 'text-lg'} font-black ${style.textClass}`}>{entry.teamName}</div>
                   </div>
                   <div className="pointer-events-none absolute bottom-2 right-3 text-5xl font-black leading-none text-slate-950/[0.045] dark:text-white/[0.05]">
                     {entry.place}

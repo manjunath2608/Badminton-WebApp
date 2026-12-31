@@ -13,6 +13,7 @@ import {
   formatTournamentStatus,
   formatTournamentType,
 } from '../utils/formatters';
+import { parseVenueInstant, REGISTRATION_TIME_ZONE } from '../utils/stockholmTime';
 
 function EventFacts({
   event,
@@ -99,7 +100,8 @@ export function TournamentEntry({
   onDuplicate?: () => void;
   onDelete?: () => void;
 }) {
-  const date = new Date(event.startsAt || event.date);
+  const venueMs = parseVenueInstant(event.startsAt);
+  const date = venueMs !== null ? new Date(venueMs) : new Date(event.date);
   const format = formatTournamentType(event.tournamentType).label;
   const hasDate = Number.isFinite(date.getTime());
   const categories =
@@ -118,10 +120,12 @@ export function TournamentEntry({
               <small>
                 {date.toLocaleDateString('en-US', {
                   month: 'short',
-                  ...(event.startsAt ? {} : { timeZone: 'UTC' }),
+                  timeZone: venueMs !== null ? REGISTRATION_TIME_ZONE : 'UTC',
                 })}
               </small>
-              <b>{event.startsAt ? date.getDate() : date.getUTCDate()}</b>
+              <b>{venueMs !== null
+                ? Number(date.toLocaleDateString('en-GB', { day: 'numeric', timeZone: REGISTRATION_TIME_ZONE }))
+                : date.getUTCDate()}</b>
             </>
           ) : (
             <Calendar size={22} />

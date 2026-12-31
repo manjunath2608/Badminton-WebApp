@@ -220,7 +220,6 @@ export function RegistrationLanding({
           onRefresh={onRefresh}
           refreshing={refreshing}
         >
-          {nextMatch}
           <div className="mt-3 grid gap-4 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start 2xl:grid-cols-[minmax(0,1fr)_26rem]">
             <div className="contents lg:block lg:min-w-0">
               <div className="order-1 flex flex-wrap items-center gap-1.5">
@@ -270,6 +269,7 @@ export function RegistrationLanding({
                   </Fact>
                 )}
               </div>
+              <div className="order-5">{nextMatch}</div>
             </div>
 
             <section ref={ctaRef} aria-label="Registration" className="order-3 rounded-xl border border-primary-200 bg-white p-4" data-testid="registration-card">

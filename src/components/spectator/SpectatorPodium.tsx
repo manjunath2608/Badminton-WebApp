@@ -42,12 +42,12 @@ export function SpectatorPodium({ title, subtitle, placements, id, championLabel
           const first = p.place === 1;
           return (
             <li key={`${p.place}-${p.pairId}`} className={meta.order}>
-              <div className={`flex items-center gap-3 rounded-xl border px-3 ${first ? 'py-4 sm:flex-col sm:py-5 sm:text-center' : 'py-3 sm:flex-col sm:text-center'} ${meta.card}`}>
+              <div className={`flex flex-col items-center gap-2 rounded-xl border px-3 text-center ${first ? 'py-4 sm:py-5' : 'py-3'} ${meta.card}`}>
                 <span className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-bold ${meta.chip}`}>
                   <Icon size={14} aria-hidden="true" />
                   {meta.label}
                 </span>
-                <span className={`min-w-0 flex-1 break-words font-bold text-slate-950 sm:w-full sm:flex-none dark:text-white ${first ? 'text-lg sm:text-xl' : 'text-base'} leading-snug`}>{p.teamName}</span>
+                <span className={`w-full break-words font-bold text-slate-950 dark:text-white ${first ? 'text-lg sm:text-xl' : 'text-base'} leading-snug`}>{p.teamName}</span>
                 {p.tieUnresolved && <span className="shrink-0 rounded bg-amber-100 px-1 text-[11px] font-semibold text-amber-900 dark:bg-amber-900/30 dark:text-amber-200">Tied</span>}
               </div>
               <div className={`mx-4 hidden items-center justify-center rounded-b-lg text-lg font-bold tabular-nums sm:flex ${meta.step}`} aria-hidden="true">{p.place}</div>

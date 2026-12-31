@@ -95,3 +95,17 @@ export function parseInstant(iso: string | undefined | null): number | null {
   const ms = Date.parse(iso);
   return Number.isNaN(ms) ? null : ms;
 }
+
+/**
+ * A stored venue time as an instant. Event/session/match times are saved as
+ * Stockholm wall-clock values without a zone ("2027-02-20T09:00:00"); those
+ * mean 09:00 in Stockholm whatever zone the viewing device is in. A value
+ * that carries a zone is a true instant and is used as is.
+ */
+export function parseVenueInstant(iso: string | undefined | null): number | null {
+  if (!iso || typeof iso !== 'string') return null;
+  const raw = iso.trim();
+  if (/[zZ]$|[+-]\d{2}:?\d{2}$/.test(raw)) return parseInstant(raw);
+  const instant = stockholmLocalToInstant(raw.slice(0, 16));
+  return instant ? Date.parse(instant) : null;
+}

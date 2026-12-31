@@ -1,5 +1,5 @@
 import type { Match, Tournament } from '../types';
-import { stockholmLocalToInstant } from './registrationWindow';
+import { parseVenueInstant } from './registrationWindow';
 
 const STOCKHOLM_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' });
 
@@ -9,13 +9,7 @@ const STOCKHOLM_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Stock
  */
 export function startInstantMs(tournament: Pick<Tournament, 'startsAt' | 'date'>): number | null {
   const raw = tournament.startsAt || (tournament.date ? `${tournament.date}T00:00` : '');
-  if (!raw) return null;
-  if (/[zZ]$|[+-]\d{2}:?\d{2}$/.test(raw)) {
-    const ms = Date.parse(raw);
-    return Number.isNaN(ms) ? null : ms;
-  }
-  const instant = stockholmLocalToInstant(raw.slice(0, 16));
-  return instant ? Date.parse(instant) : null;
+  return raw ? parseVenueInstant(raw) : null;
 }
 
 /** The earliest start among an event and its categories (a category can start before the event's own time). */

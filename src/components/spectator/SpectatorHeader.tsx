@@ -56,7 +56,7 @@ export function SpectatorHeader({
           >
             <SyncIcon size={13} aria-hidden="true" className={syncStatus === 'syncing' ? 'animate-spin' : ''} />
             {sync.label}
-            <span className="hidden tabular-nums opacity-80 sm:inline">{updatedAt}</span>
+            <span className="hidden tabular-nums opacity-80 sm:inline">{updatedAt} Stockholm</span>
           </span>
           <button
             type="button"

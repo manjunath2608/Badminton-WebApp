@@ -149,7 +149,7 @@ export function SessionBrowser({
                 <strong>{s.venue}</strong>
                 <span>
                   {sessionDate(s, { weekday: 'short' })} ·{' '}
-                  {s.startsAt.slice(11)}
+                  {s.startsAt.slice(11)} Stockholm
                 </span>
                 <small>
                   <Users size={12} />

@@ -5,6 +5,15 @@ export const APP_VERSION = version;
 // in docs/CHANGELOG.md. Keep this list capped at 12 entries.
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
   {
+    version: '2.8.0',
+    date: '2026-12-31',
+    changes: [
+      'Winners podium cards now stack medal, place and full pair name, so winner names are never truncated to a few letters.',
+      'Event, match and session times are always Stockholm (venue) time and labelled as such, whatever time zone your phone is in.',
+      'Spectator and dashboard actions follow the event state: no "My next match" bar before the draw or after the event, and completed events lead with Final results instead of Register Teams.',
+    ],
+  },
+  {
     version: '2.7.0',
     date: '2026-12-28',
     changes: [
@@ -85,11 +94,6 @@ export const CHANGELOG: { version: string; date: string; changes: string[] }[] =
       'Session fees and profit count current roster payments. Review excluded charges in Session payments.',
       'Owners can choose weekly admin defaults, individual permissions and what the group link shows.',
     ],
-  },
-  {
-    version: '2.2.1',
-    date: '2026-12-16',
-    changes: ['Court costs now split contract and MATCHi clip-card time for each booking.'],
   },
 ];
 

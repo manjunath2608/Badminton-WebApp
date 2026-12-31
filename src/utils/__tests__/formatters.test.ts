@@ -132,6 +132,12 @@ describe('formatDateRange', () => {
     expect(out).toContain('Apr');
   });
 
+  it('labels event times as Stockholm and keeps stored wall times as-is', () => {
+    expect(formatDateRange('2027-02-20T09:00:00', '2027-02-20T14:00:00')).toContain('09:00–14:00 (Stockholm)');
+    // A zoned instant is converted to Stockholm, not shown raw or device-local.
+    expect(formatDateRange('2027-02-20T08:00:00.000Z', '2027-02-20T13:00:00.000Z')).toContain('09:00–14:00 (Stockholm)');
+  });
+
   it('shows only the start when end is missing', () => {
     const out = formatDateRange('2026-04-28T09:00:00');
     expect(out).toContain('Apr');
@@ -140,8 +146,9 @@ describe('formatDateRange', () => {
 });
 
 describe('formatTime and formatMatchSchedule', () => {
-  it('formats a local timestamp as HH:MM', () => {
-    expect(formatTime('2026-04-30T09:05:00')).toMatch(/\d{2}:05/);
+  it('formats a stored wall timestamp as its Stockholm HH:MM', () => {
+    expect(formatTime('2026-04-30T09:05:00')).toBe('09:05');
+    expect(formatTime('2026-04-30T07:05:00.000Z')).toBe('09:05');
   });
 
   it('combines scheduled time and court name', () => {
