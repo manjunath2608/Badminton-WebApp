@@ -5,6 +5,13 @@ export const APP_VERSION = version;
 // in docs/CHANGELOG.md. Keep this list capped at 12 entries.
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
   {
+    version: '2.9.2',
+    date: '2026-12-31',
+    changes: [
+      'Attendance titles are easier to climb: Court Legend now starts at 10 sessions and Real Shuttle Smasher, the top title, at 12+ sessions in the last 3 months. Disciplined Shuttler covers 8–9.',
+    ],
+  },
+  {
     version: '2.9.1',
     date: '2026-12-31',
     changes: [
@@ -88,15 +95,6 @@ export const CHANGELOG: { version: string; date: string; changes: string[] }[] =
     date: '2026-12-18',
     changes: [
       'Updated core libraries (Firebase, React, Vite and build/test tooling) to current versions for security and performance fixes.',
-    ],
-  },
-  {
-    version: '2.4.0',
-    date: '2026-12-18',
-    changes: [
-      'Public scoreboards now update with small per-match changes instead of republishing the whole tournament on every score.',
-      'App errors are reported (redacted) so event-day failures can be diagnosed, and clearing local data no longer deletes unsynced changes.',
-      'Faster, lighter installs: one app manifest, large images no longer precached, and a shorter in-app changelog.',
     ],
   },
 ];

@@ -4,6 +4,10 @@ Full release history. The app ships only the most recent entries
 (`CHANGELOG` in `src/version.ts`); older releases live here so they do not
 ride in the JavaScript bundle.
 
+## 2.9.2 — 2026-12-31
+
+- Attendance ladder thresholds lowered at the owner's request: 1 First Smash, 2–3 Warming Up, 4 Regular, 5–7 Smash Enthusiast, 8–9 Disciplined Shuttler, 10–11 Court Legend, 12+ Real Shuttle Smasher (top, open-ended) (`src/weekly/publicStats.ts`). The owner's ranges overlapped at 10 and 12, so titles are treated as starting thresholds.
+
 ## 2.9.1 — 2026-12-31
 
 - Attendance titles rebalanced at the owner's request: **Real Shuttle Smasher** is now the top, open-ended title at 16+ completed sessions in the last 3 months (was 5–7; the old 16+ "Shuttle Machine" is retired). Ladder: 1 First Smash, 2–3 Warming Up, 4 Regular, 5–7 Smash Enthusiast, 8–11 Disciplined Shuttler, 12–15 Court Legend, 16+ Real Shuttle Smasher (`src/weekly/publicStats.ts`).
