@@ -557,7 +557,7 @@ export function SessionRoster({
         <div className="wk-fixture-facts">
           <span title="Stockholm time">
             <Clock3 size={16} />
-            {s.startsAt.slice(11)} · {s.duration}
+            {s.startsAt.slice(11)} Stockholm · {s.duration}
           </span>
           {s.courts && (
             <span>

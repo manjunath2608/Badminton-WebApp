@@ -345,10 +345,10 @@ export function ScoreboardPage() {
     return (
       <>
         <RegistrationLanding
-          nextMatch={<MyNextMatch key={tid} {...nextMatchProps} displayMatches={[]} />}
+          nextMatch={<MyNextMatch key={tid} {...nextMatchProps} displayMatches={[]} variant="hint" />}
           tournament={tournament}
           syncStatus={syncStatus}
-          updatedAt={clock.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          updatedAt={clock.toLocaleTimeString('en-GB', { timeZone: 'Europe/Stockholm', hourCycle: 'h23', hour: '2-digit', minute: '2-digit' })}
           onShare={() => void shareSpectatorLink()}
           organizerHref={canShareTournament ? `#/tournament/${tid}/dashboard` : undefined}
           onRefresh={handleRefresh}
@@ -713,7 +713,7 @@ export function ScoreboardPage() {
         logoSrc={shuttleSmashersLogo}
         clubName="Shuttle Smashers Club"
         syncStatus={syncStatus}
-        updatedAt={clock.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+        updatedAt={clock.toLocaleTimeString('en-GB', { timeZone: 'Europe/Stockholm', hourCycle: 'h23', hour: '2-digit', minute: '2-digit' })}
         onShare={() => void shareSpectatorLink()}
         organizerHref={canShareTournament ? `#/tournament/${tid}/dashboard` : undefined}
         alertsOpen={showNotifSettings}
@@ -723,7 +723,7 @@ export function ScoreboardPage() {
         displayMode={displayMode}
         onToggleDisplayMode={toggleDisplayMode}
       >
-        <MyNextMatch key={tid} {...nextMatchProps} displayMatches={displayMatches} sections={courtSections} />
+        {!eventOver && <MyNextMatch key={tid} {...nextMatchProps} displayMatches={displayMatches} sections={courtSections} />}
         <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-start" data-testid="spectator-summary">
           <SpectatorStatTiles
             teams={allPairs.length - withdrawnPairIds.size}

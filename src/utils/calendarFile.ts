@@ -1,4 +1,4 @@
-import { REGISTRATION_TIME_ZONE, parseInstant } from './stockholmTime.js';
+import { REGISTRATION_TIME_ZONE, parseVenueInstant } from './stockholmTime.js';
 
 /**
  * iCalendar (.ics) serialization for a single event.
@@ -89,7 +89,7 @@ export function foldIcsLine(line: string): string {
 
 /** Returns the .ics text, or null when the event has neither a start instant nor a valid date. */
 export function buildIcs(event: CalendarEventInput, now: number = Date.now()): string | null {
-  const start = parseInstant(event.startsAt);
+  const start = parseVenueInstant(event.startsAt);
   const lines: string[] = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -103,7 +103,7 @@ export function buildIcs(event: CalendarEventInput, now: number = Date.now()): s
 
   if (start !== null) {
     const wall = stockholmWall(start);
-    const end = parseInstant(event.endsAt);
+    const end = parseVenueInstant(event.endsAt);
     const startsAtMidnight = wall.hour === 0 && wall.minute === 0;
     if (startsAtMidnight && (end === null || end <= start)) {
       // A bare date stored as a Stockholm midnight: all-day event on that Stockholm calendar day.

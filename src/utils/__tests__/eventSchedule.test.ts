@@ -46,6 +46,14 @@ describe('getEventDateParts (Europe/Stockholm, 24h)', () => {
     expect(parts.date).toContain('7 Jun 2026');
     expect(parts.time).toBe('09:00 – 15:00');
   });
+  it('reads a stored wall time as Stockholm time, whatever the device zone', () => {
+    // Spring Test stored 09:00-14:00 without a zone: that is Stockholm time,
+    // not 04:30 as a device in IST would otherwise render it.
+    const parts = getEventDateParts({ date: '', startsAt: '2027-02-20T09:00:00', endsAt: '2027-02-20T14:00:00' });
+    expect(parts.date).toContain('20 Feb 2027');
+    expect(parts.time).toBe('09:00–14:00');
+    expect(msUntilEventStart({ startsAt: '2027-02-20T09:00:00' }, Date.parse('2027-02-20T07:00:00.000Z'))).toBe(HOUR);
+  });
   it('falls back to the date-only value and to the organizer text', () => {
     expect(getEventDateParts({ date: '2026-05-02' })).toEqual({ date: expect.stringContaining('2 May 2026'), time: null });
     expect(getEventDateParts({ date: '2026-05-02', registrationInfo: { dateText: 'Early May' } })).toEqual({ date: 'Early May', time: null });

@@ -20,6 +20,8 @@ interface Props {
   displayMatches: Match[];
   names: Map<string, string>;
   sections?: { tournament: Tournament; board: CourtBoard; finished: boolean }[];
+  /** 'hint' before the draw: a one-line prompt instead of the full hero card. */
+  variant?: 'full' | 'hint';
 }
 
 const action = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600';
@@ -30,7 +32,7 @@ function usePairDraw(tournament: Tournament | undefined, groups: Group[], matche
     [tournament, groups, matches, pairs]);
 }
 
-export function MyNextMatch({ rootId, underway, pairs, pairRecords, tournaments, groups, matches, displayMatches, names, sections }: Props) {
+export function MyNextMatch({ rootId, underway, pairs, pairRecords, tournaments, groups, matches, displayMatches, names, sections, variant = 'full' }: Props) {
   const [params, setParams] = useSearchParams();
   const storageKey = 'badminton-my-pair-' + rootId;
   const [saved, setSaved] = useState(() => {
@@ -75,6 +77,21 @@ export function MyNextMatch({ rootId, underway, pairs, pairRecords, tournaments,
   const labels = new Map(tournaments.map(t => [t.id, t.categoryLabel || t.name]));
   const filtered = picking ? eligible.filter(p => (p.teamName + ' ' + (labels.get(p.tournamentId) || '')).toLowerCase().includes(query.trim().toLowerCase()))
     .sort((a, b) => a.teamName.localeCompare(b.teamName)) : [];
+  const picker = <PairPicker picking={picking} setPicking={setPicking} query={query} setQuery={setQuery} filtered={filtered} labels={labels} tournaments={tournaments} choose={choose} />;
+  if (variant === 'hint') {
+    return <section aria-label="My next match" className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-primary-100 bg-white px-3 py-2 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+      <span className="inline-flex items-center gap-1.5"><UsersRound size={15} aria-hidden="true" className="text-primary-600" />
+        {selected
+          ? <>Following <strong className="break-words text-slate-950 dark:text-white">{selected.teamName}</strong> — your next match appears here once the draw is out.</>
+          : <>My next match: choose your pair and your schedule will appear here once the draw is out.</>}
+      </span>
+      <button type="button" className={action + ' min-h-9 bg-primary-50 px-2.5 py-1 text-primary-800 dark:bg-slate-800 dark:text-primary-200'} onClick={() => { setQuery(''); setPicking(true); }}>
+        {selected ? <><ArrowLeftRight size={15} />Change pair</> : <>Choose my pair<ChevronRight size={15} /></>}
+      </button>
+      {linkedPair && !selected && <span>This pair is unavailable in this event.</span>}
+      {picker}
+    </section>;
+  }
   return <section aria-label="My next match" className="mt-4 rounded-xl border border-primary-200 bg-white p-3 text-slate-950 shadow-sm sm:p-4 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-50">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h2 className="flex items-center gap-2 font-bold"><UsersRound size={18} aria-hidden="true" className="text-primary-600" /> My next match</h2>
@@ -96,7 +113,15 @@ export function MyNextMatch({ rootId, underway, pairs, pairRecords, tournaments,
         {pin && <button type="button" className={action} onClick={() => setParams(prev => { const next = new URLSearchParams(prev); next.delete('match'); return next; }, { replace: true })}>Show next match</button>}
       </div>}
     </div>}
-    <Modal isOpen={picking} onClose={() => setPicking(false)} title="Choose my pair">
+    {picker}
+  </section>;
+}
+
+function PairPicker({ picking, setPicking, query, setQuery, filtered, labels, tournaments, choose }: {
+  picking: boolean; setPicking: (v: boolean) => void; query: string; setQuery: (v: string) => void;
+  filtered: Pair[]; labels: Map<string, string>; tournaments: Tournament[]; choose: (id: string) => void;
+}) {
+  return <Modal isOpen={picking} onClose={() => setPicking(false)} title="Choose my pair">
       <label className="flex items-center gap-2 rounded-lg border border-slate-300 px-3"><Search size={16} aria-hidden="true" />
         <input aria-label="Find a pair" type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Find a pair" className="min-h-11 min-w-0 flex-1 bg-transparent text-base" />
       </label>
@@ -104,6 +129,5 @@ export function MyNextMatch({ rootId, underway, pairs, pairRecords, tournaments,
         <span className="min-w-0 break-words font-semibold">{p.teamName}{tournaments.length > 1 && <small className="block font-normal">{labels.get(p.tournamentId)}</small>}</span><ChevronRight size={16} />
       </button></li>)}</ul>
       {!filtered.length && <p className="mt-4 text-sm">No matching pairs.</p>}
-    </Modal>
-  </section>;
+  </Modal>;
 }

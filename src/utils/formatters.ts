@@ -1,4 +1,15 @@
 import { SetScore, MatchStatus, CourtStatus, TournamentStatus, SkillLevel, TOURNAMENT_TYPES, TournamentType } from '../types';
+import { parseVenueInstant, REGISTRATION_TIME_ZONE } from './stockholmTime';
+
+const venueDate = new Intl.DateTimeFormat('en-US', {
+  timeZone: REGISTRATION_TIME_ZONE, month: 'short', day: 'numeric', year: 'numeric',
+});
+const venueTime = new Intl.DateTimeFormat('en-GB', {
+  timeZone: REGISTRATION_TIME_ZONE, hourCycle: 'h23', hour: '2-digit', minute: '2-digit',
+});
+const venueDay = new Intl.DateTimeFormat('en-CA', {
+  timeZone: REGISTRATION_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit',
+});
 
 export function formatDate(dateStr: string): string {
   try {
@@ -25,13 +36,11 @@ export function formatDateTime(iso: string | undefined): string {
   }
 }
 
+/** A venue (match/event) time in Stockholm, 24h — never the viewing device's zone. */
 export function formatTime(iso: string | undefined): string {
   if (!iso) return '';
-  try {
-    return new Date(iso).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
-  } catch {
-    return iso;
-  }
+  const ms = parseVenueInstant(iso);
+  return ms === null ? iso : venueTime.format(new Date(ms));
 }
 
 export function formatMatchSchedule(scheduledTime?: string, courtName?: string): string {
@@ -40,20 +49,21 @@ export function formatMatchSchedule(scheduledTime?: string, courtName?: string):
   return time || courtName || '';
 }
 
-/** Format a date range from startsAt → endsAt. Drops the end if same day, drops time if not provided. */
+/**
+ * Format an event range from startsAt → endsAt in venue (Stockholm) time,
+ * labelled as such, so every surface agrees whatever zone the device is in.
+ * Drops the end time's date if same day.
+ */
 export function formatDateRange(startsAt?: string, endsAt?: string, fallbackDate?: string): string {
-  if (!startsAt) return fallbackDate ? formatDate(fallbackDate) : '';
-  const sameDay = endsAt && startsAt.split('T')[0] === endsAt.split('T')[0];
-  if (sameDay) {
-    const d = formatDate(startsAt);
-    const sTime = startsAt.split('T')[1]?.slice(0, 5);
-    const eTime = endsAt!.split('T')[1]?.slice(0, 5);
-    if (sTime && eTime) return `${d} · ${sTime}–${eTime}`;
-    return d;
+  const start = parseVenueInstant(startsAt);
+  if (start === null) return fallbackDate ? formatDate(fallbackDate) : '';
+  const startLabel = `${venueDate.format(new Date(start))} · ${venueTime.format(new Date(start))}`;
+  const end = parseVenueInstant(endsAt);
+  if (end === null || end <= start) return `${startLabel} (Stockholm)`;
+  if (venueDay.format(new Date(start)) === venueDay.format(new Date(end))) {
+    return `${venueDate.format(new Date(start))} · ${venueTime.format(new Date(start))}–${venueTime.format(new Date(end))} (Stockholm)`;
   }
-  const start = formatDateTime(startsAt);
-  const end = endsAt ? formatDateTime(endsAt) : '';
-  return end ? `${start} → ${end}` : start;
+  return `${startLabel} → ${venueDate.format(new Date(end))} · ${venueTime.format(new Date(end))} (Stockholm)`;
 }
 
 export function formatMatchStatus(status: MatchStatus): string {

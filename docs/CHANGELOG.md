@@ -4,6 +4,12 @@ Full release history. The app ships only the most recent entries
 (`CHANGELOG` in `src/version.ts`); older releases live here so they do not
 ride in the JavaScript bundle.
 
+## 2.8.0 — 2026-12-31
+
+- Winners podium (dashboard `WinnerPodium`, spectator `SpectatorPodium`): each place card stacks medal icon, place label and the full pair name (wrapping, never truncated) instead of a row where the icon + label starved the name column to 2–3 letters.
+- Venue time everywhere: stored event/session/match times are Stockholm wall-clock values; a new `parseVenueInstant` reads zone-less values as Stockholm time (zoned values as true instants) and is now used by the spectator date parts, starts-in countdown, event briefing, calendar (.ics) export, tournament cards/date tiles, match schedule times and the spectator "Updating" clock — all labelled Stockholm. Previously the spectator page parsed wall times in the device zone (09:00 shown as 04:30 from IST). Weekly session detail/agenda now show the Stockholm label visibly.
+- State-aware top actions: before the draw the spectator "My next match" collapses to a one-line hint below the event facts; on a completed event it is hidden entirely; the completed parent dashboard leads with "Final results" (scrolls to Category Winners) and View Teams instead of Register Teams.
+
 ## 2.7.0 — 2026-12-28
 
 - Undo last point in ScoringModal: snapshots sets + active set before every change while the modal is open (taps, swipe, keyboard, typing), so one "Undo last point" button (also Ctrl/Cmd+Z) reverts the last point and un-completes a set it finished, returning to that set. Disabled with no history; history resets on open and on match change (Save & Next), capped at 50 steps.

@@ -1,5 +1,5 @@
 import type { Tournament } from '../types';
-import { REGISTRATION_TIME_ZONE, parseInstant } from './registrationWindow';
+import { REGISTRATION_TIME_ZONE, parseVenueInstant } from './registrationWindow';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -23,7 +23,7 @@ export function formatStartsIn(msUntilStart: number): string {
 
 /** Milliseconds until the event starts, or null when there is no start instant. */
 export function msUntilEventStart(tournament: Pick<Tournament, 'startsAt'>, now: number): number | null {
-  const start = parseInstant(tournament.startsAt);
+  const start = parseVenueInstant(tournament.startsAt);
   return start === null ? null : start - now;
 }
 
@@ -51,11 +51,11 @@ export function getEventDateParts(
   const custom = tournament.registrationInfo?.dateText?.trim();
   if (custom) return { date: custom, time: null };
 
-  const start = parseInstant(tournament.startsAt);
+  const start = parseVenueInstant(tournament.startsAt);
   if (start !== null) {
     const startDay = stockholmDay.format(new Date(start));
     const startTime = stockholmTime.format(new Date(start));
-    const end = parseInstant(tournament.endsAt);
+    const end = parseVenueInstant(tournament.endsAt);
     if (end === null || end <= start) return { date: startDay, time: startTime };
     const endDay = stockholmDay.format(new Date(end));
     const endTime = stockholmTime.format(new Date(end));

@@ -1,6 +1,6 @@
 import type { RulesSection, Tournament } from '../types';
 import { isCategoryOpenForRegistration, tournamentCategoryLabel } from './registrationCategories';
-import { REGISTRATION_TIME_ZONE, parseInstant } from './registrationWindow';
+import { REGISTRATION_TIME_ZONE, parseVenueInstant } from './registrationWindow';
 
 /**
  * Pure builder for the public "event briefing" (welcome, categories, price, rules).
@@ -195,12 +195,12 @@ const timeFormatter = new Intl.DateTimeFormat('en-GB', {
 });
 
 export function formatEventDates(tournament: Pick<Tournament, 'date' | 'startsAt' | 'endsAt'>): string {
-  const start = parseInstant(tournament.startsAt);
+  const start = parseVenueInstant(tournament.startsAt);
   if (start !== null) {
     const stockholmDay = dayFormatter(REGISTRATION_TIME_ZONE);
     const startDay = stockholmDay.format(new Date(start));
     const startTime = timeFormatter.format(new Date(start));
-    const end = parseInstant(tournament.endsAt);
+    const end = parseVenueInstant(tournament.endsAt);
     if (end === null || end <= start) return `${startDay}, ${startTime} (Stockholm time)`;
     const endDay = stockholmDay.format(new Date(end));
     const endTime = timeFormatter.format(new Date(end));

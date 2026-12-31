@@ -18,7 +18,7 @@ import { statusBadgeVariant } from './today/shared';
 import { countPendingRequests } from './teams/requestCounts';
 import { Tournament } from '../types';
 import { formatTournamentStatus } from '../utils/formatters';
-import { LayoutDashboard, Megaphone, Monitor, Settings, Share2, Users } from 'lucide-react';
+import { LayoutDashboard, Megaphone, Monitor, Settings, Share2, Trophy, Users } from 'lucide-react';
 import { WinnerPodium } from './WinnerPodium';
 import { getDisplayableTournamentMatches, getTournamentPlacementSummary } from '../utils/tournamentPlacements';
 import { deriveTournamentStatus } from '../utils/tournamentProgress';
@@ -125,13 +125,23 @@ export function ParentDashboardView({ tournament }: Props) {
 
   const registrationTo = `/tournament/${tournament.id}/registration`;
   const requestCount = canManageTeams ? pendingRequests : 0;
-  const quickActions = [
-    canManageTeams
-      ? { key: 'teams', label: 'Register Teams', icon: Users, to: registrationTo }
-      : { key: 'teams', label: 'View Teams', icon: Users, to: registrationTo },
-    ...(canPostAnnouncements ? [{ key: 'announce', label: 'Announce', icon: Megaphone, to: `/tournament/${tournament.id}/announcements` }] : []),
-    ...(canEditSettings ? [{ key: 'settings', label: 'Settings', icon: Settings, to: `/tournament/${tournament.id}/setup` }] : []),
-  ];
+  const done = phase === 'done';
+  const quickActions: { key: string; label: string; icon: typeof Users; to?: string; onClick?: () => void; primary?: boolean }[] = done
+    ? [
+        // A completed event leads with its results, not registration.
+        { key: 'results', label: 'Final results', icon: Trophy, primary: true,
+          onClick: () => document.getElementById('parent-winners-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) },
+        { key: 'teams', label: 'View Teams', icon: Users, to: registrationTo },
+        ...(canPostAnnouncements ? [{ key: 'announce', label: 'Announce', icon: Megaphone, to: `/tournament/${tournament.id}/announcements` }] : []),
+        ...(canEditSettings ? [{ key: 'settings', label: 'Settings', icon: Settings, to: `/tournament/${tournament.id}/setup` }] : []),
+      ]
+    : [
+        canManageTeams
+          ? { key: 'teams', label: 'Register Teams', icon: Users, to: registrationTo, primary: true }
+          : { key: 'teams', label: 'View Teams', icon: Users, to: registrationTo, primary: true },
+        ...(canPostAnnouncements ? [{ key: 'announce', label: 'Announce', icon: Megaphone, to: `/tournament/${tournament.id}/announcements` }] : []),
+        ...(canEditSettings ? [{ key: 'settings', label: 'Settings', icon: Settings, to: `/tournament/${tournament.id}/setup` }] : []),
+      ];
 
   return (
     <PageContainer>
@@ -269,10 +279,14 @@ export function ParentDashboardView({ tournament }: Props) {
 
       <nav aria-label="Quick actions">
         <ActionRow>
-          {quickActions.map(({ key, label, icon: Icon, to }) => (
-            <Link key={key} to={to} className={buttonClasses(key === 'teams' ? 'primary' : 'secondary', 'lg')}>
+          {quickActions.map(({ key, label, icon: Icon, to, onClick, primary }) => to ? (
+            <Link key={key} to={to} className={buttonClasses(primary ? 'primary' : 'secondary', 'lg')}>
               <Icon size={16} aria-hidden="true" /> {label}
             </Link>
+          ) : (
+            <button key={key} type="button" onClick={onClick} className={buttonClasses(primary ? 'primary' : 'secondary', 'lg')}>
+              <Icon size={16} aria-hidden="true" /> {label}
+            </button>
           ))}
         </ActionRow>
       </nav>

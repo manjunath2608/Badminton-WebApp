@@ -1,6 +1,6 @@
 import type { Tournament, TournamentStatus } from '../types';
 import { parseInstant, formatStockholmDateTime } from './stockholmTime';
-export { REGISTRATION_TIME_ZONE, parseInstant, formatStockholmDateTime, instantToStockholmLocal, stockholmLocalToInstant } from './stockholmTime';
+export { REGISTRATION_TIME_ZONE, parseInstant, parseVenueInstant, formatStockholmDateTime, instantToStockholmLocal, stockholmLocalToInstant } from './stockholmTime';
 
 /**
  * Registration window logic. All instants are absolute ISO strings (UTC);
