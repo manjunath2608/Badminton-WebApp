@@ -5,6 +5,13 @@ export const APP_VERSION = version;
 // in docs/CHANGELOG.md. Keep this list capped at 12 entries.
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
   {
+    version: '2.12.4',
+    date: '2027-01-01',
+    changes: [
+      'Update Refresh now actually lands on the new version: it activates the waiting update properly, and if iPhone stalls it clears the cached app shell and reloads fresh instead of landing back on the old version with the banner again. If a refresh ever lands old, the app retries the deep-clean automatically once.',
+    ],
+  },
+  {
     version: '2.12.3',
     date: '2027-01-01',
     changes: [
@@ -89,15 +96,6 @@ export const CHANGELOG: { version: string; date: string; changes: string[] }[] =
       'Filter past sessions by month or venue, or search by player, date or venue; long histories page in with Show more, and tapping a session opens its roster.',
       'Player names are saved in one consistent form everywhere, so "nishanth" and "Nishanth" are the same person with the same level.',
       'New public Stats tab: attendance titles (Regular, Real Shuttle Smasher, Disciplined Shuttler…), players by skill tier, session insights and who cancels most. Only payments and shuttles stay admin-only.',
-    ],
-  },
-  {
-    version: '2.8.0',
-    date: '2026-12-31',
-    changes: [
-      'Winners podium cards now stack medal, place and full pair name, so winner names are never truncated to a few letters.',
-      'Event, match and session times are always Stockholm (venue) time and labelled as such, whatever time zone your phone is in.',
-      'Spectator and dashboard actions follow the event state: no "My next match" bar before the draw or after the event, and completed events lead with Final results instead of Register Teams.',
     ],
   },
 ];

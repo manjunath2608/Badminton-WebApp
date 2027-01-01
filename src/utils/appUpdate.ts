@@ -73,3 +73,85 @@ export function dismissUpdate(version: string | null): void {
     // Private mode: dismissal just lasts until the prompt unmounts.
   }
 }
+
+export const UPDATE_ATTEMPT_KEY = 'badminton-update-reloaded';
+export const UPDATE_ESCALATED_KEY = 'badminton-update-escalated';
+
+/** Remember which version a Refresh tap was trying to reach. */
+export function recordUpdateAttempt(version: string | null): void {
+  try {
+    sessionStorage.setItem(UPDATE_ATTEMPT_KEY, version ?? 'pending');
+  } catch {
+    // Private mode: escalation just cannot persist across the reload.
+  }
+}
+
+/**
+ * After a Refresh reload, did we actually land on the new version?
+ * Returns the target still owed (newer than the running bundle, or
+ * 'pending' when the waiting worker's version was unknown), or null
+ * when there is no outstanding attempt / it succeeded.
+ */
+export function pendingUpdateTarget(currentVersion: string): string | null {
+  try {
+    const target = sessionStorage.getItem(UPDATE_ATTEMPT_KEY);
+    if (!target) return null;
+    if (target === 'pending') return target;
+    return isNewerVersion(target, currentVersion) ? target : null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearUpdateAttempt(): void {
+  try {
+    sessionStorage.removeItem(UPDATE_ATTEMPT_KEY);
+    sessionStorage.removeItem(UPDATE_ESCALATED_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+/** Auto-escalation runs at most once per target version per session. */
+export function markUpdateEscalated(version: string): boolean {
+  try {
+    if (sessionStorage.getItem(UPDATE_ESCALATED_KEY) === version) return false;
+    sessionStorage.setItem(UPDATE_ESCALATED_KEY, version);
+    return true;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Nuclear option: unregister every service worker and delete every
+ * cache, so the next navigation must fetch the fresh shell from the
+ * network. The PWA reinstalls its worker and precache on that load;
+ * only the offline cache is rebuilt, no user data lives in Cache
+ * Storage (Firebase/localStorage are untouched).
+ */
+export async function clearServiceWorkerAndCaches(
+  serviceWorker: Pick<ServiceWorkerContainer, 'getRegistrations'> | undefined =
+    typeof navigator !== 'undefined' ? navigator.serviceWorker : undefined,
+  cacheStorage: Pick<CacheStorage, 'keys' | 'delete'> | undefined =
+    typeof caches !== 'undefined' ? caches : undefined,
+): Promise<void> {
+  const jobs: Promise<unknown>[] = [];
+  if (serviceWorker) {
+    jobs.push(
+      serviceWorker
+        .getRegistrations()
+        .then((registrations) =>
+          Promise.all(registrations.map((registration) => registration.unregister())),
+        ),
+    );
+  }
+  if (cacheStorage) {
+    jobs.push(
+      cacheStorage
+        .keys()
+        .then((keys) => Promise.all(keys.map((key) => cacheStorage.delete(key)))),
+    );
+  }
+  await Promise.allSettled(jobs);
+}
