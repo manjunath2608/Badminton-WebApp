@@ -4,6 +4,10 @@ Full release history. The app ships only the most recent entries
 (`CHANGELOG` in `src/version.ts`); older releases live here so they do not
 ride in the JavaScript bundle.
 
+## 2.12.3 — 2027-01-01
+
+- Renamed the workspace toggle labels for a cleaner, roomier header: "Tournaments" -> "Tourney" and "Weekly badminton" -> "Weekly" (`src/components/WorkspaceNav.tsx`), with matching prominent headings (HomeHeader brand text, HomePage `<h1>`, WeeklyPage `<h1>` and aria/share titles). Routes, URLs, data and in-screen tournament terminology (tournament names, "Create tournament", "Register Teams" etc.) are unchanged. New `WorkspaceNav.test.tsx` asserts the short labels and that the old long labels are gone.
+
 ## 2.12.2 — 2027-01-01
 
 - Fixed UpdatePrompt Refresh hanging forever on iOS Safari: `refresh()` awaited `updateSW(true)`, whose promise only settles on `controllerchange`, which may never fire for a waiting worker on iOS — and the version.json detection path hit the same branch even with no waiting worker. Refresh now races controllerchange/SKIP_WAITING against a 4-second timeout, then force-reloads with a cache-busting query preserving the hash route; version.json-only detection reloads directly; exactly-one-reload guard plus session flag. New tests: hanging updateSW falls back to hard reload once (fake timers), controllerchange success reloads once with no double-reload from the timeout, version.json-only path reloads without calling updateSW. Users stuck on the v2.12.1 prompt need one manual close/reopen.
