@@ -35,7 +35,7 @@ const ledger: Ledger = {
 };
 
 function open(openSession = false) {
-  const book = { ledger, change: vi.fn(), error: '', waitingForLedger: false, removePlayer: vi.fn() };
+  const book = { ledger, change: vi.fn(), error: '', waitingForLedger: false, removePlayer: vi.fn(), retry: vi.fn(async () => {}) };
   render(<Payments initialId="one" openSession={openSession} sessions={sessions} stats={clubStats(sessions, {})} book={book} />);
   return book;
 }

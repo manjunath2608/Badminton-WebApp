@@ -5,6 +5,13 @@ export const APP_VERSION = version;
 // in docs/CHANGELOG.md. Keep this list capped at 12 entries.
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
   {
+    version: '2.12.5',
+    date: '2027-01-01',
+    changes: [
+      'Fixed the Payments banner "Could not refresh public balances" that Retry could not clear: the public balances/cancellation counts were compared in a way that always looked out of date, so the app kept rewriting the whole payment book and failing. It now recognises up-to-date balances, publishes only the public counts when they change, Retry actually retries the refresh, and any failure shows its reason.',
+    ],
+  },
+  {
     version: '2.12.4',
     date: '2027-01-01',
     changes: [
@@ -86,16 +93,6 @@ export const CHANGELOG: { version: string; date: string; changes: string[] }[] =
     date: '2026-12-31',
     changes: [
       'Attendance titles rebalanced: Real Shuttle Smasher is now the top title, earned at 16+ sessions in the last 3 months. The ladder is First Smash, Warming Up, Regular, Smash Enthusiast, Disciplined Shuttler, Court Legend, then Real Shuttle Smasher.',
-    ],
-  },
-  {
-    version: '2.9.0',
-    date: '2026-12-31',
-    changes: [
-      'Past weekly sessions are now visible on the public group page, in their own section below the upcoming schedule.',
-      'Filter past sessions by month or venue, or search by player, date or venue; long histories page in with Show more, and tapping a session opens its roster.',
-      'Player names are saved in one consistent form everywhere, so "nishanth" and "Nishanth" are the same person with the same level.',
-      'New public Stats tab: attendance titles (Regular, Real Shuttle Smasher, Disciplined Shuttler…), players by skill tier, session insights and who cancels most. Only payments and shuttles stay admin-only.',
     ],
   },
 ];
