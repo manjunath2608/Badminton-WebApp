@@ -1801,7 +1801,10 @@
     grid-template-areas: "range range" "filter action" "panel panel";
     gap: 6px;
   }
-  .wk-range-toggle { grid-area: range; width: 100%; }
+  /* Children of the filter control join the toolbar grid directly, so the
+     toggle really spans its row instead of shrink-wrapping inside a flex box. */
+  .wk-schedule-filter-control { display: contents; }
+  .wk-range-toggle { grid-area: range; width: 100%; justify-self: stretch; box-sizing: border-box; }
   .wk-range-toggle button { flex: 1; justify-content: center; min-height: 44px; padding-inline: 6px; }
   .wk-filter-toggle { grid-area: filter; }
   .wk-schedule-toolbar .wk-filters.is-open { grid-area: panel; }

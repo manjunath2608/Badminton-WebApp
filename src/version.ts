@@ -5,6 +5,13 @@ export const APP_VERSION = version;
 // in docs/CHANGELOG.md. Keep this list capped at 12 entries.
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
   {
+    version: '2.11.2',
+    date: '2027-01-01',
+    changes: [
+      'Mobile layout is now guarded by regression tests, so the logo, toggle and tab-bar fixes from the last release cannot silently break again. The mobile schedule toolbar is also compact now: the Upcoming/Past toggle stretches full width and Filters shares a row with New session.',
+    ],
+  },
+  {
     version: '2.11.1',
     date: '2027-01-01',
     changes: [
@@ -91,14 +98,6 @@ export const CHANGELOG: { version: string; date: string; changes: string[] }[] =
     date: '2026-12-20',
     changes: [
       'Owner-only "Spring test data" button on the Tournaments page creates the Spring Test dummy event (15 Men + 15 Mixed teams) and the fully played Spring agent test with champions in Beginner, Intermediate and Mixed.',
-    ],
-  },
-  {
-    version: '2.5.0',
-    date: '2026-12-20',
-    changes: [
-      'New venue: Sundbyberg joins Frescati and Sollentuna for weekly sessions — in pink.',
-      'Custom session starts now let you pick the start day of the week as well as the date and time.',
     ],
   },
 ];

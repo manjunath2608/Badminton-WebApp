@@ -4,6 +4,10 @@ Full release history. The app ships only the most recent entries
 (`CHANGELOG` in `src/version.ts`); older releases live here so they do not
 ride in the JavaScript bundle.
 
+## 2.11.2 — 2027-01-01
+
+- Mobile regression tests so the v2.11.1 phone fixes cannot silently break again: `src/weekly/mobileLayout.test.ts` resolves effective CSS at 360/390/430px (brand logo visible in owner weekly + tournament headers, schedule toolbar grid areas with the range toggle on its own full-width row, tab-bar icons hidden with 44px targets, tournaments heading wraps, Stats search single border) — verified to fail 22/23 checks with the v2.11.1 CSS blocks removed. `e2e/mobile-weekly.spec.ts` renders Schedule/Past/Players/Stats/Tournaments/Login at 360/390/430px asserting no horizontal overflow, visible brand logo, and no toggle/filter overlap (21 checks, passing locally). Also compacted the mobile schedule toolbar: the filter wrapper is `display: contents` on phones so the Upcoming/Past/Archived toggle stretches full-width with equal buttons and Filters shares its row with repeat/New session, instead of shrink-wrapping with large empty areas.
+
 ## 2.11.1 — 2027-01-01
 
 - Mobile UI audit and fixes (360/390/430px, headless Chromium screenshots + overflow scan; admin weekly header verified by CSS/structure since local mode has no owner session): owner weekly header and tournament app bar show the compact Shuttle Smashers logo again on phones (brand text hidden, logo kept, workspace toggle shrinks); schedule toolbar grid areas fixed so the Upcoming/Past/Archived toggle, Filters button, repeat/New session actions and filter panel each get their own row/area with no overlap; mobile filter button now reads "Filters" (plus venue/month) instead of repeating the period; weekly tab bar drops icons on small phones so Schedule/Players/Statistics/Payments fit; tournament heading actions wrap instead of overflowing at 360px; Stats Find me input no longer double-bordered. New `src/weekly/ScheduleFilters.test.tsx` covers the mobile toggle/filter structure.
