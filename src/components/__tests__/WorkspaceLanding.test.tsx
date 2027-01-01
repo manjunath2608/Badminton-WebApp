@@ -29,3 +29,12 @@ it('opens tournaments for viewers and preserves a shared weekly link for guests'
   render(landing('/weekly', authValueForRole(null)));
   expect(await screen.findByText('Group schedule')).toBeTruthy();
 });
+
+it('lands signed-out visitors on the public schedule at the root, managers in the workspace', async () => {
+  const view = render(landing('/', authValueForRole(null)));
+  expect(await screen.findByText('Group schedule')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /^Sign in$/ })).toBeNull();
+  view.unmount();
+  render(landing('/', authValueForRole('owner')));
+  expect(await screen.findByText('Weekly workspace')).toBeTruthy();
+});

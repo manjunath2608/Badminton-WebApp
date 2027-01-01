@@ -202,9 +202,10 @@ it('gives the public the same schedule as admins, with Past as a filter option',
   deliver('weeklyMoney/statuses', {});
   // No separate public-only past section below the schedule.
   expect(screen.queryByRole('heading', { name: /Past sessions/ })).toBeNull();
-  const dates = screen.getByLabelText('Session dates') as HTMLSelectElement;
-  expect([...dates.options].map((o) => o.textContent)).toEqual(['Upcoming', 'Past']);
-  fireEvent.change(dates, { target: { value: 'past' } });
+  // Upcoming/Past is a visible segmented toggle; Archived stays admin-only.
+  const toggle = screen.getByRole('group', { name: 'Session dates' });
+  expect([...toggle.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Upcoming', 'Past']);
+  fireEvent.click(screen.getByRole('button', { name: 'Past' }));
   // Month, venue and search filters all apply in Past mode, like the admin view.
   expect(screen.getByLabelText('Filter past sessions by month')).toBeTruthy();
   expect(screen.getByLabelText('Filter by venue')).toBeTruthy();
@@ -271,4 +272,48 @@ it('gives the public a Stats tab with attendance, skill tiers and cancellations,
     expect(screen.queryByRole('button', { name: label })).toBeNull();
   }
   expect(screen.queryByText(/kr\b|profit|prepaid balance/i)).toBeNull();
+});
+
+it('restores tab, range and month from the URL for shared links', () => {
+  const history = { sessions: {
+    next: board.sessions.next,
+    old: { startsAt: '2020-12-27T10:00', players: 'Ada, Bo', venue: 'Sollentuna',
+      duration: '2hrs', courts: '6,7,8', cancelled: false, revision: 1, notes: '' },
+    older: { startsAt: '2020-11-29T10:00', players: 'Dee', venue: 'Frescati',
+      duration: '2hrs', courts: '6', cancelled: false, revision: 1, notes: '' },
+  } };
+  render(
+    <MemoryRouter initialEntries={['/weekly?range=past&month=2020-11']}>
+      <WeeklyPage />
+    </MemoryRouter>,
+  );
+  deliver('weeklyVenueAccess', {});
+  deliver('weeklyClub', history);
+  deliver('weeklyMoney/statuses', {});
+  expect(screen.getByRole('button', { name: 'Past' }).getAttribute('aria-pressed')).toBe('true');
+  expect((screen.getByLabelText('Filter past sessions by month') as HTMLSelectElement).value).toBe('2020-11');
+  expect(screen.queryByRole('button', { name: /Sollentuna/ })).toBeNull();
+  expect(screen.getAllByText('Dee').length).toBeGreaterThan(0);
+});
+
+it('finds a player in Stats with next-title progress and exact tier ranges', async () => {
+  const recent = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 16);
+  const data = { sessions: {
+    next: board.sessions.next,
+    played: { startsAt: recent, players: 'nishanth, Ada', venue: 'Frescati',
+      duration: '2hrs', courts: '6,7,8', cancelled: false, revision: 1, notes: '' },
+  }, members: { x: { name: 'nishanth', tier: 'L5' } } };
+  render(
+    <MemoryRouter initialEntries={['/weekly?tab=stats']}>
+      <WeeklyPage />
+    </MemoryRouter>,
+  );
+  deliver('weeklyVenueAccess', {});
+  deliver('weeklyClub', data);
+  deliver('weeklyMoney/statuses', {});
+  expect(await screen.findByRole('heading', { name: /Attendance titles/ })).toBeTruthy();
+  expect(screen.getAllByText('1 session').length).toBeGreaterThan(0);
+  fireEvent.change(screen.getByLabelText('Find me in stats'), { target: { value: ' NISHANTH ' } });
+  expect(screen.getAllByText(/1 more to Warming Up/).length).toBeGreaterThan(0);
+  expect(document.querySelectorAll('.wk-found-row').length).toBeGreaterThan(0);
 });

@@ -1,4 +1,4 @@
-import { directoryTiers, type Member } from './club';
+import { directoryTiers, normalizeName, type Member } from './club';
 import { sessionInsights } from './sessionInsights';
 import type { Sessions } from './schedule';
 import type { PublicCancellations } from './cancellations';
@@ -69,4 +69,29 @@ export function cancellationLeaderboard(cancellations: PublicCancellations | nul
       (a, b) =>
         b.player - a.player || b.late - a.late || a.name.localeCompare(b.name, 'sv'),
     );
+}
+
+/** Exact range for a title, e.g. "10–11 sessions"; the top title is open-ended ("12+ sessions"). */
+export function attendanceTierRange(tier: (typeof attendanceTiers)[number]) {
+  const index = attendanceTiers.findIndex((item) => item.title === tier.title);
+  const above = attendanceTiers[index - 1];
+  if (!above) return tier.min + '+ sessions';
+  return above.min - tier.min === 1
+    ? tier.min + ' session' + (tier.min === 1 ? '' : 's')
+    : tier.min + '–' + (above.min - 1) + ' sessions';
+}
+
+/** How far a player is from the next attendance title; null at the top title. */
+export function nextTitleProgress(count: number) {
+  const tier = attendanceTier(count);
+  const index = attendanceTiers.findIndex((item) => item.title === tier.title);
+  const next = attendanceTiers[index - 1];
+  if (!next) return null;
+  return { next, remaining: next.min - count };
+}
+
+/** Case/space-insensitive "find me" match, so " nishanth " finds Nishanth. */
+export function matchesPlayerSearch(name: string, query: string) {
+  const term = normalizeName(query);
+  return !term || normalizeName(name).includes(term);
 }

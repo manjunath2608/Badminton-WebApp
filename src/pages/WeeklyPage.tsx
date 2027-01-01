@@ -2,6 +2,7 @@ import { useWeeklyAccess } from '../weekly/useWeeklyAccess';
 import { accessKey, type Access } from '../weekly/access';
 import { canManageWeeklyGames } from '../types/auth';
 import { Suspense, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Activity,
   ArrowUpRight,
@@ -111,13 +112,39 @@ function WeeklyBoard({ admin, owner, access, seed }: {
   const board = start ? { ...live, records: start.sessions, members: start.members, source: 'app' } : live;
   const statuses = start?.statuses ?? liveStatuses;
   const venueCodes = start?.codes ?? liveCodes;
-  const [tab, setTab] = useState('Schedule'),
-    [range, setRange] = useState('upcoming'),
-    [venue, setVenue] = useState('');
-  const [query, setQuery] = useState('');
-  const [pastMonth, setPastMonth] = useState('');
-  const [expanded, setExpanded] = useState<string | null>(null),
-    [editing, setEditing] = useState<{ id: string; session?: Session } | null>(
+  // Tab, range and filters live in the URL (#/weekly?tab=stats,
+  // ?range=past&month=2026-12&session=…) so reload, Back and shared
+  // links land on the same view. Plain #/weekly still means Schedule.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const updateParams = (patch: Record<string, string | null>, replace = false) =>
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      for (const [key, value] of Object.entries(patch)) {
+        if (value) next.set(key, value);
+        else next.delete(key);
+      }
+      return next;
+    }, { replace });
+  const tabParam = searchParams.get('tab') ?? '';
+  const tab = tabParam ? tabParam.charAt(0).toUpperCase() + tabParam.slice(1) : 'Schedule';
+  const setTab = (name: string) =>
+    updateParams({ tab: name === 'Schedule' ? null : name.toLowerCase() });
+  const range = searchParams.get('range') ?? 'upcoming';
+  const setRange = (value: string) =>
+    updateParams({
+      range: value === 'upcoming' ? null : value,
+      month: value === 'past' ? searchParams.get('month') : null,
+      session: null,
+    });
+  const venue = searchParams.get('venue') ?? '';
+  const setVenue = (value: string) => updateParams({ venue: value || null, session: null });
+  const query = searchParams.get('q') ?? '';
+  const setQuery = (value: string) => updateParams({ q: value || null }, true);
+  const pastMonth = searchParams.get('month') ?? '';
+  const setPastMonth = (value: string) => updateParams({ month: value || null, session: null });
+  const expanded = searchParams.get('session');
+  const setExpanded = (id: string | null) => updateParams({ session: id });
+  const [editing, setEditing] = useState<{ id: string; session?: Session } | null>(
       null,
     );
   const [repeat, setRepeat] = useState<ReturnType<
@@ -213,8 +240,7 @@ function WeeklyBoard({ admin, owner, access, seed }: {
     }
   }
   function filterVenue(value: string) {
-    setVenue(value);
-    setExpanded(null);
+    setVenue(value); // also clears the selected session in the URL
   }
   async function confirmRosterPayment(
     id: string,
@@ -353,7 +379,8 @@ function WeeklyBoard({ admin, owner, access, seed }: {
               className="wk-share"
               aria-label="Share group link"
               onClick={async () => {
-                const url = getAppBaseUrl() + '#/weekly';
+                const queryString = searchParams.toString();
+                const url = getAppBaseUrl() + '#/weekly' + (queryString ? '?' + queryString : '');
                 const result = await shareOrCopyLink({
                   url,
                   title: 'Shuttle Smashers weekly badminton',
@@ -434,15 +461,9 @@ function WeeklyBoard({ admin, owner, access, seed }: {
                   canViewArchive={editable}
                   month={pastMonth}
                   months={pastMonthOptions(past)}
-                  onRange={(value) => {
-                    setRange(value);
-                    setExpanded(null);
-                  }}
+                  onRange={setRange}
                   onVenue={filterVenue}
-                  onMonth={(value) => {
-                    setPastMonth(value);
-                    setExpanded(null);
-                  }}
+                  onMonth={setPastMonth}
                 />
                 {managedWorkspace && access.sessions !== false && (
                   <div className="wk-actions wk-schedule-actions">
@@ -559,11 +580,9 @@ function WeeklyBoard({ admin, owner, access, seed }: {
                       {(query || venue || pastMonth) && (
                         <button
                           className="wk-mini"
-                          onClick={() => {
-                            setQuery('');
-                            setVenue('');
-                            setPastMonth('');
-                          }}
+                          onClick={() =>
+                            updateParams({ q: null, venue: null, month: null, session: null })
+                          }
                         >
                           Clear filters
                         </button>

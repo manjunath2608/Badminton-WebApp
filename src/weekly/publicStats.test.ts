@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   attendanceLadder,
   attendanceTier,
+  attendanceTierRange,
   cancellationLeaderboard,
+  matchesPlayerSearch,
+  nextTitleProgress,
   skillTierGroups,
 } from './publicStats';
 import { publicCancellations } from './cancellations';
@@ -98,5 +101,33 @@ describe('public cancellations', () => {
       { name: 'Bo', player: 1, late: 0 },
     ]);
     expect(JSON.stringify(published)).not.toMatch(/amount|method|paid/);
+  });
+});
+
+describe('tier ranges, progress and find-me search', () => {
+  it('labels exact ranges, top title open-ended', () => {
+    expect(attendanceTierRange(attendanceTier(1))).toBe('1 session');
+    expect(attendanceTierRange(attendanceTier(4))).toBe('4 sessions');
+    expect(attendanceTierRange(attendanceTier(9))).toBe('8–9 sessions');
+    expect(attendanceTierRange(attendanceTier(10))).toBe('10–11 sessions');
+    expect(attendanceTierRange(attendanceTier(12))).toBe('12+ sessions');
+    expect(attendanceTierRange(attendanceTier(40))).toBe('12+ sessions');
+  });
+
+  it('counts sessions to the next title, null at the top', () => {
+    expect(nextTitleProgress(9)).toEqual({
+      next: expect.objectContaining({ title: 'Court Legend' }),
+      remaining: 1,
+    });
+    expect(nextTitleProgress(1)?.remaining).toBe(1);
+    expect(nextTitleProgress(12)).toBeNull();
+    expect(nextTitleProgress(40)).toBeNull();
+  });
+
+  it('matches names case- and space-insensitively', () => {
+    expect(matchesPlayerSearch('Nishanth', ' nishanth ')).toBe(true);
+    expect(matchesPlayerSearch('Nishanth', 'NISH')).toBe(true);
+    expect(matchesPlayerSearch('Nishanth', 'ada')).toBe(false);
+    expect(matchesPlayerSearch('Nishanth', '')).toBe(true);
   });
 });
