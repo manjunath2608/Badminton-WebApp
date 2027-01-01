@@ -50,6 +50,7 @@ import { PublicBalance } from '../weekly/PublicBalance';
 import { PublicStats } from '../weekly/PublicStats';
 import { MemberDirectory } from '../weekly/MemberDirectory';
 import { recordPayment, sessionFee } from '../weekly/finance';
+import { unfinishedSessions } from '../weekly/unfinished';
 import type { Session } from '../weekly/schedule';
 import '../weekly/weekly.css';
 
@@ -184,15 +185,27 @@ function WeeklyBoard({ admin, owner, access, seed }: {
   const scheduleVenues = [
     ...new Set(Object.values(editable ? all : active).map((s) => s.venue)),
   ].sort();
-  // Public and admin share the same schedule: Upcoming/Past for everyone,
-  // Archived stays an admin-only range.
-  const effectiveRange = range === 'archived' && !editable ? 'upcoming' : range;
+  // Public and admin share the same schedule: Upcoming/Past for everyone.
+  // Admins get Unfinished (unpaid players or shuttles not logged) instead
+  // of Archived in the toggle; archived stays reachable via a small link
+  // and old range=archived / range=unpaid links map gracefully.
+  const normalizedRange =
+    range === 'unpaid' ? 'unfinished' : range;
+  const effectiveRange =
+    (normalizedRange === 'archived' || normalizedRange === 'unfinished') && !editable
+      ? 'upcoming'
+      : normalizedRange;
+  const unfinished = editable
+    ? unfinishedSessions(sorted, book.ledger, shuttles.usage, now)
+    : { items: [] as [string, Session][], info: {} };
   const rangeItems =
     effectiveRange === 'past'
       ? past
       : effectiveRange === 'archived' && editable
         ? archived
-        : upcoming;
+        : effectiveRange === 'unfinished' && editable
+          ? unfinished.items
+          : upcoming;
   const items = rangeItems.filter(([, s]) => {
     if (effectiveRange === 'past' && pastMonth && sessionMonth(s) !== pastMonth)
       return false;
@@ -534,6 +547,16 @@ function WeeklyBoard({ admin, owner, access, seed }: {
                   </div>
                 </Modal>
               )}
+              {editable && (
+                <p className="wk-archived-link">
+                  <button
+                    type="button"
+                    onClick={() => setRange(effectiveRange === 'archived' ? 'upcoming' : 'archived')}
+                  >
+                    {effectiveRange === 'archived' ? '← Back to schedule' : 'Archived sessions'}
+                  </button>
+                </p>
+              )}
               <div className="wk-planner">
                 <div className="wk-agenda-column">
                   <SessionBrowser
@@ -544,6 +567,7 @@ function WeeklyBoard({ admin, owner, access, seed }: {
                     onQuery={setQuery}
                     loaded={!!board.records}
                     pastPayments={showStatuses && effectiveRange === 'past' ? { statuses, payments: book.ledger?.payments } : undefined}
+                    unfinished={effectiveRange === 'unfinished' ? unfinished.info : undefined}
                   />
                 </div>
                 <div className="wk-booking">
@@ -576,7 +600,9 @@ function WeeklyBoard({ admin, owner, access, seed }: {
                   {id && s && rosterFor(id, s)}
                   {!items.length && (
                     <div className="wk-empty" role="status">
-                      <p>No sessions match this view.</p>
+                      <p>{effectiveRange === 'unfinished' && !query && !venue
+                        ? 'All finished 🎉 No unpaid players and shuttles are logged.'
+                        : 'No sessions match this view.'}</p>
                       {(query || venue || pastMonth) && (
                         <button
                           className="wk-mini"

@@ -8,6 +8,7 @@ import { useAuth } from './components/AuthContext';
 import { LoginPage } from './pages/LoginPage';
 import { WorkspaceLoading } from './components/WorkspaceLoading';
 import { InstallPrompt } from './components/InstallPrompt';
+import { UpdatePrompt } from './components/UpdatePrompt';
 import { lazyWithRetry, clearChunkReloadFlag } from './utils/lazyWithRetry';
 
 // Lazy-loaded pages for code splitting. lazyWithRetry auto-recovers when
@@ -91,6 +92,7 @@ export default function App() {
   return (
     <Suspense fallback={<WorkspaceLoading />}>
       <InstallPrompt />
+      <UpdatePrompt />
       <Routes>
         {/* Public routes */}
         <Route path="/weekly" element={<WeeklyPage />} />

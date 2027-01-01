@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { CalendarDays, ChevronRight, Search, Users } from 'lucide-react';
 import { rosterNames, sessionDate } from './club';
-import { rosterPaymentStatus, type Ledger, type StatusMap } from './finance';
+import { money, rosterPaymentStatus, type Ledger, type StatusMap } from './finance';
+import type { UnfinishedInfo } from './unfinished';
 import { sessionCapacity } from './courts';
 import type { Session } from './schedule';
 import { shortVenueLabel, venueKey } from './venues';
@@ -14,6 +15,7 @@ export function SessionBrowser({
   onQuery,
   loaded,
   pastPayments,
+  unfinished,
 }: {
   items: [string, Session][];
   selected?: string;
@@ -22,6 +24,7 @@ export function SessionBrowser({
   onQuery: (value: string) => void;
   loaded: boolean;
   pastPayments?: { statuses: StatusMap | null; payments?: Ledger['payments'] };
+  unfinished?: Record<string, UnfinishedInfo>;
 }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const field = useRef<HTMLInputElement>(null);
@@ -96,7 +99,19 @@ export function SessionBrowser({
                     ) === 'unpaid',
                 ).length
               : 0;
-          const badge = unpaid > 0 && (
+          const info = unfinished?.[id];
+          const badge = info ? (
+            <>
+              {info.unpaidCount > 0 && (
+                <span className="wk-agenda-unpaid">
+                  {info.unpaidCount} unpaid{info.owedOre ? ` · ${money(info.owedOre)}` : ''}
+                </span>
+              )}
+              {info.shuttlesMissing && (
+                <span className="wk-agenda-unpaid">Shuttles not added</span>
+              )}
+            </>
+          ) : unpaid > 0 && (
             <span className="wk-agenda-unpaid">{unpaid} unpaid</span>
           );
           const status = s.archived
@@ -123,7 +138,8 @@ export function SessionBrowser({
                 time,
                 status ||
                   count + (places ? ' of ' + places + ' places' : ' signed up'),
-                ...(unpaid ? [unpaid + ' unpaid'] : []),
+                ...(info?.unpaidCount ? [info.unpaidCount + ' unpaid'] : unpaid ? [unpaid + ' unpaid'] : []),
+                ...(info?.shuttlesMissing ? ['shuttles not added'] : []),
               ].join(', ')}
               aria-current={selected === id ? 'true' : undefined}
               onClick={() => onSelect(id)}

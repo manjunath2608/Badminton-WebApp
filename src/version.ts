@@ -5,6 +5,15 @@ export const APP_VERSION = version;
 // in docs/CHANGELOG.md. Keep this list capped at 12 entries.
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
   {
+    version: '2.12.0',
+    date: '2027-01-01',
+    changes: [
+      'New versions now announce themselves: when an update is ready, a banner offers Refresh instead of needing reloads to stumble onto the latest. It checks when you open the app, when you return to the tab, and every 30 minutes — and never reloads on its own, so a score or form in progress is safe. Dismiss it and it stays away for the session.',
+      'Mobile schedule filters are one tap now: the venue dropdown sits directly in the toolbar (month dropdown joins it in Past), no redundant Filters button to expand first.',
+      'Admins get an Unfinished tab instead of Archived: sessions with unpaid players or shuttles not logged, with reason badges. Archived sessions moved to a small link under the toolbar.',
+    ],
+  },
+  {
     version: '2.11.2',
     date: '2027-01-01',
     changes: [
@@ -91,13 +100,6 @@ export const CHANGELOG: { version: string; date: string; changes: string[] }[] =
     date: '2026-12-20',
     changes: [
       '"Spring test data" now tops up an existing Spring Test with 15 Men + 15 Mixed dummy teams, preserving real teams; tapping again adds nothing.',
-    ],
-  },
-  {
-    version: '2.5.1',
-    date: '2026-12-20',
-    changes: [
-      'Owner-only "Spring test data" button on the Tournaments page creates the Spring Test dummy event (15 Men + 15 Mixed teams) and the fully played Spring agent test with champions in Beginner, Intermediate and Mixed.',
     ],
   },
 ];

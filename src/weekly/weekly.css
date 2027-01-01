@@ -1825,3 +1825,21 @@
   .wk-range-toggle button { font-size: .78rem; padding-inline: 3px; }
   .wk-schedule-actions .wk-btn { padding-inline: 8px; font-size: .8rem; }
 }
+
+/* v2.12.0: mobile venue/month dropdowns inline — no Filters expand step. */
+@media (max-width: 760px) {
+  .wk-schedule-toolbar {
+    grid-template-areas: "range range" "filter action" "month month";
+  }
+  .wk-inline-venue { grid-area: filter; min-width: 0; }
+  .wk-inline-month { grid-area: month; min-width: 0; }
+  .wk .wk-inline-venue select, .wk .wk-inline-month select {
+    width: 100%; min-height: 44px; box-sizing: border-box;
+    padding-inline: 34px 28px; font-size: .88rem; font-weight: 650;
+  }
+  .wk-inline-venue > svg:first-child, .wk-inline-month > svg:first-child {
+    left: 10px; right: auto; color: var(--muted);
+  }
+}
+.wk-archived-link { margin: 0 0 8px; text-align: right; }
+.wk-archived-link button { min-height: 44px; padding: 4px 8px; color: var(--muted); font-size: .82rem; font-weight: 650; text-decoration: underline; }
