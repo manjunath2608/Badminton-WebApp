@@ -118,8 +118,9 @@ export function ScheduleFilters({
         onClick={() => setOpen(!open)}
       >
         <SlidersHorizontal size={16} aria-hidden="true" />
-        {period}
+        Filters
         {venue && <span> · {venue}</span>}
+        {range === 'past' && month && <span> · {months.find((item) => item.value === month)?.label ?? month}</span>}
         <ChevronDown size={15} aria-hidden="true" />
       </button>
       {open && (

@@ -5,6 +5,14 @@ export const APP_VERSION = version;
 // in docs/CHANGELOG.md. Keep this list capped at 12 entries.
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
   {
+    version: '2.11.1',
+    date: '2027-01-01',
+    changes: [
+      'Mobile fixes: the Shuttle Smashers logo is back in the top bar on phones, the Upcoming/Past toggle no longer overlaps the session buttons, and the duplicate filter label is gone.',
+      'Full phone audit: tab bars, headers and heading buttons now fit small screens without crowding or sideways scrolling.',
+    ],
+  },
+  {
     version: '2.11.0',
     date: '2027-01-01',
     changes: [
@@ -91,13 +99,6 @@ export const CHANGELOG: { version: string; date: string; changes: string[] }[] =
     changes: [
       'New venue: Sundbyberg joins Frescati and Sollentuna for weekly sessions — in pink.',
       'Custom session starts now let you pick the start day of the week as well as the date and time.',
-    ],
-  },
-  {
-    version: '2.4.3',
-    date: '2026-12-19',
-    changes: [
-      'Player directory now stays on the tier filter you selected when you assign a player a level, instead of jumping to that level.',
     ],
   },
 ];

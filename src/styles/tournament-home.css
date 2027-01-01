@@ -144,3 +144,15 @@
   .event-appbar .workspace-nav { grid-column: 1; grid-row: 1; margin: 0; }
   .event-appbar:has(.workspace-nav) .event-appbar-actions { grid-column: 2; grid-row: 1; gap: 4px; }
 }
+
+/* v2.11.1 mobile audit: keep brand logo, heading actions wrap instead of overflowing. */
+@media (max-width: 760px) {
+  .event-appbar:has(.workspace-nav) { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .event-appbar:has(.workspace-nav) > button { display: flex; grid-column: 1; grid-row: 1; flex: none; }
+  .event-appbar:has(.workspace-nav) > button > span { display: none; }
+  .event-appbar .workspace-nav { grid-column: 2; width: 100%; max-width: none; }
+  .event-appbar:has(.workspace-nav) .event-appbar-actions { grid-column: 3; }
+  .event-heading { flex-wrap: wrap; }
+  .event-heading > div:first-child { min-width: 0; }
+  .event-heading > .flex { flex-wrap: wrap; }
+}
