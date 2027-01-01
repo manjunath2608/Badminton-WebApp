@@ -5,6 +5,13 @@ export const APP_VERSION = version;
 // in docs/CHANGELOG.md. Keep this list capped at 12 entries.
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
   {
+    version: '2.12.2',
+    date: '2027-01-01',
+    changes: [
+      'Fixed the update banner Refresh button spinning forever on iPhone: it now reloads within a few seconds even if the service worker never takes control, instead of waiting indefinitely.',
+    ],
+  },
+  {
     version: '2.12.1',
     date: '2027-01-01',
     changes: [
@@ -92,15 +99,6 @@ export const CHANGELOG: { version: string; date: string; changes: string[] }[] =
     changes: [
       'Courtside scoring: an "Undo last point" button reverts the last point tapped — including un-finishing a set it completed.',
       'Scoreboard display mode: fullscreen with the screen kept awake and larger court cards, for a tablet or TV in the hall.',
-    ],
-  },
-  {
-    version: '2.6.0',
-    date: '2026-12-21',
-    changes: [
-      'When a confirmed player drops out of a weekly session, the app now offers to promote the next waitlisted player into the freed spot in one tap.',
-      'Installable app: an install prompt on supported phones, and the installed app opens offline courtside.',
-      'Courtside scoring keeps the screen awake, with larger +/− tap zones for one-thumb use.',
     ],
   },
 ];

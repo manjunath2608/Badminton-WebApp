@@ -19,6 +19,10 @@ export interface UpdatePromptDeps {
   /** Returns a newer deployed version, or null. */
   checkVersion?: () => Promise<string | null>;
   reload?: () => void;
+  /** Cache-busting reload used when the worker never takes control. */
+  hardReload?: () => void;
+  serviceWorker?: Pick<ServiceWorkerContainer, 'addEventListener'>;
+  refreshTimeoutMs?: number;
   checkIntervalMs?: number;
 }
 
@@ -54,6 +58,15 @@ export function UpdatePrompt({ deps }: { deps?: UpdatePromptDeps } = {}) {
   const register = deps?.register ?? defaultRegister;
   const checkVersion = deps?.checkVersion ?? (() => fetchNewerVersion(APP_VERSION));
   const reload = deps?.reload ?? (() => window.location.reload());
+  const hardReload =
+    deps?.hardReload ??
+    (() => {
+      // Cache-bust the document while preserving the hash route, so a
+      // stale shell/SW cannot serve the old bundle again.
+      const { pathname, hash } = window.location;
+      window.location.replace(`${pathname}?refresh=${Date.now()}${hash}`);
+    });
+  const refreshTimeoutMs = deps?.refreshTimeoutMs ?? 4000;
   const intervalMs = deps?.checkIntervalMs ?? UPDATE_CHECK_INTERVAL_MS;
 
   const check = useCallback(async () => {
@@ -119,37 +132,43 @@ export function UpdatePrompt({ deps }: { deps?: UpdatePromptDeps } = {}) {
     setHidden(true);
   };
 
-  const refresh = async () => {
+  const refresh = () => {
     if (refreshing) return;
     setRefreshing(true);
-    try {
-      if (updateSWRef.current) {
-        // Activates the waiting worker (skipWaiting) and reloads once
-        // it controls the page.
-        await updateSWRef.current(true);
-        return;
+    // Exactly one reload, whichever path wins. The previous version
+    // awaited updateSW(true), whose promise only settles on
+    // controllerchange — on iOS Safari that event may never fire for a
+    // waiting worker, so Refresh spun forever. Now every path races a
+    // hard timeout fallback.
+    let reloaded = false;
+    const reloadOnce = (hard = false) => {
+      if (reloaded) return;
+      reloaded = true;
+      try {
+        sessionStorage.setItem('badminton-update-reloaded', newVersion ?? 'pending');
+      } catch {
+        // Private mode: the in-memory guard still prevents a double reload.
       }
-      const waitingWorker = registrationRef.current?.waiting;
-      if (waitingWorker) {
-        let reloaded = false;
-        const reloadOnce = () => {
-          if (reloaded) return;
-          reloaded = true;
-          reload();
-        };
-        navigator.serviceWorker?.addEventListener('controllerchange', reloadOnce, {
-          once: true,
-        });
-        waitingWorker.postMessage({ type: 'SKIP_WAITING' });
-        window.setTimeout(reloadOnce, 3000);
-        return;
-      }
-    } catch {
-      // Fall through to a plain reload, which fetches the new shell.
+      if (hard) hardReload();
+      else reload();
+    };
+    const waitingWorker = registrationRef.current?.waiting;
+    if (!waitingWorker && !waiting) {
+      // Detected via version.json only — no waiting worker to activate,
+      // so updateSW would hang or no-op. Reload straight away.
+      reloadOnce();
+      return;
     }
-    reload();
+    const sw = deps?.serviceWorker ?? navigator.serviceWorker;
+    sw?.addEventListener('controllerchange', () => reloadOnce(), { once: true });
+    waitingWorker?.postMessage({ type: 'SKIP_WAITING' });
+    if (updateSWRef.current) {
+      // Fire and forget: it posts SKIP_WAITING and reloads on
+      // controllerchange internally; never await it.
+      void updateSWRef.current(true).catch(() => reloadOnce(true));
+    }
+    window.setTimeout(() => reloadOnce(true), refreshTimeoutMs);
   };
-
   return (
     <div
       role="region"
@@ -169,11 +188,11 @@ export function UpdatePrompt({ deps }: { deps?: UpdatePromptDeps } = {}) {
       </p>
       <button
         type="button"
-        onClick={() => void refresh()}
+        onClick={refresh}
         disabled={refreshing}
         className="shrink-0 rounded-lg bg-primary-600 px-3 py-2 text-sm font-bold text-white transition-colors hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:opacity-60"
       >
-        Refresh
+        {refreshing ? 'Refreshing…' : 'Refresh'}
       </button>
       <button
         type="button"
