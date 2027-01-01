@@ -51,7 +51,7 @@ for (const width of WIDTHS) {
       const toggle = page.locator('.wk-range-toggle').first();
       if (await toggle.count()) {
         const toggleBox = await toggle.boundingBox();
-        const filters = page.locator('.wk-filter-toggle').first();
+        const filters = page.locator('.wk-inline-venue').first();
         if (toggleBox && (await filters.count())) {
           const filterBox = await filters.boundingBox();
           if (filterBox) {
@@ -61,7 +61,9 @@ for (const width of WIDTHS) {
         }
         // Compact toolbar: toggle stretches across its row, no empty half.
         if (toggleBox) expect(toggleBox.width).toBeGreaterThan(width * 0.85);
-        // Period appears once (in the toggle), never duplicated on Filters.
+        // Period appears once; venue dropdown is inline, no Filters expand button.
+        await expect(page.getByLabel('Filter by venue')).toHaveCount(1);
+        await expect(page.getByRole('button', { name: /Filters/ })).toHaveCount(0);
         await expect(page.getByRole('button', { name: 'Upcoming', exact: true })).toHaveCount(1);
       }
     });

@@ -124,13 +124,13 @@ describe('brand logo stays visible on mobile', () => {
 describe('schedule toolbar cannot collide on mobile', () => {
   it.each(PHONE_WIDTHS)('toggle owns a full-width grid row at %ipx', (width) => {
     expect(effective(weekly, '.wk-schedule-toolbar', 'grid-template-areas', width))
-      .toBe('"range range" "filter action" "panel panel"');
+      .toBe('"range range" "filter action" "month month"');
     expect(effective(weekly, '.wk-range-toggle', 'grid-area', width)).toBe('range');
     expect(effective(weekly, '.wk-range-toggle', 'width', width)).toBe('100%');
-    expect(effective(weekly, '.wk-filter-toggle', 'grid-area', width)).toBe('filter');
+    // Venue dropdown inline in the filter area; month inline below in Past.
+    expect(effective(weekly, '.wk-inline-venue', 'grid-area', width)).toBe('filter');
+    expect(effective(weekly, '.wk-inline-month', 'grid-area', width)).toBe('month');
     expect(effective(weekly, '.wk-schedule-actions', 'grid-area', width)).toBe('action');
-    expect(effective(weekly, '.wk-schedule-toolbar .wk-filters.is-open', 'grid-area', width))
-      .toBe('panel');
     // Compactness: the filter wrapper must not shrink-wrap the toggle inside
     // a flex box (huge empty space right of the toggle, wasted rows below).
     expect(effective(weekly, '.wk-schedule-filter-control', 'display', width)).toBe('contents');

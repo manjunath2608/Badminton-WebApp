@@ -1,10 +1,4 @@
-import { useId, useRef, useState } from 'react';
-import {
-  CalendarDays,
-  ChevronDown,
-  MapPin,
-  SlidersHorizontal,
-} from 'lucide-react';
+import { CalendarDays, ChevronDown, MapPin } from 'lucide-react';
 import { useIsAtLeast } from '../components/layout/breakpoints';
 
 export function ScheduleFilters({
@@ -29,12 +23,8 @@ export function ScheduleFilters({
   onMonth?: (value: string) => void;
 }) {
   const desktop = useIsAtLeast(761);
-  const [open, setOpen] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const panelId = useId();
-  const dates = ['Upcoming', 'Past', ...(canViewArchive ? ['Archived'] : [])];
+  const dates = ['Upcoming', 'Past', ...(canViewArchive ? ['Unfinished'] : [])];
   const period = dates.find((item) => item.toLowerCase() === range) ?? dates[0];
-  const summary = period + ' · ' + (venue || 'All venues');
   const venueOptions = ['', ...venues].map((value) => (
     <option key={value} value={value}>
       {value || 'All venues'}
@@ -96,63 +86,40 @@ export function ScheduleFilters({
     );
   }
 
+  // Mobile: no "Filters" expand step — the venue dropdown sits directly
+  // in the toolbar row (beside New session), and in Past mode the month
+  // dropdown joins it inline below. One control, one tap.
   return (
-    <div
-      className="wk-schedule-filter-control"
-      onKeyDown={(event) => {
-        if (open && event.key === 'Escape') {
-          event.preventDefault();
-          setOpen(false);
-          trigger.current?.focus();
-        }
-      }}
-    >
+    <div className="wk-schedule-filter-control">
       {rangeToggle}
-      <button
-        ref={trigger}
-        type="button"
-        className="wk-filter-toggle"
-        aria-label={'Schedule filters, ' + summary}
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => setOpen(!open)}
-      >
-        <SlidersHorizontal size={16} aria-hidden="true" />
-        Filters
-        {venue && <span> · {venue}</span>}
-        {range === 'past' && month && <span> · {months.find((item) => item.value === month)?.label ?? month}</span>}
+      <label className="wk-mobile-venue wk-inline-venue">
+        <MapPin size={16} aria-hidden="true" />
+        <select
+          aria-label="Filter by venue"
+          value={venue}
+          onChange={(e) => onVenue(e.target.value)}
+        >
+          {venueOptions}
+        </select>
         <ChevronDown size={15} aria-hidden="true" />
-      </button>
-      {open && (
-        <div id={panelId} className="wk-filters is-open">
-          <label className="wk-mobile-venue">
-            <select
-              aria-label="Filter by venue"
-              value={venue}
-              onChange={(e) => onVenue(e.target.value)}
-            >
-              {venueOptions}
-            </select>
-            <ChevronDown size={15} aria-hidden="true" />
-          </label>
-          {monthFilter && (
-            <label className="wk-mobile-venue">
-              <select
-                aria-label="Filter past sessions by month"
-                value={month}
-                onChange={(e) => onMonth?.(e.target.value)}
-              >
-                <option value="">All months</option>
-                {months.map((item) => (
-                  <option key={item.value} value={item.value}>
-                    {item.label} ({item.count})
-                  </option>
-                ))}
-              </select>
-              <ChevronDown size={15} aria-hidden="true" />
-            </label>
-          )}
-        </div>
+      </label>
+      {range === 'past' && onMonth && (
+        <label className="wk-mobile-venue wk-inline-month">
+          <CalendarDays size={16} aria-hidden="true" />
+          <select
+            aria-label="Filter past sessions by month"
+            value={month}
+            onChange={(e) => onMonth(e.target.value)}
+          >
+            <option value="">All months</option>
+            {months.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label} ({item.count})
+              </option>
+            ))}
+          </select>
+          <ChevronDown size={15} aria-hidden="true" />
+        </label>
       )}
     </div>
   );

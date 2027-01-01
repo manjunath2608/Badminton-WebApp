@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ScheduleFilters } from './ScheduleFilters';
 
@@ -16,7 +16,7 @@ function stubWidth(width: number) {
   });
 }
 
-it('mobile: range toggle once, filter button does not repeat the period', () => {
+it('mobile: venue dropdown inline, no redundant Filters expand button', () => {
   stubWidth(390);
   render(
     <ScheduleFilters range="upcoming" venue="" venues={['Frescati']} canViewArchive
@@ -24,23 +24,22 @@ it('mobile: range toggle once, filter button does not repeat the period', () => 
   );
   expect(screen.getAllByRole('button', { name: 'Upcoming' })).toHaveLength(1);
   expect(screen.getByRole('button', { name: 'Past' })).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Archived' })).toBeTruthy();
-  const toggle = screen.getByRole('button', { name: /Schedule filters/ });
-  expect(toggle.textContent).toContain('Filters');
-  expect(toggle.textContent).not.toContain('Upcoming');
-  fireEvent.click(toggle);
-  expect(screen.getByLabelText('Filter by venue')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Unfinished' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Archived' })).toBeNull();
+  // Single venue control, visible immediately — no two-step expand.
+  expect(screen.getAllByLabelText('Filter by venue')).toHaveLength(1);
+  expect(screen.queryByRole('button', { name: /Filters/ })).toBeNull();
 });
 
-it('mobile past mode: month filter inside panel, label shows chosen month', () => {
+it('mobile past mode: venue and month dropdowns both inline', () => {
   stubWidth(360);
   render(
     <ScheduleFilters range="past" venue="Frescati" venues={['Frescati']} canViewArchive={false}
       month="2026-12" months={[{ value: '2026-12', label: 'Dec 2026', count: 3 }]}
       onRange={() => {}} onVenue={() => {}} onMonth={() => {}} />,
   );
-  const toggle = screen.getByRole('button', { name: /Schedule filters/ });
-  expect(toggle.textContent).toContain('Dec 2026');
-  fireEvent.click(toggle);
-  expect(screen.getByLabelText('Filter past sessions by month')).toBeTruthy();
+  expect(screen.getAllByLabelText('Filter by venue')).toHaveLength(1);
+  const month = screen.getByLabelText('Filter past sessions by month') as HTMLSelectElement;
+  expect(month.value).toBe('2026-12');
+  expect(screen.queryByRole('button', { name: /Filters/ })).toBeNull();
 });
