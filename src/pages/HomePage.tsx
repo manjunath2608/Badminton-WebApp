@@ -364,7 +364,7 @@ export function HomePage() {
             <div className="event-heading">
               <div>
                 <p>Shuttle Smashers Club</p>
-                <h1>Tournaments</h1>
+                <h1>Tourney</h1>
               </div>
               <div className="flex items-center gap-2">
               {role === 'owner' && (

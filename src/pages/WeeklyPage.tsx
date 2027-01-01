@@ -358,7 +358,7 @@ function WeeklyBoard({ admin, owner, access, seed }: {
           <a
             href={admin ? '#/weekly/manage' : '#/weekly'}
             className="wk-brand"
-            aria-label={admin ? 'Weekly badminton workspace' : 'Shuttle Smashers group schedule'}
+            aria-label={admin ? 'Weekly workspace' : 'Shuttle Smashers group schedule'}
           >
             <img
               src={import.meta.env.BASE_URL + 'shuttle-smashers-logo.jpg'}
@@ -389,7 +389,7 @@ function WeeklyBoard({ admin, owner, access, seed }: {
                 const url = getAppBaseUrl() + '#/weekly' + (queryString ? '?' + queryString : '');
                 const result = await shareOrCopyLink({
                   url,
-                  title: 'Shuttle Smashers weekly badminton',
+                  title: 'Shuttle Smashers weekly',
                 });
                 setMessage(
                   result === 'copied'
@@ -409,7 +409,7 @@ function WeeklyBoard({ admin, owner, access, seed }: {
       <div className="wk-bound wk-main">
         <header className="wk-masthead">
           <div>
-            <h1>Weekly badminton<span className="wk-title-shuttle" aria-hidden="true"><ShuttlecockIcon size={40} /></span></h1>
+            <h1>Weekly<span className="wk-title-shuttle" aria-hidden="true"><ShuttlecockIcon size={40} /></span></h1>
             <p>
               <MapPin size={14} /> Stockholm time
             </p>

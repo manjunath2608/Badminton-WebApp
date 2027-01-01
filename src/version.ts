@@ -5,6 +5,13 @@ export const APP_VERSION = version;
 // in docs/CHANGELOG.md. Keep this list capped at 12 entries.
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
   {
+    version: '2.12.3',
+    date: '2027-01-01',
+    changes: [
+      'Cleaner top bar: the workspace toggle now reads Tourney and Weekly instead of Tournaments and Weekly badminton, so the header has more breathing room, especially on phones. Page headings match; links and tournament names are unchanged.',
+    ],
+  },
+  {
     version: '2.12.2',
     date: '2027-01-01',
     changes: [
@@ -91,14 +98,6 @@ export const CHANGELOG: { version: string; date: string; changes: string[] }[] =
       'Winners podium cards now stack medal, place and full pair name, so winner names are never truncated to a few letters.',
       'Event, match and session times are always Stockholm (venue) time and labelled as such, whatever time zone your phone is in.',
       'Spectator and dashboard actions follow the event state: no "My next match" bar before the draw or after the event, and completed events lead with Final results instead of Register Teams.',
-    ],
-  },
-  {
-    version: '2.7.0',
-    date: '2026-12-28',
-    changes: [
-      'Courtside scoring: an "Undo last point" button reverts the last point tapped — including un-finishing a set it completed.',
-      'Scoreboard display mode: fullscreen with the screen kept awake and larger court cards, for a tablet or TV in the hall.',
     ],
   },
 ];

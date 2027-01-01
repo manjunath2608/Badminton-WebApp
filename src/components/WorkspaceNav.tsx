@@ -22,8 +22,8 @@ export function WorkspaceNav() {
   return (
     <nav className="workspace-nav" aria-label="Club workspaces">
       {[
-        { to: '/tournaments', label: 'Tournaments', icon: Trophy },
-        { to: '/weekly/manage', label: 'Weekly badminton', icon: CalendarDays },
+        { to: '/tournaments', label: 'Tourney', icon: Trophy },
+        { to: '/weekly/manage', label: 'Weekly', icon: CalendarDays },
       ].map(({ to, label, icon: Icon }) => {
         const weeklyTitle = !desktop && pathname === '/weekly/manage' && to === pathname;
         const content = <>{weeklyTitle

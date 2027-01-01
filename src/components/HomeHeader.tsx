@@ -24,10 +24,10 @@ export function HomeHeader({ onSignOut, maxWidthClass }: { onSignOut: () => void
           type="button"
           onClick={() => navigate('/tournaments')}
           className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
-          aria-label="All tournaments"
+          aria-label="Tourney home"
         >
           <img src={shuttleSmashersLogo} alt="" className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-slate-200" />
-          <span className="hidden min-w-0 truncate text-sm font-extrabold tracking-[-0.01em] text-slate-950 min-[390px]:inline">Tournaments</span>
+          <span className="hidden min-w-0 truncate text-sm font-extrabold tracking-[-0.01em] text-slate-950 min-[390px]:inline">Tourney</span>
         </button>
         <WorkspaceNav />
         <div className="event-appbar-actions flex shrink-0 items-center gap-2">
