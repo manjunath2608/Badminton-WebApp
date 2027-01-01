@@ -186,11 +186,13 @@ it('applies individual exceptions and drops private data on revocation without l
   expect(screen.queryByRole('button', { name: /Payments|Cancel booking|Shuttles used/ })).toBeNull();
 });
 
-it('shows past sessions to the public below the upcoming schedule, without archived ones', () => {
+it('gives the public the same schedule as admins, with Past as a filter option', () => {
   const history = { sessions: {
     next: board.sessions.next,
     old: { startsAt: '2020-12-27T10:00', players: 'Ada, Bo', venue: 'Sollentuna',
       duration: '2hrs', courts: '6,7,8', cancelled: false, revision: 1, notes: '' },
+    older: { startsAt: '2020-11-29T10:00', players: 'Dee', venue: 'Frescati',
+      duration: '2hrs', courts: '6', cancelled: false, revision: 1, notes: '' },
     trashed: { startsAt: '2020-12-20T10:00', players: 'Cal', venue: 'Frescati',
       duration: '2hrs', courts: '6', cancelled: false, revision: 2, notes: '', archived: true },
   } };
@@ -198,13 +200,50 @@ it('shows past sessions to the public below the upcoming schedule, without archi
   deliver('weeklyVenueAccess', {});
   deliver('weeklyClub', history);
   deliver('weeklyMoney/statuses', {});
-  expect(screen.getByRole('heading', { name: /Past sessions/ })).toBeTruthy();
+  // No separate public-only past section below the schedule.
+  expect(screen.queryByRole('heading', { name: /Past sessions/ })).toBeNull();
+  const dates = screen.getByLabelText('Session dates') as HTMLSelectElement;
+  expect([...dates.options].map((o) => o.textContent)).toEqual(['Upcoming', 'Past']);
+  fireEvent.change(dates, { target: { value: 'past' } });
+  // Month, venue and search filters all apply in Past mode, like the admin view.
   expect(screen.getByLabelText('Filter past sessions by month')).toBeTruthy();
+  expect(screen.getByLabelText('Filter by venue')).toBeTruthy();
   expect(screen.getByRole('button', { name: /Sollentuna/ })).toBeTruthy();
-  expect(screen.getByText('December 2020')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('Filter past sessions by month'), {
+    target: { value: '2020-11' },
+  });
+  expect(screen.queryByRole('button', { name: /Sollentuna/ })).toBeNull();
+  expect(screen.getAllByText('Dee').length).toBeGreaterThan(0);
   // The archived (trashed) session stays owner-only, and no owner controls leak.
   expect(screen.queryByText('Cal')).toBeNull();
   expect(screen.queryByRole('button', { name: /New session|Payments/ })).toBeNull();
+});
+
+it('shows the full Players view to the public, view-only', () => {
+  const data = { sessions: {
+    next: board.sessions.next,
+    played: { startsAt: '2020-12-27T10:00', players: 'Ada, Bo', venue: 'Frescati',
+      duration: '2hrs', courts: '6,7,8', cancelled: false, revision: 1, notes: '' },
+  }, members: {
+    a: { name: 'Ada', tier: 'L5' },
+    b: { name: 'Bo', tier: 'L3' },
+    c: { name: 'Cal', tier: '' },
+  } };
+  render(<MemoryRouter><WeeklyPage /></MemoryRouter>);
+  deliver('weeklyVenueAccess', {});
+  deliver('weeklyClub', data);
+  deliver('weeklyMoney/statuses', {});
+  fireEvent.click(screen.getByRole('button', { name: 'Players' }));
+  // Same view as admins: skill-tier donut, session participation, directory.
+  expect(screen.getByRole('heading', { name: /Players by skill tier/ })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: /Session participation/ })).toBeTruthy();
+  expect(screen.getByRole('heading', { name: /Player directory/ })).toBeTruthy();
+  expect(screen.getByLabelText('Search players')).toBeTruthy();
+  expect(screen.getByLabelText('Filter by skill tier')).toBeTruthy();
+  expect(screen.getAllByText('Smashers').length).toBeGreaterThan(0);
+  // Admin actions stay gated and Payments stays admin-only.
+  expect(screen.queryByRole('button', { name: /New player|Payments/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /Change tier for|Remove / })).toBeNull();
 });
 
 it('gives the public a Stats tab with attendance, skill tiers and cancellations, but no payment or shuttle details', async () => {
@@ -221,7 +260,7 @@ it('gives the public a Stats tab with attendance, skill tiers and cancellations,
   fireEvent.click(screen.getByRole('button', { name: 'Stats' }));
   expect(await screen.findByRole('heading', { name: /Attendance titles/ })).toBeTruthy();
   expect(screen.getByRole('heading', { name: /Players by skill tier/ })).toBeTruthy();
-  expect(screen.getByText('Smashers')).toBeTruthy();
+  expect(screen.getAllByText('Smashers').length).toBeGreaterThan(0);
   expect(screen.getAllByText('Nishanth').length).toBeGreaterThan(0);
   expect(screen.getByRole('heading', { name: /Cancellation champions/ })).toBeTruthy();
   deliver('weeklyMoney/cancellations', { a: { name: 'Ada', player: 3, late: 1 } });

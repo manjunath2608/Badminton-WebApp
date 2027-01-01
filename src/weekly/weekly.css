@@ -1758,44 +1758,6 @@
   .wk-balance-list { margin-top: 14px; }
 }
 
-/* Past sessions: public history below the upcoming schedule. */
-.wk-past { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 18px; }
-.wk-past-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.wk-past-head h3 { display: flex; align-items: center; gap: 8px; font-size: clamp(1.1rem, 1.8vw, 1.4rem); }
-.wk-past-head > span { color: var(--muted); font-size: .86rem; font-variant-numeric: tabular-nums; }
-.wk-past-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0 16px; }
-.wk-past-filters > label { position: relative; max-width: 100%; }
-.wk-past-filters > label > svg { position: absolute; inset-inline-start: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
-.wk .wk-past-filters select { min-height: 44px; max-width: 100%; padding-inline-start: 36px; border: 1px solid var(--line); font-size: .88rem; font-weight: 650; color: var(--ink); cursor: pointer; }
-.wk .wk-past-filters select:hover { border-color: #82a492; }
-.wk-past-filters select:focus-visible { outline: 2px solid #34734d; outline-offset: 2px; }
-.wk .wk-past-search { flex: 1 1 16rem; min-width: min(100%, 14rem); margin: 0; }
-.wk .wk-past-search input { min-width: 0; flex: 1; width: 100%; min-height: 44px; }
-.wk-past-filters .wk-mini { min-height: 44px; display: inline-flex; align-items: center; gap: 5px; }
-.wk-past-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: 10px; list-style: none; margin: 0; padding: 0; }
-.wk-past-month { grid-column: 1 / -1; margin-top: 10px; font-size: .8rem; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-.wk-past-month:first-child { margin-top: 0; }
-.wk-past-item { min-width: 0; }
-.wk-past-item:has(.wk-past-detail) { grid-column: 1 / -1; }
-.wk-past-card { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); text-align: left; cursor: pointer; }
-.wk-past-card:hover { background: #f1f5ee; }
-.wk-past-card:focus-visible { outline: 2px solid #34734d; outline-offset: 2px; }
-.wk-past-card[data-venue] .wk-ticket { color: var(--court-accent, var(--ink)); background-color: var(--court-tint, var(--surface)); border-color: var(--court-edge, var(--line)); }
-.wk-past-card[data-venue] .wk-ticket small { color: inherit; }
-.wk-past-card[aria-expanded='true'] { border-color: var(--court-edge, #a5bfa9); background-color: var(--court-tint, #e8f1e5); box-shadow: inset 3px 0 var(--court-accent, var(--green)); }
-.wk-past-chevron { margin-left: auto; flex: none; color: #75887c; transition: transform .15s ease; }
-.wk-past-chevron.is-open { transform: rotate(180deg); }
-.wk-past-detail { margin-top: 10px; border: 1px solid var(--line); border-radius: 18px; overflow: clip; background: var(--surface); box-shadow: var(--lift); }
-.wk-past-empty { display: grid; justify-items: start; gap: 10px; padding: 18px 0 6px; color: var(--muted); }
-.wk-past-more { margin-top: 16px; min-height: 44px; }
-@media (max-width: 760px) {
-  .wk-past { margin-top: 16px; padding-top: 14px; }
-  .wk-past-filters > label { flex: 1 1 calc(50% - 4px); }
-  .wk .wk-past-filters select { width: 100%; }
-  .wk .wk-past-search { flex-basis: 100%; }
-  .wk-past-list { grid-template-columns: minmax(0, 1fr); }
-}
-
 /* Public stats: attendance titles, skill tiers, cancellation counts. */
 .wk-public-stats { display: grid; gap: 16px; margin-top: 16px; }
 .wk-public-stats .wk-panel { padding: clamp(16px, 2.4vw, 24px); }

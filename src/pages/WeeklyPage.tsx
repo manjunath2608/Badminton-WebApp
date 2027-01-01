@@ -39,7 +39,6 @@ import {
 } from '../weekly/club';
 import { ScheduleFilters } from '../weekly/ScheduleFilters';
 import { SessionBrowser } from '../weekly/SessionBrowser';
-import { PastSessions } from '../weekly/PastSessions';
 import { pastMonthOptions, sessionMonth } from '../weekly/pastSessions';
 import { SessionRoster } from '../weekly/SessionRoster';
 import { Leaderboard, SkillMix } from '../weekly/Statistics';
@@ -158,10 +157,9 @@ function WeeklyBoard({ admin, owner, access, seed }: {
   const scheduleVenues = [
     ...new Set(Object.values(editable ? all : active).map((s) => s.venue)),
   ].sort();
-  const effectiveRange =
-    (range === 'archived' && !editable) || (range === 'past' && !admin)
-      ? 'upcoming'
-      : range;
+  // Public and admin share the same schedule: Upcoming/Past for everyone,
+  // Archived stays an admin-only range.
+  const effectiveRange = range === 'archived' && !editable ? 'upcoming' : range;
   const rangeItems =
     effectiveRange === 'past'
       ? past
@@ -434,7 +432,6 @@ function WeeklyBoard({ admin, owner, access, seed }: {
                   venue={venue}
                   venues={scheduleVenues}
                   canViewArchive={editable}
-                  showPast={admin}
                   month={pastMonth}
                   months={pastMonthOptions(past)}
                   onRange={(value) => {
@@ -575,9 +572,6 @@ function WeeklyBoard({ admin, owner, access, seed }: {
                   )}
                 </div>
               </div>
-              {!admin && (
-                <PastSessions items={past} renderDetail={rosterFor} />
-              )}
             </section>
             {(activity.ranked.length > 0 || recent.length > 0) && <aside className="wk-insights" aria-label="Club activity">
               {activity && <Leaderboard
@@ -625,7 +619,7 @@ function WeeklyBoard({ admin, owner, access, seed }: {
           {currentTab === 'Balance' && !admin && <PublicBalance />}
           {currentTab === 'Players' && (
             <MemberDirectory
-              showStatistics={statistics}
+              showStatistics={statistics || !admin}
               stats={stats}
               members={board.members}
               onSave={ready && access.players !== false ? board.saveMember : undefined}

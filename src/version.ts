@@ -5,6 +5,14 @@ export const APP_VERSION = version;
 // in docs/CHANGELOG.md. Keep this list capped at 12 entries.
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
   {
+    version: '2.10.0',
+    date: '2027-01-01',
+    changes: [
+      'The Players tab is now the same for everyone: players by skill tier chart, session participation and the searchable player directory are public, view-only.',
+      'The schedule is the same for public and admins too: Past sessions is an option in the schedule filter (with month, venue and search filters), instead of a separate section below.',
+    ],
+  },
+  {
     version: '2.9.2',
     date: '2026-12-31',
     changes: [
@@ -88,13 +96,6 @@ export const CHANGELOG: { version: string; date: string; changes: string[] }[] =
     date: '2026-12-18',
     changes: [
       'Updated icon and code-quality tooling libraries, with small internal cleanups to venue search, knockout celebration, and weekly schedule loading.',
-    ],
-  },
-  {
-    version: '2.4.1',
-    date: '2026-12-18',
-    changes: [
-      'Updated core libraries (Firebase, React, Vite and build/test tooling) to current versions for security and performance fixes.',
     ],
   },
 ];

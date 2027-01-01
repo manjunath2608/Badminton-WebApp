@@ -12,7 +12,6 @@ export function ScheduleFilters({
   venue,
   venues,
   canViewArchive,
-  showPast = true,
   month = '',
   months = [],
   onRange,
@@ -23,7 +22,6 @@ export function ScheduleFilters({
   venue: string;
   venues: string[];
   canViewArchive: boolean;
-  showPast?: boolean;
   month?: string;
   months?: { value: string; label: string; count: number }[];
   onRange: (value: string) => void;
@@ -34,7 +32,7 @@ export function ScheduleFilters({
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const panelId = useId();
-  const dates = ['Upcoming', ...(showPast ? ['Past'] : []), ...(canViewArchive ? ['Archived'] : [])];
+  const dates = ['Upcoming', 'Past', ...(canViewArchive ? ['Archived'] : [])];
   const period = dates.find((item) => item.toLowerCase() === range) ?? dates[0];
   const summary = period + ' · ' + (venue || 'All venues');
   const venueOptions = ['', ...venues].map((value) => (
