@@ -4,6 +4,10 @@ Full release history. The app ships only the most recent entries
 (`CHANGELOG` in `src/version.ts`); older releases live here so they do not
 ride in the JavaScript bundle.
 
+## 2.12.2 — 2027-01-01
+
+- Fixed UpdatePrompt Refresh hanging forever on iOS Safari: `refresh()` awaited `updateSW(true)`, whose promise only settles on `controllerchange`, which may never fire for a waiting worker on iOS — and the version.json detection path hit the same branch even with no waiting worker. Refresh now races controllerchange/SKIP_WAITING against a 4-second timeout, then force-reloads with a cache-busting query preserving the hash route; version.json-only detection reloads directly; exactly-one-reload guard plus session flag. New tests: hanging updateSW falls back to hard reload once (fake timers), controllerchange success reloads once with no double-reload from the timeout, version.json-only path reloads without calling updateSW. Users stuck on the v2.12.1 prompt need one manual close/reopen.
+
 ## 2.12.1 — 2027-01-01
 
 - Removed the "Archived sessions" link/section from the schedule UI entirely (admin and public), reclaiming the wasted row under the toolbar so the session browser follows the filters directly; `.wk-archived-link` styles deleted and the `canViewArchive` filter prop renamed `canViewUnfinished`. Archived sessions are no longer browsable in the schedule; the archive action, archived data and 7-day auto-delete are unchanged. Legacy `range=archived` URLs now land on Upcoming (`range=unpaid` still maps to Unfinished), and saving an archived session in the editor returns to Upcoming/Past. Tests: ScheduleFilters/WeeklyStartup assert no Archived segment or link, a new WeeklyStartup test covers legacy `range=archived` landing on Upcoming, mobileLayout asserts no `.wk-archived-link` CSS remains, and the mobile e2e asserts zero Archived buttons/link rows.
