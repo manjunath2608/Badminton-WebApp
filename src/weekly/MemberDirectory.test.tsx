@@ -89,21 +89,23 @@ it('keeps the selected tier filter when a player is assigned a level', async () 
     );
   }
   render(<Board />);
-  const filter = screen.getByLabelText('Filter by skill tier') as HTMLSelectElement;
-  fireEvent.change(filter, { target: { value: '' } });
-  expect(filter.value).toBe('');
+  const filter = screen.getByRole('button', { name: 'Filter by skill tier' });
+  fireEvent.click(filter);
+  fireEvent.click(screen.getByRole('option', { name: 'Unassigned' }));
+  expect(filter.textContent).toContain('Unassigned');
   expect(screen.getByText('Ada')).toBeTruthy();
   edit('Ada');
   fireEvent.click(dialog().getByRole('radio', { name: /L7/ }));
   fireEvent.click(dialog().getByRole('button', { name: 'Save level' }));
   await screen.findByText('Ada moved to L7 · Court Commanders.');
   // Still on Unassigned: Ada leaves the list, the dropdown does not jump to L7.
-  expect(filter.value).toBe('');
+  expect(filter.textContent).toContain('Unassigned');
   expect(screen.queryByText('Ada')).toBeNull();
   expect(screen.getByText('No matching players.')).toBeTruthy();
   // Only an explicit user change moves the filter.
-  fireEvent.change(filter, { target: { value: 'L7' } });
-  expect(filter.value).toBe('L7');
+  fireEvent.click(filter);
+  fireEvent.click(screen.getByRole('option', { name: /L7 · Court Commanders/ }));
+  expect(filter.textContent).toContain('L7 · Court Commanders');
   expect(screen.getByText('Ada')).toBeTruthy();
 });
 
@@ -181,14 +183,14 @@ it.each([
     });
     expect(stats.directory.map((p) => p.name)).not.toContain(name);
     expect(stats.ranked.find((p) => p.name === name)?.sessions).toBe(1);
-    fireEvent.change(screen.getByRole('combobox'), {
-      target: { value: 'removed' },
-    });
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by skill tier' }));
+    fireEvent.click(screen.getByRole('option', { name: /Removed players/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Restore ' + name }));
     fireEvent.click(dialog().getByRole('button', { name: 'Restore player' }));
     await screen.findByText(name + ' restored to the directory.');
     expect(save).toHaveBeenLastCalledWith({ name, tier }, removed);
-    fireEvent.change(screen.getByRole('combobox'), { target: { value: '*' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Filter by skill tier' }));
+    fireEvent.click(screen.getByRole('option', { name: 'All skill tiers' }));
     expect(
       screen.getByRole('button', { name: 'Change tier for ' + name }),
     ).toBeTruthy();

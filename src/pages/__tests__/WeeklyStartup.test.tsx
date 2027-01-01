@@ -202,7 +202,7 @@ it('gives the public the same schedule as admins, with Past as a filter option',
   deliver('weeklyMoney/statuses', {});
   // No separate public-only past section below the schedule.
   expect(screen.queryByRole('heading', { name: /Past sessions/ })).toBeNull();
-  // Upcoming/Past is a visible segmented toggle; Archived stays admin-only.
+  // Upcoming/Past is a visible segmented toggle; no Archived segment or link.
   const toggle = screen.getByRole('group', { name: 'Session dates' });
   expect([...toggle.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Upcoming', 'Past']);
   fireEvent.click(screen.getByRole('button', { name: 'Past' }));
@@ -210,13 +210,13 @@ it('gives the public the same schedule as admins, with Past as a filter option',
   expect(screen.getByLabelText('Filter past sessions by month')).toBeTruthy();
   expect(screen.getByLabelText('Filter by venue')).toBeTruthy();
   expect(screen.getByRole('button', { name: /Sollentuna/ })).toBeTruthy();
-  fireEvent.change(screen.getByLabelText('Filter past sessions by month'), {
-    target: { value: '2020-11' },
-  });
+  fireEvent.click(screen.getByRole('button', { name: 'Filter past sessions by month' }));
+  fireEvent.click(screen.getByRole('option', { name: /November 2020/ }));
   expect(screen.queryByRole('button', { name: /Sollentuna/ })).toBeNull();
   expect(screen.getAllByText('Dee').length).toBeGreaterThan(0);
-  // The archived (trashed) session stays owner-only, and no owner controls leak.
+  // The archived (trashed) session is not browsable, and no owner controls leak.
   expect(screen.queryByText('Cal')).toBeNull();
+  expect(screen.queryByRole('button', { name: /Archived/ })).toBeNull();
   expect(screen.queryByRole('button', { name: /New session|Payments/ })).toBeNull();
 });
 
@@ -291,7 +291,7 @@ it('restores tab, range and month from the URL for shared links', () => {
   deliver('weeklyClub', history);
   deliver('weeklyMoney/statuses', {});
   expect(screen.getByRole('button', { name: 'Past' }).getAttribute('aria-pressed')).toBe('true');
-  expect((screen.getByLabelText('Filter past sessions by month') as HTMLSelectElement).value).toBe('2020-11');
+  expect(screen.getByRole('button', { name: 'Filter past sessions by month' }).textContent).toContain('November 2020');
   expect(screen.queryByRole('button', { name: /Sollentuna/ })).toBeNull();
   expect(screen.getAllByText('Dee').length).toBeGreaterThan(0);
 });
@@ -316,4 +316,20 @@ it('finds a player in Stats with next-title progress and exact tier ranges', asy
   fireEvent.change(screen.getByLabelText('Find me in stats'), { target: { value: ' NISHANTH ' } });
   expect(screen.getAllByText(/1 more to Warming Up/).length).toBeGreaterThan(0);
   expect(document.querySelectorAll('.wk-found-row').length).toBeGreaterThan(0);
+});
+
+it('lands legacy range=archived links on Upcoming with no archived section', () => {
+  render(
+    <MemoryRouter initialEntries={['/weekly?range=archived']}>
+      <WeeklyPage />
+    </MemoryRouter>,
+  );
+  deliver('weeklyVenueAccess', {});
+  deliver('weeklyClub', board);
+  deliver('weeklyMoney/statuses', {});
+  const toggle = screen.getByRole('group', { name: 'Session dates' });
+  expect([...toggle.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Upcoming', 'Past']);
+  expect(screen.getByRole('button', { name: 'Upcoming' }).getAttribute('aria-pressed')).toBe('true');
+  expect(screen.queryByRole('button', { name: /Archived/ })).toBeNull();
+  expect(screen.getByRole('article', { name: 'Frescati session' })).toBeTruthy();
 });

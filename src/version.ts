@@ -5,6 +5,14 @@ export const APP_VERSION = version;
 // in docs/CHANGELOG.md. Keep this list capped at 12 entries.
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
   {
+    version: '2.12.1',
+    date: '2027-01-01',
+    changes: [
+      'The Archived sessions link under the schedule toolbar is gone, so the session list starts right below the filters. Archived sessions are simply not browsable; archiving and the 7-day auto-delete work as before, and old archived links land on Upcoming.',
+      'Dropdowns got a premium makeover: venue, month and skill-tier filters now open a rounded card menu in the app\'s own style — venue colour badges (Frescati tan, Sollentuna green, Sundbyberg pink), a checkmark on the current choice, and a smooth pop animation — instead of the grey iPhone system sheet.',
+    ],
+  },
+  {
     version: '2.12.0',
     date: '2027-01-01',
     changes: [
@@ -93,13 +101,6 @@ export const CHANGELOG: { version: string; date: string; changes: string[] }[] =
       'When a confirmed player drops out of a weekly session, the app now offers to promote the next waitlisted player into the freed spot in one tap.',
       'Installable app: an install prompt on supported phones, and the installed app opens offline courtside.',
       'Courtside scoring keeps the screen awake, with larger +/− tap zones for one-thumb use.',
-    ],
-  },
-  {
-    version: '2.5.2',
-    date: '2026-12-20',
-    changes: [
-      '"Spring test data" now tops up an existing Spring Test with 15 Men + 15 Mixed dummy teams, preserving real teams; tapping again adds nothing.',
     ],
   },
 ];

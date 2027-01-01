@@ -65,6 +65,15 @@ for (const width of WIDTHS) {
         await expect(page.getByLabel('Filter by venue')).toHaveCount(1);
         await expect(page.getByRole('button', { name: /Filters/ })).toHaveCount(0);
         await expect(page.getByRole('button', { name: 'Upcoming', exact: true })).toHaveCount(1);
+        // Archived section removed (v2.12.1): no segment, no link row.
+        await expect(page.getByRole('button', { name: /Archived/ })).toHaveCount(0);
+        await expect(page.locator('.wk-archived-link')).toHaveCount(0);
+        // Premium dropdown: no native select; card menu opens with options.
+        await expect(page.locator('.wk-schedule-toolbar select')).toHaveCount(0);
+        await page.getByRole('button', { name: 'Filter by venue' }).click();
+        await expect(page.getByRole('listbox', { name: 'Filter by venue' })).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('listbox', { name: 'Filter by venue' })).toHaveCount(0);
       }
     });
   });
