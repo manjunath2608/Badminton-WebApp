@@ -440,7 +440,7 @@ function WeeklyBoard({ admin, owner, access, seed }: {
         {(board.sheetError || board.dbError || statusError || book.error) && (
           <p className="wk-notice" role="alert">
             {board.sheetError || board.dbError || statusError || book.error}{' '}
-            <button onClick={board.retry}>Retry</button>
+            <button onClick={() => { board.retry(); void book.retry(); }}>Retry</button>
           </p>
         )}
         {admin && access.sessions !== false && access.players !== false && board.source === 'sheet' && (
