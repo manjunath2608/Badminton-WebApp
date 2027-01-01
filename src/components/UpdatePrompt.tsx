@@ -3,9 +3,14 @@ import { RefreshCw, X } from 'lucide-react';
 import { APP_VERSION } from '../version';
 import {
   UPDATE_CHECK_INTERVAL_MS,
+  clearServiceWorkerAndCaches,
+  clearUpdateAttempt,
   dismissUpdate,
   fetchNewerVersion,
   isUpdateDismissed,
+  markUpdateEscalated,
+  pendingUpdateTarget,
+  recordUpdateAttempt,
 } from '../utils/appUpdate';
 
 type UpdateSW = (reloadPage?: boolean) => Promise<void>;
@@ -19,9 +24,12 @@ export interface UpdatePromptDeps {
   /** Returns a newer deployed version, or null. */
   checkVersion?: () => Promise<string | null>;
   reload?: () => void;
-  /** Cache-busting reload used when the worker never takes control. */
+  /** Cache-busting reload used after clearing the worker/caches. */
   hardReload?: () => void;
   serviceWorker?: Pick<ServiceWorkerContainer, 'addEventListener'>;
+  /** Nuclear fallback: unregister workers + delete caches. */
+  clearServiceWorker?: () => Promise<void>;
+  currentVersion?: string;
   refreshTimeoutMs?: number;
   checkIntervalMs?: number;
 }
@@ -38,36 +46,93 @@ async function defaultRegister(callbacks: {
   });
 }
 
+/** Resolve to `fallback` if `promise` has not settled within `ms`. */
+function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return Promise.race([
+    promise.catch(() => fallback),
+    new Promise<T>((resolve) => window.setTimeout(() => resolve(fallback), ms)),
+  ]);
+}
+
+/**
+ * Wait (briefly) for a waiting worker to appear after registration.update().
+ * Polling covers browsers where updatefound/statechange are unreliable.
+ */
+async function waitForWaitingWorker(
+  registration: ServiceWorkerRegistration,
+  ms: number,
+): Promise<ServiceWorker | null> {
+  const deadline = Date.now() + ms;
+  for (;;) {
+    if (registration.waiting) return registration.waiting;
+    if (Date.now() >= deadline) return null;
+    await new Promise((resolve) => window.setTimeout(resolve, 200));
+  }
+}
+
 /**
  * "New version available" banner. Appears when a deploy is waiting
  * (service worker) or version.json reports a newer release; checks on
  * load, when the tab regains focus/visibility, and every 30 minutes.
- * Refresh activates the waiting worker and reloads exactly once.
- * Later dismisses for the session — never auto-reloads, so nobody
- * loses a score or a half-filled form.
+ *
+ * Refresh is staged, because a plain reload is answered by the OLD
+ * worker's navigation fallback with the precached old shell (that is
+ * how v2.12.2 Refresh landed back on v2.12.2 and re-showed the banner):
+ * 1. registration.update(), wait for the waiting worker, post
+ *    SKIP_WAITING (the generated worker does listen for it), reload on
+ *    controllerchange.
+ * 2. If any of that stalls (iOS), unregister the worker and delete
+ *    all caches, then cache-busting reload — the next navigation has
+ *    no worker to serve the stale shell, so it must fetch fresh.
+ * 3. The attempt target is kept in sessionStorage; if a reload still
+ *    lands on the old version, the next load auto-escalates to step 2
+ *    once, without the user tapping Refresh again.
+ *
+ * Dismissal lasts the session — nothing reloads on its own unless the
+ * user already tapped Refresh for that version, so nobody loses a
+ * score or a half-filled form.
  */
 export function UpdatePrompt({ deps }: { deps?: UpdatePromptDeps } = {}) {
   const [newVersion, setNewVersion] = useState<string | null>(null);
   const [waiting, setWaiting] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const updateSWRef = useRef<UpdateSW | null>(null);
   const registrationRef = useRef<ServiceWorkerRegistration | undefined>(undefined);
   const lastCheckRef = useRef(0);
+  const reloadingRef = useRef(false);
 
   const register = deps?.register ?? defaultRegister;
-  const checkVersion = deps?.checkVersion ?? (() => fetchNewerVersion(APP_VERSION));
+  const currentVersion = deps?.currentVersion ?? APP_VERSION;
+  const checkVersion = deps?.checkVersion ?? (() => fetchNewerVersion(currentVersion));
   const reload = deps?.reload ?? (() => window.location.reload());
   const hardReload =
     deps?.hardReload ??
     (() => {
-      // Cache-bust the document while preserving the hash route, so a
-      // stale shell/SW cannot serve the old bundle again.
       const { pathname, hash } = window.location;
       window.location.replace(`${pathname}?refresh=${Date.now()}${hash}`);
     });
+  const clearServiceWorker = deps?.clearServiceWorker ?? (() => clearServiceWorkerAndCaches());
   const refreshTimeoutMs = deps?.refreshTimeoutMs ?? 4000;
   const intervalMs = deps?.checkIntervalMs ?? UPDATE_CHECK_INTERVAL_MS;
+
+  const reloadOnce = useCallback(
+    (hard = false) => {
+      if (reloadingRef.current) return;
+      reloadingRef.current = true;
+      if (hard) hardReload();
+      else reload();
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
+  /** Step 2: clear worker + caches (bounded), then hard reload. */
+  const escalate = useCallback(async () => {
+    if (reloadingRef.current) return;
+    await withTimeout(clearServiceWorker(), refreshTimeoutMs, undefined);
+    reloadOnce(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const check = useCallback(async () => {
     const now = Date.now();
@@ -79,14 +144,33 @@ export function UpdatePrompt({ deps }: { deps?: UpdatePromptDeps } = {}) {
       // Offline: the version check below will fail quietly too.
     }
     const version = await checkVersion();
-    if (version) setNewVersion(version);
-    // checkVersion/register identities are stable enough for this banner;
-    // re-running registration on every render would double-register.
+    if (version) {
+      // A previous Refresh (unknown-version waiting worker) landed old:
+      // escalate automatically instead of showing the banner again.
+      if (pendingUpdateTarget(currentVersion) === 'pending' && markUpdateEscalated(version)) {
+        recordUpdateAttempt(version);
+        void escalate();
+        return;
+      }
+      setNewVersion(version);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     if (!deps && !import.meta.env.PROD) return;
+    // Step 3: a Refresh reload that landed on the old version.
+    const owed = pendingUpdateTarget(currentVersion);
+    if (owed && owed !== 'pending') {
+      if (markUpdateEscalated(owed)) {
+        void escalate();
+        return;
+      }
+    } else if (!owed) {
+      // No attempt, or it succeeded (running version caught up): tidy
+      // the flags so the banner cannot loop after a good update.
+      clearUpdateAttempt();
+    }
     let cancelled = false;
     void register({
       onNeedRefresh: () => {
@@ -98,14 +182,10 @@ export function UpdatePrompt({ deps }: { deps?: UpdatePromptDeps } = {}) {
           setWaiting(true);
         }
       },
-    })
-      .then((updateSW) => {
-        updateSWRef.current = updateSW;
-      })
-      .catch(() => {
-        // No service worker (unsupported/in-app browser): the
-        // version.json check below still catches new deploys.
-      });
+    }).catch(() => {
+      // No service worker (unsupported/in-app browser): the
+      // version.json check below still catches new deploys.
+    });
 
     const initial = window.setTimeout(() => void check(), 0);
     const timer = window.setInterval(() => void check(), intervalMs);
@@ -135,39 +215,33 @@ export function UpdatePrompt({ deps }: { deps?: UpdatePromptDeps } = {}) {
   const refresh = () => {
     if (refreshing) return;
     setRefreshing(true);
-    // Exactly one reload, whichever path wins. The previous version
-    // awaited updateSW(true), whose promise only settles on
-    // controllerchange — on iOS Safari that event may never fire for a
-    // waiting worker, so Refresh spun forever. Now every path races a
-    // hard timeout fallback.
-    let reloaded = false;
-    const reloadOnce = (hard = false) => {
-      if (reloaded) return;
-      reloaded = true;
-      try {
-        sessionStorage.setItem('badminton-update-reloaded', newVersion ?? 'pending');
-      } catch {
-        // Private mode: the in-memory guard still prevents a double reload.
+    recordUpdateAttempt(newVersion);
+    void (async () => {
+      const registration = registrationRef.current;
+      if (registration) {
+        await withTimeout(registration.update(), refreshTimeoutMs, undefined);
+        const waitingWorker =
+          registration.waiting ??
+          (registration.installing
+            ? await waitForWaitingWorker(registration, refreshTimeoutMs)
+            : await waitForWaitingWorker(registration, Math.min(1000, refreshTimeoutMs)));
+        if (waitingWorker) {
+          const sw = deps?.serviceWorker ?? navigator.serviceWorker;
+          const controlled = new Promise<boolean>((resolve) => {
+            sw?.addEventListener('controllerchange', () => resolve(true), { once: true });
+            window.setTimeout(() => resolve(false), refreshTimeoutMs);
+          });
+          waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+          if (await controlled) {
+            reloadOnce();
+            return;
+          }
+        }
       }
-      if (hard) hardReload();
-      else reload();
-    };
-    const waitingWorker = registrationRef.current?.waiting;
-    if (!waitingWorker && !waiting) {
-      // Detected via version.json only — no waiting worker to activate,
-      // so updateSW would hang or no-op. Reload straight away.
-      reloadOnce();
-      return;
-    }
-    const sw = deps?.serviceWorker ?? navigator.serviceWorker;
-    sw?.addEventListener('controllerchange', () => reloadOnce(), { once: true });
-    waitingWorker?.postMessage({ type: 'SKIP_WAITING' });
-    if (updateSWRef.current) {
-      // Fire and forget: it posts SKIP_WAITING and reloads on
-      // controllerchange internally; never await it.
-      void updateSWRef.current(true).catch(() => reloadOnce(true));
-    }
-    window.setTimeout(() => reloadOnce(true), refreshTimeoutMs);
+      // No waiting worker, or it never took control: only clearing the
+      // worker/caches guarantees the reload is not the old shell again.
+      await escalate();
+    })();
   };
   return (
     <div

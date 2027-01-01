@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UpdatePrompt, type UpdatePromptDeps } from './UpdatePrompt';
-import { fetchNewerVersion, isNewerVersion } from '../utils/appUpdate';
+import { clearServiceWorkerAndCaches, fetchNewerVersion, isNewerVersion } from '../utils/appUpdate';
+import { APP_VERSION } from '../version';
 
 afterEach(() => {
   sessionStorage.clear();
@@ -21,6 +22,8 @@ function makeDeps(overrides: Partial<UpdatePromptDeps> = {}) {
     }),
     checkVersion: vi.fn(async () => null),
     reload: vi.fn(),
+    hardReload: vi.fn(),
+    clearServiceWorker: vi.fn(async () => undefined),
     ...overrides,
   };
   return { deps, updateSW, registration, fireNeedRefresh: () => act(() => needRefresh?.()) };
@@ -35,12 +38,22 @@ describe('UpdatePrompt', () => {
   });
 
   it('shows on needRefresh and Refresh activates the waiting worker', async () => {
-    const { deps, updateSW, fireNeedRefresh } = makeDeps();
+    const waitingWorker = { postMessage: vi.fn() };
+    const { deps, fireNeedRefresh } = makeDeps({
+      register: vi.fn(async (callbacks) => {
+        (globalThis as never as { __nr?: () => void }).__nr = callbacks.onNeedRefresh;
+        callbacks.onRegistered({ update: vi.fn(async () => undefined), waiting: waitingWorker } as never);
+        return vi.fn(async () => undefined);
+      }),
+      serviceWorker: { addEventListener: vi.fn() } as never,
+    });
     render(<UpdatePrompt deps={deps} />);
     await act(async () => undefined);
-    fireNeedRefresh();
+    act(() => (globalThis as never as { __nr?: () => void }).__nr?.());
     fireEvent.click(await screen.findByRole('button', { name: 'Refresh' }));
-    expect(updateSW).toHaveBeenCalledWith(true);
+    await act(async () => undefined);
+    expect(waitingWorker.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
+    void fireNeedRefresh;
   });
 
   it('shows the newer version from the version check', async () => {
@@ -64,21 +77,22 @@ describe('UpdatePrompt', () => {
   });
 
 
-  it('falls back to a hard reload when updateSW hangs (iOS controllerchange never fires)', async () => {
+  it('escalates to clearing worker/caches when controllerchange never fires (iOS)', async () => {
     vi.useFakeTimers();
     const hanging = vi.fn(() => new Promise<void>(() => undefined));
     const hardReload = vi.fn();
     const reload = vi.fn();
     const waitingWorker = { postMessage: vi.fn() };
+    const clearServiceWorker = vi.fn(async () => undefined);
     const { deps, fireNeedRefresh } = makeDeps({
       register: vi.fn(async (callbacks) => {
         callbacks.onRegistered({ update: vi.fn(async () => undefined), waiting: waitingWorker } as never);
-        // capture needRefresh via closure trick below
         (globalThis as never as { __nr?: () => void }).__nr = callbacks.onNeedRefresh;
         return hanging;
       }),
       reload,
       hardReload,
+      clearServiceWorker,
       serviceWorker: { addEventListener: vi.fn() } as never,
       refreshTimeoutMs: 4000,
     });
@@ -86,9 +100,11 @@ describe('UpdatePrompt', () => {
     await act(async () => undefined);
     act(() => (globalThis as never as { __nr?: () => void }).__nr?.());
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await act(async () => undefined);
     expect(waitingWorker.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
     expect(hardReload).not.toHaveBeenCalled();
     await act(async () => { vi.advanceTimersByTime(4000); });
+    expect(clearServiceWorker).toHaveBeenCalledTimes(1);
     expect(hardReload).toHaveBeenCalledTimes(1);
     await act(async () => { vi.advanceTimersByTime(60_000); });
     expect(hardReload).toHaveBeenCalledTimes(1);
@@ -119,23 +135,67 @@ describe('UpdatePrompt', () => {
     await act(async () => undefined);
     act(() => (globalThis as never as { __nr?: () => void }).__nr?.());
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await act(async () => undefined);
     act(() => onControllerChange?.());
+    await act(async () => undefined);
     expect(reload).toHaveBeenCalledTimes(1);
     await act(async () => { vi.advanceTimersByTime(60_000); });
     expect(reload).toHaveBeenCalledTimes(1);
     expect(hardReload).not.toHaveBeenCalled();
+    expect(deps.clearServiceWorker).not.toHaveBeenCalled();
   });
 
-  it('version.json-only detection reloads directly without waiting on updateSW', async () => {
+  it('version.json-only detection (no waiting worker) clears worker/caches instead of plain-reloading the old shell', async () => {
+    vi.useFakeTimers();
     const reload = vi.fn();
-    const { deps, updateSW } = makeDeps({
+    const hardReload = vi.fn();
+    const clearServiceWorker = vi.fn(async () => undefined);
+    const { deps, updateSW, registration } = makeDeps({
       checkVersion: vi.fn(async () => '9.9.9'),
       reload,
+      hardReload,
+      clearServiceWorker,
     });
     render(<UpdatePrompt deps={deps} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Refresh' }));
-    expect(reload).toHaveBeenCalledTimes(1);
+    await act(async () => { vi.advanceTimersByTime(0); });
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    expect(registration.update).toHaveBeenCalled();
+    expect(clearServiceWorker).toHaveBeenCalledTimes(1);
+    expect(hardReload).toHaveBeenCalledTimes(1);
+    expect(reload).not.toHaveBeenCalled();
     expect(updateSW).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem('badminton-update-reloaded')).toBe('9.9.9');
+  });
+
+  it('auto-escalates once on load when a Refresh reload landed on the old version', async () => {
+    sessionStorage.setItem('badminton-update-reloaded', '9.9.9');
+    const hardReload = vi.fn();
+    const clearServiceWorker = vi.fn(async () => undefined);
+    const { deps } = makeDeps({ hardReload, clearServiceWorker });
+    const { unmount } = render(<UpdatePrompt deps={deps} />);
+    await act(async () => undefined);
+    expect(clearServiceWorker).toHaveBeenCalledTimes(1);
+    expect(hardReload).toHaveBeenCalledTimes(1);
+    unmount();
+    render(<UpdatePrompt deps={deps} />);
+    await act(async () => undefined);
+    // Once per session: no reload loop if even the nuclear path lands old.
+    expect(clearServiceWorker).toHaveBeenCalledTimes(1);
+    expect(hardReload).toHaveBeenCalledTimes(1);
+  });
+
+  it('clears the attempt flag and does not escalate after a successful update', async () => {
+    sessionStorage.setItem('badminton-update-reloaded', APP_VERSION);
+    const hardReload = vi.fn();
+    const clearServiceWorker = vi.fn(async () => undefined);
+    const { deps } = makeDeps({ hardReload, clearServiceWorker });
+    render(<UpdatePrompt deps={deps} />);
+    await act(async () => undefined);
+    expect(clearServiceWorker).not.toHaveBeenCalled();
+    expect(hardReload).not.toHaveBeenCalled();
+    expect(sessionStorage.getItem('badminton-update-reloaded')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
   });
 
   it('checks periodically and on visibility return', async () => {
@@ -166,6 +226,22 @@ describe('appUpdate helpers', () => {
     expect(isNewerVersion('2.11.2', '2.11.2')).toBe(false);
     expect(isNewerVersion('2.9.0', '2.11.0')).toBe(false);
     expect(isNewerVersion('v3.0.0', '2.99.9')).toBe(true);
+  });
+
+  it('clearServiceWorkerAndCaches unregisters workers and deletes caches', async () => {
+    const unregister = vi.fn(async () => true);
+    const serviceWorker = {
+      getRegistrations: vi.fn(async () => [{ unregister }, { unregister }]),
+    } as never;
+    const deleteCache = vi.fn(async () => true);
+    const cacheStorage = {
+      keys: vi.fn(async () => ['workbox-precache', 'firebase-cache']),
+      delete: deleteCache,
+    } as never;
+    await clearServiceWorkerAndCaches(serviceWorker, cacheStorage);
+    expect(unregister).toHaveBeenCalledTimes(2);
+    expect(deleteCache).toHaveBeenCalledWith('workbox-precache');
+    expect(deleteCache).toHaveBeenCalledWith('firebase-cache');
   });
 
   it('fetchNewerVersion returns only newer deployed versions', async () => {
