@@ -63,6 +63,17 @@ function TournamentHomeRedirect() {
   return <Navigate to={id ? `/tournament/${id}/dashboard` : '/'} replace />;
 }
 
+/**
+ * Front door: signed-out visitors land on the public schedule (owner
+ * sign-in stays in its header), signed-in users keep the club landing.
+ */
+function RootLanding() {
+  const { user, loading, isConfigured } = useAuth();
+  if (isConfigured && loading) return <WorkspaceLoading />;
+  if (!user) return <WeeklyPage />;
+  return <ClubLanding />;
+}
+
 function ClubLanding({ Page }: { Page?: typeof import('./pages/WeeklyPage').WeeklyPage }) {
   const { appUser, user } = useAuth();
   if (user && (!appUser || appUser.uid !== user.uid)) {
@@ -92,7 +103,7 @@ export default function App() {
         <Route path="/tournament/:id/join" element={<PublicRegistrationPage />} />
 
         {/* Protected routes — require authentication */}
-        <Route path="/" element={<ProtectedRoute><ClubLanding /></ProtectedRoute>} />
+        <Route path="/" element={<RootLanding />} />
         <Route path="/tournaments" element={<ProtectedRoute><HomePage /></ProtectedRoute>} />
         <Route path="/users" element={<ProtectedRoute><UserManagementPage /></ProtectedRoute>} />
         <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />

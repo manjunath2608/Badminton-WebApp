@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import { onValue, ref } from 'firebase/database';
-import { CalendarX2, Layers, Trophy } from 'lucide-react';
+import { CalendarX2, Layers, Search, Trophy } from 'lucide-react';
 import { getFirebaseDatabase } from '../lib/firebase';
 import type { PublicCancellations } from './cancellations';
 import type { Stats } from './club';
 import {
   attendanceLadder,
+  attendanceTierRange,
   cancellationLeaderboard,
+  matchesPlayerSearch,
+  nextTitleProgress,
   skillTierGroups,
 } from './publicStats';
 import type { Sessions } from './schedule';
@@ -55,9 +58,49 @@ export function PublicStats({
   }, [showCancellations]);
 
   const cancelRows = cancellationLeaderboard(cancellations);
+  const [findMe, setFindMe] = useState('');
+  const searching = findMe.trim().length > 0;
+  const found = searching
+    ? ladder.players.filter((player) => matchesPlayerSearch(player.name, findMe))
+    : [];
+  const rowClass = (name: string) =>
+    searching && matchesPlayerSearch(name, findMe) ? 'wk-found-row' : undefined;
 
   return (
     <div className="wk-public-stats">
+      <div className="wk-find-me">
+        <label>
+          <Search size={16} aria-hidden="true" />
+          <input
+            type="search"
+            aria-label="Find me in stats"
+            placeholder="Find me — type your name"
+            value={findMe}
+            onChange={(e) => setFindMe(e.target.value)}
+          />
+        </label>
+        {searching && (
+          <div className="wk-find-me-results" role="status">
+            {found.length === 0 ? (
+              <p>No player matching “{findMe.trim()}” in the last 3 months yet — play a session to join the ladder!</p>
+            ) : (
+              found.map((player) => {
+                const progress = nextTitleProgress(player.sessions);
+                return (
+                  <p key={player.name}>
+                    <span aria-hidden="true">{player.tier.badge}</span>{' '}
+                    <strong>{player.name}</strong> · {player.tier.title} ·{' '}
+                    {player.sessions} {player.sessions === 1 ? 'session' : 'sessions'}
+                    {progress
+                      ? ' · ' + progress.remaining + ' more to ' + progress.next.title
+                      : ' · top title — Real Shuttle Smasher! 💥'}
+                  </p>
+                );
+              })
+            )}
+          </div>
+        )}
+      </div>
       <section className="wk-panel wk-attendance" aria-labelledby="wk-attendance-heading">
         <header>
           <h3 id="wk-attendance-heading">
@@ -77,18 +120,24 @@ export function PublicStats({
             <div className="wk-attendance-group" key={tier.title}>
               <h4>
                 <span aria-hidden="true">{tier.badge}</span> {tier.title}
-                <small>{tier.min}+ sessions</small>
+                <small>{attendanceTierRange(tier)}</small>
               </h4>
               <ul>
-                {players.map((player) => (
-                  <li key={player.name}>
-                    <strong>{player.name}</strong>
-                    <span>
-                      {player.sessions}{' '}
-                      {player.sessions === 1 ? 'session' : 'sessions'}
-                    </span>
-                  </li>
-                ))}
+                {players.map((player) => {
+                  const progress = nextTitleProgress(player.sessions);
+                  return (
+                    <li key={player.name} className={rowClass(player.name)}>
+                      <strong>{player.name}</strong>
+                      <span>
+                        {player.sessions}{' '}
+                        {player.sessions === 1 ? 'session' : 'sessions'}
+                        {progress
+                          ? ' · ' + progress.remaining + ' more to ' + progress.next.title
+                          : ' · top title 💥'}
+                      </span>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           ))
@@ -119,7 +168,7 @@ export function PublicStats({
                 </h4>
                 <ul>
                   {players.map((player) => (
-                    <li key={player.name}>
+                    <li key={player.name} className={rowClass(player.name)}>
                       <strong>{player.name}</strong>
                       <span>
                         {player.sessions}{' '}
@@ -159,7 +208,7 @@ export function PublicStats({
           ) : (
             <ol className="wk-cancel-list">
               {cancelRows.map((row, index) => (
-                <li key={row.name}>
+                <li key={row.name} className={rowClass(row.name)}>
                   <span className="wk-rank">{String(index + 1).padStart(2, '0')}</span>
                   <strong>{row.name}</strong>
                   <span className="wk-cancel-count">

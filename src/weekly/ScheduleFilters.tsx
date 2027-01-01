@@ -58,6 +58,21 @@ export function ScheduleFilters({
     </label>
   );
 
+  const rangeToggle = (
+    <div className="wk-segment wk-range-toggle" role="group" aria-label="Session dates">
+      {dates.map((item) => (
+        <button
+          type="button"
+          key={item}
+          aria-pressed={period === item}
+          onClick={() => onRange(item.toLowerCase())}
+        >
+          {item}
+        </button>
+      ))}
+    </div>
+  );
+
   if (desktop) {
     return (
       <div
@@ -65,20 +80,7 @@ export function ScheduleFilters({
         role="group"
         aria-label="Schedule filters"
       >
-        <label>
-          <CalendarDays size={16} aria-hidden="true" />
-          <select
-            aria-label="Session dates"
-            value={range}
-            onChange={(e) => onRange(e.target.value)}
-          >
-            {dates.map((item) => (
-              <option key={item} value={item.toLowerCase()}>
-                {item}
-              </option>
-            ))}
-          </select>
-        </label>
+        {rangeToggle}
         <label>
           <MapPin size={16} aria-hidden="true" />
           <select
@@ -105,6 +107,7 @@ export function ScheduleFilters({
         }
       }}
     >
+      {rangeToggle}
       <button
         ref={trigger}
         type="button"
@@ -121,18 +124,6 @@ export function ScheduleFilters({
       </button>
       {open && (
         <div id={panelId} className="wk-filters is-open">
-          <div className="wk-segment" role="group" aria-label="Session dates">
-            {dates.map((item) => (
-              <button
-                type="button"
-                key={item}
-                aria-pressed={period === item}
-                onClick={() => onRange(item.toLowerCase())}
-              >
-                {item}
-              </button>
-            ))}
-          </div>
           <label className="wk-mobile-venue">
             <select
               aria-label="Filter by venue"

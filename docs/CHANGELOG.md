@@ -4,6 +4,12 @@ Full release history. The app ships only the most recent entries
 (`CHANGELOG` in `src/version.ts`); older releases live here so they do not
 ride in the JavaScript bundle.
 
+## 2.11.0 — 2027-01-01
+
+- Front door: root route (`src/App.tsx` `RootLanding`) renders the public WeeklyPage schedule for signed-out visitors instead of redirecting to sign-in; owner sign-in remains the header action on the public board, and signed-in managers/viewers keep their existing landing (workspace / tournaments). Deep links unchanged.
+- Stats "Find me" (`src/weekly/PublicStats.tsx`, helpers in `src/weekly/publicStats.ts`): name search with canonical case/space-insensitive matching pins a summary of the matched player(s) — title, sessions, sessions remaining to the next title (top title shown as maxed) — and highlights their rows across attendance, skill-tier and cancellation lists. Attendance rows show next-title progress; tier labels show exact ranges (e.g. Court Legend 10–11 sessions, Real Shuttle Smasher 12+).
+- Past visible/shareable: Upcoming/Past (Archived admin-only) is a visible segmented toggle on desktop and mobile (`src/weekly/ScheduleFilters.tsx`); WeeklyPage tab/range/venue/month/search/selected session live in URL search params (`?tab=stats`, `?range=past&month=2026-12&session=…`) so reload, Back and shared links restore the view, and the Share button copies the current view. Plain `#/weekly` still means the upcoming schedule.
+
 ## 2.10.0 — 2027-01-01
 
 - Public Players view now matches the admin view as-is (`src/pages/WeeklyPage.tsx` passes `showStatistics` for public users too): Players by skill tier donut/legend, Session participation bands, and the Player directory with search, skill-tier filter and tier-grouped list, including per-player session counts. View-only for public — New player, tier editing and remove/restore stay gated on the admin save handler, and the Payments tab stays admin-only. No Firebase rules change needed: `weeklyClub` (sessions + members, the data these charts compute from) is already publicly readable unless the owner turns the Player directory public toggle off, which still hides the whole tab.

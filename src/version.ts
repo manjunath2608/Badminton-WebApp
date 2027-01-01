@@ -5,6 +5,15 @@ export const APP_VERSION = version;
 // in docs/CHANGELOG.md. Keep this list capped at 12 entries.
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
   {
+    version: '2.11.0',
+    date: '2027-01-01',
+    changes: [
+      'The front door is open: the main link now lands on the public schedule and stats instead of a sign-in wall. Owner sign-in stays in the header.',
+      'Stats has a Find me search: type your name to see your attendance title and how many sessions to the next one. Tier labels show exact ranges.',
+      'Upcoming/Past is a visible toggle, and the view lives in the link — share a link to Past sessions or Stats and it opens exactly there.',
+    ],
+  },
+  {
     version: '2.10.0',
     date: '2027-01-01',
     changes: [
@@ -89,13 +98,6 @@ export const CHANGELOG: { version: string; date: string; changes: string[] }[] =
     date: '2026-12-19',
     changes: [
       'Player directory now stays on the tier filter you selected when you assign a player a level, instead of jumping to that level.',
-    ],
-  },
-  {
-    version: '2.4.2',
-    date: '2026-12-18',
-    changes: [
-      'Updated icon and code-quality tooling libraries, with small internal cleanups to venue search, knockout celebration, and weekly schedule loading.',
     ],
   },
 ];
