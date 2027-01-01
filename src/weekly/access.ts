@@ -6,7 +6,7 @@ export const adminFeatures = {
   statistics: ['Statistics', 'View participation, rankings and site visits. Cancellation reports also require payments.'],
 } as const;
 export const publicFeatures = {
-  directory: ['Player directory & levels', 'Show the Players tab and level tags. Names remain on session rosters.'],
+  directory: ['Player directory & levels', 'Show the Players tab (skill-tier chart, session participation and directory) and level tags. Names remain on session rosters.'],
   statuses: ['Payment status', 'Separate paid and unpaid players. When off, everyone appears in one roster.'],
   balances: ['Prepaid balances', 'Show names and positive balances to anyone with the group link.'],
   codes: ['Entrance codes', 'Show the door code and copy button on each session.'],

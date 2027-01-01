@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  emptyPastFilter,
-  filterPastSessions,
-  monthLabel,
-  pastMonthOptions,
-  pastVenueOptions,
-} from './pastSessions';
+import { monthLabel, pastMonthOptions, sessionMonth } from './pastSessions';
 import type { Session } from './schedule';
 
 const session = (patch: Partial<Session>): Session => ({
@@ -27,7 +21,7 @@ const items: [string, Session][] = [
   ['dec-2025', session({ startsAt: '2025-12-14T10:00', players: 'Eli' })],
 ];
 
-describe('past session filters', () => {
+describe('past session month filter', () => {
   it('lists months present in the data, newest first, with counts', () => {
     expect(pastMonthOptions(items)).toEqual([
       { value: '2026-12', label: 'December 2026', count: 2 },
@@ -35,28 +29,6 @@ describe('past session filters', () => {
       { value: '2025-12', label: 'December 2025', count: 1 },
     ]);
     expect(monthLabel('2026-01')).toBe('January 2026');
-    expect(pastVenueOptions(items)).toEqual(['Frescati', 'Sollentuna', 'Sundbyberg']);
-  });
-
-  it('filters by month, venue and player search together', () => {
-    expect(filterPastSessions(items, emptyPastFilter)).toHaveLength(4);
-    expect(
-      filterPastSessions(items, { ...emptyPastFilter, month: '2026-12' }).map(([id]) => id),
-    ).toEqual(['dec-frescati', 'dec-sundbyberg']);
-    expect(
-      filterPastSessions(items, { ...emptyPastFilter, venue: 'Sundbyberg' }).map(([id]) => id),
-    ).toEqual(['dec-sundbyberg']);
-    expect(
-      filterPastSessions(items, { ...emptyPastFilter, query: 'dee' }).map(([id]) => id),
-    ).toEqual(['nov-sollentuna']);
-    expect(
-      filterPastSessions(items, { month: '2026-12', venue: 'Frescati', query: 'ada' }).map(
-        ([id]) => id,
-      ),
-    ).toEqual(['dec-frescati']);
-    expect(
-      filterPastSessions(items, { ...emptyPastFilter, query: 'december 2025' }).map(([id]) => id),
-    ).toEqual(['dec-2025']);
-    expect(filterPastSessions(items, { ...emptyPastFilter, month: '2026-10' })).toEqual([]);
+    expect(sessionMonth(items[0][1])).toBe('2026-12');
   });
 });

@@ -4,6 +4,11 @@ Full release history. The app ships only the most recent entries
 (`CHANGELOG` in `src/version.ts`); older releases live here so they do not
 ride in the JavaScript bundle.
 
+## 2.10.0 — 2027-01-01
+
+- Public Players view now matches the admin view as-is (`src/pages/WeeklyPage.tsx` passes `showStatistics` for public users too): Players by skill tier donut/legend, Session participation bands, and the Player directory with search, skill-tier filter and tier-grouped list, including per-player session counts. View-only for public — New player, tier editing and remove/restore stay gated on the admin save handler, and the Payments tab stays admin-only. No Firebase rules change needed: `weeklyClub` (sessions + members, the data these charts compute from) is already publicly readable unless the owner turns the Player directory public toggle off, which still hides the whole tab.
+- Schedule UI unified for public and admin: Past is now an option in the schedule date filter for everyone (desktop dropdown and mobile filter panel), using the same session list + roster detail as admins, with the month, venue and search filters applying in Past mode. The separate public-only "Past sessions" section below the upcoming schedule from v2.9.0 is removed, along with `src/weekly/PastSessions.tsx` and its CSS; `src/weekly/pastSessions.ts` keeps only the month-filter helpers. Archived sessions remain admin-only.
+
 ## 2.9.2 — 2026-12-31
 
 - Attendance ladder thresholds lowered at the owner's request: 1 First Smash, 2–3 Warming Up, 4 Regular, 5–7 Smash Enthusiast, 8–9 Disciplined Shuttler, 10–11 Court Legend, 12+ Real Shuttle Smasher (top, open-ended) (`src/weekly/publicStats.ts`). The owner's ranges overlapped at 10 and 12, so titles are treated as starting thresholds.
