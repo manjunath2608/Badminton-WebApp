@@ -7,6 +7,7 @@ import { MemberStatusDialog } from './MemberStatusDialog';
 import { ScrollableList } from './ScrollableList';
 import { PlayerAvatar } from './PlayerAvatar';
 import { PlayerCharts } from './PlayerCharts';
+import { PremiumSelect } from './PremiumSelect';
 import {
   directoryTiers,
   normalizeName,
@@ -127,24 +128,23 @@ export function MemberDirectory({
               onChange={(e) => setSearch(e.target.value)}
             />
           </label>
-          <select
-            aria-label="Filter by skill tier"
+          <PremiumSelect
+            label="Filter by skill tier"
             value={filter}
-            onChange={(e) => setFilter(e.target.value)}
-          >
-            <option value="*">All skill tiers</option>
-            <option value="">Unassigned</option>
-            {tiers.map((t) => (
-              <option key={t.code} value={t.code}>
-                {t.code} · {t.name}
-              </option>
-            ))}
-            {onSave && (stats.removed.length > 0 || showingRemoved) && (
-              <option value="removed">
-                Removed players ({stats.removed.length})
-              </option>
-            )}
-          </select>
+            options={[
+              { value: '*', label: 'All skill tiers' },
+              { value: '', label: 'Unassigned' },
+              ...tiers.map((t) => ({
+                value: t.code,
+                label: `${t.code} · ${t.name}`,
+                badge: t.code,
+              })),
+              ...(onSave && (stats.removed.length > 0 || showingRemoved)
+                ? [{ value: 'removed', label: 'Removed players', hint: String(stats.removed.length) }]
+                : []),
+            ]}
+            onChange={setFilter}
+          />
         </div>
         <div className="wk-tier-groups">
           {directoryTiers.map((tier) => {

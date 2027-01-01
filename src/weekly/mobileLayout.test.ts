@@ -2,7 +2,7 @@
  * Mobile layout regression contracts (v2.11.1 bugs, guarded from v2.11.2).
  *
  * Manjunath's phone screenshot showed: brand logo hidden on mobile, the
- * Upcoming/Past/Archived toggle overlapping repeat/New session, a duplicate
+ * Upcoming/Past toggle overlapping repeat/New session, a duplicate
  * "Upcoming" filter button, and a cramped tab bar. The audit also found the
  * Tournaments heading overflowing at 360px and a double border on the Stats
  * search. These tests resolve the effective CSS declarations at phone widths
@@ -168,5 +168,11 @@ describe('audit overflow fixes stay in place', () => {
     expect(effective(weekly, '.wk-find-me input', 'box-shadow', 390)).toBe('none');
     expect(effective(weekly, '.wk-find-me label', 'max-width', 390)).toBe('100%');
     expect(effective(weekly, '.wk-find-me input', 'min-width', 390)).toBe('0');
+  });
+});
+
+describe('archived section stays removed (v2.12.1)', () => {
+  it('no archived-link row styles remain to waste toolbar space', () => {
+    expect(weeklyCss).not.toContain('.wk-archived-link');
   });
 });

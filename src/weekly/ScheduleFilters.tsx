@@ -1,11 +1,13 @@
-import { CalendarDays, ChevronDown, MapPin } from 'lucide-react';
+import { CalendarDays, MapPin } from 'lucide-react';
 import { useIsAtLeast } from '../components/layout/breakpoints';
+import { PremiumSelect } from './PremiumSelect';
+import { shortVenueLabel, venueKey } from './venues';
 
 export function ScheduleFilters({
   range,
   venue,
   venues,
-  canViewArchive,
+  canViewUnfinished,
   month = '',
   months = [],
   onRange,
@@ -15,7 +17,7 @@ export function ScheduleFilters({
   range: string;
   venue: string;
   venues: string[];
-  canViewArchive: boolean;
+  canViewUnfinished: boolean;
   month?: string;
   months?: { value: string; label: string; count: number }[];
   onRange: (value: string) => void;
@@ -23,30 +25,44 @@ export function ScheduleFilters({
   onMonth?: (value: string) => void;
 }) {
   const desktop = useIsAtLeast(761);
-  const dates = ['Upcoming', 'Past', ...(canViewArchive ? ['Unfinished'] : [])];
+  const dates = ['Upcoming', 'Past', ...(canViewUnfinished ? ['Unfinished'] : [])];
   const period = dates.find((item) => item.toLowerCase() === range) ?? dates[0];
-  const venueOptions = ['', ...venues].map((value) => (
-    <option key={value} value={value}>
-      {value || 'All venues'}
-    </option>
-  ));
-  const monthFilter = range === 'past' && onMonth && (
-    <label>
-      <CalendarDays size={16} aria-hidden="true" />
-      <select
-        aria-label="Filter past sessions by month"
-        value={month}
-        onChange={(e) => onMonth(e.target.value)}
-      >
-        <option value="">All months</option>
-        {months.map((item) => (
-          <option key={item.value} value={item.value}>
-            {item.label} ({item.count})
-          </option>
-        ))}
-      </select>
-    </label>
+  const venueSelect = (className: string) => (
+    <PremiumSelect
+      className={className}
+      label="Filter by venue"
+      value={venue}
+      icon={<MapPin size={16} aria-hidden="true" />}
+      options={[
+        { value: '', label: 'All venues', badge: '✦' },
+        ...venues.map((value) => ({
+          value,
+          label: value,
+          badge: shortVenueLabel(value),
+          venue: venueKey(value),
+        })),
+      ]}
+      onChange={onVenue}
+    />
   );
+  const monthSelect = (className: string) =>
+    range === 'past' && onMonth ? (
+      <PremiumSelect
+        className={className}
+        label="Filter past sessions by month"
+        value={month}
+        icon={<CalendarDays size={16} aria-hidden="true" />}
+        options={[
+          { value: '', label: 'All months' },
+          ...months.map((item) => ({
+            value: item.value,
+            label: item.label,
+            hint: String(item.count),
+          })),
+        ]}
+        onChange={onMonth}
+      />
+    ) : null;
 
   const rangeToggle = (
     <div className="wk-segment wk-range-toggle" role="group" aria-label="Session dates">
@@ -71,17 +87,8 @@ export function ScheduleFilters({
         aria-label="Schedule filters"
       >
         {rangeToggle}
-        <label>
-          <MapPin size={16} aria-hidden="true" />
-          <select
-            aria-label="Filter by venue"
-            value={venue}
-            onChange={(e) => onVenue(e.target.value)}
-          >
-            {venueOptions}
-          </select>
-        </label>
-        {monthFilter}
+        {venueSelect('wk-desktop-venue')}
+        {monthSelect('wk-desktop-month')}
       </div>
     );
   }
@@ -92,35 +99,8 @@ export function ScheduleFilters({
   return (
     <div className="wk-schedule-filter-control">
       {rangeToggle}
-      <label className="wk-mobile-venue wk-inline-venue">
-        <MapPin size={16} aria-hidden="true" />
-        <select
-          aria-label="Filter by venue"
-          value={venue}
-          onChange={(e) => onVenue(e.target.value)}
-        >
-          {venueOptions}
-        </select>
-        <ChevronDown size={15} aria-hidden="true" />
-      </label>
-      {range === 'past' && onMonth && (
-        <label className="wk-mobile-venue wk-inline-month">
-          <CalendarDays size={16} aria-hidden="true" />
-          <select
-            aria-label="Filter past sessions by month"
-            value={month}
-            onChange={(e) => onMonth(e.target.value)}
-          >
-            <option value="">All months</option>
-            {months.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label} ({item.count})
-              </option>
-            ))}
-          </select>
-          <ChevronDown size={15} aria-hidden="true" />
-        </label>
-      )}
+      {venueSelect('wk-mobile-venue wk-inline-venue')}
+      {monthSelect('wk-mobile-venue wk-inline-month')}
     </div>
   );
 }

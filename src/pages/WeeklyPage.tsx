@@ -179,33 +179,26 @@ function WeeklyBoard({ admin, owner, access, seed }: {
   );
   const upcoming = sorted.filter(([, s]) => !ended(s));
   const past = sorted.filter(([, s]) => ended(s)).reverse();
-  const archived = Object.entries(all)
-    .filter(([, s]) => s.archived)
-    .sort(([, a], [, b]) => b.startsAt.localeCompare(a.startsAt));
   const scheduleVenues = [
-    ...new Set(Object.values(editable ? all : active).map((s) => s.venue)),
+    ...new Set(Object.values(active).map((s) => s.venue)),
   ].sort();
   // Public and admin share the same schedule: Upcoming/Past for everyone.
-  // Admins get Unfinished (unpaid players or shuttles not logged) instead
-  // of Archived in the toggle; archived stays reachable via a small link
-  // and old range=archived / range=unpaid links map gracefully.
+  // Admins also get Unfinished (unpaid players or shuttles not logged).
+  // Archived sessions are not browsable in the schedule at all; legacy
+  // range=archived links land on Upcoming, range=unpaid on Unfinished.
   const normalizedRange =
-    range === 'unpaid' ? 'unfinished' : range;
+    range === 'unpaid' ? 'unfinished' : range === 'archived' ? 'upcoming' : range;
   const effectiveRange =
-    (normalizedRange === 'archived' || normalizedRange === 'unfinished') && !editable
-      ? 'upcoming'
-      : normalizedRange;
+    normalizedRange === 'unfinished' && !editable ? 'upcoming' : normalizedRange;
   const unfinished = editable
     ? unfinishedSessions(sorted, book.ledger, shuttles.usage, now)
     : { items: [] as [string, Session][], info: {} };
   const rangeItems =
     effectiveRange === 'past'
       ? past
-      : effectiveRange === 'archived' && editable
-        ? archived
-        : effectiveRange === 'unfinished' && editable
-          ? unfinished.items
-          : upcoming;
+      : effectiveRange === 'unfinished' && editable
+        ? unfinished.items
+        : upcoming;
   const items = rangeItems.filter(([, s]) => {
     if (effectiveRange === 'past' && pastMonth && sessionMonth(s) !== pastMonth)
       return false;
@@ -471,7 +464,7 @@ function WeeklyBoard({ admin, owner, access, seed }: {
                   range={effectiveRange}
                   venue={venue}
                   venues={scheduleVenues}
-                  canViewArchive={editable}
+                  canViewUnfinished={editable}
                   month={pastMonth}
                   months={pastMonthOptions(past)}
                   onRange={setRange}
@@ -547,16 +540,6 @@ function WeeklyBoard({ admin, owner, access, seed }: {
                   </div>
                 </Modal>
               )}
-              {editable && (
-                <p className="wk-archived-link">
-                  <button
-                    type="button"
-                    onClick={() => setRange(effectiveRange === 'archived' ? 'upcoming' : 'archived')}
-                  >
-                    {effectiveRange === 'archived' ? '← Back to schedule' : 'Archived sessions'}
-                  </button>
-                </p>
-              )}
               <div className="wk-planner">
                 <div className="wk-agenda-column">
                   <SessionBrowser
@@ -586,13 +569,7 @@ function WeeklyBoard({ admin, owner, access, seed }: {
                         );
                         setVenue('');
                         setQuery('');
-                        setRange(
-                          s.archived
-                            ? 'archived'
-                            : ended(s)
-                              ? 'past'
-                              : 'upcoming',
-                        );
+                        setRange(ended(s) ? 'past' : 'upcoming');
                         setExpanded(editing.id);
                       }}
                     />
