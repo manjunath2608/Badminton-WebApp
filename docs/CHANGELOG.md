@@ -4,6 +4,10 @@ Full release history. The app ships only the most recent entries
 (`CHANGELOG` in `src/version.ts`); older releases live here so they do not
 ride in the JavaScript bundle.
 
+## 2.11.1 — 2027-01-01
+
+- Mobile UI audit and fixes (360/390/430px, headless Chromium screenshots + overflow scan; admin weekly header verified by CSS/structure since local mode has no owner session): owner weekly header and tournament app bar show the compact Shuttle Smashers logo again on phones (brand text hidden, logo kept, workspace toggle shrinks); schedule toolbar grid areas fixed so the Upcoming/Past/Archived toggle, Filters button, repeat/New session actions and filter panel each get their own row/area with no overlap; mobile filter button now reads "Filters" (plus venue/month) instead of repeating the period; weekly tab bar drops icons on small phones so Schedule/Players/Statistics/Payments fit; tournament heading actions wrap instead of overflowing at 360px; Stats Find me input no longer double-bordered. New `src/weekly/ScheduleFilters.test.tsx` covers the mobile toggle/filter structure.
+
 ## 2.11.0 — 2027-01-01
 
 - Front door: root route (`src/App.tsx` `RootLanding`) renders the public WeeklyPage schedule for signed-out visitors instead of redirecting to sign-in; owner sign-in remains the header action on the public board, and signed-in managers/viewers keep their existing landing (workspace / tournaments). Deep links unchanged.
