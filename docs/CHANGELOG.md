@@ -4,6 +4,11 @@ Full release history. The app ships only the most recent entries
 (`CHANGELOG` in `src/version.ts`); older releases live here so they do not
 ride in the JavaScript bundle.
 
+## 2.13.0 — 2027-01-02
+
+- Capacity/status clarity: session detail spells out places taken and spots left, cards show a compact version, Full badge at capacity with waitlist context, Completed marker on past sessions and no Add to calendar there.
+- Balance self-explanatory: unlisted players have 0 kr prepaid, session fees deduct from prepaid, top up by paying the organizer; Clear search on Players and Balance empty states.
+
 ## 2.12.6 — 2027-01-02
 
 - Deep investigation of the UpdatePrompt Refresh loop (two-version reproduction in headless Chromium, live Vercel headers), fixing the remaining flaws it proved. Findings: the banner appears from version.json ~0.5s after reopen while no worker is installing/waiting yet (waiting worker ~2.7s on localhost, longer on a phone), because the first check ran before async registration finished so `registration.update()` was a no-op; a cache-busting `?refresh=` reload under the old worker is answered by its navigation fallback with the old shell (reproduced — that was the v2.12.2/v2.12.3 loop, and those taps never ran the v2.12.4 code); v2.12.4's staged activation and unregister/clear escalation both land the new version in Chromium. Fixes: `check()` awaits registration before `update()`; Refresh waits up to 60s for an installing worker to finish instead of escalating after ~4-8s, controllerchange wait raised to 10s, banner reads "Downloading update…" until a waiting worker exists; update attempts are timestamped and expire after 10 minutes (legacy untimestamped `pending` attempts are ignored) so a stale flag cannot auto-reload on a later deploy; `navigateFallbackDenylist` also excludes `?refresh=` for future workers; hashed `/assets/*` get immutable cache headers (live assets were `max-age=0, must-revalidate`). Live headers verified: `/` and `/index.html` `public, max-age=0, must-revalidate`, `/sw.js` `no-cache, no-store, must-revalidate`, `/version.json` `no-store`. Tests: installing-worker wait, downloading banner text, attempt expiry/legacy-pending, plus existing UpdatePrompt suite.

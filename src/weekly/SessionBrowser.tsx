@@ -3,7 +3,7 @@ import { CalendarDays, ChevronRight, Search, Users } from 'lucide-react';
 import { rosterNames, sessionDate } from './club';
 import { money, rosterPaymentStatus, type Ledger, type StatusMap } from './finance';
 import type { UnfinishedInfo } from './unfinished';
-import { sessionCapacity } from './courts';
+import { capacitySummary } from './sessionStatus';
 import type { Session } from './schedule';
 import { shortVenueLabel, venueKey } from './venues';
 
@@ -83,9 +83,8 @@ export function SessionBrowser({
       </label>
       <div className="wk-agenda-list" ref={list}>
         {items.map(([id, s]) => {
-          const places = sessionCapacity(s);
+          const summary = capacitySummary(s);
           const roster = rosterNames(s.players);
-          const count = roster.length;
           const unpaid =
             pastPayments && !s.cancelled
               ? roster.filter(
@@ -118,7 +117,11 @@ export function SessionBrowser({
             ? 'Archived'
             : s.cancelled
               ? 'Cancelled'
-              : '';
+              : summary.completed
+                ? 'Completed'
+                : summary.full
+                  ? 'Full'
+                  : '';
           const time = s.startsAt.slice(11, 16);
           const date = sessionDate(s, {
             weekday: 'short',
@@ -136,8 +139,9 @@ export function SessionBrowser({
                 date,
                 s.venue,
                 time,
-                status ||
-                  count + (places ? ' of ' + places + ' places' : ' signed up'),
+                s.archived || s.cancelled
+                  ? status
+                  : (summary.completed ? 'Completed, ' : '') + summary.label,
                 ...(info?.unpaidCount ? [info.unpaidCount + ' unpaid'] : unpaid ? [unpaid + ' unpaid'] : []),
                 ...(info?.shuttlesMissing ? ['shuttles not added'] : []),
               ].join(', ')}
@@ -169,7 +173,8 @@ export function SessionBrowser({
                 </span>
                 <small>
                   <Users size={12} />
-                  {status || count + (places ? ' / ' + places : ' signed up')}
+                  {s.archived ? 'Archived' : s.cancelled ? 'Cancelled' : summary.compact}
+                  {summary.completed && <span className="wk-status-badge completed">Completed</span>}
                   {badge}
                 </small>
               </span>

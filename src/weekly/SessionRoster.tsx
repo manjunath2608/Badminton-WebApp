@@ -30,6 +30,7 @@ import { ShuttleButton } from './ShuttleButton';
 import type { ShuttleLog } from './useShuttleLog';
 import { CourtSVG } from '../assets/CourtSVG';
 import { WeeklyCalendarButton } from './WeeklyCalendarButton';
+import { capacitySummary } from './sessionStatus';
 import { copyTextToClipboard } from '../utils/shareLinks';
 import { useIsAtLeast } from '../components/layout/breakpoints';
 import { ScrollableList } from './ScrollableList';
@@ -128,6 +129,7 @@ export function SessionRoster({
   const venueKey = toVenueKey(s.venue);
   const entranceCode = venueCodes[venueKey];
   const capacity = sessionCapacity(s);
+  const summary = capacitySummary(s);
   const names = rosterNames(s.players),
     queue = rosterNames(s.waitlist ?? '');
   const [removal, setRemoval] = useState<RemovalRequest | null>(null);
@@ -504,7 +506,7 @@ export function SessionRoster({
       : (groups.find((group) => group.players.length) ?? groups[0]));
   const utilities = (
     <div className="wk-fixture-utilities">
-      {!s.cancelled && !s.archived && (
+      {!s.cancelled && !s.archived && !summary.completed && (
         <WeeklyCalendarButton id={id} session={s} wide={wide} />
       )}
       {entranceCode && !s.cancelled && (
@@ -571,7 +573,13 @@ export function SessionRoster({
               ? 'Archived'
               : s.cancelled
                 ? 'Cancelled'
-                : names.length + (capacity ? ' / ' + capacity : ' signed up')}
+                : summary.label}
+            {!s.archived && !s.cancelled && summary.completed && (
+              <span className="wk-status-badge completed">Completed</span>
+            )}
+            {!s.archived && !s.cancelled && !summary.completed && summary.full && (
+              <span className="wk-status-badge full">Full</span>
+            )}
           </span>
         </div>
         {!wide && utilities}

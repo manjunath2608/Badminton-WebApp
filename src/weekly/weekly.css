@@ -1516,6 +1516,12 @@
   font-size: .68rem; line-height: 1.4; font-weight: 700; white-space: nowrap;
 }
 .wk-phone-session .wk-agenda-unpaid { margin-top: 2px; }
+.wk-status-badge {
+  display: inline-flex; width: fit-content; align-items: center; padding: 1px 7px;
+  border-radius: 999px; font-size: .68rem; line-height: 1.4; font-weight: 750; white-space: nowrap;
+}
+.wk-status-badge.full { background: #f6d9d4; color: #7c2718; }
+.wk-status-badge.completed { background: #e3e8e4; color: #44554a; }
 
 /* The venue colours belong to the court, independent of payment and booking status. */
 .wk [data-venue="frescati"] {
