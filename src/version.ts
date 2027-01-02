@@ -5,6 +5,13 @@ export const APP_VERSION = version;
 // in docs/CHANGELOG.md. Keep this list capped at 12 entries.
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
   {
+    version: '2.13.0',
+    date: '2027-01-02',
+    changes: [
+      'Clearer sessions and balances: session cards now say how many places are taken and how many spots are left, full sessions are marked Full (with waitlist count), past sessions are marked Completed with no Add to calendar, and the Balance tab explains that unlisted players have 0 kr prepaid, how fees deduct, and how to top up. Players and Balance searches can be cleared from their empty states.',
+    ],
+  },
+  {
     version: '2.12.6',
     date: '2027-01-02',
     changes: [
@@ -86,13 +93,6 @@ export const CHANGELOG: { version: string; date: string; changes: string[] }[] =
     changes: [
       'The Players tab is now the same for everyone: players by skill tier chart, session participation and the searchable player directory are public, view-only.',
       'The schedule is the same for public and admins too: Past sessions is an option in the schedule filter (with month, venue and search filters), instead of a separate section below.',
-    ],
-  },
-  {
-    version: '2.9.2',
-    date: '2026-12-31',
-    changes: [
-      'Attendance titles are easier to climb: Court Legend now starts at 10 sessions and Real Shuttle Smasher, the top title, at 12+ sessions in the last 3 months. Disciplined Shuttler covers 8–9.',
     ],
   },
 ];

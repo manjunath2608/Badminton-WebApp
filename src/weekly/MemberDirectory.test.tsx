@@ -101,7 +101,8 @@ it('keeps the selected tier filter when a player is assigned a level', async () 
   // Still on Unassigned: Ada leaves the list, the dropdown does not jump to L7.
   expect(filter.textContent).toContain('Unassigned');
   expect(screen.queryByText('Ada')).toBeNull();
-  expect(screen.getByText('No matching players.')).toBeTruthy();
+  expect(screen.getByText(/No matching players\./)).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Clear search' })).toBeTruthy();
   // Only an explicit user change moves the filter.
   fireEvent.click(filter);
   fireEvent.click(screen.getByRole('option', { name: /L7 · Court Commanders/ }));

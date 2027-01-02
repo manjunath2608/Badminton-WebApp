@@ -235,7 +235,16 @@ export function MemberDirectory({
             );
           })}
         </div>
-        {!visible.length && <p className="wk-sub">No matching players.</p>}
+        {!visible.length && (
+          <p className="wk-sub" role="status">
+            No matching players.{' '}
+            {(search || filter !== '*') && (
+              <button type="button" className="wk-mini" onClick={() => { setSearch(''); setFilter('*'); }}>
+                Clear search
+              </button>
+            )}
+          </p>
+        )}
       </section>
       {onSave && !editor && <ToastContainer />}
     </div>

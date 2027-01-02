@@ -42,7 +42,8 @@ export function PublicBalance() {
       <header className="wk-section-title">
         <div>
           <h2 id="wk-balance-heading"><Wallet size={22} aria-hidden="true" />Prepaid balances</h2>
-          <p className="wk-sub">Players with available credit are listed here.</p>
+          <p className="wk-sub">Players with available credit are listed here. Players not listed have 0 kr prepaid.</p>
+          <p className="wk-sub">Session fees are deducted from your prepaid balance when you play. To top up, pay the organizer and ask them to add the credit to your name.</p>
         </div>
         <label className="wk-search">
           <Search size={17} aria-hidden="true" />
@@ -58,7 +59,12 @@ export function PublicBalance() {
           }}>Retry</button>}
         </p>
       ) : !balances ? <p role="status">Loading balances…</p>
-        : !accounts.length ? <p role="status">{term ? 'No matching players with credit.' : 'No available prepaid balances.'}</p>
+        : !accounts.length ? (
+          <p role="status">
+            {term ? 'No matching players with credit. Players not listed have 0 kr prepaid.' : 'No available prepaid balances.'}
+            {term && <> <button type="button" className="wk-mini" onClick={() => setQuery('')}>Clear search</button></>}
+          </p>
+        )
         : <ScrollableList key={term} label="Available prepaid credit" className="wk-balance-list"
             items={accounts} renderItem={([key, account]) => (
               <li key={key}>

@@ -169,7 +169,7 @@ describe('weekly session controls', () => {
         <Leaderboard activity={activity} />
       </>,
     );
-    expect(screen.getByText('12 / 20')).toBeTruthy();
+    expect(screen.getByText(/12 of 20 places taken · 8 spots left/)).toBeTruthy();
     const group = screen.getByRole('heading', {
       name: /Unpaid/,
     }).parentElement!;
