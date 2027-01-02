@@ -1,7 +1,13 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { UpdatePrompt, type UpdatePromptDeps } from './UpdatePrompt';
-import { clearServiceWorkerAndCaches, fetchNewerVersion, isNewerVersion } from '../utils/appUpdate';
+import {
+  clearServiceWorkerAndCaches,
+  fetchNewerVersion,
+  isNewerVersion,
+  pendingUpdateTarget,
+  recordUpdateAttempt,
+} from '../utils/appUpdate';
 import { APP_VERSION } from '../version';
 
 afterEach(() => {
@@ -165,11 +171,11 @@ describe('UpdatePrompt', () => {
     expect(hardReload).toHaveBeenCalledTimes(1);
     expect(reload).not.toHaveBeenCalled();
     expect(updateSW).not.toHaveBeenCalled();
-    expect(sessionStorage.getItem('badminton-update-reloaded')).toBe('9.9.9');
+    expect(sessionStorage.getItem('badminton-update-reloaded')).toMatch(/^9\.9\.9@\d+$/);
   });
 
   it('auto-escalates once on load when a Refresh reload landed on the old version', async () => {
-    sessionStorage.setItem('badminton-update-reloaded', '9.9.9');
+    sessionStorage.setItem('badminton-update-reloaded', `9.9.9@${Date.now()}`);
     const hardReload = vi.fn();
     const clearServiceWorker = vi.fn(async () => undefined);
     const { deps } = makeDeps({ hardReload, clearServiceWorker });
@@ -186,7 +192,7 @@ describe('UpdatePrompt', () => {
   });
 
   it('clears the attempt flag and does not escalate after a successful update', async () => {
-    sessionStorage.setItem('badminton-update-reloaded', APP_VERSION);
+    sessionStorage.setItem('badminton-update-reloaded', `${APP_VERSION}@${Date.now()}`);
     const hardReload = vi.fn();
     const clearServiceWorker = vi.fn(async () => undefined);
     const { deps } = makeDeps({ hardReload, clearServiceWorker });
@@ -196,6 +202,71 @@ describe('UpdatePrompt', () => {
     expect(hardReload).not.toHaveBeenCalled();
     expect(sessionStorage.getItem('badminton-update-reloaded')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+  });
+
+  it('says Downloading until a waiting worker exists', async () => {
+    const { deps } = makeDeps({ checkVersion: vi.fn(async () => '9.9.9') });
+    render(<UpdatePrompt deps={deps} />);
+    expect(await screen.findByText(/Downloading update/)).toBeTruthy();
+  });
+
+  it('Refresh waits for an installing worker instead of escalating after a few seconds', async () => {
+    vi.useFakeTimers();
+    const waitingWorker = { postMessage: vi.fn() };
+    const registration: { update: ReturnType<typeof vi.fn>; waiting: unknown; installing: unknown } = {
+      update: vi.fn(async () => undefined),
+      waiting: null,
+      installing: { state: 'installing' },
+    };
+    let onControllerChange: (() => void) | undefined;
+    const reload = vi.fn();
+    const clearServiceWorker = vi.fn(async () => undefined);
+    const { deps } = makeDeps({
+      register: vi.fn(async (callbacks) => {
+        callbacks.onRegistered(registration as never);
+        return vi.fn(async () => undefined);
+      }),
+      checkVersion: vi.fn(async () => '9.9.9'),
+      reload,
+      clearServiceWorker,
+      serviceWorker: {
+        addEventListener: vi.fn((_type: string, cb: () => void) => { onControllerChange = cb; }),
+      } as never,
+      refreshTimeoutMs: 4000,
+      installTimeoutMs: 60_000,
+    });
+    render(<UpdatePrompt deps={deps} />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    // Well past the old ~8s give-up point: still installing, no escalation.
+    await act(async () => { await vi.advanceTimersByTimeAsync(20_000); });
+    expect(clearServiceWorker).not.toHaveBeenCalled();
+    expect(waitingWorker.postMessage).not.toHaveBeenCalled();
+    // Install finishes: Refresh activates it and reloads on control change.
+    registration.installing = null;
+    registration.waiting = waitingWorker;
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(waitingWorker.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
+    await act(async () => { onControllerChange?.(); });
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(clearServiceWorker).not.toHaveBeenCalled();
+  });
+
+  it('a stale pending attempt never auto-escalates on a later deploy', async () => {
+    // Legacy untimestamped value (pre-2.12.6) and an expired timestamped one.
+    sessionStorage.setItem('badminton-update-reloaded', 'pending');
+    const hardReload = vi.fn();
+    const clearServiceWorker = vi.fn(async () => undefined);
+    const { deps } = makeDeps({
+      checkVersion: vi.fn(async () => '9.9.9'),
+      hardReload,
+      clearServiceWorker,
+    });
+    render(<UpdatePrompt deps={deps} />);
+    await act(async () => undefined);
+    expect(await screen.findByText(/New version available/)).toBeTruthy();
+    expect(clearServiceWorker).not.toHaveBeenCalled();
+    expect(hardReload).not.toHaveBeenCalled();
   });
 
   it('checks periodically and on visibility return', async () => {
@@ -242,6 +313,19 @@ describe('appUpdate helpers', () => {
     expect(unregister).toHaveBeenCalledTimes(2);
     expect(deleteCache).toHaveBeenCalledWith('workbox-precache');
     expect(deleteCache).toHaveBeenCalledWith('firebase-cache');
+  });
+
+  it('update attempts expire and legacy pending attempts are ignored', () => {
+    const now = 1_000_000_000_000;
+    recordUpdateAttempt('9.9.9', now);
+    expect(pendingUpdateTarget('2.12.6', now + 60_000)).toBe('9.9.9');
+    expect(pendingUpdateTarget('9.9.9', now + 60_000)).toBeNull();
+    expect(pendingUpdateTarget('2.12.6', now + 11 * 60_000)).toBeNull();
+    recordUpdateAttempt(null, now);
+    expect(pendingUpdateTarget('2.12.6', now + 60_000)).toBe('pending');
+    expect(pendingUpdateTarget('2.12.6', now + 11 * 60_000)).toBeNull();
+    sessionStorage.setItem('badminton-update-reloaded', 'pending');
+    expect(pendingUpdateTarget('2.12.6', now)).toBeNull();
   });
 
   it('fetchNewerVersion returns only newer deployed versions', async () => {

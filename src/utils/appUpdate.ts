@@ -77,10 +77,20 @@ export function dismissUpdate(version: string | null): void {
 export const UPDATE_ATTEMPT_KEY = 'badminton-update-reloaded';
 export const UPDATE_ESCALATED_KEY = 'badminton-update-escalated';
 
-/** Remember which version a Refresh tap was trying to reach. */
-export function recordUpdateAttempt(version: string | null): void {
+/**
+ * How long a Refresh attempt stays "owed". An attempt only matters
+ * across the one reload it caused; without an expiry, a 'pending'
+ * attempt (waiting worker, version unknown) could never be recognised
+ * as succeeded and would auto-escalate on some later deploy — a reload
+ * nobody asked for, possibly mid-score. Legacy values without a
+ * timestamp are treated as expired for the same reason.
+ */
+export const UPDATE_ATTEMPT_TTL_MS = 10 * 60 * 1000;
+
+/** Remember which version a Refresh tap was trying to reach, and when. */
+export function recordUpdateAttempt(version: string | null, now: number = Date.now()): void {
   try {
-    sessionStorage.setItem(UPDATE_ATTEMPT_KEY, version ?? 'pending');
+    sessionStorage.setItem(UPDATE_ATTEMPT_KEY, `${version ?? 'pending'}@${now}`);
   } catch {
     // Private mode: escalation just cannot persist across the reload.
   }
@@ -90,12 +100,18 @@ export function recordUpdateAttempt(version: string | null): void {
  * After a Refresh reload, did we actually land on the new version?
  * Returns the target still owed (newer than the running bundle, or
  * 'pending' when the waiting worker's version was unknown), or null
- * when there is no outstanding attempt / it succeeded.
+ * when there is no outstanding attempt / it succeeded / it expired.
  */
-export function pendingUpdateTarget(currentVersion: string): string | null {
+export function pendingUpdateTarget(
+  currentVersion: string,
+  now: number = Date.now(),
+): string | null {
   try {
-    const target = sessionStorage.getItem(UPDATE_ATTEMPT_KEY);
-    if (!target) return null;
+    const raw = sessionStorage.getItem(UPDATE_ATTEMPT_KEY);
+    if (!raw) return null;
+    const [target, stamp] = raw.split('@');
+    const at = Number(stamp);
+    if (!target || !Number.isFinite(at) || now - at > UPDATE_ATTEMPT_TTL_MS) return null;
     if (target === 'pending') return target;
     return isNewerVersion(target, currentVersion) ? target : null;
   } catch {
