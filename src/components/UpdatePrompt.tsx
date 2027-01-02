@@ -31,6 +31,8 @@ export interface UpdatePromptDeps {
   clearServiceWorker?: () => Promise<void>;
   currentVersion?: string;
   refreshTimeoutMs?: number;
+  /** How long Refresh waits for a still-downloading update to install. */
+  installTimeoutMs?: number;
   checkIntervalMs?: number;
 }
 
@@ -88,6 +90,13 @@ async function waitForWaitingWorker(
  *    lands on the old version, the next load auto-escalates to step 2
  *    once, without the user tapping Refresh again.
  *
+ * The banner can appear (version.json) well before the new worker has
+ * downloaded — measured locally: banner at ~0.5s, waiting worker at
+ * ~2.7s on localhost, longer on a phone. Refresh therefore waits for
+ * an installing worker to finish (installTimeoutMs) instead of giving
+ * up after a few seconds and escalating to the nuclear path, and the
+ * banner says "Downloading update…" until a waiting worker exists.
+ *
  * Dismissal lasts the session — nothing reloads on its own unless the
  * user already tapped Refresh for that version, so nobody loses a
  * score or a half-filled form.
@@ -98,6 +107,7 @@ export function UpdatePrompt({ deps }: { deps?: UpdatePromptDeps } = {}) {
   const [hidden, setHidden] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const registrationRef = useRef<ServiceWorkerRegistration | undefined>(undefined);
+  const registrationReadyRef = useRef<Promise<void> | null>(null);
   const lastCheckRef = useRef(0);
   const reloadingRef = useRef(false);
 
@@ -112,7 +122,8 @@ export function UpdatePrompt({ deps }: { deps?: UpdatePromptDeps } = {}) {
       window.location.replace(`${pathname}?refresh=${Date.now()}${hash}`);
     });
   const clearServiceWorker = deps?.clearServiceWorker ?? (() => clearServiceWorkerAndCaches());
-  const refreshTimeoutMs = deps?.refreshTimeoutMs ?? 4000;
+  const refreshTimeoutMs = deps?.refreshTimeoutMs ?? 10_000;
+  const installTimeoutMs = deps?.installTimeoutMs ?? 60_000;
   const intervalMs = deps?.checkIntervalMs ?? UPDATE_CHECK_INTERVAL_MS;
 
   const reloadOnce = useCallback(
@@ -139,6 +150,12 @@ export function UpdatePrompt({ deps }: { deps?: UpdatePromptDeps } = {}) {
     if (now - lastCheckRef.current < 60_000) return;
     lastCheckRef.current = now;
     try {
+      // Registration is async (dynamic import); without this await the
+      // first check ran before registrationRef was set, so update()
+      // never started the download and only version.json fired.
+      if (registrationReadyRef.current) {
+        await withTimeout(registrationReadyRef.current, refreshTimeoutMs, undefined);
+      }
       await registrationRef.current?.update();
     } catch {
       // Offline: the version check below will fail quietly too.
@@ -172,7 +189,7 @@ export function UpdatePrompt({ deps }: { deps?: UpdatePromptDeps } = {}) {
       clearUpdateAttempt();
     }
     let cancelled = false;
-    void register({
+    registrationReadyRef.current = register({
       onNeedRefresh: () => {
         if (!cancelled) setWaiting(true);
       },
@@ -182,7 +199,7 @@ export function UpdatePrompt({ deps }: { deps?: UpdatePromptDeps } = {}) {
           setWaiting(true);
         }
       },
-    }).catch(() => {
+    }).then(() => undefined).catch(() => {
       // No service worker (unsupported/in-app browser): the
       // version.json check below still catches new deploys.
     });
@@ -220,11 +237,20 @@ export function UpdatePrompt({ deps }: { deps?: UpdatePromptDeps } = {}) {
       const registration = registrationRef.current;
       if (registration) {
         await withTimeout(registration.update(), refreshTimeoutMs, undefined);
-        const waitingWorker =
-          registration.waiting ??
-          (registration.installing
-            ? await waitForWaitingWorker(registration, refreshTimeoutMs)
-            : await waitForWaitingWorker(registration, Math.min(1000, refreshTimeoutMs)));
+        // The banner may have beaten the download: if a worker is
+        // still installing, wait for it to finish rather than
+        // escalating. Only when nothing is installing (and nothing
+        // appears within a short grace) is the nuclear path needed.
+        let waitingWorker = registration.waiting;
+        if (!waitingWorker && registration.installing) {
+          waitingWorker = await waitForWaitingWorker(registration, installTimeoutMs);
+        }
+        if (!waitingWorker && !registration.installing) {
+          waitingWorker = await waitForWaitingWorker(
+            registration,
+            Math.min(1000, refreshTimeoutMs),
+          );
+        }
         if (waitingWorker) {
           const sw = deps?.serviceWorker ?? navigator.serviceWorker;
           const controlled = new Promise<boolean>((resolve) => {
@@ -257,7 +283,9 @@ export function UpdatePrompt({ deps }: { deps?: UpdatePromptDeps } = {}) {
           New version available{newVersion ? ` (v${newVersion})` : ''}
         </strong>
         <span className="block text-slate-500 dark:text-slate-400">
-          Refresh to get the latest Shuttle Smashers.
+          {waiting
+            ? 'Refresh to get the latest Shuttle Smashers.'
+            : 'Downloading update… Refresh will finish it.'}
         </span>
       </p>
       <button

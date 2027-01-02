@@ -57,7 +57,10 @@ export default defineConfig({
         // the rest; Firebase sync queues writes as before). API routes
         // must never be answered with the shell.
         navigateFallback: 'index.html',
-        navigateFallbackDenylist: [/^\/api\//],
+        // A ?refresh= hard reload must reach the network, not the precached
+        // shell, once this worker is the active one (older workers still
+        // intercept it, which is why Refresh escalates by clearing them).
+        navigateFallbackDenylist: [/^\/api\//, /[?&]refresh=/],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/.*firebaseio\.com\/.*/i,

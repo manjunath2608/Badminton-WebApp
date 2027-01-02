@@ -5,6 +5,13 @@ export const APP_VERSION = version;
 // in docs/CHANGELOG.md. Keep this list capped at 12 entries.
 export const CHANGELOG: { version: string; date: string; changes: string[] }[] = [
   {
+    version: '2.12.6',
+    date: '2027-01-02',
+    changes: [
+      'Update banner investigated end to end: it can appear before the new version has finished downloading, so Refresh now waits for the download to finish instead of giving up after a few seconds, and the banner says "Downloading update…" until it is ready. A stale update flag can also no longer trigger a surprise reload on a later release.',
+    ],
+  },
+  {
     version: '2.12.5',
     date: '2027-01-01',
     changes: [
@@ -86,13 +93,6 @@ export const CHANGELOG: { version: string; date: string; changes: string[] }[] =
     date: '2026-12-31',
     changes: [
       'Attendance titles are easier to climb: Court Legend now starts at 10 sessions and Real Shuttle Smasher, the top title, at 12+ sessions in the last 3 months. Disciplined Shuttler covers 8–9.',
-    ],
-  },
-  {
-    version: '2.9.1',
-    date: '2026-12-31',
-    changes: [
-      'Attendance titles rebalanced: Real Shuttle Smasher is now the top title, earned at 16+ sessions in the last 3 months. The ladder is First Smash, Warming Up, Regular, Smash Enthusiast, Disciplined Shuttler, Court Legend, then Real Shuttle Smasher.',
     ],
   },
 ];
